@@ -1,17 +1,35 @@
 'use client';
 
-// Reprise des données d'un ancien logiciel, d'un cahier ou de captures d'écran :
-// produits, clients et dettes, ventes, dépenses.
-// Plusieurs fichiers/photos peuvent être analysés ensemble, relus ligne par ligne et modifiés avant l'import.
+// Reprise des données d'un ancien logiciel, d'un cahier, de captures d'écran ou d'une dictée vocale :
+// produits (et variantes), fournisseurs, clients et dettes, ventes, dépenses.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, CheckCircle2, ChevronDown, ChevronUp, Edit2, FileUp, Loader2, Plus, Sparkles, Table2, Trash2, X } from 'lucide-react';
+import {
+    AlertCircle,
+    BookOpen,
+    CheckCircle2,
+    ChevronDown,
+    ChevronUp,
+    Download,
+    Edit2,
+    FileUp,
+    Loader2,
+    Mic,
+    MicOff,
+    Plus,
+    Sparkles,
+    Table2,
+    Trash2,
+    X,
+} from 'lucide-react';
 import Modal from './Modal';
 import Button from './ui/Button';
 import { useFeedback } from './ui/Feedback';
 import { useDateFormatter } from '../hooks/useDateFormatter';
 import {
+    ai as aiApi,
     dataMigration,
+    MigrationAdminTarget,
     MigrationBatch,
     MigrationDraft,
     MigrationKind,
@@ -23,34 +41,96 @@ type Props = {
     isOpen: boolean;
     onClose: () => void;
     onImported?: () => void;
+    initialFiles?: File[];
+    adminTarget?: MigrationAdminTarget;
 };
 
 type Step = 'home' | 'analyzing' | 'review' | 'importing' | 'report';
 
-const ACCEPTED_FILES = '.xlsx,.xlsm,.csv,.txt,.pdf,image/*';
+const ACCEPTED_FILES = '.xlsx,.xlsm,.xls,.ods,.csv,.tsv,.txt,.pdf,image/*';
 
 const FIELDS: Record<Exclude<MigrationKind, 'ignore'>, string[]> = {
-    products: ['name', 'sku', 'quantity', 'purchase_price', 'selling_price', 'category_name', 'unit', 'min_stock', 'description'],
-    customers: ['name', 'phone', 'email', 'debt', 'debt_date', 'notes', 'category'],
+    products: [
+        'name', 'sku', 'barcode', 'quantity', 'purchase_price', 'selling_price',
+        'category_name', 'unit', 'min_stock', 'tax_rate', 'plu_code', 'image_url',
+        'variant_name', 'option1_name', 'option1_value', 'option2_name', 'option2_value', 'description',
+    ],
+    suppliers: ['name', 'phone', 'email', 'address', 'contact_name', 'products_supplied', 'payment_conditions', 'delivery_delay', 'balance_due', 'notes'],
+    customers: ['name', 'phone', 'email', 'address', 'debt', 'debt_date', 'credit_balance', 'loyalty_points', 'category', 'notes'],
     sales: ['date', 'time', 'reference', 'product_name', 'quantity', 'unit_price', 'total', 'purchase_price', 'payment_method', 'customer_name'],
     expenses: ['date', 'amount', 'category', 'description', 'reference'],
 };
 
 const EDITABLE_FIELDS: Record<Exclude<MigrationKind, 'ignore'>, string[]> = {
-    products: ['name', 'quantity', 'selling_price', 'purchase_price', 'unit', 'category_name', 'sku'],
-    customers: ['name', 'phone', 'debt', 'debt_date', 'category', 'notes'],
+    products: ['name', 'quantity', 'selling_price', 'purchase_price', 'unit', 'category_name', 'sku', 'barcode', 'tax_rate', 'plu_code'],
+    suppliers: ['name', 'phone', 'email', 'contact_name', 'balance_due', 'products_supplied', 'payment_conditions', 'notes'],
+    customers: ['name', 'phone', 'email', 'debt', 'debt_date', 'credit_balance', 'loyalty_points', 'address', 'category', 'notes'],
     sales: ['product_name', 'quantity', 'unit_price', 'total', 'date', 'payment_method', 'customer_name'],
     expenses: ['description', 'amount', 'category', 'date', 'reference'],
 };
 
-const KINDS: MigrationKind[] = ['products', 'customers', 'sales', 'expenses', 'ignore'];
+const KINDS: MigrationKind[] = ['products', 'suppliers', 'customers', 'sales', 'expenses', 'ignore'];
 const PREVIEW_INITIAL_LIMIT = 10;
 
-export default function DataMigrationModal({ isOpen, onClose, onImported }: Props) {
+const EXPORT_GUIDES = [
+    {
+        name: 'Loyverse',
+        steps: [
+            'Ouvrez le Back Office Loyverse > Articles > Liste d’articles.',
+            'Cliquez sur « Exporter » pour récupérer le CSV (variantes, codes-barres et coûts inclus).',
+            'Pour les clients ou tickets : allez dans Clients > Exporter ou Rapports > Reçus > Exporter.',
+        ],
+    },
+    {
+        name: 'SumUp',
+        steps: [
+            'Connectez-vous à votre tableau de bord SumUp > Articles.',
+            'Ouvrez le menu « Plus » puis choisissez « Exporter les articles » (.xlsx ou .csv).',
+            'Pour l’historique : Ventes > Exporter le rapport des transactions.',
+        ],
+    },
+    {
+        name: 'Zettle',
+        steps: [
+            'Allez sur my.zettle.com > Produits.',
+            'Cliquez sur « Exporter » pour télécharger votre catalogue avec variantes et TVA.',
+            'Pour les ventes : Rapports > Exporter les transactions au format Excel.',
+        ],
+    },
+    {
+        name: 'Square',
+        steps: [
+            'Ouvrez le Tableau de bord Square > Articles > Catalogue.',
+            'Cliquez sur « Actions » puis « Exporter le catalogue » (.csv ou .xlsx).',
+            'Déposez directement le fichier : les variations et codes GTIN sont reconnus automatiquement.',
+        ],
+    },
+    {
+        name: 'Shopify / WooCommerce',
+        steps: [
+            'Shopify : Produits > Exporter > Tous les produits (CSV).',
+            'WooCommerce : Produits > Tous les produits > Exporter.',
+            'Les images HTTPS, variantes, prix et quantités sont repris automatiquement.',
+        ],
+    },
+    {
+        name: 'Cahier / WhatsApp',
+        steps: [
+            'Prenez une photo nette et bien éclairée de votre cahier ou copiez vos messages WhatsApp.',
+            'Vous pouvez envoyer jusqu’à 10 photos d’un coup, ou utiliser la dictée vocale.',
+            'Vérifiez toujours les montants lus avant de cliquer sur « Importer ».',
+        ],
+    },
+];
+
+export default function DataMigrationModal({ isOpen, onClose, onImported, initialFiles, adminTarget }: Props) {
     const { t, i18n } = useTranslation();
     const { confirm: confirmDialog, notify } = useFeedback();
     const { formatCurrency } = useDateFormatter();
     const fileInput = useRef<HTMLInputElement>(null);
+    const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+    const audioChunksRef = useRef<Blob[]>([]);
+    const autoAnalyzedRef = useRef(false);
 
     const [step, setStep] = useState<Step>('home');
     const [queuedFiles, setQueuedFiles] = useState<File[]>([]);
@@ -58,8 +138,11 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
     const [report, setReport] = useState<MigrationReport | null>(null);
     const [batches, setBatches] = useState<MigrationBatch[]>([]);
     const [busyTable, setBusyTable] = useState<number | null>(null);
+    const [enrichingTable, setEnrichingTable] = useState<number | null>(null);
     const [editingTable, setEditingTable] = useState<number | null>(null);
     const [expandedTables, setExpandedTables] = useState<Record<number, boolean>>({});
+    const [errorsOnlyTables, setErrorsOnlyTables] = useState<Record<number, boolean>>({});
+    const [extraRowsByTable, setExtraRowsByTable] = useState<Record<number, { row_index: number; values: Record<string, string> }[]>>({});
     const [editingRow, setEditingRow] = useState<{ tableIndex: number; rowIndex: number } | null>(null);
     const [editingValues, setEditingValues] = useState<Record<string, string>>({});
     const [addingRowTable, setAddingRowTable] = useState<number | null>(null);
@@ -69,6 +152,14 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
     const [imported, setImported] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
+    // Outils complémentaires : modèle Excel, guides, texte / dictée vocale.
+    const [downloadingTemplate, setDownloadingTemplate] = useState(false);
+    const [showGuides, setShowGuides] = useState(false);
+    const [showTextPanel, setShowTextPanel] = useState(false);
+    const [freeText, setFreeText] = useState('');
+    const [isRecording, setIsRecording] = useState(false);
+    const [isTranscribing, setIsTranscribing] = useState(false);
+
     const money = (amount?: number) => formatCurrency(amount || 0);
     const categoryName = (category: string) => t(`accounting.expenses_categories.${category}`, { defaultValue: category });
     const formatDay = (value?: string | null) => {
@@ -76,31 +167,74 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
         const parsed = new Date(value.length === 10 ? `${value}T12:00:00` : value);
         return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString(i18n.language);
     };
+    const fieldLabel = (field: string) => t(`data_migration.fields.${field}`, { defaultValue: field });
 
     const loadBatches = useCallback(async () => {
         try {
-            const result = await dataMigration.batches();
+            const result = await dataMigration.batches(adminTarget);
             setBatches(result.batches || []);
         } catch {
             setBatches([]);
         }
-    }, []);
+    }, [adminTarget?.userId, adminTarget?.storeId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const analyze = useCallback(async (files: File[]) => {
+        if (files.length === 0) return;
+        setStep('analyzing');
+        setError(null);
+        try {
+            const formData = new FormData();
+            files.forEach((file) => formData.append('files', file, file.name));
+            const result = await dataMigration.analyze(formData, adminTarget);
+            setDraft(result);
+            setQueuedFiles([]);
+            setEditingTable(null);
+            setEditingRow(null);
+            setAddingRowTable(null);
+            setExpandedTables({});
+            setErrorsOnlyTables({});
+            setExtraRowsByTable({});
+            setStep('review');
+        } catch (err: any) {
+            setStep('home');
+            setError(err?.message || t('data_migration.analyze_error'));
+        }
+    }, [adminTarget, t]);
 
     useEffect(() => {
-        if (!isOpen) return;
+        if (!isOpen) {
+            autoAnalyzedRef.current = false;
+            return;
+        }
         setStep('home');
         setQueuedFiles([]);
         setDraft(null);
         setReport(null);
         setEditingTable(null);
         setExpandedTables({});
+        setErrorsOnlyTables({});
+        setExtraRowsByTable({});
         setEditingRow(null);
         setAddingRowTable(null);
         setAppendingFiles(false);
         setImported(false);
         setError(null);
+        setShowTextPanel(false);
+        setFreeText('');
         void loadBatches();
-    }, [isOpen, loadBatches]);
+        if (initialFiles && initialFiles.length > 0 && !autoAnalyzedRef.current) {
+            autoAnalyzedRef.current = true;
+            void analyze(initialFiles);
+        }
+    }, [isOpen, loadBatches, initialFiles, analyze]);
+
+    useEffect(() => {
+        return () => {
+            if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+                mediaRecorderRef.current.stop();
+            }
+        };
+    }, []);
 
     const close = () => {
         if (step === 'analyzing' || step === 'importing' || appendingFiles) return;
@@ -122,22 +256,102 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
         return formData;
     };
 
-    const analyze = async (files: File[]) => {
-        if (files.length === 0) return;
-        setStep('analyzing');
-        setError(null);
+    const analyzeFreeText = async () => {
+        const trimmed = freeText.trim();
+        if (!trimmed) return;
+        const isAppending = step === 'review' && Boolean(draft);
+        if (isAppending) {
+            setAppendingFiles(true);
+        } else {
+            setStep('analyzing');
+            setError(null);
+        }
         try {
-            const result = await dataMigration.analyze(buildFormData(files));
+            const result = await dataMigration.analyzeText(trimmed, isAppending ? draft?.draft_id : undefined, adminTarget);
             setDraft(result);
-            setQueuedFiles([]);
-            setEditingTable(null);
+            setFreeText('');
+            setShowTextPanel(false);
             setEditingRow(null);
             setAddingRowTable(null);
-            setExpandedTables({});
             setStep('review');
         } catch (err: any) {
-            setStep('home');
-            setError(err?.message || t('data_migration.analyze_error'));
+            if (isAppending) {
+                notify(err?.message || t('data_migration.analyze_error'), 'error');
+            } else {
+                setStep('home');
+                setError(err?.message || t('data_migration.analyze_error'));
+            }
+        } finally {
+            setAppendingFiles(false);
+        }
+    };
+
+    const startRecording = async () => {
+        if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+            notify("La dictée vocale n'est pas prise en charge par ce navigateur.", 'error');
+            return;
+        }
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const recorder = new MediaRecorder(stream);
+            audioChunksRef.current = [];
+            recorder.ondataavailable = (ev) => {
+                if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
+            };
+            recorder.onstop = async () => {
+                stream.getTracks().forEach((track) => track.stop());
+                const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+                setIsTranscribing(true);
+                try {
+                    const dataUrl = await new Promise<string>((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onloadend = () => resolve(String(reader.result || ''));
+                        reader.onerror = () => reject(new Error('Lecture audio impossible.'));
+                        reader.readAsDataURL(blob);
+                    });
+                    const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+                    const res = await aiApi.voiceToText(base64, i18n.language || 'fr');
+                    if (res.transcription) {
+                        setFreeText((prev) => (prev ? `${prev}\n${res.transcription}` : res.transcription));
+                        setShowTextPanel(true);
+                    }
+                } catch (err: any) {
+                    notify(err?.message || 'Transcription vocale impossible pour le moment.', 'error');
+                } finally {
+                    setIsTranscribing(false);
+                }
+            };
+            mediaRecorderRef.current = recorder;
+            recorder.start();
+            setIsRecording(true);
+        } catch {
+            notify("Autorisez l'accès au micro dans votre navigateur pour utiliser la dictée vocale.", 'error');
+        }
+    };
+
+    const stopRecording = () => {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+            mediaRecorderRef.current.stop();
+        }
+        setIsRecording(false);
+    };
+
+    const handleDownloadTemplate = async () => {
+        setDownloadingTemplate(true);
+        try {
+            const blob = await dataMigration.downloadTemplate();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'modele_reprise_stockman.xlsx';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        } catch (err: any) {
+            notify(err?.message || 'Téléchargement du modèle impossible.', 'error');
+        } finally {
+            setDownloadingTemplate(false);
         }
     };
 
@@ -145,10 +359,11 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
         if (!draft || files.length === 0) return;
         setAppendingFiles(true);
         try {
-            const updated = await dataMigration.append(draft.draft_id, buildFormData(files));
+            const updated = await dataMigration.append(draft.draft_id, buildFormData(files), adminTarget);
             setDraft(updated);
             setEditingRow(null);
             setAddingRowTable(null);
+            setExtraRowsByTable({});
         } catch (err: any) {
             notify(err?.message || t('data_migration.analyze_error'), 'error');
         } finally {
@@ -180,6 +395,12 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
 
     const replaceTable = (table: MigrationTable) => {
         setDraft((current) => current && { ...current, tables: current.tables.map((item) => (item.index === table.index ? table : item)) });
+        setExtraRowsByTable((prev) => {
+            if (!prev[table.index]) return prev;
+            const copy = { ...prev };
+            delete copy[table.index];
+            return copy;
+        });
     };
 
     const changeKind = async (table: MigrationTable, kind: MigrationKind) => {
@@ -187,8 +408,9 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
         setBusyTable(table.index);
         setEditingRow(null);
         setAddingRowTable(null);
+        setErrorsOnlyTables((prev) => ({ ...prev, [table.index]: false }));
         try {
-            replaceTable(await dataMigration.setKind(draft.draft_id, table.index, kind));
+            replaceTable(await dataMigration.setKind(draft.draft_id, table.index, kind, adminTarget));
         } catch (err: any) {
             notify(err?.message || t('data_migration.update_error'), 'error');
         } finally {
@@ -207,7 +429,64 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
         }
         setBusyTable(table.index);
         try {
-            replaceTable(await dataMigration.setMapping(draft.draft_id, table.index, mapping));
+            replaceTable(await dataMigration.setMapping(draft.draft_id, table.index, mapping, adminTarget));
+        } catch (err: any) {
+            notify(err?.message || t('data_migration.update_error'), 'error');
+        } finally {
+            setBusyTable(null);
+        }
+    };
+
+    const changeOption = async (
+        table: MigrationTable,
+        options: { duplicate_mode?: 'skip' | 'update'; import_negative_debt_as_credit?: boolean },
+    ) => {
+        if (!draft) return;
+        setBusyTable(table.index);
+        try {
+            replaceTable(await dataMigration.setOptions(draft.draft_id, table.index, options, adminTarget));
+        } catch (err: any) {
+            notify(err?.message || t('data_migration.update_error'), 'error');
+        } finally {
+            setBusyTable(null);
+        }
+    };
+
+    const enrichBarcodes = async (table: MigrationTable) => {
+        if (!draft) return;
+        setEnrichingTable(table.index);
+        try {
+            const updated = await dataMigration.enrichBarcodes(draft.draft_id, table.index, adminTarget);
+            replaceTable(updated);
+            const count = updated.enriched_count || 0;
+            notify(
+                count > 0
+                    ? `${count} fiche(s) produit enrichie(s) à partir du code-barres.`
+                    : 'Aucune nouvelle fiche trouvée pour ces codes-barres.',
+                count > 0 ? 'success' : 'info',
+            );
+        } catch (err: any) {
+            notify(err?.message || 'Enrichissement par code-barres indisponible.', 'error');
+        } finally {
+            setEnrichingTable(null);
+        }
+    };
+
+    const loadMoreRows = async (table: MigrationTable) => {
+        if (!draft) return;
+        const currentRows = extraRowsByTable[table.index] || table.editable_rows || [];
+        setBusyTable(table.index);
+        try {
+            const page = await dataMigration.getRows(draft.draft_id, table.index, {
+                offset: currentRows.length,
+                limit: 100,
+                errors_only: Boolean(errorsOnlyTables[table.index]),
+            }, adminTarget);
+            setExtraRowsByTable((prev) => ({
+                ...prev,
+                [table.index]: [...currentRows, ...page.rows.map((r) => ({ row_index: r.row_index, values: r.values }))],
+            }));
+            setExpandedTables((prev) => ({ ...prev, [table.index]: true }));
         } catch (err: any) {
             notify(err?.message || t('data_migration.update_error'), 'error');
         } finally {
@@ -219,7 +498,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
         if (!draft) return;
         setBusyTable(tableIndex);
         try {
-            replaceTable(await dataMigration.updateRow(draft.draft_id, tableIndex, rowIndex, editingValues));
+            replaceTable(await dataMigration.updateRow(draft.draft_id, tableIndex, rowIndex, editingValues, adminTarget));
             setEditingRow(null);
         } catch (err: any) {
             notify(err?.message || t('data_migration.update_error'), 'error');
@@ -232,7 +511,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
         if (!draft) return;
         setBusyTable(tableIndex);
         try {
-            replaceTable(await dataMigration.deleteRow(draft.draft_id, tableIndex, rowIndex));
+            replaceTable(await dataMigration.deleteRow(draft.draft_id, tableIndex, rowIndex, adminTarget));
             if (editingRow?.tableIndex === tableIndex && editingRow?.rowIndex === rowIndex) {
                 setEditingRow(null);
             }
@@ -254,7 +533,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
         if (!draft) return;
         setBusyTable(tableIndex);
         try {
-            replaceTable(await dataMigration.addRow(draft.draft_id, tableIndex, addingValues));
+            replaceTable(await dataMigration.addRow(draft.draft_id, tableIndex, addingValues, adminTarget));
             setAddingRowTable(null);
             setAddingValues({});
         } catch (err: any) {
@@ -268,7 +547,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
         if (!draft) return;
         setStep('importing');
         try {
-            const result = await dataMigration.confirm(draft.draft_id, t('data_migration.unnamed_sales_label'));
+            const result = await dataMigration.confirm(draft.draft_id, t('data_migration.unnamed_sales_label'), adminTarget);
             setReport(result);
             setImported(true);
             setStep('report');
@@ -288,15 +567,22 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
         if (!ok) return;
         setUndoingId(batch.batch_id);
         try {
-            const result = await dataMigration.undo(batch.batch_id);
+            const result = await dataMigration.undo(batch.batch_id, adminTarget);
             setImported(true);
             notify([
                 t('data_migration.undo_done', {
-                    sales: result.sales_removed, expenses: result.expenses_removed || 0,
-                    products: result.products_removed, customers: result.customers_removed || 0,
+                    sales: result.sales_removed,
+                    expenses: result.expenses_removed || 0,
+                    products: result.products_removed,
+                    customers: result.customers_removed || 0,
+                    suppliers: result.suppliers_removed || 0,
                 }),
+                (result.products_restored || result.customers_restored)
+                    ? t('data_migration.undo_restored', { products: result.products_restored || 0, customers: result.customers_restored || 0 })
+                    : '',
                 result.products_kept ? t('data_migration.undo_kept', { count: result.products_kept }) : '',
                 result.customers_kept ? t('data_migration.undo_customers_kept', { count: result.customers_kept }) : '',
+                result.suppliers_kept ? t('data_migration.undo_suppliers_kept', { count: result.suppliers_kept }) : '',
             ].filter(Boolean).join(' '), 'success');
             void loadBatches();
         } catch (err: any) {
@@ -309,16 +595,57 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
     const importable = (draft?.tables || []).filter((table) => table.kind !== 'ignore');
     const canImport = importable.length > 0
         && importable.every((table) => table.missing_fields.length === 0)
-        && importable.some((table) => (table.products_ready || 0) + (table.sales_ready || 0) + (table.expenses_ready || 0) + (table.customers_ready || 0) > 0)
+        && importable.some((table) =>
+            (table.products_ready || 0)
+            + (table.products_to_update || 0)
+            + (table.suppliers_ready || 0)
+            + (table.customers_ready || 0)
+            + (table.customers_to_update || 0)
+            + (table.sales_ready || 0)
+            + (table.expenses_ready || 0) > 0,
+        )
         && busyTable === null
+        && enrichingTable === null
         && !appendingFiles;
 
     const meta = 'text-xs leading-5 text-slate-400';
 
+    const renderTextPanel = () => (
+        <div className="space-y-2.5 rounded-2xl border border-white/10 bg-white/5 p-3.5">
+            <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-white">Coller un texte ou dicter vos données</p>
+                <button
+                    type="button"
+                    onClick={isRecording ? stopRecording : () => void startRecording()}
+                    disabled={isTranscribing}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition-colors ${isRecording ? 'bg-rose-500 text-white animate-pulse' : 'bg-white/10 text-slate-200 hover:bg-white/20'}`}
+                >
+                    {isTranscribing ? <Loader2 size={13} className="animate-spin" /> : isRecording ? <MicOff size={13} /> : <Mic size={13} />}
+                    {isTranscribing ? 'Transcription…' : isRecording ? 'Arrêter la dictée' : 'Dicter'}
+                </button>
+            </div>
+            <textarea
+                rows={4}
+                value={freeText}
+                onChange={(e) => setFreeText(e.target.value)}
+                placeholder="Ex. une ligne par article, client ou dépense (texte copié depuis WhatsApp, Notes ou dicté à la voix)…"
+                className="w-full rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-primary focus:outline-none"
+            />
+            <div className="flex justify-end gap-2">
+                <Button variant="secondary" size="sm" onClick={() => setShowTextPanel(false)}>
+                    Fermer
+                </Button>
+                <Button size="sm" disabled={!freeText.trim() || appendingFiles} loading={appendingFiles} onClick={() => void analyzeFreeText()}>
+                    <Sparkles size={14} /> Analyser ce texte
+                </Button>
+            </div>
+        </div>
+    );
+
     const renderHome = () => (
-        <div className="space-y-5">
+        <div className="space-y-4">
             <p className="text-sm leading-relaxed text-slate-300">{t('data_migration.intro')}</p>
-            <ul className="space-y-2">
+            <ul className="space-y-1.5">
                 {['tip_export', 'tip_notebook', 'tip_safe'].map((key) => (
                     <li key={key} className="flex items-start gap-2 text-sm text-slate-200">
                         <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-400" />
@@ -364,8 +691,50 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
                 <FileUp size={18} />
                 {queuedFiles.length > 0 ? 'Ajouter d’autres fichiers ou photos' : 'Choisir un ou plusieurs fichiers / photos'}
             </Button>
+
+            <div className="grid gap-2 sm:grid-cols-2">
+                <Button variant="secondary" size="sm" onClick={() => setShowTextPanel((v) => !v)}>
+                    <Mic size={15} /> Texte ou dictée vocale
+                </Button>
+                {!adminTarget ? (
+                    <Button variant="secondary" size="sm" loading={downloadingTemplate} onClick={() => void handleDownloadTemplate()}>
+                        <Download size={15} /> Télécharger le modèle Excel
+                    </Button>
+                ) : (
+                    <Button variant="secondary" size="sm" onClick={() => setShowGuides((v) => !v)}>
+                        <BookOpen size={15} /> Guides d’export
+                    </Button>
+                )}
+            </div>
+
+            {showTextPanel && renderTextPanel()}
+
+            {!adminTarget && (
+                <button
+                    type="button"
+                    onClick={() => setShowGuides((v) => !v)}
+                    className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-xs font-semibold text-slate-300 hover:bg-white/5"
+                >
+                    <span className="flex items-center gap-2"><BookOpen size={14} className="text-primary" /> Comment exporter depuis votre ancien logiciel ?</span>
+                    {showGuides ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                </button>
+            )}
+
+            {showGuides && (
+                <div className="grid gap-2 sm:grid-cols-2">
+                    {EXPORT_GUIDES.map((guide) => (
+                        <div key={guide.name} className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                            <p className="text-xs font-bold text-white">{guide.name}</p>
+                            <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-[11px] leading-4 text-slate-400">
+                                {guide.steps.map((s, idx) => <li key={idx}>{s}</li>)}
+                            </ol>
+                        </div>
+                    ))}
+                </div>
+            )}
+
             <p className="text-center text-xs text-slate-500">
-                Vous pouvez sélectionner plusieurs photos ou fichiers en une seule fois (jusqu’à 10 par lot). {t('data_migration.formats')}
+                Jusqu’à 10 fichiers ou photos par lot. {t('data_migration.formats')}
             </p>
             {error && (
                 <div className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
@@ -383,10 +752,12 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
                                 <p className={meta}>
                                     {formatDay(batch.created_at)} · {t('data_migration.history_counts', {
                                         products: batch.report?.products_created || 0,
+                                        suppliers: batch.report?.suppliers_created || 0,
                                         customers: batch.report?.customers_created || 0,
                                         sales: batch.report?.sales_created || 0,
                                         expenses: batch.report?.expenses_created || 0,
                                     })}
+                                    {batch.concierge_admin_email ? ` · via ${batch.concierge_admin_email}` : ''}
                                 </p>
                                 {batch.status === 'undone' && <p className="text-xs text-rose-300">{t('data_migration.history_undone')}</p>}
                             </div>
@@ -415,23 +786,36 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
             return (
                 <div className="flex items-start gap-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-200">
                     <AlertCircle size={16} className="mt-0.5 shrink-0" />
-                    <span>{t('data_migration.missing_column', { field: table.missing_fields.map((field) => t(`data_migration.fields.${field}`)).join(', ') })}</span>
+                    <span>{t('data_migration.missing_column', { field: table.missing_fields.map(fieldLabel).join(', ') })}</span>
                 </div>
             );
         }
         if (table.kind === 'products') {
             return (
-                <div>
+                <div className="space-y-1">
                     <p className="text-sm font-bold text-white">{t('data_migration.products_ready', { count: table.products_ready || 0 })}</p>
+                    {!!table.products_to_update && <p className="text-xs font-semibold text-sky-300">{t('data_migration.products_to_update', { count: table.products_to_update })}</p>}
+                    {!!table.variants_count && <p className={meta}>{t('data_migration.variants_count', { count: table.variants_count })}</p>}
                     {!!table.products_skipped && <p className={meta}>{t('data_migration.products_skipped', { count: table.products_skipped })}</p>}
+                </div>
+            );
+        }
+        if (table.kind === 'suppliers') {
+            return (
+                <div className="space-y-1">
+                    <p className="text-sm font-bold text-white">{t('data_migration.suppliers_ready', { count: table.suppliers_ready || 0 })}</p>
+                    {!!table.suppliers_balance_total && <p className={meta}>{t('data_migration.suppliers_balance', { amount: money(table.suppliers_balance_total) })}</p>}
+                    {!!table.suppliers_skipped && <p className={meta}>{t('data_migration.suppliers_skipped', { count: table.suppliers_skipped })}</p>}
                 </div>
             );
         }
         if (table.kind === 'customers') {
             return (
-                <div>
+                <div className="space-y-1">
                     <p className="text-sm font-bold text-white">{t('data_migration.customers_ready', { count: table.customers_ready || 0 })}</p>
+                    {!!table.customers_to_update && <p className="text-xs font-semibold text-sky-300">{t('data_migration.customers_to_update', { count: table.customers_to_update })}</p>}
                     {!!table.debtors && <p className={meta}>{t('data_migration.customers_debt', { count: table.debtors, amount: money(table.debt_total) })}</p>}
+                    {!!table.credit_total && <p className="text-xs text-emerald-300">{t('data_migration.credit_total', { amount: money(table.credit_total) })}</p>}
                     {!!table.merged_lines && <p className={meta}>{t('data_migration.customers_merged', { count: table.merged_lines })}</p>}
                     {!!table.customers_skipped && <p className={meta}>{t('data_migration.customers_skipped', { count: table.customers_skipped })}</p>}
                     <p className={meta}>{t('data_migration.customers_rules')}</p>
@@ -474,7 +858,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
             <div className="grid gap-2.5 sm:grid-cols-2">
                 {fieldsList.map((field) => (
                     <label key={field} className="block text-[11px] font-bold text-slate-400">
-                        {t(`data_migration.fields.${field}`)}
+                        {fieldLabel(field)}
                         <input
                             type="text"
                             value={values[field] ?? ''}
@@ -497,20 +881,33 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
 
     const renderTable = (table: MigrationTable) => {
         const busy = busyTable === table.index;
+        const enriching = enrichingTable === table.index;
         const editing = editingTable === table.index;
         const fields = table.kind === 'ignore' ? [] : FIELDS[table.kind];
         const editableFields = table.kind === 'ignore' ? [] : EDITABLE_FIELDS[table.kind];
-        const rows = table.editable_rows || table.preview.map((values, row_index) => ({ row_index, values }));
+        const errorsOnly = Boolean(errorsOnlyTables[table.index]);
+        const errorRows = table.error_rows || [];
+        const baseRows = errorsOnly
+            ? errorRows.map((item) => ({ row_index: item.row_index, values: item.values, error: item.error, line: item.line ?? item.row }))
+            : (extraRowsByTable[table.index] || table.editable_rows || table.preview.map((values, row_index) => ({ row_index, values })))
+                .map((item) => ({ ...item, error: undefined as string | undefined, line: item.row_index + 2 }));
         const isExpanded = Boolean(expandedTables[table.index]);
-        const visibleRows = isExpanded ? rows : rows.slice(0, PREVIEW_INITIAL_LIMIT);
+        const visibleRows = isExpanded ? baseRows : baseRows.slice(0, PREVIEW_INITIAL_LIMIT);
+        const dupMode = table.duplicate_mode || 'skip';
 
         return (
             <div key={table.index} className="space-y-3 rounded-2xl border border-white/10 bg-white/5 p-4">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     <Table2 size={18} className="text-primary" />
                     <p className="min-w-0 flex-1 truncate font-semibold text-white">{table.name}</p>
+                    {table.detected_source?.label && (
+                        <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
+                            Export {table.detected_source.label}
+                        </span>
+                    )}
                     <span className="text-xs text-slate-400">{t('data_migration.rows', { count: table.row_count })}</span>
                 </div>
+
                 <div>
                     <p className="mb-2 text-xs font-bold text-slate-400">{t('data_migration.kind_question')}</p>
                     <div className="flex flex-wrap gap-2">
@@ -545,14 +942,71 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
                 {!busy && table.kind !== 'ignore' && (
                     <>
                         {renderSummary(table)}
+
+                        {(table.kind === 'products' || table.kind === 'customers') && (
+                            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-black/20 p-2.5">
+                                <span className="text-[11px] font-bold text-slate-400">Doublons :</span>
+                                {(['skip', 'update'] as const).map((mode) => (
+                                    <button
+                                        key={mode}
+                                        type="button"
+                                        onClick={() => void changeOption(table, { duplicate_mode: mode })}
+                                        className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${dupMode === mode ? 'bg-primary text-white' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
+                                    >
+                                        {mode === 'skip' ? 'Ignorer les doublons' : 'Mettre à jour les existants'}
+                                    </button>
+                                ))}
+                                {table.kind === 'products' && (
+                                    <button
+                                        type="button"
+                                        disabled={enriching}
+                                        onClick={() => void enrichBarcodes(table)}
+                                        className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-bold text-primary hover:bg-primary/20 disabled:opacity-50"
+                                    >
+                                        {enriching ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+                                        Enrichir par codes-barres
+                                    </button>
+                                )}
+                            </div>
+                        )}
+
+                        {table.kind === 'customers' && ((table.negative_debt_count || 0) > 0 || table.import_negative_debt_as_credit) && (
+                            <label className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-xs text-slate-200 cursor-pointer">
+                                <span>
+                                    Convertir les soldes négatifs ({table.negative_debt_count || 0}) en avoirs clients
+                                </span>
+                                <input
+                                    type="checkbox"
+                                    checked={Boolean(table.import_negative_debt_as_credit)}
+                                    onChange={(e) => void changeOption(table, { import_negative_debt_as_credit: e.target.checked })}
+                                    className="h-4 w-4 accent-primary"
+                                />
+                            </label>
+                        )}
+
                         {!!table.error_count && (
-                            <div>
-                                <p className="text-xs text-amber-300">{t('data_migration.rows_rejected', { count: table.error_count })}</p>
-                                {(table.errors || []).slice(0, 3).map((item, position) => (
+                            <div className="space-y-1">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="text-xs text-amber-300">{t('data_migration.rows_rejected', { count: table.error_count })}</p>
+                                    {errorRows.length > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setErrorsOnlyTables((prev) => ({ ...prev, [table.index]: !errorsOnly }));
+                                                setExpandedTables((prev) => ({ ...prev, [table.index]: true }));
+                                            }}
+                                            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition-colors ${errorsOnly ? 'border-amber-400 bg-amber-500/20 text-amber-200' : 'border-white/10 text-slate-300 hover:bg-white/10'}`}
+                                        >
+                                            {errorsOnly ? 'Afficher toutes les lignes' : `Lignes à corriger uniquement (${errorRows.length})`}
+                                        </button>
+                                    )}
+                                </div>
+                                {!errorsOnly && (table.errors || []).slice(0, 3).map((item, position) => (
                                     <p key={position} className={meta}>{item.row ? `${t('data_migration.line', { line: item.row })} : ` : ''}{item.error}</p>
                                 ))}
                             </div>
                         )}
+
                         <button type="button" onClick={() => setEditingTable(editing ? null : table.index)} className="flex items-center gap-1 text-sm font-semibold text-primary">
                             {editing ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                             {editing ? t('data_migration.hide_columns') : t('data_migration.check_columns')}
@@ -561,17 +1015,17 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
                             <div className="grid gap-3 sm:grid-cols-2">
                                 {fields.map((field) => (
                                     <label key={field} className="block text-xs font-bold text-slate-400">
-                                        {t(`data_migration.fields.${field}`)}
+                                        {fieldLabel(field)}
                                         <select
                                             value={table.mapping[field] || ''}
                                             disabled={table.method === 'ai_document'}
                                             onChange={(event) => void changeColumn(table, field, event.target.value)}
-                                            className="mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-normal text-white"
+                                            className="mt-1 w-full rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm font-normal text-white"
                                         >
                                             <option value="">{t('data_migration.no_column')}</option>
                                             {table.columns.map((column) => (
                                                 <option key={column} value={column}>
-                                                    {table.method === 'ai_document' ? t(`data_migration.fields.${column}`) : column}
+                                                    {table.method === 'ai_document' ? fieldLabel(column) : column}
                                                 </option>
                                             ))}
                                         </select>
@@ -583,7 +1037,9 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
                         <div className="space-y-2.5 pt-1">
                             <div className="flex items-center justify-between gap-2">
                                 <p className="text-xs font-bold text-slate-400">
-                                    Aperçu détaillé ({rows.length}{table.row_count > rows.length ? ` sur ${table.row_count}` : ''})
+                                    {errorsOnly
+                                        ? `Lignes à corriger (${baseRows.length})`
+                                        : `Aperçu détaillé (${baseRows.length}${table.row_count > baseRows.length ? ` sur ${table.row_count}` : ''})`}
                                 </p>
                                 <button
                                     type="button"
@@ -604,19 +1060,26 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
                             )}
 
                             <div className="space-y-2">
-                                {visibleRows.map(({ row_index, values }) => {
+                                {visibleRows.map(({ row_index, values, error: rowError, line }) => {
                                     const isEditingThis = editingRow?.tableIndex === table.index && editingRow?.rowIndex === row_index;
                                     const filled = fields.filter((field) => values[field]);
                                     return (
-                                        <div key={row_index} className="rounded-xl border border-white/10 bg-slate-900/50 p-3 space-y-2">
+                                        <div key={`${errorsOnly ? 'err' : 'all'}-${row_index}`} className={`rounded-xl border p-3 space-y-2 ${rowError ? 'border-amber-500/30 bg-amber-500/5' : 'border-white/10 bg-slate-900/50'}`}>
                                             <div className="flex items-start justify-between gap-2">
-                                                <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                                                    {filled.map((field) => (
-                                                        <span key={field} className="text-slate-300">
-                                                            <span className="text-slate-500">{t(`data_migration.fields.${field}`)} : </span>
-                                                            <span className="font-semibold text-white">{values[field]}</span>
-                                                        </span>
-                                                    ))}
+                                                <div className="min-w-0 flex-1 space-y-1">
+                                                    {rowError && (
+                                                        <p className="text-[11px] font-semibold text-amber-300">
+                                                            Ligne {line} : {rowError}
+                                                        </p>
+                                                    )}
+                                                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                                                        {filled.map((field) => (
+                                                            <span key={field} className="text-slate-300">
+                                                                <span className="text-slate-500">{fieldLabel(field)} : </span>
+                                                                <span className="font-semibold text-white">{values[field]}</span>
+                                                            </span>
+                                                        ))}
+                                                    </div>
                                                 </div>
                                                 <div className="flex shrink-0 items-center gap-2">
                                                     <button
@@ -654,16 +1117,27 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
                                 })}
                             </div>
 
-                            {rows.length > PREVIEW_INITIAL_LIMIT && (
-                                <button
-                                    type="button"
-                                    onClick={() => setExpandedTables((prev) => ({ ...prev, [table.index]: !isExpanded }))}
-                                    className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                                >
-                                    {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                                    {isExpanded ? 'Afficher moins' : `Voir les ${rows.length} lignes`}
-                                </button>
-                            )}
+                            <div className="flex flex-wrap items-center gap-4">
+                                {baseRows.length > PREVIEW_INITIAL_LIMIT && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setExpandedTables((prev) => ({ ...prev, [table.index]: !isExpanded }))}
+                                        className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                                    >
+                                        {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                                        {isExpanded ? 'Afficher moins' : `Voir les ${baseRows.length} lignes`}
+                                    </button>
+                                )}
+                                {!errorsOnly && table.row_count > baseRows.length && (
+                                    <button
+                                        type="button"
+                                        onClick={() => void loadMoreRows(table)}
+                                        className="text-xs font-semibold text-sky-300 hover:underline"
+                                    >
+                                        Charger les lignes suivantes ({baseRows.length}/{table.row_count})
+                                    </button>
+                                )}
+                            </div>
                         </div>
                     </>
                 )}
@@ -684,9 +1158,15 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
                 </div>
             )}
             {(draft?.tables || []).map(renderTable)}
-            <Button variant="secondary" className="w-full" loading={appendingFiles} onClick={() => fileInput.current?.click()}>
-                <Plus size={16} /> Ajouter d’autres fichiers ou photos à cet import
-            </Button>
+            <div className="grid gap-2 sm:grid-cols-2">
+                <Button variant="secondary" className="w-full" loading={appendingFiles} onClick={() => fileInput.current?.click()}>
+                    <Plus size={16} /> Ajouter des fichiers / photos
+                </Button>
+                <Button variant="secondary" className="w-full" onClick={() => setShowTextPanel((v) => !v)}>
+                    <Mic size={16} /> Ajouter du texte / dictée
+                </Button>
+            </div>
+            {showTextPanel && renderTextPanel()}
             <Button className="w-full" disabled={!canImport} onClick={() => void runImport()}>{t('data_migration.import_button')}</Button>
             <p className="text-center text-xs text-slate-500">{t('data_migration.undo_hint_web')}</p>
             <Button variant="secondary" className="w-full" onClick={() => setStep('home')}>{t('data_migration.other_file')}</Button>
@@ -701,9 +1181,13 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
             </div>
             <div className="space-y-1">
                 {!!report?.products_created && <p className="text-sm font-bold text-white">{t('data_migration.done_products', { count: report.products_created })}</p>}
+                {!!report?.products_updated && <p className="text-sm font-bold text-sky-300">{t('data_migration.done_products_updated', { count: report.products_updated })}</p>}
+                {!!report?.suppliers_created && <p className="text-sm font-bold text-white">{t('data_migration.done_suppliers', { count: report.suppliers_created })}</p>}
                 {!!report?.customers_created && (
                     <p className="text-sm font-bold text-white">{t('data_migration.done_customers', { count: report.customers_created, debtors: report.debtors || 0, amount: money(report.debt_total) })}</p>
                 )}
+                {!!report?.customers_updated && <p className="text-sm font-bold text-sky-300">{t('data_migration.done_customers_updated', { count: report.customers_updated })}</p>}
+                {!!report?.credit_total && <p className="text-xs text-emerald-300">{t('data_migration.credit_total', { amount: money(report.credit_total) })}</p>}
                 {!!report?.sales_created && (
                     <p className="text-sm font-bold text-white">{t('data_migration.done_sales', { count: report.sales_created, from: formatDay(report.first_date), to: formatDay(report.last_date), amount: money(report.revenue) })}</p>
                 )}
@@ -712,6 +1196,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
                     <p className="text-sm font-bold text-white">{t('data_migration.done_expenses', { count: report.expenses_created, from: formatDay(report.expenses_first_date), to: formatDay(report.expenses_last_date), amount: money(report.expenses_total) })}</p>
                 )}
                 {!!report?.products_skipped && <p className={meta}>{t('data_migration.products_skipped', { count: report.products_skipped })}</p>}
+                {!!report?.suppliers_skipped && <p className={meta}>{t('data_migration.suppliers_skipped', { count: report.suppliers_skipped })}</p>}
                 {!!report?.customers_skipped && <p className={meta}>{t('data_migration.customers_skipped', { count: report.customers_skipped })}</p>}
                 {!!report?.sales_already_imported && <p className={meta}>{t('data_migration.already_imported', { count: report.sales_already_imported })}</p>}
                 {!!report?.expenses_already_imported && <p className={meta}>{t('data_migration.already_imported', { count: report.expenses_already_imported })}</p>}
@@ -727,8 +1212,19 @@ export default function DataMigrationModal({ isOpen, onClose, onImported }: Prop
         </div>
     );
 
+    const modalTitle = adminTarget
+        ? `Reprise concierge${adminTarget.merchantName ? ` · ${adminTarget.merchantName}` : ''}`
+        : t('data_migration.title');
+
     return (
-        <Modal isOpen={isOpen} onClose={() => void requestClose()} title={t('data_migration.title')} maxWidth="2xl">
+        <Modal isOpen={isOpen} onClose={() => void requestClose()} title={modalTitle} maxWidth="2xl">
+            {adminTarget && (
+                <div className="mb-4 rounded-xl border border-primary/30 bg-primary/10 px-3.5 py-2.5 text-xs text-slate-200">
+                    Mode concierge admin : les données seront importées dans{' '}
+                    <strong className="text-white">{adminTarget.storeName || adminTarget.storeId}</strong>
+                    {adminTarget.merchantName ? <> pour <strong className="text-white">{adminTarget.merchantName}</strong></> : null}.
+                </div>
+            )}
             {step === 'home' && renderHome()}
             {step === 'analyzing' && renderWaiting(t('data_migration.analyzing_title'), t('data_migration.analyzing_body'))}
             {step === 'review' && renderReview()}

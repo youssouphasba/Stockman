@@ -546,6 +546,7 @@ export type VerificationChannel = 'phone' | 'email';
 
 export type User = {
     user_id: string;
+    parent_user_id?: string | null;
     name: string;
     email: string;
     store_name?: string;
@@ -2114,8 +2115,23 @@ export const auth = {
     }),
 };
 
-// Reprise des données d'un ancien logiciel ou d'un cahier (produits, clients et dettes, ventes, dépenses).
-export type MigrationKind = 'products' | 'customers' | 'sales' | 'expenses' | 'ignore';
+// Reprise des données d'un ancien logiciel ou d'un cahier (produits, fournisseurs, clients et dettes, ventes, dépenses).
+export type MigrationKind = 'products' | 'suppliers' | 'customers' | 'sales' | 'expenses' | 'ignore';
+
+export type MigrationAdminTarget = {
+    userId: string;
+    storeId?: string;
+    storeName?: string;
+    merchantName?: string;
+};
+
+export type MigrationErrorRow = {
+    row_index: number;
+    row?: number;
+    line?: number;
+    error: string;
+    values: Record<string, string>;
+};
 
 export type MigrationTable = {
     index: number;
@@ -2123,18 +2139,25 @@ export type MigrationTable = {
     kind: MigrationKind;
     method?: 'rules' | 'ai' | 'ai_document' | null;
     confidence: number;
+    detected_source?: { id?: string; key?: string; label?: string } | null;
+    duplicate_mode?: 'skip' | 'update';
+    import_negative_debt_as_credit?: boolean;
     columns: string[];
     mapping: Record<string, string>;
     row_count: number;
     preview: Record<string, string>[];
     editable_rows?: { row_index: number; values: Record<string, string> }[];
+    error_rows?: MigrationErrorRow[];
     is_summary?: boolean;
     note?: string | null;
     missing_fields: string[];
     errors?: { row?: number | null; error: string }[];
     error_count?: number;
     products_ready?: number;
+    products_to_update?: number;
     products_skipped?: number;
+    variants_count?: number;
+    enriched_count?: number;
     sales_ready?: number;
     already_imported?: number;
     revenue?: number;
@@ -2147,10 +2170,23 @@ export type MigrationTable = {
     merchandise_total?: number;
     categories?: { category: string; amount: number }[];
     customers_ready?: number;
+    customers_to_update?: number;
     customers_skipped?: number;
     merged_lines?: number;
     debtors?: number;
     debt_total?: number;
+    credit_total?: number;
+    negative_debt_count?: number;
+    suppliers_ready?: number;
+    suppliers_skipped?: number;
+    suppliers_balance_total?: number;
+};
+
+export type MigrationRowsPage = {
+    total: number;
+    offset: number;
+    limit: number;
+    rows: { row_index: number; values: Record<string, string>; error?: string | null }[];
 };
 
 export type MigrationDraft = { draft_id: string; file_name: string; tables: MigrationTable[]; warnings?: string[] };
@@ -2158,6 +2194,7 @@ export type MigrationDraft = { draft_id: string; file_name: string; tables: Migr
 export type MigrationReport = {
     batch_id: string;
     products_created: number;
+    products_updated?: number;
     products_skipped: number;
     sales_created: number;
     sales_already_imported: number;
@@ -2173,10 +2210,15 @@ export type MigrationReport = {
     expenses_first_date?: string | null;
     expenses_last_date?: string | null;
     customers_created?: number;
+    customers_updated?: number;
     customers_skipped?: number;
     debtors?: number;
     debt_total?: number;
+    credit_total?: number;
     sales_linked_to_customers?: number;
+    suppliers_created?: number;
+    suppliers_skipped?: number;
+    suppliers_balance_total?: number;
 };
 
 export type MigrationUndoResult = {
@@ -2184,8 +2226,12 @@ export type MigrationUndoResult = {
     expenses_removed?: number;
     products_removed: number;
     products_kept: number;
+    products_restored?: number;
     customers_removed?: number;
     customers_kept?: number;
+    customers_restored?: number;
+    suppliers_removed?: number;
+    suppliers_kept?: number;
 };
 
 export type MigrationBatch = {
@@ -2194,6 +2240,8 @@ export type MigrationBatch = {
     status: 'done' | 'undone';
     created_at: string;
     can_undo: boolean;
+    concierge_admin_id?: string | null;
+    concierge_admin_email?: string | null;
     report?: MigrationReport;
     undo_result?: MigrationUndoResult;
 };
@@ -2203,23 +2251,70 @@ function onlineOnlyRequest<T>(endpoint: string, options: RequestOptions = {}): P
     return performRequest<T>(endpoint, options);
 }
 
+const migrationBase = (adminTarget?: MigrationAdminTarget) =>
+    adminTarget ? `/admin/users/${encodeURIComponent(adminTarget.userId)}/data-migration` : '/data-migration';
+
+const withMigrationStore = (path: string, adminTarget?: MigrationAdminTarget) =>
+    adminTarget?.storeId
+        ? `${path}${path.includes('?') ? '&' : '?'}store_id=${encodeURIComponent(adminTarget.storeId)}`
+        : path;
+
 export const dataMigration = {
-    analyze: (formData: FormData) => onlineOnlyRequest<MigrationDraft>('/data-migration/analyze', { method: 'POST', body: formData }),
-    append: (draftId: string, formData: FormData) => onlineOnlyRequest<MigrationDraft>(`/data-migration/drafts/${draftId}/append`, { method: 'POST', body: formData }),
-    updateRow: (draftId: string, index: number, rowIndex: number, values: Record<string, any>) =>
-        onlineOnlyRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/rows/${rowIndex}`, { method: 'PUT', body: { values } }),
-    deleteRow: (draftId: string, index: number, rowIndex: number) =>
-        onlineOnlyRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/rows/${rowIndex}`, { method: 'DELETE' }),
-    addRow: (draftId: string, index: number, values: Record<string, any>) =>
-        onlineOnlyRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/rows`, { method: 'POST', body: { values } }),
-    setKind: (draftId: string, index: number, kind: MigrationKind) =>
-        onlineOnlyRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/kind`, { method: 'PUT', body: { kind } }),
-    setMapping: (draftId: string, index: number, mapping: Record<string, string>) =>
-        onlineOnlyRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/mapping`, { method: 'PUT', body: { mapping } }),
-    confirm: (draftId: string, unnamedLabel?: string) =>
-        onlineOnlyRequest<MigrationReport>(`/data-migration/drafts/${draftId}/confirm`, { method: 'POST', body: { unnamed_label: unnamedLabel } }),
-    batches: () => onlineOnlyRequest<{ batches: MigrationBatch[] }>('/data-migration/batches'),
-    undo: (batchId: string) => onlineOnlyRequest<MigrationUndoResult>(`/data-migration/batches/${batchId}/undo`, { method: 'POST' }),
+    analyze: (formData: FormData, adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<MigrationDraft>(withMigrationStore(`${migrationBase(adminTarget)}/analyze`, adminTarget), { method: 'POST', body: formData }),
+    analyzeText: (text: string, draftId?: string, adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<MigrationDraft>(withMigrationStore(`${migrationBase(adminTarget)}/analyze-text`, adminTarget), {
+            method: 'POST',
+            body: { text, draft_id: draftId || undefined },
+        }),
+    append: (draftId: string, formData: FormData, adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<MigrationDraft>(`${migrationBase(adminTarget)}/drafts/${draftId}/append`, { method: 'POST', body: formData }),
+    updateRow: (draftId: string, index: number, rowIndex: number, values: Record<string, any>, adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<MigrationTable>(`${migrationBase(adminTarget)}/drafts/${draftId}/tables/${index}/rows/${rowIndex}`, { method: 'PUT', body: { values } }),
+    deleteRow: (draftId: string, index: number, rowIndex: number, adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<MigrationTable>(`${migrationBase(adminTarget)}/drafts/${draftId}/tables/${index}/rows/${rowIndex}`, { method: 'DELETE' }),
+    addRow: (draftId: string, index: number, values: Record<string, any>, adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<MigrationTable>(`${migrationBase(adminTarget)}/drafts/${draftId}/tables/${index}/rows`, { method: 'POST', body: { values } }),
+    setKind: (draftId: string, index: number, kind: MigrationKind, adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<MigrationTable>(`${migrationBase(adminTarget)}/drafts/${draftId}/tables/${index}/kind`, { method: 'PUT', body: { kind } }),
+    setMapping: (draftId: string, index: number, mapping: Record<string, string>, adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<MigrationTable>(`${migrationBase(adminTarget)}/drafts/${draftId}/tables/${index}/mapping`, { method: 'PUT', body: { mapping } }),
+    setOptions: (
+        draftId: string,
+        index: number,
+        options: { duplicate_mode?: 'skip' | 'update'; import_negative_debt_as_credit?: boolean },
+        adminTarget?: MigrationAdminTarget,
+    ) =>
+        onlineOnlyRequest<MigrationTable>(`${migrationBase(adminTarget)}/drafts/${draftId}/tables/${index}/options`, { method: 'PUT', body: options }),
+    getRows: (
+        draftId: string,
+        index: number,
+        params: { offset?: number; limit?: number; errors_only?: boolean } = {},
+        adminTarget?: MigrationAdminTarget,
+    ) => {
+        const qs = new URLSearchParams();
+        if (params.offset !== undefined) qs.set('offset', String(params.offset));
+        if (params.limit !== undefined) qs.set('limit', String(params.limit));
+        if (params.errors_only) qs.set('errors_only', 'true');
+        const suffix = qs.toString() ? `?${qs.toString()}` : '';
+        return onlineOnlyRequest<MigrationRowsPage>(`${migrationBase(adminTarget)}/drafts/${draftId}/tables/${index}/rows${suffix}`);
+    },
+    enrichBarcodes: (draftId: string, index: number, adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<MigrationTable>(`${migrationBase(adminTarget)}/drafts/${draftId}/tables/${index}/enrich-barcodes`, { method: 'POST' }),
+    confirm: (draftId: string, unnamedLabel?: string, adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<MigrationReport>(`${migrationBase(adminTarget)}/drafts/${draftId}/confirm`, { method: 'POST', body: { unnamed_label: unnamedLabel } }),
+    batches: (adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<{ batches: MigrationBatch[] }>(withMigrationStore(`${migrationBase(adminTarget)}/batches`, adminTarget)),
+    undo: (batchId: string, adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<MigrationUndoResult>(`${migrationBase(adminTarget)}/batches/${batchId}/undo`, { method: 'POST' }),
+    downloadTemplate: async (): Promise<Blob> => {
+        const token = getToken();
+        const res = await fetch(`${API_URL}/api/data-migration/template.xlsx`, {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok) throw new Error('Téléchargement du modèle impossible.');
+        return res.blob();
+    },
 };
 
 export const products = {
@@ -3691,6 +3786,11 @@ export const ai = {
         request<{ response: string }>('/ai/support', {
             method: 'POST',
             body: { message, history, language, platform: 'web' },
+        }),
+    voiceToText: (audioBase64: string, language: string = 'fr') =>
+        request<{ transcription: string }>('/ai/voice-to-text', {
+            method: 'POST',
+            body: { audio: audioBase64, language },
         }),
     plAnalysis: (lang: string = 'fr', days: number = 30) =>
         request<{ analysis: string; kpis: any }>(`/ai/pl-analysis?lang=${lang}&days=${days}`),

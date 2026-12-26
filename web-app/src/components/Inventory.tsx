@@ -106,6 +106,7 @@ export default function Inventory() {
     const [isTextImportOpen, setIsTextImportOpen] = useState(false);
     // Reprise des données d'un ancien logiciel : réservée au propriétaire du compte.
     const [isDataMigrationOpen, setIsDataMigrationOpen] = useState(false);
+    const [migrationInitialFiles, setMigrationInitialFiles] = useState<File[] | undefined>(undefined);
     const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
     const [isScannerOpen, setIsScannerOpen] = useState(false);
     const [isBatchScanOpen, setIsBatchScanOpen] = useState(false);
@@ -3852,6 +3853,10 @@ export default function Inventory() {
                 isOpen={isImportModalOpen}
                 onClose={() => setIsImportModalOpen(false)}
                 onSuccess={() => { fetchProducts(); loadStockHealth(); }}
+                onOpenDataMigration={(files) => {
+                    setMigrationInitialFiles(files);
+                    setIsDataMigrationOpen(true);
+                }}
             />
 
             <TextImportModal
@@ -3862,7 +3867,8 @@ export default function Inventory() {
 
             <DataMigrationModal
                 isOpen={isDataMigrationOpen}
-                onClose={() => setIsDataMigrationOpen(false)}
+                initialFiles={migrationInitialFiles}
+                onClose={() => { setIsDataMigrationOpen(false); setMigrationInitialFiles(undefined); }}
                 onImported={() => { fetchProducts(); loadStockHealth(); }}
             />
 

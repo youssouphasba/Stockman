@@ -16,6 +16,7 @@ import {
     Copy,
     CreditCard,
     ExternalLink,
+    FileUp,
     Eye,
     EyeOff,
     FileText,
@@ -67,6 +68,7 @@ import RestaurantServiceSettingsPanel from './RestaurantServiceSettingsPanel';
 import AiConnectionsPanel from './AiConnectionsPanel';
 import WhatsAppConsentPanel from './WhatsAppConsentPanel';
 import EmailTagsInput from './EmailTagsInput';
+import DataMigrationModal from './DataMigrationModal';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
 
@@ -225,7 +227,7 @@ const TAB_KEYWORDS: Record<TabId, string[]> = {
     notifications: ['notification', 'alerte', 'email', 'e-mail', 'push', 'destinataire'],
     account: ['compte', 'profil', 'nom', 'langue', 'devise', 'facturation', 'abonnement'],
     support: ['support', 'aide', 'ticket', 'litige', 'whatsapp'],
-    security: ['securite', 'sécurité', 'mot de passe', 'ia', 'claude', 'confidentialite', 'confidentialité', 'cgu', 'deconnexion', 'déconnexion', 'supprimer'],
+    security: ['securite', 'sécurité', 'mot de passe', 'ia', 'claude', 'confidentialite', 'confidentialité', 'cgu', 'deconnexion', 'déconnexion', 'supprimer', 'reprise', 'import', 'migration', 'excel', 'cahier'],
 };
 
 
@@ -400,6 +402,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
     const [showPasswords, setShowPasswords] = useState({ old: false, next: false, confirm: false });
     const [deletePassword, setDeletePassword] = useState('');
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+    const [showMigrationModal, setShowMigrationModal] = useState(false);
     const [deletingAccount, setDeletingAccount] = useState(false);
     const [settingsQuery, setSettingsQuery] = useState('');
     const ecommerceSectionRef = useRef<HTMLDivElement | null>(null);
@@ -2168,6 +2171,24 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 </a>
                             </div>
                         </SectionCard>
+
+                        {!user?.parent_user_id && (
+                            <SectionCard
+                                icon={<FileUp size={24} className="text-primary" />}
+                                title="Reprise de données"
+                                scope={t('settings_workspace.scopes.store')}
+                                description="Importez vos produits, fournisseurs, clients, ventes ou dépenses depuis Excel, ODS, CSV, PDF, photo de cahier ou dictée vocale."
+                                actionHint="Chaque import peut être relu ligne par ligne et annulé pendant 30 jours."
+                            >
+                                <Button variant="primary" size="md" onClick={() => setShowMigrationModal(true)}>
+                                    <FileUp size={16} /> Reprendre mes données
+                                </Button>
+                                <DataMigrationModal
+                                    isOpen={showMigrationModal}
+                                    onClose={() => setShowMigrationModal(false)}
+                                />
+                            </SectionCard>
+                        )}
 
                         <SectionCard
                             icon={<LogOut size={24} className="text-rose-400" />}

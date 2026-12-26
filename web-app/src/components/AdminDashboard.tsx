@@ -22,6 +22,7 @@ import AdminModulesPanel, { AccountModulesCard } from './admin/AdminModulesPanel
 import AdminStripeMethodsPanel from './admin/AdminStripeMethodsPanel';
 import AdminTapToPayPanel from './admin/AdminTapToPayPanel';
 import AdminTapToPayPilotCard from './admin/AdminTapToPayPilotCard';
+import AdminDataMigrationCard from './admin/AdminDataMigrationCard';
 import AdminMobileMoneyPanel from './admin/AdminMobileMoneyPanel';
 import AdminBoxtalOffersPanel from './admin/AdminBoxtalOffersPanel';
 import AdminAiConnectionsPanel from './admin/AdminAiConnectionsPanel';
@@ -1791,6 +1792,18 @@ export default function AdminDashboard() {
                                         account={detailData.account}
                                         showToast={showToast}
                                         onChanged={(enabled) => setDetailData((current: any) => (current ? { ...current, account: { ...(current.account || {}), ecommerce_stripe_test_pilot_allowed: enabled } } : current))}
+                                    />
+                                ) : null}
+                                {drawerTab === 'info' && detailUser.role && !['supplier', 'staff', 'admin', 'superadmin'].includes(detailUser.role) && !detailUser.parent_user_id
+                                    && (myAccess?.is_superadmin || myAccess?.scopes?.includes('accounts')) ? (
+                                    <AdminDataMigrationCard
+                                        userId={detailUser.user_id}
+                                        merchantName={detailUser.name || detailUser.email}
+                                        stores={detailData.stores || []}
+                                        showToast={showToast}
+                                        onChanged={() => {
+                                            void adminApi.getUserDetail(detailUser.user_id).then(setDetailData).catch(() => {});
+                                        }}
                                     />
                                 ) : null}
                                 {drawerTab === 'info' && myAccess?.is_superadmin && detailUser.role && !['supplier', 'staff'].includes(detailUser.role) && !detailUser.parent_user_id ? (

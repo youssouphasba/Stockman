@@ -10,6 +10,7 @@ interface BulkImportModalProps {
     isOpen: boolean;
     onClose: () => void;
     onSuccess: () => void;
+    onOpenDataMigration?: (files?: File[]) => void;
 }
 
 const REQUIRED_FIELDS = ['name'];
@@ -21,7 +22,7 @@ type ImportProfile = {
     auto_mapping: boolean;
 };
 
-export default function BulkImportModal({ isOpen, onClose, onSuccess }: BulkImportModalProps) {
+export default function BulkImportModal({ isOpen, onClose, onSuccess, onOpenDataMigration }: BulkImportModalProps) {
     const { t } = useTranslation();
     const [step, setStep] = useState<'upload' | 'map' | 'confirm'>('upload');
     const [file, setFile] = useState<File | null>(null);
@@ -44,8 +45,17 @@ export default function BulkImportModal({ isOpen, onClose, onSuccess }: BulkImpo
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files[0]) {
-            setFile(e.target.files[0]);
-            handleUpload(e.target.files[0]);
+            const chosen = e.target.files[0];
+            e.target.value = '';
+            const lower = chosen.name.toLowerCase();
+            if (onOpenDataMigration && (lower.endsWith('.xlsx') || lower.endsWith('.xlsm') || lower.endsWith('.xls') || lower.endsWith('.ods') || lower.endsWith('.pdf'))) {
+                reset();
+                onClose();
+                onOpenDataMigration([chosen]);
+                return;
+            }
+            setFile(chosen);
+            handleUpload(chosen);
         }
     };
 
@@ -123,22 +133,36 @@ export default function BulkImportModal({ isOpen, onClose, onSuccess }: BulkImpo
         >
             <div className="py-4">
                 {step === 'upload' && (
-                    <div className="flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-2xl p-12 hover:border-primary/50 transition-all group">
-                        <input
-                            type="file"
-                            accept=".csv"
-                            onChange={handleFileChange}
-                            className="hidden"
-                            id="csv-upload"
-                        />
-                        <label htmlFor="csv-upload" className="flex flex-col items-center cursor-pointer">
-                            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary mb-4 group-hover:scale-110 transition-transform">
-                                <Upload size={32} />
+                    <div className="space-y-4">
+                        {onOpenDataMigration && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs text-slate-200">
+                                <span>Excel (.xlsx, .xls, .ods), PDF, photo de cahier ou export d’un ancien logiciel ?</span>
+                                <button
+                                    type="button"
+                                    onClick={() => { reset(); onClose(); onOpenDataMigration(); }}
+                                    className="font-bold text-primary hover:underline"
+                                >
+                                    Reprendre mes données
+                                </button>
                             </div>
-                            <span className="text-xl font-bold text-white mb-2">Choisir un fichier CSV</span>
-                            <span className="text-slate-400 text-sm">Parcourir ou glisser-déposer</span>
-                        </label>
-                        {loading && <div className="mt-4 flex items-center gap-2 text-primary font-bold"><div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin"></div> Analyse en cours...</div>}
+                        )}
+                        <div className="flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-2xl p-12 hover:border-primary/50 transition-all group">
+                            <input
+                                type="file"
+                                accept=".csv,.xlsx,.xlsm,.xls,.ods,.pdf"
+                                onChange={handleFileChange}
+                                className="hidden"
+                                id="csv-upload"
+                            />
+                            <label htmlFor="csv-upload" className="flex flex-col items-center cursor-pointer">
+                                <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary mb-4 group-hover:scale-110 transition-transform">
+                                    <Upload size={32} />
+                                </div>
+                                <span className="text-xl font-bold text-white mb-2">Choisir un fichier CSV ou Excel</span>
+                                <span className="text-slate-400 text-sm">Les fichiers Excel, ODS et PDF basculent automatiquement vers l’assistant complet.</span>
+                            </label>
+                            {loading && <div className="mt-4 flex items-center gap-2 text-primary font-bold"><div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin"></div> Analyse en cours...</div>}
+                        </div>
                     </div>
                 )}
 

@@ -20,3 +20,4 @@ openpyxl
 factur-x
 lxml
 pypdf
+xlrd

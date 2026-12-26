@@ -35,7 +35,8 @@ import {
     ArrowUpDown,
     ShoppingBag,
     X,
-    Undo2
+    Undo2,
+    FileUp
 } from 'lucide-react';
 import {
     ai as aiApi,
@@ -50,6 +51,7 @@ import {
 import Modal from './Modal';
 import LoyaltySettingsModal from './LoyaltySettingsModal';
 import CampaignModal from './CampaignModal';
+import DataMigrationModal from './DataMigrationModal';
 import { exportCRM } from '../utils/ExportService';
 import { getAccessContext } from '../utils/access';
 import KpiCard from './analytics/KpiCard';
@@ -108,6 +110,8 @@ export default function CRM({ user }: CRMProps) {
     const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
     const [isLoyaltyModalOpen, setIsLoyaltyModalOpen] = useState(false);
     const [isCampaignModalOpen, setIsCampaignModalOpen] = useState(false);
+    const [isMigrationModalOpen, setIsMigrationModalOpen] = useState(false);
+    const isAccountOwner = !user?.parent_user_id;
     const [isPromotionModalOpen, setIsPromotionModalOpen] = useState(false);
     const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
     const [editingPromotion, setEditingPromotion] = useState<Promotion | null>(null);
@@ -611,6 +615,14 @@ export default function CRM({ user }: CRMProps) {
                     </div>
                 )}
                 <div className="flex flex-wrap items-center gap-3">
+                    {isAccountOwner && (
+                        <button
+                            onClick={() => setIsMigrationModalOpen(true)}
+                            className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 flex items-center gap-2 text-sm text-slate-300 hover:text-white hover:bg-white/10 transition-all font-bold"
+                        >
+                            <FileUp size={18} className="text-primary" /> Reprendre clients &amp; dettes
+                        </button>
+                    )}
                     <button
                         onClick={() => setIsCampaignModalOpen(true)}
                         className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 flex items-center gap-2 text-sm text-slate-300 hover:text-white hover:bg-white/10 transition-all font-bold"
@@ -1124,6 +1136,14 @@ export default function CRM({ user }: CRMProps) {
                     <div className="p-20 text-center text-slate-500 flex flex-col items-center gap-4">
                         <Users size={48} className="opacity-20" />
                         <p>{t('crm.no_customers_found')}</p>
+                        {isAccountOwner && (
+                            <button
+                                onClick={() => setIsMigrationModalOpen(true)}
+                                className="inline-flex items-center gap-2 rounded-xl border border-primary/40 bg-primary/10 px-4 py-2 text-sm font-bold text-primary hover:bg-primary/20"
+                            >
+                                <FileUp size={16} /> Reprendre clients &amp; dettes
+                            </button>
+                        )}
                     </div>
                 ) : (
                     <div className="overflow-x-auto">
@@ -1777,6 +1797,14 @@ export default function CRM({ user }: CRMProps) {
                 isOpen={isCampaignModalOpen}
                 onClose={() => setIsCampaignModalOpen(false)}
             />
+
+            {isAccountOwner && (
+                <DataMigrationModal
+                    isOpen={isMigrationModalOpen}
+                    onClose={() => setIsMigrationModalOpen(false)}
+                    onImported={() => { void loadCustomers(); }}
+                />
+            )}
             <Modal
                 isOpen={isPromotionModalOpen}
                 onClose={() => {

@@ -199,6 +199,67 @@ class CatalogService:
         )
         return doc
 
+    async def lookup_barcode_enriched(self, barcode: str) -> Optional[Dict[str, Any]]:
+        """Cherche dans le catalogue Stockman, puis sur Open Food/Beauty/Products Facts (sans inventer de prix)."""
+        existing = await self.lookup_barcode(barcode)
+        if existing:
+            return existing
+        code = (barcode or "").strip()
+        if not code.isdigit() or len(code) not in (8, 12, 13, 14):
+            return None
+        try:
+            import httpx
+        except ImportError:
+            return None
+        endpoints = (
+            f"https://world.openfoodfacts.org/api/v2/product/{code}.json",
+            f"https://world.openbeautyfacts.org/api/v2/product/{code}.json",
+            f"https://world.openproductsfacts.org/api/v2/product/{code}.json",
+        )
+        params = {"fields": "product_name,product_name_fr,brands,quantity,categories,image_front_url,image_url"}
+        headers = {"User-Agent": "StockmanPro/1.0 (contact@stockman.pro)"}
+        try:
+            async with httpx.AsyncClient(timeout=2.5, headers=headers, follow_redirects=True) as client:
+                for url in endpoints:
+                    try:
+                        resp = await client.get(url, params=params)
+                        if resp.status_code != 200:
+                            continue
+                        payload = resp.json()
+                        if not isinstance(payload, dict) or payload.get("status") != 1:
+                            continue
+                        prod = payload.get("product") or {}
+                        raw_name = (prod.get("product_name_fr") or prod.get("product_name") or "").strip()
+                        if not raw_name:
+                            continue
+                        brand = (prod.get("brands") or "").split(",")[0].strip()
+                        qty = (prod.get("quantity") or "").strip()
+                        parts = [raw_name]
+                        if brand and brand.lower() not in raw_name.lower():
+                            parts.insert(0, brand)
+                        if qty and qty.lower() not in raw_name.lower():
+                            parts.append(qty)
+                        display_name = " ".join(parts).strip()
+                        raw_cat = (prod.get("categories") or "").split(",")[0].strip()
+                        if ":" in raw_cat:
+                            raw_cat = raw_cat.split(":", 1)[1].strip()
+                        image_url = (prod.get("image_front_url") or prod.get("image_url") or "").strip() or None
+                        if image_url and not image_url.startswith(("https://", "http://")):
+                            image_url = None
+                        return {
+                            "display_name": display_name,
+                            "name": display_name,
+                            "barcodes": [code],
+                            "category": raw_cat,
+                            "image_url": image_url,
+                            "source": "open_facts",
+                        }
+                    except Exception:
+                        continue
+        except Exception as exc:
+            logger.debug("Enrichissement code-barres Open Facts impossible (%s): %s", code, exc)
+        return None
+
     # ──────────────────────────────────────────────────────────────────────────
     # SECTORS  — liste des secteurs avec comptage
     # ──────────────────────────────────────────────────────────────────────────

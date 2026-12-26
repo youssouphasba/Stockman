@@ -18,12 +18,14 @@ import { Spacing, BorderRadius, FontSize } from '../constants/theme';
 import StepProgressBar from './StepProgressBar';
 import * as DocumentPicker from 'expo-document-picker';
 import KeyboardOverlay from './KeyboardOverlay';
+import type { MigrationQueuedFile } from './DataMigrationModal';
 
 interface BulkImportModalProps {
     visible: boolean;
     onClose: () => void;
     onSuccess: () => void;
     onJobUpdate?: (job: ProductImportJob | null) => void;
+    onOpenDataMigration?: (files?: MigrationQueuedFile[]) => void;
 }
 
 const REQUIRED_FIELDS = [
@@ -48,7 +50,7 @@ type ImportProfile = {
     auto_mapping: boolean;
 };
 
-export default function BulkImportModal({ visible, onClose, onSuccess, onJobUpdate }: BulkImportModalProps) {
+export default function BulkImportModal({ visible, onClose, onSuccess, onJobUpdate, onOpenDataMigration }: BulkImportModalProps) {
     const { t } = useTranslation();
     const { colors, glassStyle } = useTheme();
     const styles = getStyles(colors, glassStyle);
@@ -139,13 +141,35 @@ export default function BulkImportModal({ visible, onClose, onSuccess, onJobUpda
     async function handlePickFile() {
         try {
             const result = await DocumentPicker.getDocumentAsync({
-                type: ['text/comma-separated-values', 'text/csv'],
+                type: [
+                    'text/comma-separated-values',
+                    'text/csv',
+                    'application/vnd.ms-excel',
+                    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    'application/vnd.oasis.opendocument.spreadsheet',
+                    'application/pdf',
+                    'application/octet-stream',
+                ],
                 copyToCacheDirectory: true,
             });
 
             if (!result.canceled && result.assets?.[0]) {
+                const asset = result.assets[0];
+                const lower = (asset.name || '').toLowerCase();
+                if (onOpenDataMigration && (lower.endsWith('.xlsx') || lower.endsWith('.xlsm') || lower.endsWith('.xls') || lower.endsWith('.ods') || lower.endsWith('.pdf'))) {
+                    reset();
+                    onClose();
+                    onOpenDataMigration([{
+                        id: `${Date.now()}-0`,
+                        uri: asset.uri,
+                        name: asset.name || 'document',
+                        mimeType: asset.mimeType || 'application/octet-stream',
+                        isImage: false,
+                    }]);
+                    return;
+                }
                 setFile(result);
-                await parseFile(result.assets[0]);
+                await parseFile(asset);
             }
         } catch (err) {
             console.error('Pick file error:', err);
@@ -276,6 +300,33 @@ export default function BulkImportModal({ visible, onClose, onSuccess, onJobUpda
             case 0:
                 return (
                     <View style={styles.stepContent}>
+                        {onOpenDataMigration && (
+                            <TouchableOpacity
+                                style={{
+                                    width: '100%',
+                                    marginBottom: Spacing.md,
+                                    padding: Spacing.sm + 2,
+                                    borderRadius: BorderRadius.md,
+                                    borderWidth: 1,
+                                    borderColor: colors.primary + '60',
+                                    backgroundColor: colors.primary + '14',
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    gap: Spacing.sm,
+                                }}
+                                onPress={() => { reset(); onClose(); onOpenDataMigration(); }}
+                            >
+                                <Ionicons name="swap-horizontal-outline" size={20} color={colors.primary} />
+                                <View style={{ flex: 1 }}>
+                                    <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>
+                                        Excel (.xlsx, .xls, .ods), PDF ou photo ?
+                                    </Text>
+                                    <Text style={{ color: colors.primary, fontSize: FontSize.xs, fontWeight: '600' }}>
+                                        Ouvrir l’assistant « Reprendre mes données »
+                                    </Text>
+                                </View>
+                            </TouchableOpacity>
+                        )}
                         <Ionicons name="cloud-upload-outline" size={64} color={colors.primary} />
                         <Text style={styles.stepTitle}>{t('bulk_import.bulk_title')}</Text>
                         <Text style={styles.stepDesc}>

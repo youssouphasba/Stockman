@@ -33,6 +33,7 @@ import {
     Target,
     ArrowUpRight,
     Repeat,
+    FileUp,
 } from 'lucide-react';
 import {
     AreaChart,
@@ -62,6 +63,7 @@ import {
     type User,
 } from '../services/api';
 import AccountingReportModal from './AccountingReportModal';
+import DataMigrationModal from './DataMigrationModal';
 import Modal from './Modal';
 import InvoiceModal from './InvoiceModal';
 import SaleDetailModal from './SaleDetailModal';
@@ -277,6 +279,7 @@ export default function Accounting() {
     // Modals
     const [showExpenseModal, setShowExpenseModal] = useState(false);
     const [showReportModal, setShowReportModal] = useState(false);
+    const [showMigrationModal, setShowMigrationModal] = useState(false);
     const [selectedInvoice, setSelectedInvoice] = useState<CustomerInvoice | null>(null);
     const [selectedSaleDetail, setSelectedSaleDetail] = useState<AccountingSaleHistoryItem | null>(null);
 
@@ -1289,6 +1292,14 @@ export default function Accounting() {
                             </div>
                         )}
                     </div>
+                    {!currentUser?.parent_user_id && (
+                        <button
+                            onClick={() => setShowMigrationModal(true)}
+                            className="bg-white/5 border border-white/10 rounded-xl px-4 py-2 flex items-center gap-2 text-sm text-slate-300 hover:text-white hover:bg-white/10 transition-all font-bold"
+                        >
+                            <FileUp size={16} className="text-primary" /> Reprendre ventes &amp; dépenses
+                        </button>
+                    )}
                     <button
                         onClick={handleOpenFreeInvoice}
                         disabled={!canWriteAccounting}
@@ -2461,6 +2472,13 @@ export default function Accounting() {
 
             {/* Modals */}
             <AccountingReportModal isOpen={showReportModal} onClose={() => setShowReportModal(false)} stats={stats} expenses={expenses} period={activeRange.daysCount} startDate={activeRange.startDate} endDate={activeRange.endDate} />
+            {!currentUser?.parent_user_id && (
+                <DataMigrationModal
+                    isOpen={showMigrationModal}
+                    onClose={() => setShowMigrationModal(false)}
+                    onImported={() => { void loadData(); }}
+                />
+            )}
             {creditNoteInvoice && (
                 <Modal isOpen onClose={() => setCreditNoteInvoice(null)} title={`Avoir sur la facture ${creditNoteInvoice.invoice_number}`} maxWidth="lg">
                     <div className="space-y-4 py-2">

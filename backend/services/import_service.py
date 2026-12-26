@@ -379,9 +379,24 @@ class ImportService:
                 # Clean numeric values with bounds check (M14)
                 purchase_price = clean_float(row.get("purchase_price") or row.get("prix_achat") or 0.0)
                 selling_price = clean_float(row.get("selling_price") or row.get("prix_vente") or 0.0)
-                quantity = clean_int(row.get("quantity") or row.get("stock") or 0)
-                sku = _normalize_text(row.get("sku") or row.get("SKU") or row.get("barcode") or row.get("Référence"))
-                image = _normalize_text(row.get("image") or row.get("image_url") or row.get("Image Src"))
+                quantity = clean_float(row.get("quantity") if row.get("quantity") not in (None, "") else (row.get("stock") or 0))
+                if isinstance(quantity, float) and quantity.is_integer():
+                    quantity = int(quantity)
+                sku = _normalize_text(row.get("sku") or row.get("SKU") or row.get("Référence"))
+                barcode = _normalize_text(row.get("barcode") or row.get("EAN") or "")
+                if not sku and barcode:
+                    sku = barcode
+                raw_image = _normalize_text(row.get("image") or row.get("image_url") or row.get("Image Src"))
+                if raw_image and "," in raw_image:
+                    raw_image = raw_image.split(",", 1)[0].strip()
+                image = raw_image if raw_image.startswith(("https://", "http://", "data:image/")) else ""
+                raw_tax = row.get("tax_rate")
+                tax_rate = None
+                if raw_tax not in (None, ""):
+                    parsed_tax = clean_float(raw_tax, -1.0)
+                    if 0.0 <= parsed_tax <= 30.0:
+                        tax_rate = round(parsed_tax, 2)
+                plu_code = _normalize_text(row.get("plu_code") or "")[:8] or None
 
                 if purchase_price < 0 or selling_price < 0:
                     errors.append({"row": index, "error": "Prix négatif non autorisé"})
@@ -398,6 +413,11 @@ class ImportService:
                     continue
                 if sku:
                     seen_skus.add(sku)
+                if barcode and barcode != sku:
+                    if barcode in existing_skus or barcode in seen_skus:
+                        errors.append({"row": index, "error": f"Code-barres déjà utilisé dans cette boutique : {barcode}"})
+                        continue
+                    seen_skus.add(barcode)
 
                 product = {
                     "product_id": f"prod_{uuid.uuid4().hex[:12]}",
@@ -405,6 +425,8 @@ class ImportService:
                     "description": str(row.get("description", "")).strip(),
                     "sku": sku,
                     "image": image or None,
+                    "images": [image] if image else [],
+                    "image_count": 1 if image else 0,
                     "quantity": quantity,
                     "unit": str(row.get("unit") or "pièce").strip(),
                     "purchase_price": purchase_price,
@@ -417,6 +439,46 @@ class ImportService:
                     "created_at": datetime.now(timezone.utc),
                     "updated_at": datetime.now(timezone.utc)
                 }
+                if barcode:
+                    product["barcode"] = barcode
+                if tax_rate is not None:
+                    product["tax_rate"] = tax_rate
+                if plu_code:
+                    product["plu_code"] = plu_code
+                raw_variants = row.get("variants")
+                if row.get("has_variants") and isinstance(raw_variants, list) and raw_variants:
+                    clean_variants = []
+                    for var in raw_variants[:100]:
+                        if not isinstance(var, dict):
+                            continue
+                        var_sku = _normalize_text(var.get("sku"))
+                        var_barcode = _normalize_text(var.get("barcode"))
+                        if var_sku and (var_sku in existing_skus or var_sku in seen_skus):
+                            var_sku = ""
+                        elif var_sku:
+                            seen_skus.add(var_sku)
+                        if var_barcode and (var_barcode in existing_skus or var_barcode in seen_skus):
+                            var_barcode = ""
+                        elif var_barcode:
+                            seen_skus.add(var_barcode)
+                        v_qty = max(0.0, clean_float(var.get("quantity") or 0))
+                        clean_variants.append({
+                            "variant_id": var.get("variant_id") or f"var_{uuid.uuid4().hex[:12]}",
+                            "name": _normalize_text(var.get("name")),
+                            "option_values": [str(v) for v in (var.get("option_values") or []) if str(v).strip()],
+                            "sku": var_sku or None,
+                            "barcode": var_barcode or None,
+                            "quantity": int(v_qty) if v_qty.is_integer() else v_qty,
+                            "purchase_price": var.get("purchase_price"),
+                            "selling_price": var.get("selling_price"),
+                            "is_active": True,
+                        })
+                    if clean_variants:
+                        product["has_variants"] = True
+                        product["variants"] = clean_variants
+                        product["options"] = list(row.get("options") or [])
+                        total_v_qty = sum(float(v["quantity"] or 0) for v in clean_variants)
+                        product["quantity"] = int(total_v_qty) if total_v_qty.is_integer() else total_v_qty
                 if import_job_id:
                     product["import_job_id"] = import_job_id
                     product["import_row_index"] = index

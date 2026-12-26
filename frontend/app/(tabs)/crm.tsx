@@ -49,6 +49,7 @@ import { GUIDE_COMMAND_EVENT, guideSignal, type GuideCommand } from '../../onboa
 import PremiumGate from '../../components/PremiumGate';
 import { getPendingDebtEntries, mergeCustomersOfflineState } from '../../services/offlineState';
 import KeyboardAwareModal from '../../components/KeyboardAwareModal';
+import DataMigrationModal from '../../components/DataMigrationModal';
 import { useDrawer } from '../../contexts/DrawerContext';
 
 
@@ -129,6 +130,7 @@ function CRMWorkspace() {
     const insets = useSafeAreaInsets();
     const styles = getStyles(colors, glassStyle);
     const { user, hasPermission, isSuperAdmin } = useAuth();
+    const [showDataMigration, setShowDataMigration] = useState(false);
     const { setDrawerContent } = useDrawer();
     const canWrite = hasPermission('crm', 'write');
     const [customerList, setCustomerList] = useState<Customer[]>([]);
@@ -1012,6 +1014,12 @@ function CRMWorkspace() {
                     <View style={[styles.header, { paddingTop: insets.top }]}>
                         <Text style={styles.title}>{t('crm.title')}</Text>
                         <View style={styles.headerActionRow}>
+                            {!user?.parent_user_id && (
+                                <TouchableOpacity style={styles.headerActionChip} onPress={() => setShowDataMigration(true)}>
+                                    <Ionicons name="cloud-upload-outline" size={20} color={colors.primary} />
+                                    <Text style={styles.headerActionText}>Reprendre</Text>
+                                </TouchableOpacity>
+                            )}
                             <TouchableOpacity style={styles.headerActionChip} onPress={handleExportPdf}>
                                 <Ionicons name="document-text-outline" size={22} color={colors.primary} />
                                 <Text style={styles.headerActionText}>{t('crm_screen.exporter_en_pdf')}</Text>
@@ -1296,6 +1304,11 @@ function CRMWorkspace() {
                                 <TouchableOpacity style={styles.emptyBtn} onPress={openNewCustomer}>
                                     <Text style={styles.emptyBtnText}>{t('crm.add_customer')}</Text>
                                 </TouchableOpacity>
+                                {!user?.parent_user_id && (
+                                    <TouchableOpacity style={[styles.emptyBtn, { marginTop: Spacing.sm, backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.primary }]} onPress={() => setShowDataMigration(true)}>
+                                        <Text style={[styles.emptyBtnText, { color: colors.primary }]}>Reprendre clients &amp; dettes</Text>
+                                    </TouchableOpacity>
+                                )}
                             </View>
                         )}
                     </View>
@@ -2179,6 +2192,13 @@ function CRMWorkspace() {
                                 </TouchableOpacity>
                             </ScrollView>
                 </KeyboardAwareModal>}
+                {!user?.parent_user_id && (
+                    <DataMigrationModal
+                        visible={showDataMigration}
+                        onClose={() => setShowDataMigration(false)}
+                        onImported={() => { void loadData(); }}
+                    />
+                )}
             </LinearGradient>
         </PremiumGate>
     );

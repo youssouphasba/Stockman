@@ -98,7 +98,7 @@ import { useFirstVisit } from '../../hooks/useFirstVisit';
 import { generateAndSharePdf, generateProductLabelPdf } from '../../utils/pdfReports';
 import BulkImportModal from '../../components/BulkImportModal';
 import TextImportModal from '../../components/TextImportModal';
-import DataMigrationModal from '../../components/DataMigrationModal';
+import DataMigrationModal, { type MigrationQueuedFile } from '../../components/DataMigrationModal';
 import { subscribeDataMigration } from '../../utils/dataMigrationLauncher';
 import ProductionView from '../../components/ProductionView';
 import { formatCurrency, formatUserCurrency, formatNumber } from '../../utils/format';
@@ -938,6 +938,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
   const [showTextImportModal, setShowTextImportModal] = useState(false);
   // Reprise des données d'un ancien logiciel : réservée au propriétaire du compte.
   const [showDataMigration, setShowDataMigration] = useState(false);
+  const [migrationInitialFiles, setMigrationInitialFiles] = useState<MigrationQueuedFile[] | undefined>(undefined);
   useEffect(() => subscribeDataMigration(() => setShowDataMigration(true)), []);
   // Défilement du formulaire produit : le guide de démarrage y amène chaque champ à l'écran.
   const productFormScrollRef = useRef<ScrollView>(null);
@@ -6376,6 +6377,10 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
         onClose={() => setShowBulkImportModal(false)}
         onSuccess={() => loadData()}
         onJobUpdate={setTrackedImportJob}
+        onOpenDataMigration={(files) => {
+          setMigrationInitialFiles(files);
+          setShowDataMigration(true);
+        }}
       />
 
       <TextImportModal
@@ -6386,7 +6391,8 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
 
       <DataMigrationModal
         visible={showDataMigration}
-        onClose={() => setShowDataMigration(false)}
+        initialFiles={migrationInitialFiles}
+        onClose={() => { setShowDataMigration(false); setMigrationInitialFiles(undefined); }}
         onImported={() => loadData()}
       />
 

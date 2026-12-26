@@ -74,14 +74,11 @@ L'importation permet d'ajouter des centaines de produits en masse depuis un fich
 9. Cliquer sur **Lancer l'importation**
 10. Un résumé affiche le nombre de produits importés et les erreurs éventuelles
 
-**Formats acceptés :** CSV (virgule `,` ou point-virgule `;`). Pour un fichier Excel (.xlsx), un PDF ou une photo, utilisez **Reprendre mes données** (section 1 bis).
+**Formats acceptés :** CSV (virgule `,` ou point-virgule `;`). Pour un fichier Excel (`.xlsx`, `.xlsm`, `.xls`), OpenDocument (`.ods`), TSV, PDF, photo, texte libre ou dictée vocale, l'écran bascule automatiquement vers **Reprendre mes données** (section 1 bis).
 **Encodages supportés :** UTF-8, UTF-8 BOM, Latin-1, CP1252 (les accents français sont gérés automatiquement)
 
 **Migrations sans mapping manuel :**
-- Shopify : `Title`, `Variant SKU`, `Variant Price`, `Variant Inventory Qty`, `Image Src`, `Product Category` et champs de variantes
-- Odoo : `Name`, `Internal Reference`, `Sales Price`, `Cost`, `Quantity On Hand`, `Product Category`
-- WooCommerce : `Name`, `SKU`, `Regular price`, `Stock`, `Categories`, `Images`
-- Templates personnalisés : l'IA peut associer des colonnes comme `PV_TTC`, `Tarif vente`, `QTE_DEPOT`, `ART_LIB` ou `Famille` aux champs Stockman, puis présenter un aperçu avant validation
+- Shopify, WooCommerce, Odoo, Loyverse, SumUp, Zettle, Square, Hiboutik, Wave Business / Orange Money : détection automatique des intitulés de colonnes (et regroupement des variantes produits, images HTTPS, TVA, code-barres EAN et code PLU dans **Reprendre mes données**).
 
 **Noms de colonnes reconnus automatiquement :**
 - Nom du produit : `name`, `NOM`, `Désignation`, `Désignation Article`
@@ -111,32 +108,41 @@ L'importation permet d'ajouter des centaines de produits en masse depuis un fich
 
 ## 1 bis. Reprendre ses données d'un ancien logiciel ou d'un cahier
 
-Un commerçant qui arrive d'un autre logiciel, d'un fichier Excel ou d'un cahier ne repart pas de zéro : il reprend ses **produits**, ses **clients et leurs dettes**, son **historique de ventes** et ses **dépenses**. La trésorerie de départ ne passe pas par un fichier : elle se saisit dans la Compta (**Argent disponible** > **Définir le solde de départ**, voir section 7).
+Un commerçant qui arrive d'un autre logiciel, d'un fichier Excel/OpenDocument ou d'un cahier ne repart pas de zéro : il reprend ses **produits** (avec variantes, codes-barres, TVA, PLU et images), ses **fournisseurs**, ses **clients** (dettes, avoirs, points de fidélité, adresse), son **historique de ventes** et ses **dépenses**. La trésorerie de départ ne passe pas par un fichier : elle se saisit dans la Compta (**Argent disponible** > **Définir le solde de départ**, voir section 7).
 
 ### Où se trouve la reprise des données ?
-- Application mobile : onglet **Produits** > **Ajouter** > **Reprendre mes données**, ou dans le menu latéral de l'écran Produits.
-- Application web : **Produits** > **Créer / importer** > **Reprendre mes données** (mêmes étapes, le fichier se choisit depuis l'ordinateur).
-- À la fin du guide de démarrage : bouton **Reprendre mes données (ancien logiciel, Excel, cahier)**.
-- Seul le **propriétaire du compte** peut lancer une reprise ; les membres de l'équipe ne voient pas l'entrée. La reprise se fait dans la boutique active.
+- **Produits** : mobile (**Ajouter** > **Reprendre mes données**), web (**Créer / importer** > **Reprendre mes données**). Si un fichier `.xlsx`, `.xlsm`, `.xls`, `.ods` ou `.pdf` est choisi dans **Import CSV**, il bascule automatiquement vers l'assistant complet.
+- **Clients (CRM)** : bouton **Reprendre clients & dettes** (web) ou **Reprendre** (mobile) dans l'en-tête et dans l'état vide.
+- **Compta** : bouton **Reprendre ventes & dépenses** (web) ou **Reprendre** (mobile) dans l'en-tête.
+- **Réglages** : section **Sécurité, légal et données** (web) ou **Données et suppression** (mobile).
+- **Guide de démarrage** : bouton **Reprendre mes données (ancien logiciel, Excel, cahier)**.
+- **Mode concierge administrateur** : depuis le tiroir de détail d'un commerçant dans l'administration Stockman (périmètre `accounts` ou superadmin), l'équipe peut importer des données à la place du commerçant dans la boutique choisie. Chaque lot porte la trace de l'administrateur (`concierge_admin_email`).
+- Côté commerçant, seul le **propriétaire du compte** voit l'entrée et peut lancer une reprise.
 
-### Quels fichiers sont acceptés ?
-- Excel **.xlsx** (chaque feuille est lue comme un tableau séparé), **CSV** (virgule, point-virgule ou tabulation, accents gérés), **PDF** et **photos** (page de cahier, état imprimé). 10 Mo au maximum par fichier.
-- L'ancien format Excel **.xls** n'est pas lu : ouvrir le fichier et l'enregistrer au format .xlsx.
-- Un titre au-dessus du tableau ne gêne pas : Stockman repère la ligne des intitulés de colonnes.
-- Un fichier trop gros pour un seul import doit être découpé (par année, par exemple) et importé en plusieurs fois.
+### Quels fichiers et entrées sont acceptés ?
+- Excel **`.xlsx`**, **`.xlsm`**, **`.xls`** (classeur binaire BIFF8, XML SpreadsheetML et tableaux HTML `.xls`), **OpenDocument `.ods`**, **CSV**, **TSV**, **TXT**, **PDF** et **photos** (page de cahier, état imprimé, capture d'écran). **25 Mo** maximum par fichier et jusqu'à **50 000 lignes** par tableau (les gros brouillons sont découpés automatiquement en segments dans la base pour éviter toute limite de taille).
+- **Texte libre et dictée vocale** : possibilité de coller un texte (messages WhatsApp, Notes) ou de dicter à la voix (micro navigateur ou mobile via `/api/ai/voice-to-text`), analysé sans jamais inventer les valeurs manquantes.
+- **Modèle Excel vierge téléchargeable** : bouton **Télécharger le modèle Excel** (5 onglets stylés : Produits, Fournisseurs, Clients, Ventes, Dépenses — en-têtes uniquement, aucune donnée fictive).
+- **Guides d'export en 3 étapes** intégrés pour Loyverse, SumUp, Zettle, Square, Shopify / WooCommerce et Cahier / WhatsApp.
 
 ### Comment se déroule une reprise ?
-1. Choisir un ou plusieurs fichiers, prendre plusieurs photos successives ou sélectionner jusqu'à 10 photos d'un coup (ex. plusieurs pages d'un cahier ou captures d'écran d'un ancien logiciel ou d'un écran récapitulatif comptable).
-2. Stockman analyse les documents : les intitulés de colonnes courants sont reconnus directement ; l'IA recopie aussi les captures d'écran (cartes produits, clients/dettes, ventes, dépenses et tableaux récapitulatifs comptables en signalant qu'il s'agit de totaux globaux).
-3. Pour chaque tableau, l'écran affiche les lignes lues dans un aperçu détaillé dépliable : vous pouvez **modifier** n'importe quelle valeur, **supprimer** une ligne, **ajouter** une ligne manquante, changer le type de tableau, vérifier les colonnes et même **ajouter d'autres photos ou fichiers** au même lot avant d'importer.
-4. Toucher **Importer**. Les produits et les clients sont créés d'abord, puis les ventes, qui sont rattachées aux produits par leur nom (même écrit un peu différemment) ou leur code-barres, et aux clients du même nom, puis les dépenses.
-5. Un compte rendu affiche ce qui a été créé, les lignes non reprises et les articles vendus absents du catalogue.
-Rien n'est enregistré avant **Importer**.
+1. Choisir jusqu'à 10 fichiers/photos d'un coup, télécharger le modèle Excel, ou saisir/dicter du texte.
+2. Stockman reconnaît automatiquement la source exportée (**Loyverse**, **SumUp**, **Zettle**, **Square**, **Hiboutik**, **Shopify**, **Odoo**, **WooCommerce**, **Wave Business**, **Orange Money**) grâce aux intitulés de colonnes. Les captures d'écran et PDF sont lus par l'IA.
+3. Pour chaque tableau, vous pouvez : changer le type (`Produits`, `Fournisseurs`, `Clients`, `Ventes`, `Dépenses`, `Ignorer`), ajuster le mappage de colonnes, filtrer **Lignes à corriger uniquement** (y compris au-delà de la ligne 100), **modifier / supprimer / ajouter** des lignes, charger les pages suivantes, ou **ajouter d'autres fichiers/photos/textes** au même lot.
+4. Toucher **Importer**. L'ordre d'enregistrement est : **produits**, **fournisseurs**, **clients**, **ventes** (reliées aux produits et clients), puis **dépenses**.
+5. Un compte rendu récapitule les créations, mises à jour, doublons ignorés et erreurs éventuelles. Rien n'est enregistré avant **Importer**.
 
 ### Comment sont repris les produits ?
-- Champs reconnus : nom (obligatoire), code-barres ou référence, quantité en stock, prix d'achat, prix de vente, catégorie (créée si besoin), unité, stock minimum, description. Montants écrits « 1 500 », « 1.500 », « 2,5 » ou avec la devise acceptés.
-- Un produit déjà présent dans la boutique (même nom, nom très proche ou même code-barres) ou en double dans le fichier n'est pas recréé. Une ligne « Total » est ignorée.
-- Le stock indiqué dans le fichier devient le stock de départ, avec un mouvement d'entrée « Importation initiale ».
+- Champs reconnus : nom (obligatoire), SKU/référence, code-barres EAN, quantité en stock, prix d'achat, prix de vente, catégorie (créée si besoin), unité, stock minimum, TVA (`0–30 %`), code PLU, URL photo (`https://`, `http://` ou `data:image/`), description, et variantes (`variant_name`, `option1_name`/`value`, `option2_name`/`value`).
+- Les lignes partageant le même identifiant produit (`Handle`) sont regroupées en un produit multi-variantes.
+- **Doublons** : choix entre **Ignorer les doublons** (par défaut) et **Mettre à jour les existants** (stock, prix, TVA, photo, PLU, etc., avec sauvegarde préalable pour restauration lors d'une annulation).
+- **Enrichissement codes-barres gratuit** : bouton **Enrichir par codes-barres** interrogeant d'abord le catalogue Stockman puis les bases ouvertes Open Food Facts / Open Beauty Facts / Open Products Facts (nom, catégorie, photo — aucun prix n'est jamais inventé).
+- Les lignes « Total » sont ignorées et les quantités fractionnaires sont acceptées.
+
+### Comment sont repris les fournisseurs ?
+- Un tableau de fournisseurs est reconnu à ses colonnes (nom, téléphone, e-mail, adresse, contact, produits fournis, conditions de paiement, délai de livraison, solde dû à l'ouverture, notes) ou au nom de sa feuille (« Fournisseurs », « Suppliers »…).
+- Les doublons déjà présents dans la boutique sont ignorés.
+- À l'annulation de l'import, un fournisseur rattaché à une commande fournisseur depuis l'import est conservé.
 
 ### Comment sont reprises les ventes ?
 - Champs reconnus : date (obligatoire, jour/mois/année ou format ISO, avec ou sans heure, heure dans une colonne séparée acceptée), numéro de ticket ou de facture, article, quantité, prix unitaire, montant, coût, mode de paiement (espèces, Mobile Money, carte, virement, crédit), client.
@@ -147,13 +153,12 @@ Rien n'est enregistré avant **Importer**.
 - Une vente déjà reprise par un import précédent n'est pas créée une deuxième fois : réimporter le même fichier est sans risque.
 - Une vente dont l'article n'existe pas dans le catalogue compte dans le chiffre d'affaires mais pas dans les statistiques par produit.
 
-### Comment sont repris les clients et leurs dettes ?
-- Un tableau de clients est reconnu à ses colonnes (nom, téléphone, e-mail, dette ou solde, « reste à payer », date de la dette, notes, catégorie) ou au nom de sa feuille (« Clients », « Débiteurs », « Dettes », « Crédit »).
+### Comment sont repris les clients, leurs dettes et leurs avoirs ?
+- Un tableau de clients est reconnu à ses colonnes (nom, téléphone, e-mail, adresse, dette ou solde, « reste à payer », date de la dette, avoir client, points de fidélité, notes, catégorie) ou au nom de sa feuille (« Clients », « Débiteurs », « Dettes », « Crédit »).
 - Un **cahier de dettes** qui cite plusieurs fois le même client (même téléphone ou même nom) donne un seul client : ses dettes sont additionnées et la date retenue est celle de la plus ancienne.
-- Un client déjà présent dans la boutique (même téléphone, indicatif pays ignoré, ou même nom) n'est pas recréé et sa dette n'est pas modifiée : l'aperçu les compte comme « déjà dans vos clients ».
-- La dette reprise devient la dette du client. Elle apparaît dans son compte sous la mention « Dette reprise » et compte dans les créances de la Compta. Le client peut ensuite rembourser normalement.
-- Un solde négatif (avance du client) n'est pas repris ; le client est créé sans dette et la ligne est signalée.
-- Les ventes reprises dont le client porte le même nom sont reliées à sa fiche : elles apparaissent dans ses achats et comptent dans ses visites. Les ventes à crédit reprises ne s'ajoutent pas à sa dette, déjà résumée par la dette reprise.
+- **Doublons** : choix entre **Ignorer les doublons** (par défaut) et **Mettre à jour les existants** (avec sauvegarde avant modification pour restauration à l'annulation).
+- **Soldes négatifs (avances clients)** : par défaut, ils ne sont pas repris et sont signalés. Une option explicite **Convertir les soldes négatifs en avoirs clients** permet de les importer dans le solde créditeur (`credit_balance`).
+- La dette reprise devient la dette du client (« Dette reprise ») et compte dans les créances de la Compta. Les ventes reprises portant le même nom de client sont reliées à sa fiche sans doubler la dette.
 - À l'annulation de l'import, un client qui a acheté en caisse ou remboursé depuis est gardé.
 
 ### Comment sont reprises les dépenses ?
@@ -165,8 +170,9 @@ Rien n'est enregistré avant **Importer**.
 - Sont rejetées avec leur raison : date absente, illisible ou dans le futur, montant absent ou négatif (remboursement). Les lignes de total sont ignorées. Une dépense déjà reprise n'est pas recréée.
 
 ### Peut-on annuler une reprise ?
-- Oui, en entier, pendant **30 jours** : **Reprendre mes données** > **Mes imports** > **Annuler**. C'est possible depuis l'application mobile comme depuis le web. Les ventes, les dépenses, les clients et les produits créés par cet import sont retirés.
-- Un produit importé qui a été vendu en caisse depuis est gardé, pour ne pas casser l'historique de ses ventes.
+- Oui, en entier, pendant **30 jours** : **Reprendre mes données** > **Mes imports** > **Annuler** (mobile, web et panneau concierge admin).
+- Les ventes, dépenses, clients, fournisseurs et produits créés par cet import sont retirés, et les **produits ou clients mis à jour** sont restaurés à leur état d'avant l'import.
+- Un produit vendu en caisse, un client ayant acheté ou remboursé, ou un fournisseur rattaché à une commande depuis l'import est conservé pour préserver l'historique.
 - Une vente reprise ne peut pas être annulée seule : il faut annuler l'import entier.
 
 ---

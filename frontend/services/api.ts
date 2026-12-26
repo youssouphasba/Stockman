@@ -2704,8 +2704,16 @@ export const onboardingGuide = {
     ),
 };
 
-// Reprise des données d'un ancien logiciel ou d'un cahier (produits et historique des ventes).
-export type MigrationKind = 'products' | 'customers' | 'sales' | 'expenses' | 'ignore';
+// Reprise des données d'un ancien logiciel ou d'un cahier (produits, fournisseurs, clients, ventes, dépenses).
+export type MigrationKind = 'products' | 'suppliers' | 'customers' | 'sales' | 'expenses' | 'ignore';
+
+export type MigrationErrorRow = {
+  row_index: number;
+  row?: number;
+  line?: number;
+  error: string;
+  values: Record<string, string>;
+};
 
 export type MigrationTable = {
   index: number;
@@ -2713,18 +2721,25 @@ export type MigrationTable = {
   kind: MigrationKind;
   method?: 'rules' | 'ai' | 'ai_document' | null;
   confidence: number;
+  detected_source?: { id?: string; key?: string; label?: string } | null;
+  duplicate_mode?: 'skip' | 'update';
+  import_negative_debt_as_credit?: boolean;
   columns: string[];
   mapping: Record<string, string>;
   row_count: number;
   preview: Record<string, string>[];
   editable_rows?: { row_index: number; values: Record<string, string> }[];
+  error_rows?: MigrationErrorRow[];
   is_summary?: boolean;
   note?: string | null;
   missing_fields: string[];
   errors?: { row?: number | null; error: string }[];
   error_count?: number;
   products_ready?: number;
+  products_to_update?: number;
   products_skipped?: number;
+  variants_count?: number;
+  enriched_count?: number;
   skipped?: { row: number; name: string; reason: string }[];
   sales_ready?: number;
   already_imported?: number;
@@ -2739,10 +2754,23 @@ export type MigrationTable = {
   merchandise_total?: number;
   categories?: { category: string; amount: number }[];
   customers_ready?: number;
+  customers_to_update?: number;
   customers_skipped?: number;
   merged_lines?: number;
   debtors?: number;
   debt_total?: number;
+  credit_total?: number;
+  negative_debt_count?: number;
+  suppliers_ready?: number;
+  suppliers_skipped?: number;
+  suppliers_balance_total?: number;
+};
+
+export type MigrationRowsPage = {
+  total: number;
+  offset: number;
+  limit: number;
+  rows: { row_index: number; values: Record<string, string>; error?: string | null }[];
 };
 
 export type MigrationDraft = { draft_id: string; file_name: string; tables: MigrationTable[]; warnings?: string[] };
@@ -2750,6 +2778,7 @@ export type MigrationDraft = { draft_id: string; file_name: string; tables: Migr
 export type MigrationReport = {
   batch_id: string;
   products_created: number;
+  products_updated?: number;
   products_skipped: number;
   sales_created: number;
   sales_already_imported: number;
@@ -2766,10 +2795,28 @@ export type MigrationReport = {
   expenses_first_date?: string | null;
   expenses_last_date?: string | null;
   customers_created?: number;
+  customers_updated?: number;
   customers_skipped?: number;
   debtors?: number;
   debt_total?: number;
+  credit_total?: number;
   sales_linked_to_customers?: number;
+  suppliers_created?: number;
+  suppliers_skipped?: number;
+  suppliers_balance_total?: number;
+};
+
+export type MigrationUndoResult = {
+  sales_removed: number;
+  expenses_removed?: number;
+  products_removed: number;
+  products_kept: number;
+  products_restored?: number;
+  customers_removed?: number;
+  customers_kept?: number;
+  customers_restored?: number;
+  suppliers_removed?: number;
+  suppliers_kept?: number;
 };
 
 export type MigrationBatch = {
@@ -2778,13 +2825,21 @@ export type MigrationBatch = {
   status: 'done' | 'undone';
   created_at: string;
   can_undo: boolean;
+  concierge_admin_id?: string | null;
+  concierge_admin_email?: string | null;
   report?: MigrationReport;
-  undo_result?: { sales_removed: number; expenses_removed?: number; products_removed: number; products_kept: number; customers_removed?: number; customers_kept?: number };
+  undo_result?: MigrationUndoResult;
 };
 
 export const dataMigration = {
   analyze: (formData: FormData) =>
     rawRequest<MigrationDraft>('/data-migration/analyze', { method: 'POST', body: formData, timeoutMs: 180000 }),
+  analyzeText: (text: string, draftId?: string) =>
+    rawRequest<MigrationDraft>('/data-migration/analyze-text', {
+      method: 'POST',
+      body: { text, draft_id: draftId || undefined },
+      timeoutMs: 120000,
+    }),
   append: (draftId: string, formData: FormData) =>
     rawRequest<MigrationDraft>(`/data-migration/drafts/${draftId}/append`, { method: 'POST', body: formData, timeoutMs: 180000 }),
   updateRow: (draftId: string, index: number, rowIndex: number, values: Record<string, any>) =>
@@ -2797,11 +2852,24 @@ export const dataMigration = {
     rawRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/kind`, { method: 'PUT', body: { kind }, timeoutMs: 90000 }),
   setMapping: (draftId: string, index: number, mapping: Record<string, string>) =>
     rawRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/mapping`, { method: 'PUT', body: { mapping }, timeoutMs: 90000 }),
+  setOptions: (draftId: string, index: number, options: { duplicate_mode?: 'skip' | 'update'; import_negative_debt_as_credit?: boolean }) =>
+    rawRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/options`, { method: 'PUT', body: options, timeoutMs: 90000 }),
+  getRows: (draftId: string, index: number, params: { offset?: number; limit?: number; errors_only?: boolean } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.offset !== undefined) qs.set('offset', String(params.offset));
+    if (params.limit !== undefined) qs.set('limit', String(params.limit));
+    if (params.errors_only) qs.set('errors_only', 'true');
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return rawRequest<MigrationRowsPage>(`/data-migration/drafts/${draftId}/tables/${index}/rows${suffix}`, { timeoutMs: 60000 });
+  },
+  enrichBarcodes: (draftId: string, index: number) =>
+    rawRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/enrich-barcodes`, { method: 'POST', timeoutMs: 120000 }),
   confirm: (draftId: string, unnamedLabel?: string) =>
     rawRequest<MigrationReport>(`/data-migration/drafts/${draftId}/confirm`, { method: 'POST', body: { unnamed_label: unnamedLabel }, timeoutMs: 180000 }),
   batches: () => rawRequest<{ batches: MigrationBatch[] }>('/data-migration/batches'),
   undo: (batchId: string) =>
-    rawRequest<{ sales_removed: number; expenses_removed?: number; products_removed: number; products_kept: number; customers_removed?: number; customers_kept?: number }>(`/data-migration/batches/${batchId}/undo`, { method: 'POST', timeoutMs: 90000 }),
+    rawRequest<MigrationUndoResult>(`/data-migration/batches/${batchId}/undo`, { method: 'POST', timeoutMs: 90000 }),
+  templateUrl: () => `${API_URL}/api/data-migration/template.xlsx`,
 };
 
 export type PlannerChannel = 'in_app' | 'push' | 'email';

@@ -40,6 +40,7 @@ import ContactSupportModal from '../../components/ContactSupportModal';
 import WhatsAppConsentCard from '../../components/WhatsAppConsentCard';
 import ChangePasswordModal from '../../components/ChangePasswordModal';
 import DeleteAccountModal from '../../components/DeleteAccountModal';
+import DataMigrationModal from '../../components/DataMigrationModal';
 import { disputes } from '../../services/api';
 import LanguagePickerModal from '../../components/LanguagePickerModal';
 import AccountSwitcherModal from '../../components/AccountSwitcherModal';
@@ -454,6 +455,7 @@ export default function SettingsScreen() {
   const ecommerceLoadVersionRef = useRef(0);
   const [showAiModal, setShowAiModal] = useState(false);
   const [showHelpCenter, setShowHelpCenter] = useState(false);
+  const [showDataMigration, setShowDataMigration] = useState(false);
   const [academyAvailable, setAcademyAvailable] = useState(false);
 
   const openStockmanAcademy = useCallback(() => {
@@ -3388,6 +3390,16 @@ export default function SettingsScreen() {
             {t('settings.danger_zone_desc')}
           </Text>
 
+          {!user?.parent_user_id && (
+            <TouchableOpacity style={styles.settingRow} onPress={() => setShowDataMigration(true)}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.settingLabel}>Reprendre mes données</Text>
+                <Text style={styles.settingDesc}>Importer produits, fournisseurs, clients, ventes ou dépenses (Excel, ODS, CSV, PDF, photo ou dictée).</Text>
+              </View>
+              <Ionicons name="cloud-upload-outline" size={24} color={colors.primary} />
+            </TouchableOpacity>
+          )}
+
           <TouchableOpacity style={styles.settingRow} onPress={handleExportData} disabled={exportingData} accessibilityState={{ busy: exportingData, disabled: exportingData }}>
             <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>{t('settings.export_data')}</Text>
@@ -3457,6 +3469,13 @@ export default function SettingsScreen() {
         onClose={() => setShowAiModal(false)}
         onOpenHelpCenter={() => setShowHelpCenter(true)}
       />
+
+      {!user?.parent_user_id && (
+        <DataMigrationModal
+          visible={showDataMigration}
+          onClose={() => setShowDataMigration(false)}
+        />
+      )}
 
       {
         helpGuide && (

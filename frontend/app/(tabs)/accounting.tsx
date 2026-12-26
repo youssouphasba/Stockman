@@ -75,6 +75,7 @@ import { FinanceViewPanel, FinanceViewTabs, FINANCE_VIEW_CHANNEL, type FinanceVi
 import KeyboardAwareModal from '../../components/KeyboardAwareModal';
 import KeyboardOverlay from '../../components/KeyboardOverlay';
 import SaleDetailModal from '../../components/SaleDetailModal';
+import DataMigrationModal from '../../components/DataMigrationModal';
 
 
 // screenWidth is now read via useWindowDimensions() inside the component
@@ -291,6 +292,7 @@ function AccountingWorkspace() {
     const latestQuery = useRef({ reportDays, reportStart, reportEnd, invoiceKey, statsKey, salesChannel, activeMonthKey });
     latestQuery.current = { reportDays, reportStart, reportEnd, invoiceKey, statsKey, salesChannel, activeMonthKey };
     const { user, isSuperAdmin, isRestaurant } = useAuth();
+    const [showDataMigration, setShowDataMigration] = useState(false);
     const canSelectToday = Platform.OS !== 'web' && isStarterShopkeeper(user);
     const periodLabel = periodMode === 'today' ? t('common.today') : activeRange.label;
     const suppliersModuleOn = hasPlatformModule(user, 'suppliers');
@@ -1563,6 +1565,12 @@ function AccountingWorkspace() {
                                     <Ionicons name="document-text-outline" size={16} color={colors.primary} />
                                     <Text style={styles.actionBtnText}>{t('accounting.free_invoice', { defaultValue: 'Facture libre' })}</Text>
                                 </TouchableOpacity>
+                                {!user?.parent_user_id && (
+                                    <TouchableOpacity style={styles.actionBtn} onPress={() => setShowDataMigration(true)}>
+                                        <Ionicons name="cloud-upload-outline" size={16} color={colors.primary} />
+                                        <Text style={styles.actionBtnText}>Reprendre</Text>
+                                    </TouchableOpacity>
+                                )}
                             </ScrollView>
 
                             <View style={{ marginTop: Spacing.md, marginBottom: Spacing.sm, gap: Spacing.sm }}>
@@ -2944,6 +2952,13 @@ function AccountingWorkspace() {
                     }}
                 />
 
+                {!user?.parent_user_id && (
+                    <DataMigrationModal
+                        visible={showDataMigration}
+                        onClose={() => setShowDataMigration(false)}
+                        onImported={() => { void loadData(); }}
+                    />
+                )}
             </View >
         </PremiumGate>
     );

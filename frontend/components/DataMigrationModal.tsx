@@ -1,12 +1,12 @@
-// Reprise des données d'un ancien logiciel, d'un cahier ou de captures d'écran :
-// produits, clients et dettes, ventes et dépenses. Plusieurs fichiers/photos peuvent être analysés ensemble,
-// relus ligne par ligne, corrigés ou complétés avant l'import final.
-import React, { useCallback, useEffect, useState } from 'react';
+// Reprise des données d'un ancien logiciel, d'un cahier, de captures d'écran ou d'une dictée vocale :
+// produits (et variantes), fournisseurs, clients et dettes, ventes et dépenses.
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Image,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -15,12 +15,17 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
+import { useAudioRecorder, requestRecordingPermissionsAsync, setAudioModeAsync, RecordingPresets } from 'expo-audio';
 import { useTranslation } from 'react-i18next';
 import KeyboardAwareModal from './KeyboardAwareModal';
 import { useTheme } from '../contexts/ThemeContext';
 import { useAuth } from '../contexts/AuthContext';
 import {
+  ai,
   dataMigration,
+  getToken,
   MigrationBatch,
   MigrationDraft,
   MigrationKind,
@@ -30,15 +35,7 @@ import {
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
 import { formatUserCurrency } from '../utils/format';
 
-type Props = {
-  visible: boolean;
-  onClose: () => void;
-  onImported?: () => void;
-};
-
-type Step = 'home' | 'analyzing' | 'review' | 'importing' | 'report';
-
-type QueuedFile = {
+export type MigrationQueuedFile = {
   id: string;
   uri: string;
   name: string;
@@ -46,46 +43,120 @@ type QueuedFile = {
   isImage: boolean;
 };
 
+type Props = {
+  visible: boolean;
+  onClose: () => void;
+  onImported?: () => void;
+  initialFiles?: MigrationQueuedFile[];
+};
+
+type Step = 'home' | 'analyzing' | 'review' | 'importing' | 'report';
+
 const FILE_TYPES = [
   'text/csv',
   'text/comma-separated-values',
+  'text/tab-separated-values',
   'text/plain',
   'application/vnd.ms-excel',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.oasis.opendocument.spreadsheet',
   'application/pdf',
   'image/*',
+  'application/octet-stream',
 ];
 
-const FIELDS: Record<'products' | 'customers' | 'sales' | 'expenses', string[]> = {
-  products: ['name', 'sku', 'quantity', 'purchase_price', 'selling_price', 'category_name', 'unit', 'min_stock', 'description'],
+const FIELDS: Record<Exclude<MigrationKind, 'ignore'>, string[]> = {
+  products: [
+    'name', 'sku', 'barcode', 'quantity', 'purchase_price', 'selling_price',
+    'category_name', 'unit', 'min_stock', 'tax_rate', 'plu_code', 'image_url',
+    'variant_name', 'option1_name', 'option1_value', 'option2_name', 'option2_value', 'description',
+  ],
+  suppliers: ['name', 'phone', 'email', 'address', 'contact_name', 'products_supplied', 'payment_conditions', 'delivery_delay', 'balance_due', 'notes'],
+  customers: ['name', 'phone', 'email', 'address', 'debt', 'debt_date', 'credit_balance', 'loyalty_points', 'category', 'notes'],
   sales: ['date', 'time', 'reference', 'product_name', 'quantity', 'unit_price', 'total', 'purchase_price', 'payment_method', 'customer_name'],
   expenses: ['date', 'amount', 'category', 'description', 'reference'],
-  customers: ['name', 'phone', 'email', 'debt', 'debt_date', 'notes', 'category'],
 };
 
-const EDITABLE_FIELDS: Record<'products' | 'customers' | 'sales' | 'expenses', string[]> = {
-  products: ['name', 'quantity', 'selling_price', 'purchase_price', 'unit', 'category_name', 'sku'],
-  customers: ['name', 'phone', 'debt', 'debt_date', 'category', 'notes'],
+const EDITABLE_FIELDS: Record<Exclude<MigrationKind, 'ignore'>, string[]> = {
+  products: ['name', 'quantity', 'selling_price', 'purchase_price', 'unit', 'category_name', 'sku', 'barcode', 'tax_rate', 'plu_code'],
+  suppliers: ['name', 'phone', 'email', 'contact_name', 'balance_due', 'products_supplied', 'payment_conditions', 'notes'],
+  customers: ['name', 'phone', 'email', 'debt', 'debt_date', 'credit_balance', 'loyalty_points', 'address', 'category', 'notes'],
   sales: ['product_name', 'quantity', 'unit_price', 'total', 'date', 'payment_method', 'customer_name'],
   expenses: ['description', 'amount', 'category', 'date', 'reference'],
 };
 
+const EXPORT_GUIDES = [
+  {
+    name: 'Loyverse',
+    steps: [
+      'Back Office Loyverse > Articles > Liste d’articles.',
+      'Appuyez sur « Exporter » (CSV avec variantes, codes-barres et coûts).',
+      'Pour les clients ou tickets : Clients > Exporter ou Rapports > Reçus > Exporter.',
+    ],
+  },
+  {
+    name: 'SumUp',
+    steps: [
+      'Tableau de bord SumUp > Articles.',
+      'Menu « Plus » > « Exporter les articles » (.xlsx ou .csv).',
+      'Pour les ventes : Ventes > Exporter les transactions.',
+    ],
+  },
+  {
+    name: 'Zettle',
+    steps: [
+      'my.zettle.com > Produits.',
+      'Cliquez sur « Exporter » (variantes et TVA incluses).',
+      'Pour les ventes : Rapports > Exporter en Excel.',
+    ],
+  },
+  {
+    name: 'Square',
+    steps: [
+      'Tableau de bord Square > Articles > Catalogue.',
+      'Actions > « Exporter le catalogue » (.csv ou .xlsx).',
+      'Les variations et codes GTIN sont reconnus automatiquement.',
+    ],
+  },
+  {
+    name: 'Shopify / WooCommerce',
+    steps: [
+      'Shopify : Produits > Exporter > Tous les produits (CSV).',
+      'WooCommerce : Produits > Tous les produits > Exporter.',
+      'Les images HTTPS, variantes, prix et stocks sont repris automatiquement.',
+    ],
+  },
+  {
+    name: 'Cahier / WhatsApp',
+    steps: [
+      'Photographiez votre cahier ou copiez vos messages WhatsApp.',
+      'Jusqu’à 10 photos d’un coup, ou utilisez la dictée vocale.',
+      'Relisez chaque montant avant de valider l’import.',
+    ],
+  },
+];
+
 const PREVIEW_INITIAL_LIMIT = 10;
 
-export default function DataMigrationModal({ visible, onClose, onImported }: Props) {
+export default function DataMigrationModal({ visible, onClose, onImported, initialFiles }: Props) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const { user } = useAuth();
   const styles = getStyles(colors);
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const autoAnalyzedRef = useRef(false);
 
   const [step, setStep] = useState<Step>('home');
-  const [queuedFiles, setQueuedFiles] = useState<QueuedFile[]>([]);
+  const [queuedFiles, setQueuedFiles] = useState<MigrationQueuedFile[]>([]);
   const [draft, setDraft] = useState<MigrationDraft | null>(null);
   const [report, setReport] = useState<MigrationReport | null>(null);
   const [batches, setBatches] = useState<MigrationBatch[]>([]);
   const [busyTable, setBusyTable] = useState<number | null>(null);
+  const [enrichingTable, setEnrichingTable] = useState<number | null>(null);
   const [editingTable, setEditingTable] = useState<number | null>(null);
   const [expandedTables, setExpandedTables] = useState<Record<number, boolean>>({});
+  const [errorsOnlyTables, setErrorsOnlyTables] = useState<Record<number, boolean>>({});
+  const [extraRowsByTable, setExtraRowsByTable] = useState<Record<number, { row_index: number; values: Record<string, string> }[]>>({});
   const [editingRow, setEditingRow] = useState<{ tableIndex: number; rowIndex: number } | null>(null);
   const [editingValues, setEditingValues] = useState<Record<string, string>>({});
   const [addingRowTable, setAddingRowTable] = useState<number | null>(null);
@@ -94,8 +165,17 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
   const [undoingId, setUndoingId] = useState<string | null>(null);
   const [imported, setImported] = useState(false);
 
+  // Outils gratuits : texte / dictée vocale, modèle Excel, guides d'export
+  const [showTextPanel, setShowTextPanel] = useState(false);
+  const [freeText, setFreeText] = useState('');
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [downloadingTemplate, setDownloadingTemplate] = useState(false);
+  const [showGuides, setShowGuides] = useState(false);
+
   const money = (amount?: number) => formatUserCurrency(amount || 0, user);
   const categoryName = (category: string) => t(`accounting.expenses_categories.${category}`, { defaultValue: category });
+  const fieldLabel = (field: string) => t(`data_migration.fields.${field}`, { defaultValue: field });
   const formatDate = (value?: string | null) => {
     if (!value) return '';
     const parsed = new Date(value.length === 10 ? `${value}T12:00:00` : value);
@@ -111,20 +191,60 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
     }
   }, []);
 
+  const buildFormData = (files: MigrationQueuedFile[]) => {
+    const formData = new FormData();
+    files.forEach((item) => {
+      // @ts-ignore format attendu par React Native pour l'envoi de fichiers multiples
+      formData.append('files', { uri: item.uri, name: item.name, type: item.mimeType || 'application/octet-stream' });
+    });
+    return formData;
+  };
+
+  const analyzeFiles = useCallback(async (filesToAnalyze: MigrationQueuedFile[]) => {
+    if (filesToAnalyze.length === 0) return;
+    setStep('analyzing');
+    try {
+      const result = await dataMigration.analyze(buildFormData(filesToAnalyze));
+      setDraft(result);
+      setQueuedFiles([]);
+      setEditingTable(null);
+      setEditingRow(null);
+      setAddingRowTable(null);
+      setExpandedTables({});
+      setErrorsOnlyTables({});
+      setExtraRowsByTable({});
+      setStep('review');
+    } catch (error: any) {
+      setStep('home');
+      Alert.alert(t('data_migration.analyze_error_title'), error?.message || t('data_migration.analyze_error'));
+    }
+  }, [t]);
+
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) {
+      autoAnalyzedRef.current = false;
+      return;
+    }
     setStep('home');
     setQueuedFiles([]);
     setDraft(null);
     setReport(null);
     setEditingTable(null);
     setExpandedTables({});
+    setErrorsOnlyTables({});
+    setExtraRowsByTable({});
     setEditingRow(null);
     setAddingRowTable(null);
     setAppendingFiles(false);
     setImported(false);
-    loadBatches();
-  }, [visible, loadBatches]);
+    setShowTextPanel(false);
+    setFreeText('');
+    void loadBatches();
+    if (initialFiles && initialFiles.length > 0 && !autoAnalyzedRef.current) {
+      autoAnalyzedRef.current = true;
+      void analyzeFiles(initialFiles);
+    }
+  }, [visible, loadBatches, initialFiles, analyzeFiles]);
 
   const close = () => {
     if (step === 'analyzing' || step === 'importing' || appendingFiles) return;
@@ -143,34 +263,112 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
     ]);
   };
 
-  const buildFormData = (files: QueuedFile[]) => {
-    const formData = new FormData();
-    files.forEach((item) => {
-      // @ts-ignore format attendu par React Native pour l'envoi de fichiers multiples
-      formData.append('files', { uri: item.uri, name: item.name, type: item.mimeType || 'application/octet-stream' });
-    });
-    return formData;
+  const waitForRecordingUri = async () => {
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const uri = recorder.uri;
+      if (uri) return uri;
+      await new Promise((resolve) => setTimeout(resolve, 120));
+    }
+    return null;
   };
 
-  async function analyzeFiles(filesToAnalyze: QueuedFile[]) {
-    if (filesToAnalyze.length === 0) return;
-    setStep('analyzing');
+  async function toggleRecording() {
+    if (isRecording) {
+      setIsRecording(false);
+      setIsTranscribing(true);
+      try {
+        await recorder.stop();
+        const uri = await waitForRecordingUri();
+        if (!uri) throw new Error('Audio introuvable');
+        const base64 = await FileSystem.readAsStringAsync(uri, {
+          encoding: FileSystem.EncodingType.Base64,
+        });
+        const res = await ai.voiceToText(base64, i18n.language || 'fr');
+        if (res.transcription) {
+          setFreeText((prev) => (prev ? `${prev}\n${res.transcription}` : res.transcription));
+          setShowTextPanel(true);
+        }
+      } catch (err: any) {
+        Alert.alert(t('common.error'), err?.message || 'Transcription vocale impossible pour le moment.');
+      } finally {
+        setIsTranscribing(false);
+        await setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+      }
+      return;
+    }
+
     try {
-      const result = await dataMigration.analyze(buildFormData(filesToAnalyze));
-      setDraft(result);
-      setQueuedFiles([]);
-      setEditingTable(null);
-      setEditingRow(null);
-      setAddingRowTable(null);
-      setExpandedTables({});
-      setStep('review');
-    } catch (error: any) {
-      setStep('home');
-      Alert.alert(t('data_migration.analyze_error_title'), error?.message || t('data_migration.analyze_error'));
+      const { status } = await requestRecordingPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(t('common.error'), 'Autorisez le micro pour utiliser la dictée vocale.');
+        return;
+      }
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.record();
+      setIsRecording(true);
+    } catch {
+      Alert.alert(t('common.error'), "Impossible de démarrer l'enregistrement vocal.");
     }
   }
 
-  async function appendFilesToDraft(filesToAdd: QueuedFile[]) {
+  async function analyzeFreeText() {
+    const trimmed = freeText.trim();
+    if (!trimmed) return;
+    const isAppending = step === 'review' && Boolean(draft);
+    if (isAppending) {
+      setAppendingFiles(true);
+    } else {
+      setStep('analyzing');
+    }
+    try {
+      const result = await dataMigration.analyzeText(trimmed, isAppending ? draft?.draft_id : undefined);
+      setDraft(result);
+      setFreeText('');
+      setShowTextPanel(false);
+      setEditingRow(null);
+      setAddingRowTable(null);
+      setStep('review');
+    } catch (error: any) {
+      if (isAppending) {
+        Alert.alert(t('data_migration.analyze_error_title'), error?.message || t('data_migration.analyze_error'));
+      } else {
+        setStep('home');
+        Alert.alert(t('data_migration.analyze_error_title'), error?.message || t('data_migration.analyze_error'));
+      }
+    } finally {
+      setAppendingFiles(false);
+    }
+  }
+
+  async function downloadTemplate() {
+    setDownloadingTemplate(true);
+    try {
+      const token = await getToken();
+      const baseDir = FileSystem.cacheDirectory || FileSystem.documentDirectory;
+      if (!baseDir) throw new Error('Stockage local indisponible.');
+      const targetUri = `${baseDir}modele_reprise_stockman.xlsx`;
+      const dl = await FileSystem.downloadAsync(dataMigration.templateUrl(), targetUri, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (dl.status < 200 || dl.status >= 300) {
+        throw new Error('Téléchargement du modèle impossible.');
+      }
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(dl.uri, {
+          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          dialogTitle: 'Modèle Excel Stockman',
+        });
+      } else {
+        Alert.alert('Modèle téléchargé', dl.uri);
+      }
+    } catch (err: any) {
+      Alert.alert(t('common.error'), err?.message || 'Téléchargement du modèle impossible.');
+    } finally {
+      setDownloadingTemplate(false);
+    }
+  }
+
+  async function appendFilesToDraft(filesToAdd: MigrationQueuedFile[]) {
     if (!draft || filesToAdd.length === 0) return;
     setAppendingFiles(true);
     try {
@@ -178,6 +376,7 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
       setDraft(updated);
       setEditingRow(null);
       setAddingRowTable(null);
+      setExtraRowsByTable({});
     } catch (error: any) {
       Alert.alert(t('data_migration.analyze_error_title'), error?.message || t('data_migration.analyze_error'));
     } finally {
@@ -185,7 +384,7 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
     }
   }
 
-  function addQueuedOrAppend(items: QueuedFile[]) {
+  function addQueuedOrAppend(items: MigrationQueuedFile[]) {
     if (items.length === 0) return;
     if (step === 'review' && draft) {
       void appendFilesToDraft(items);
@@ -213,7 +412,7 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
         multiple: true,
       });
       if (result.canceled || !result.assets?.length) return;
-      const items: QueuedFile[] = result.assets.map((asset, idx) => ({
+      const items: MigrationQueuedFile[] = result.assets.map((asset, idx) => ({
         id: `${Date.now()}-${idx}`,
         uri: asset.uri,
         name: asset.name || `document_${idx + 1}`,
@@ -245,7 +444,7 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
         ? await ImagePicker.launchCameraAsync(options)
         : await ImagePicker.launchImageLibraryAsync(options);
       if (result.canceled || !result.assets?.length) return;
-      const items: QueuedFile[] = result.assets.map((asset, idx) => ({
+      const items: MigrationQueuedFile[] = result.assets.map((asset, idx) => ({
         id: `${Date.now()}-${idx}`,
         uri: asset.uri,
         name: asset.fileName || `photo_${queuedFiles.length + idx + 1}.jpg`,
@@ -263,6 +462,12 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
       ...current,
       tables: current.tables.map((item) => (item.index === table.index ? table : item)),
     });
+    setExtraRowsByTable((prev) => {
+      if (!prev[table.index]) return prev;
+      const copy = { ...prev };
+      delete copy[table.index];
+      return copy;
+    });
   };
 
   async function changeKind(table: MigrationTable, kind: MigrationKind) {
@@ -270,6 +475,7 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
     setBusyTable(table.index);
     setEditingRow(null);
     setAddingRowTable(null);
+    setErrorsOnlyTables((prev) => ({ ...prev, [table.index]: false }));
     try {
       replaceTable(await dataMigration.setKind(draft.draft_id, table.index, kind));
     } catch (error: any) {
@@ -291,6 +497,63 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
     setBusyTable(table.index);
     try {
       replaceTable(await dataMigration.setMapping(draft.draft_id, table.index, mapping));
+    } catch (error: any) {
+      Alert.alert(t('common.error'), error?.message || t('data_migration.update_error'));
+    } finally {
+      setBusyTable(null);
+    }
+  }
+
+  async function changeOption(
+    table: MigrationTable,
+    options: { duplicate_mode?: 'skip' | 'update'; import_negative_debt_as_credit?: boolean },
+  ) {
+    if (!draft) return;
+    setBusyTable(table.index);
+    try {
+      replaceTable(await dataMigration.setOptions(draft.draft_id, table.index, options));
+    } catch (error: any) {
+      Alert.alert(t('common.error'), error?.message || t('data_migration.update_error'));
+    } finally {
+      setBusyTable(null);
+    }
+  }
+
+  async function enrichBarcodes(table: MigrationTable) {
+    if (!draft) return;
+    setEnrichingTable(table.index);
+    try {
+      const updated = await dataMigration.enrichBarcodes(draft.draft_id, table.index);
+      replaceTable(updated);
+      const count = updated.enriched_count || 0;
+      Alert.alert(
+        'Enrichissement terminé',
+        count > 0
+          ? `${count} fiche(s) produit enrichie(s) à partir du code-barres.`
+          : 'Aucune nouvelle fiche trouvée pour ces codes-barres.',
+      );
+    } catch (error: any) {
+      Alert.alert(t('common.error'), error?.message || 'Enrichissement indisponible pour le moment.');
+    } finally {
+      setEnrichingTable(null);
+    }
+  }
+
+  async function loadMoreRows(table: MigrationTable) {
+    if (!draft) return;
+    const currentRows = extraRowsByTable[table.index] || table.editable_rows || [];
+    setBusyTable(table.index);
+    try {
+      const page = await dataMigration.getRows(draft.draft_id, table.index, {
+        offset: currentRows.length,
+        limit: 100,
+        errors_only: Boolean(errorsOnlyTables[table.index]),
+      });
+      setExtraRowsByTable((prev) => ({
+        ...prev,
+        [table.index]: [...currentRows, ...page.rows.map((r) => ({ row_index: r.row_index, values: r.values }))],
+      }));
+      setExpandedTables((prev) => ({ ...prev, [table.index]: true }));
     } catch (error: any) {
       Alert.alert(t('common.error'), error?.message || t('data_migration.update_error'));
     } finally {
@@ -369,7 +632,7 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
       setReport(result);
       setImported(true);
       setStep('report');
-      loadBatches();
+      void loadBatches();
     } catch (error: any) {
       setStep('review');
       Alert.alert(t('data_migration.import_error_title'), error?.message || t('data_migration.import_error'));
@@ -393,12 +656,22 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
               Alert.alert(
                 t('data_migration.undo_done_title'),
                 [
-                  t('data_migration.undo_done', { sales: result.sales_removed, expenses: result.expenses_removed || 0, products: result.products_removed, customers: result.customers_removed || 0 }),
+                  t('data_migration.undo_done', {
+                    sales: result.sales_removed,
+                    expenses: result.expenses_removed || 0,
+                    products: result.products_removed,
+                    customers: result.customers_removed || 0,
+                    suppliers: result.suppliers_removed || 0,
+                  }),
+                  (result.products_restored || result.customers_restored)
+                    ? t('data_migration.undo_restored', { products: result.products_restored || 0, customers: result.customers_restored || 0 })
+                    : '',
                   result.products_kept ? t('data_migration.undo_kept', { count: result.products_kept }) : '',
                   result.customers_kept ? t('data_migration.undo_customers_kept', { count: result.customers_kept }) : '',
+                  result.suppliers_kept ? t('data_migration.undo_suppliers_kept', { count: result.suppliers_kept }) : '',
                 ].filter(Boolean).join('\n\n'),
               );
-              loadBatches();
+              void loadBatches();
             } catch (error: any) {
               Alert.alert(t('common.error'), error?.message || t('data_migration.undo_error'));
             } finally {
@@ -413,9 +686,59 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
   const importableTables = (draft?.tables || []).filter((table) => table.kind !== 'ignore');
   const canImport = importableTables.length > 0
     && importableTables.every((table) => table.missing_fields.length === 0)
-    && importableTables.some((table) => (table.products_ready || 0) + (table.sales_ready || 0) + (table.expenses_ready || 0) + (table.customers_ready || 0) > 0)
+    && importableTables.some((table) =>
+      (table.products_ready || 0)
+      + (table.products_to_update || 0)
+      + (table.suppliers_ready || 0)
+      + (table.customers_ready || 0)
+      + (table.customers_to_update || 0)
+      + (table.sales_ready || 0)
+      + (table.expenses_ready || 0) > 0,
+    )
     && busyTable === null
+    && enrichingTable === null
     && !appendingFiles;
+
+  const renderTextPanel = () => (
+    <View style={styles.textPanel}>
+      <View style={styles.previewHeaderRow}>
+        <Text style={styles.sectionTitleSmall}>Texte libre ou dictée vocale</Text>
+        <TouchableOpacity
+          style={[styles.micBtn, isRecording && { backgroundColor: colors.danger }]}
+          disabled={isTranscribing}
+          onPress={() => void toggleRecording()}
+        >
+          {isTranscribing
+            ? <ActivityIndicator size="small" color="#fff" />
+            : <Ionicons name={isRecording ? 'stop' : 'mic-outline'} size={15} color="#fff" />}
+          <Text style={styles.micBtnText}>
+            {isTranscribing ? 'Transcription…' : isRecording ? 'Arrêter' : 'Dicter'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+      <TextInput
+        style={styles.textArea}
+        multiline
+        value={freeText}
+        onChangeText={setFreeText}
+        placeholder="Une ligne par produit, client, fournisseur ou dépense (WhatsApp, Notes ou dictée)…"
+        placeholderTextColor={colors.textMuted}
+        textAlignVertical="top"
+      />
+      <View style={styles.editorActions}>
+        <TouchableOpacity style={styles.editorCancelBtn} onPress={() => setShowTextPanel(false)}>
+          <Text style={styles.editorCancelText}>Fermer</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.editorSaveBtn, (!freeText.trim() || appendingFiles) && styles.disabled]}
+          disabled={!freeText.trim() || appendingFiles}
+          onPress={() => void analyzeFreeText()}
+        >
+          <Text style={styles.editorSaveText}>Analyser ce texte</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
 
   const renderHome = () => (
     <>
@@ -468,26 +791,60 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
         </View>
       )}
 
-      <TouchableOpacity style={queuedFiles.length > 0 ? styles.secondaryButton : styles.primaryButton} onPress={pickFile}>
+      <TouchableOpacity style={queuedFiles.length > 0 ? styles.secondaryButton : styles.primaryButton} onPress={() => void pickFile()}>
         <Ionicons name="document-attach-outline" size={20} color={queuedFiles.length > 0 ? colors.primary : '#fff'} />
         <Text style={queuedFiles.length > 0 ? styles.secondaryText : styles.primaryText}>
-          {queuedFiles.length > 0 ? 'Ajouter d’autres fichiers (Excel, CSV, PDF)' : t('data_migration.pick_file')}
+          {queuedFiles.length > 0 ? 'Ajouter d’autres fichiers (Excel, ODS, CSV, PDF)' : t('data_migration.pick_file')}
         </Text>
       </TouchableOpacity>
       <View style={styles.row}>
-        <TouchableOpacity style={[styles.secondaryButton, styles.flex]} onPress={() => takePhoto(true)}>
+        <TouchableOpacity style={[styles.secondaryButton, styles.flex]} onPress={() => void takePhoto(true)}>
           <Ionicons name="camera-outline" size={18} color={colors.primary} />
           <Text style={styles.secondaryText}>{t('data_migration.take_photo')}</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.secondaryButton, styles.flex]} onPress={() => takePhoto(false)}>
+        <TouchableOpacity style={[styles.secondaryButton, styles.flex]} onPress={() => void takePhoto(false)}>
           <Ionicons name="images-outline" size={18} color={colors.primary} />
           <Text style={styles.secondaryText}>
             {queuedFiles.length > 0 ? 'Ajouter des photos' : 'Choisir des photos'}
           </Text>
         </TouchableOpacity>
       </View>
+      <View style={styles.row}>
+        <TouchableOpacity style={[styles.secondaryButton, styles.flex]} onPress={() => setShowTextPanel((v) => !v)}>
+          <Ionicons name="mic-outline" size={18} color={colors.primary} />
+          <Text style={styles.secondaryText}>Texte ou dictée</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.secondaryButton, styles.flex]} disabled={downloadingTemplate} onPress={() => void downloadTemplate()}>
+          {downloadingTemplate
+            ? <ActivityIndicator size="small" color={colors.primary} />
+            : <Ionicons name="download-outline" size={18} color={colors.primary} />}
+          <Text style={styles.secondaryText}>Modèle Excel</Text>
+        </TouchableOpacity>
+      </View>
+
+      {showTextPanel && renderTextPanel()}
+
+      <TouchableOpacity style={styles.guideToggle} onPress={() => setShowGuides((v) => !v)}>
+        <Ionicons name="book-outline" size={16} color={colors.primary} />
+        <Text style={[styles.linkText, styles.flex]}>Comment exporter depuis votre ancien logiciel ?</Text>
+        <Ionicons name={showGuides ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
+      </TouchableOpacity>
+
+      {showGuides && (
+        <View style={styles.guideGrid}>
+          {EXPORT_GUIDES.map((guide) => (
+            <View key={guide.name} style={styles.guideCard}>
+              <Text style={styles.cardTitle}>{guide.name}</Text>
+              {guide.steps.map((s, idx) => (
+                <Text key={idx} style={styles.meta}>{idx + 1}. {s}</Text>
+              ))}
+            </View>
+          ))}
+        </View>
+      )}
+
       <Text style={styles.hint}>
-        Vous pouvez sélectionner plusieurs photos ou fichiers à la fois (jusqu’à 10 par lot). {t('data_migration.formats')}
+        Jusqu’à 10 fichiers ou photos par lot. {t('data_migration.formats')}
       </Text>
 
       {batches.length > 0 && (
@@ -500,6 +857,7 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
                 <Text style={styles.meta}>
                   {formatDate(batch.created_at)} · {t('data_migration.history_counts', {
                     products: batch.report?.products_created || 0,
+                    suppliers: batch.report?.suppliers_created || 0,
                     sales: batch.report?.sales_created || 0,
                     expenses: batch.report?.expenses_created || 0,
                     customers: batch.report?.customers_created || 0,
@@ -531,24 +889,25 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
 
   const getRowTitle = (kind: Exclude<MigrationKind, 'ignore'>, values: Record<string, string>, idx: number) => {
     if (kind === 'products') return values.name || `Produit #${idx + 1}`;
+    if (kind === 'suppliers') return values.name || `Fournisseur #${idx + 1}`;
     if (kind === 'customers') return values.name || `Client #${idx + 1}`;
     if (kind === 'expenses') return values.description || categoryName(values.category || 'other') || `Dépense #${idx + 1}`;
     return values.product_name || values.customer_name || `Vente #${idx + 1}`;
   };
 
-  const renderRowEditor = (table: MigrationTable, fieldsToEdit: string[], values: Record<string, string>, onChange: (field: string, val: string) => void, onSave: () => void, onCancel: () => void, saveLabel: string) => (
+  const renderRowEditor = (fieldsToEdit: string[], values: Record<string, string>, onChange: (field: string, val: string) => void, onSave: () => void, onCancel: () => void, saveLabel: string) => (
     <View style={styles.editorBox}>
       {fieldsToEdit.map((field) => (
         <View key={field} style={styles.editorField}>
-          <Text style={styles.editorLabel}>{t(`data_migration.fields.${field}`)}</Text>
+          <Text style={styles.editorLabel}>{fieldLabel(field)}</Text>
           <TextInput
             style={styles.editorInput}
             value={values[field] ?? ''}
             onChangeText={(text) => onChange(field, text)}
-            placeholder={t(`data_migration.fields.${field}`)}
+            placeholder={fieldLabel(field)}
             placeholderTextColor={colors.textMuted}
             keyboardType={
-              ['quantity', 'purchase_price', 'selling_price', 'unit_price', 'total', 'amount', 'debt'].includes(field)
+              ['quantity', 'purchase_price', 'selling_price', 'unit_price', 'total', 'amount', 'debt', 'credit_balance', 'loyalty_points', 'balance_due', 'tax_rate'].includes(field)
                 ? 'numeric'
                 : 'default'
             }
@@ -568,12 +927,19 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
 
   const renderTable = (table: MigrationTable) => {
     const busy = busyTable === table.index;
+    const enriching = enrichingTable === table.index;
     const fields = table.kind === 'ignore' ? [] : FIELDS[table.kind];
     const editableFields = table.kind === 'ignore' ? [] : EDITABLE_FIELDS[table.kind];
     const editingCols = editingTable === table.index;
-    const rows = table.editable_rows || table.preview.map((values, row_index) => ({ row_index, values }));
+    const errorsOnly = Boolean(errorsOnlyTables[table.index]);
+    const errorRows = table.error_rows || [];
+    const baseRows = errorsOnly
+      ? errorRows.map((item) => ({ row_index: item.row_index, values: item.values, error: item.error, line: item.line ?? item.row }))
+      : (extraRowsByTable[table.index] || table.editable_rows || table.preview.map((values, row_index) => ({ row_index, values })))
+        .map((item) => ({ ...item, error: undefined as string | undefined, line: item.row_index + 2 }));
     const isExpanded = Boolean(expandedTables[table.index]);
-    const visibleRows = isExpanded ? rows : rows.slice(0, PREVIEW_INITIAL_LIMIT);
+    const visibleRows = isExpanded ? baseRows : baseRows.slice(0, PREVIEW_INITIAL_LIMIT);
+    const dupMode = table.duplicate_mode || 'skip';
 
     return (
       <View key={table.index} style={styles.tableCard}>
@@ -582,14 +948,20 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
           <Text style={[styles.cardTitle, styles.flex]} numberOfLines={1}>{table.name}</Text>
           <Text style={styles.meta}>{t('data_migration.rows', { count: table.row_count })}</Text>
         </View>
+        {table.detected_source?.label ? (
+          <View style={styles.sourceBadge}>
+            <Ionicons name="checkmark-done-outline" size={13} color={colors.success} />
+            <Text style={styles.sourceBadgeText}>Export {table.detected_source.label} détecté</Text>
+          </View>
+        ) : null}
 
         <Text style={styles.label}>{t('data_migration.kind_question')}</Text>
         <View style={styles.row}>
-          {(['products', 'customers', 'sales', 'expenses', 'ignore'] as MigrationKind[]).map((kind) => (
+          {(['products', 'suppliers', 'customers', 'sales', 'expenses', 'ignore'] as MigrationKind[]).map((kind) => (
             <TouchableOpacity
               key={kind}
               disabled={busy}
-              onPress={() => changeKind(table, kind)}
+              onPress={() => void changeKind(table, kind)}
               style={[styles.chip, table.kind === kind && styles.chipActive]}
             >
               <Text style={[styles.chipText, table.kind === kind && styles.chipTextActive]}>{t(`data_migration.kind_${kind}`)}</Text>
@@ -617,15 +989,23 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
               <View style={styles.warningBox}>
                 <Ionicons name="alert-circle-outline" size={18} color={colors.warning} />
                 <Text style={[styles.tipText, { color: colors.warning }]}>
-                  {t('data_migration.missing_column', { field: table.missing_fields.map((field) => t(`data_migration.fields.${field}`)).join(', ') })}
+                  {t('data_migration.missing_column', { field: table.missing_fields.map(fieldLabel).join(', ') })}
                 </Text>
+              </View>
+            ) : table.kind === 'suppliers' ? (
+              <View style={styles.summary}>
+                <Text style={styles.summaryLine}>{t('data_migration.suppliers_ready', { count: table.suppliers_ready || 0 })}</Text>
+                {!!table.suppliers_balance_total && <Text style={styles.meta}>{t('data_migration.suppliers_balance', { amount: money(table.suppliers_balance_total) })}</Text>}
+                {!!table.suppliers_skipped && <Text style={styles.meta}>{t('data_migration.suppliers_skipped', { count: table.suppliers_skipped })}</Text>}
               </View>
             ) : table.kind === 'customers' ? (
               <View style={styles.summary}>
                 <Text style={styles.summaryLine}>{t('data_migration.customers_ready', { count: table.customers_ready || 0 })}</Text>
+                {!!table.customers_to_update && <Text style={[styles.meta, { color: colors.info }]}>{t('data_migration.customers_to_update', { count: table.customers_to_update })}</Text>}
                 {!!table.debtors && (
                   <Text style={styles.meta}>{t('data_migration.customers_debt', { count: table.debtors, amount: money(table.debt_total) })}</Text>
                 )}
+                {!!table.credit_total && <Text style={[styles.meta, { color: colors.success }]}>{t('data_migration.credit_total', { amount: money(table.credit_total) })}</Text>}
                 {!!table.merged_lines && <Text style={styles.meta}>{t('data_migration.customers_merged', { count: table.merged_lines })}</Text>}
                 {!!table.customers_skipped && <Text style={styles.meta}>{t('data_migration.customers_skipped', { count: table.customers_skipped })}</Text>}
                 <Text style={styles.meta}>{t('data_migration.customers_rules')}</Text>
@@ -650,6 +1030,8 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
             ) : table.kind === 'products' ? (
               <View style={styles.summary}>
                 <Text style={styles.summaryLine}>{t('data_migration.products_ready', { count: table.products_ready || 0 })}</Text>
+                {!!table.products_to_update && <Text style={[styles.meta, { color: colors.info }]}>{t('data_migration.products_to_update', { count: table.products_to_update })}</Text>}
+                {!!table.variants_count && <Text style={styles.meta}>{t('data_migration.variants_count', { count: table.variants_count })}</Text>}
                 {!!table.products_skipped && <Text style={styles.meta}>{t('data_migration.products_skipped', { count: table.products_skipped })}</Text>}
               </View>
             ) : (
@@ -669,10 +1051,70 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
                 <Text style={styles.meta}>{t('data_migration.sales_rules')}</Text>
               </View>
             )}
+
+            {(table.kind === 'products' || table.kind === 'customers') && (
+              <View style={styles.optionsBox}>
+                <Text style={styles.label}>Doublons :</Text>
+                <View style={styles.row}>
+                  {(['skip', 'update'] as const).map((mode) => (
+                    <TouchableOpacity
+                      key={mode}
+                      onPress={() => void changeOption(table, { duplicate_mode: mode })}
+                      style={[styles.smallChip, dupMode === mode && styles.chipActive]}
+                    >
+                      <Text style={[styles.smallChipText, dupMode === mode && styles.chipTextActive]}>
+                        {mode === 'skip' ? 'Ignorer' : 'Mettre à jour'}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                  {table.kind === 'products' && (
+                    <TouchableOpacity
+                      style={styles.enrichBtn}
+                      disabled={enriching}
+                      onPress={() => void enrichBarcodes(table)}
+                    >
+                      {enriching
+                        ? <ActivityIndicator size="small" color={colors.primary} />
+                        : <Ionicons name="sparkles-outline" size={14} color={colors.primary} />}
+                      <Text style={styles.enrichBtnText}>Enrichir codes-barres</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
+            )}
+
+            {table.kind === 'customers' && ((table.negative_debt_count || 0) > 0 || table.import_negative_debt_as_credit) && (
+              <View style={styles.switchRow}>
+                <Text style={[styles.meta, styles.flex, { color: colors.text }]}>
+                  Convertir les soldes négatifs ({table.negative_debt_count || 0}) en avoirs clients
+                </Text>
+                <Switch
+                  value={Boolean(table.import_negative_debt_as_credit)}
+                  onValueChange={(val) => void changeOption(table, { import_negative_debt_as_credit: val })}
+                  trackColor={{ false: colors.divider, true: colors.primary }}
+                />
+              </View>
+            )}
+
             {!!table.error_count && (
               <View style={styles.summary}>
-                <Text style={[styles.meta, { color: colors.warning }]}>{t('data_migration.rows_rejected', { count: table.error_count })}</Text>
-                {(table.errors || []).slice(0, 3).map((error, position) => (
+                <View style={styles.previewHeaderRow}>
+                  <Text style={[styles.meta, { color: colors.warning }]}>{t('data_migration.rows_rejected', { count: table.error_count })}</Text>
+                  {errorRows.length > 0 && (
+                    <TouchableOpacity
+                      style={[styles.smallChip, errorsOnly && styles.chipActive]}
+                      onPress={() => {
+                        setErrorsOnlyTables((prev) => ({ ...prev, [table.index]: !errorsOnly }));
+                        setExpandedTables((prev) => ({ ...prev, [table.index]: true }));
+                      }}
+                    >
+                      <Text style={[styles.smallChipText, errorsOnly && styles.chipTextActive]}>
+                        {errorsOnly ? 'Toutes les lignes' : `À corriger (${errorRows.length})`}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+                {!errorsOnly && (table.errors || []).slice(0, 3).map((error, position) => (
                   <Text key={position} style={styles.meta}>
                     {error.row ? `${t('data_migration.line', { line: error.row })} : ` : ''}{error.error}
                   </Text>
@@ -687,20 +1129,20 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
 
             {editingCols && fields.map((field) => (
               <View key={field} style={styles.fieldBlock}>
-                <Text style={styles.label}>{t(`data_migration.fields.${field}`)}</Text>
+                <Text style={styles.label}>{fieldLabel(field)}</Text>
                 <View style={styles.wrap}>
-                  <TouchableOpacity onPress={() => changeColumn(table, field, null)} style={[styles.smallChip, !table.mapping[field] && styles.chipActive]}>
+                  <TouchableOpacity onPress={() => void changeColumn(table, field, null)} style={[styles.smallChip, !table.mapping[field] && styles.chipActive]}>
                     <Text style={[styles.smallChipText, !table.mapping[field] && styles.chipTextActive]}>{t('data_migration.no_column')}</Text>
                   </TouchableOpacity>
                   {table.columns.map((column) => (
                     <TouchableOpacity
                       key={column}
                       disabled={table.method === 'ai_document'}
-                      onPress={() => changeColumn(table, field, column)}
+                      onPress={() => void changeColumn(table, field, column)}
                       style={[styles.smallChip, table.mapping[field] === column && styles.chipActive]}
                     >
                       <Text style={[styles.smallChipText, table.mapping[field] === column && styles.chipTextActive]} numberOfLines={1}>
-                        {table.method === 'ai_document' ? t(`data_migration.fields.${column}`) : column}
+                        {table.method === 'ai_document' ? fieldLabel(column) : column}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -711,7 +1153,9 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
             <View style={styles.previewSection}>
               <View style={styles.previewHeaderRow}>
                 <Text style={styles.label}>
-                  Aperçu détaillé ({rows.length}{table.row_count > rows.length ? ` sur ${table.row_count}` : ''})
+                  {errorsOnly
+                    ? `Lignes à corriger (${baseRows.length})`
+                    : `Aperçu détaillé (${baseRows.length}${table.row_count > baseRows.length ? ` sur ${table.row_count}` : ''})`}
                 </Text>
                 <TouchableOpacity onPress={() => startAddRow(table)} style={styles.addRowBtn}>
                   <Ionicons name="add-circle-outline" size={16} color={colors.primary} />
@@ -720,7 +1164,6 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
               </View>
 
               {addingRowTable === table.index && renderRowEditor(
-                table,
                 editableFields,
                 addingValues,
                 (field, val) => setAddingValues((prev) => ({ ...prev, [field]: val })),
@@ -729,11 +1172,14 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
                 'Ajouter',
               )}
 
-              {visibleRows.map(({ row_index, values }) => {
+              {visibleRows.map(({ row_index, values, error: rowError, line }) => {
                 const isEditingThis = editingRow?.tableIndex === table.index && editingRow?.rowIndex === row_index;
                 const detailFields = fields.filter((field) => values[field]);
                 return (
-                  <View key={row_index} style={styles.itemCard}>
+                  <View key={`${errorsOnly ? 'err' : 'all'}-${row_index}`} style={[styles.itemCard, rowError ? { borderColor: colors.warning } : null]}>
+                    {rowError ? (
+                      <Text style={[styles.meta, { color: colors.warning, fontWeight: '600' }]}>Ligne {line} : {rowError}</Text>
+                    ) : null}
                     <View style={styles.itemCardHead}>
                       <Text style={styles.itemCardTitle} numberOfLines={2}>
                         {getRowTitle(table.kind as Exclude<MigrationKind, 'ignore'>, values, row_index)}
@@ -758,7 +1204,6 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
 
                     {isEditingThis ? (
                       renderRowEditor(
-                        table,
                         editableFields,
                         editingValues,
                         (field, val) => setEditingValues((prev) => ({ ...prev, [field]: val })),
@@ -770,7 +1215,7 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
                       <View style={styles.itemPillGrid}>
                         {detailFields.map((field) => (
                           <View key={field} style={styles.itemPill}>
-                            <Text style={styles.itemPillLabel}>{t(`data_migration.fields.${field}`)} : </Text>
+                            <Text style={styles.itemPillLabel}>{fieldLabel(field)} : </Text>
                             <Text style={styles.itemPillValue}>{values[field]}</Text>
                           </View>
                         ))}
@@ -780,14 +1225,22 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
                 );
               })}
 
-              {rows.length > PREVIEW_INITIAL_LIMIT && (
+              {baseRows.length > PREVIEW_INITIAL_LIMIT && (
                 <TouchableOpacity
                   onPress={() => setExpandedTables((prev) => ({ ...prev, [table.index]: !isExpanded }))}
                   style={styles.expandBtn}
                 >
                   <Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.primary} />
                   <Text style={styles.linkText}>
-                    {isExpanded ? 'Afficher moins' : `Voir les ${rows.length} lignes`}
+                    {isExpanded ? 'Afficher moins' : `Voir les ${baseRows.length} lignes`}
+                  </Text>
+                </TouchableOpacity>
+              )}
+              {!errorsOnly && table.row_count > baseRows.length && (
+                <TouchableOpacity onPress={() => void loadMoreRows(table)} style={styles.expandBtn}>
+                  <Ionicons name="arrow-down-circle-outline" size={16} color={colors.info} />
+                  <Text style={[styles.linkText, { color: colors.info }]}>
+                    Charger la suite ({baseRows.length}/{table.row_count})
                   </Text>
                 </TouchableOpacity>
               )}
@@ -814,15 +1267,20 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
       {(draft?.tables || []).map(renderTable)}
 
       <View style={[styles.row, { marginBottom: Spacing.xs }]}>
-        <TouchableOpacity style={[styles.secondaryButton, styles.flex]} disabled={appendingFiles} onPress={() => takePhoto(false)}>
+        <TouchableOpacity style={[styles.secondaryButton, styles.flex]} disabled={appendingFiles} onPress={() => void takePhoto(false)}>
           <Ionicons name="images-outline" size={18} color={colors.primary} />
-          <Text style={styles.secondaryText}>+ Ajouter des photos</Text>
+          <Text style={styles.secondaryText}>+ Photos</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.secondaryButton, styles.flex]} disabled={appendingFiles} onPress={pickFile}>
+        <TouchableOpacity style={[styles.secondaryButton, styles.flex]} disabled={appendingFiles} onPress={() => void pickFile()}>
           <Ionicons name="document-attach-outline" size={18} color={colors.primary} />
-          <Text style={styles.secondaryText}>+ Ajouter un fichier</Text>
+          <Text style={styles.secondaryText}>+ Fichier</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.secondaryButton, styles.flex]} disabled={appendingFiles} onPress={() => setShowTextPanel((v) => !v)}>
+          <Ionicons name="mic-outline" size={18} color={colors.primary} />
+          <Text style={styles.secondaryText}>+ Texte</Text>
         </TouchableOpacity>
       </View>
+      {showTextPanel && renderTextPanel()}
       {appendingFiles && (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 6 }}>
           <ActivityIndicator size="small" color={colors.primary} />
@@ -830,7 +1288,7 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
         </View>
       )}
 
-      <TouchableOpacity style={[styles.primaryButton, !canImport && styles.disabled]} disabled={!canImport} onPress={runImport}>
+      <TouchableOpacity style={[styles.primaryButton, !canImport && styles.disabled]} disabled={!canImport} onPress={() => void runImport()}>
         <Ionicons name="cloud-download-outline" size={20} color="#fff" />
         <Text style={styles.primaryText}>{t('data_migration.import_button')}</Text>
       </TouchableOpacity>
@@ -849,6 +1307,8 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
       <Text style={styles.waitingTitle}>{t('data_migration.done_title')}</Text>
       <View style={styles.summary}>
         {!!report?.products_created && <Text style={styles.summaryLine}>{t('data_migration.done_products', { count: report.products_created })}</Text>}
+        {!!report?.products_updated && <Text style={[styles.summaryLine, { color: colors.info }]}>{t('data_migration.done_products_updated', { count: report.products_updated })}</Text>}
+        {!!report?.suppliers_created && <Text style={styles.summaryLine}>{t('data_migration.done_suppliers', { count: report.suppliers_created })}</Text>}
         {!!report?.sales_created && (
           <Text style={styles.summaryLine}>
             {t('data_migration.done_sales', { count: report.sales_created, from: formatDate(report.first_date), to: formatDate(report.last_date), amount: money(report.revenue) })}
@@ -859,8 +1319,11 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
             {t('data_migration.done_customers', { count: report.customers_created, debtors: report.debtors || 0, amount: money(report.debt_total) })}
           </Text>
         )}
+        {!!report?.customers_updated && <Text style={[styles.summaryLine, { color: colors.info }]}>{t('data_migration.done_customers_updated', { count: report.customers_updated })}</Text>}
+        {!!report?.credit_total && <Text style={[styles.meta, { color: colors.success }]}>{t('data_migration.credit_total', { amount: money(report.credit_total) })}</Text>}
         {!!report?.sales_linked_to_customers && <Text style={styles.meta}>{t('data_migration.done_sales_linked', { count: report.sales_linked_to_customers })}</Text>}
         {!!report?.customers_skipped && <Text style={styles.meta}>{t('data_migration.customers_skipped', { count: report.customers_skipped })}</Text>}
+        {!!report?.suppliers_skipped && <Text style={styles.meta}>{t('data_migration.suppliers_skipped', { count: report.suppliers_skipped })}</Text>}
         {!!report?.expenses_created && (
           <Text style={styles.summaryLine}>
             {t('data_migration.done_expenses', { count: report.expenses_created, from: formatDate(report.expenses_first_date), to: formatDate(report.expenses_last_date), amount: money(report.expenses_total) })}
@@ -955,6 +1418,93 @@ const getStyles = (colors: any) => StyleSheet.create({
   hint: { fontSize: FontSize.xs, color: colors.textMuted, marginTop: Spacing.sm, lineHeight: 18, textAlign: 'center' },
   section: { marginTop: Spacing.lg, gap: Spacing.sm },
   sectionTitle: { fontSize: FontSize.md, fontWeight: '700', color: colors.text },
+  sectionTitleSmall: { fontSize: FontSize.sm, fontWeight: '700', color: colors.text },
+  textPanel: {
+    marginTop: Spacing.sm,
+    padding: Spacing.sm + 2,
+    borderRadius: BorderRadius.md,
+    backgroundColor: colors.bgLight,
+    borderWidth: 1,
+    borderColor: colors.divider,
+    gap: Spacing.xs + 2,
+  },
+  textArea: {
+    minHeight: 88,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    borderColor: colors.divider,
+    backgroundColor: colors.bgMid,
+    color: colors.text,
+    padding: Spacing.sm,
+    fontSize: FontSize.sm,
+  },
+  micBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.primary,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: BorderRadius.full,
+  },
+  micBtnText: { color: '#fff', fontSize: FontSize.xs, fontWeight: '700' },
+  guideToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs + 2,
+    marginTop: Spacing.sm,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.sm + 2,
+    borderRadius: BorderRadius.md,
+    backgroundColor: colors.bgLight,
+    borderWidth: 1,
+    borderColor: colors.divider,
+  },
+  guideGrid: { gap: Spacing.xs + 2, marginTop: Spacing.xs },
+  guideCard: {
+    padding: Spacing.sm + 2,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: colors.bgLight,
+    borderWidth: 1,
+    borderColor: colors.divider,
+    gap: 2,
+  },
+  sourceBadge: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: BorderRadius.full,
+    backgroundColor: colors.success + '18',
+    borderWidth: 1,
+    borderColor: colors.success + '45',
+  },
+  sourceBadgeText: { fontSize: FontSize.xs, fontWeight: '700', color: colors.success },
+  optionsBox: { gap: 4, marginTop: 4 },
+  enrichBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 4,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: BorderRadius.full,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.primary + '12',
+  },
+  enrichBtnText: { fontSize: FontSize.xs, fontWeight: '700', color: colors.primary },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    padding: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: colors.success + '10',
+    borderWidth: 1,
+    borderColor: colors.success + '35',
+  },
   card: {
     flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, padding: Spacing.md, borderRadius: BorderRadius.md,
     backgroundColor: colors.bgLight, borderWidth: 1, borderColor: colors.divider,
@@ -985,7 +1535,7 @@ const getStyles = (colors: any) => StyleSheet.create({
   linkText: { color: colors.primary, fontSize: FontSize.sm, fontWeight: '600' },
   fieldBlock: { gap: 4 },
   previewSection: { marginTop: 6, gap: Spacing.xs + 2 },
-  previewHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  previewHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.xs, flexWrap: 'wrap' },
   addRowBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 },
   addRowText: { color: colors.primary, fontSize: FontSize.xs, fontWeight: '700' },
   itemCard: {

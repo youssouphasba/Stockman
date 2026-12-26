@@ -11401,11 +11401,21 @@ def _migration_model():
 
 
 class MigrationTableKind(BaseModel):
-    kind: Literal["products", "sales", "expenses", "customers", "ignore"]
+    kind: Literal["products", "sales", "expenses", "customers", "suppliers", "ignore"]
 
 
 class MigrationTableMapping(BaseModel):
     mapping: Dict[str, str] = {}
+
+
+class MigrationTableOptions(BaseModel):
+    duplicate_mode: Optional[Literal["skip", "update"]] = None
+    import_negative_debt_as_credit: Optional[bool] = None
+
+
+class MigrationTextAnalyzeRequest(BaseModel):
+    text: str
+    draft_id: Optional[str] = None
 
 
 class MigrationConfirm(BaseModel):
@@ -11442,7 +11452,8 @@ async def _extract_migration_tables_from_uploads(
         filenames.append(filename)
         content = await upload.read()
         if len(content) > data_migration.MAX_FILE_SIZE:
-            msg = f"{filename} : fichier trop volumineux (10 Mo maximum)."
+            max_mb = data_migration.MAX_FILE_SIZE // (1024 * 1024)
+            msg = f"{filename} : fichier trop volumineux ({max_mb} Mo maximum)."
             if len(valid_uploads) == 1:
                 raise HTTPException(status_code=413, detail=msg)
             warnings.append(msg)
@@ -11498,6 +11509,53 @@ async def _extract_migration_tables_from_uploads(
     return all_tables, warnings, label
 
 
+@api_router.get("/data-migration/template.xlsx")
+async def download_migration_template(user: User = Depends(require_auth)):
+    """Télécharge un modèle Excel vierge (en-têtes uniquement, sans données fictives)."""
+    _migration_owner_context(user)
+    content = data_migration.generate_template_xlsx()
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="modele_reprise_stockman.xlsx"'},
+    )
+
+
+@api_router.post("/data-migration/analyze-text")
+@limiter.limit("30/hour")
+async def analyze_migration_text(
+    request: Request,
+    data: MigrationTextAnalyzeRequest,
+    user: User = Depends(require_auth),
+):
+    """Analyse une saisie texte libre ou une dictée vocale transcrite, sans rien inventer."""
+    owner_id, store_id = _migration_owner_context(user)
+    raw_text = (data.text or "").strip()
+    if not raw_text:
+        raise HTTPException(status_code=400, detail="Collez ou dictez d'abord un texte à analyser.")
+    if len(raw_text) > 50000:
+        raise HTTPException(status_code=400, detail="Texte trop long (50 000 caractères maximum).")
+    model = _migration_model()
+    tables = await data_migration.parse_free_text_to_tables(raw_text, model=model)
+    if not tables:
+        raise HTTPException(status_code=400, detail="Aucune ligne exploitable n'a été détectée dans ce texte.")
+    if model is not None:
+        await track_ai_usage(user.user_id, "data_migration_text", plan=_resolve_ai_plan(user))
+    try:
+        if data.draft_id:
+            draft = await data_migration.get_draft(db, data.draft_id, owner_id)
+            return await data_migration.append_tables_to_draft(
+                db, draft, "Saisie libre", tables, model=model
+            )
+        return await data_migration.create_draft(
+            db, owner_id, store_id, user.user_id, "Saisie libre", tables, model=model
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 @api_router.post("/data-migration/analyze")
 @limiter.limit("30/hour")
 async def analyze_migration_file(
@@ -11541,6 +11599,57 @@ async def change_migration_table_mapping(draft_id: str, index: int, data: Migrat
     draft = await _load_migration_draft(draft_id, user)
     try:
         return await data_migration.change_table_mapping(db, draft, index, data.mapping, _migration_model())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@api_router.put("/data-migration/drafts/{draft_id}/tables/{index}/options")
+async def change_migration_table_options(
+    draft_id: str,
+    index: int,
+    data: MigrationTableOptions,
+    user: User = Depends(require_auth),
+):
+    draft = await _load_migration_draft(draft_id, user)
+    try:
+        return await data_migration.change_table_options(
+            db, draft, index, data.model_dump(exclude_none=True)
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@api_router.get("/data-migration/drafts/{draft_id}/tables/{index}/rows")
+async def get_migration_table_rows(
+    draft_id: str,
+    index: int,
+    offset: int = 0,
+    limit: int = 100,
+    errors_only: bool = False,
+    user: User = Depends(require_auth),
+):
+    draft = await _load_migration_draft(draft_id, user)
+    try:
+        return await data_migration.get_table_rows_page(
+            db, draft, index, offset=offset, limit=limit, errors_only=errors_only
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@api_router.post("/data-migration/drafts/{draft_id}/tables/{index}/enrich-barcodes")
+@limiter.limit("20/hour")
+async def enrich_migration_table_barcodes(
+    request: Request,
+    draft_id: str,
+    index: int,
+    user: User = Depends(require_auth),
+):
+    draft = await _load_migration_draft(draft_id, user)
+    try:
+        return await data_migration.enrich_product_table_barcodes(
+            db, draft, index, catalog_service
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -11623,7 +11732,7 @@ async def confirm_migration(draft_id: str, data: MigrationConfirm, user: User = 
     _invalidate_dashboard_ai_caches(get_owner_id(user), user.active_store_id)
     await log_activity(
         user, "create", "data_migration",
-        f"Reprise des données « {draft.get('file_name')} » : {report['products_created']} produits, {report['customers_created']} clients, {report['sales_created']} ventes, {report['expenses_created']} dépenses",
+        f"Reprise des données « {draft.get('file_name')} » : {report['products_created']} produits ({report.get('products_updated', 0)} mis à jour), {report.get('suppliers_created', 0)} fournisseurs, {report['customers_created']} clients ({report.get('customers_updated', 0)} mis à jour), {report['sales_created']} ventes, {report['expenses_created']} dépenses",
         {"batch_id": report["batch_id"]},
     )
     return report
@@ -11645,7 +11754,7 @@ async def undo_migration_batch(batch_id: str, user: User = Depends(require_auth)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     _invalidate_dashboard_ai_caches(get_owner_id(user), user.active_store_id)
-    await log_activity(user, "delete", "data_migration", f"Import annulé : {result['sales_removed']} ventes, {result['expenses_removed']} dépenses, {result['customers_removed']} clients et {result['products_removed']} produits retirés", {"batch_id": batch_id})
+    await log_activity(user, "delete", "data_migration", f"Import annulé : {result['sales_removed']} ventes, {result['expenses_removed']} dépenses, {result['customers_removed']} clients, {result.get('suppliers_removed', 0)} fournisseurs et {result['products_removed']} produits retirés ({result.get('products_restored', 0)} produits et {result.get('customers_restored', 0)} clients restaurés)", {"batch_id": batch_id})
     return result
 
 
@@ -14023,6 +14132,324 @@ async def admin_set_tap_to_pay_pilot(user_id: str, data: AdminStripeTestPilotReq
         "account_id": account["account_id"],
         "tap_to_pay_pilot_allowed": bool(data.enabled),
     }
+
+
+# ===================== ADMIN CONCIERGE : REPRISE DE DONNÉES =====================
+
+
+async def _admin_migration_target_context(user_id: str, store_id: Optional[str] = None) -> tuple:
+    target = await db.users.find_one({"user_id": user_id}, {"_id": 0, "user_id": 1, "parent_user_id": 1, "active_store_id": 1, "role": 1})
+    if not target:
+        raise HTTPException(status_code=404, detail="Utilisateur introuvable")
+    owner_id = target.get("parent_user_id") or target["user_id"]
+    resolved_store_id = None
+    if store_id:
+        store = await db.stores.find_one({"store_id": store_id, "user_id": owner_id}, {"_id": 0, "store_id": 1})
+        if not store:
+            raise HTTPException(status_code=404, detail="Boutique introuvable pour ce commerçant.")
+        resolved_store_id = store["store_id"]
+    else:
+        candidate = target.get("active_store_id")
+        if candidate:
+            store = await db.stores.find_one({"store_id": candidate, "user_id": owner_id}, {"_id": 0, "store_id": 1})
+            if store:
+                resolved_store_id = store["store_id"]
+        if not resolved_store_id:
+            first_store = await db.stores.find_one({"user_id": owner_id}, {"_id": 0, "store_id": 1})
+            if first_store:
+                resolved_store_id = first_store["store_id"]
+    if not resolved_store_id:
+        raise HTTPException(status_code=400, detail="Aucune boutique trouvée pour ce commerçant.")
+    return owner_id, resolved_store_id
+
+
+async def _load_admin_migration_draft(draft_id: str, user_id: str) -> dict:
+    target = await db.users.find_one({"user_id": user_id}, {"_id": 0, "user_id": 1, "parent_user_id": 1})
+    if not target:
+        raise HTTPException(status_code=404, detail="Utilisateur introuvable")
+    owner_id = target.get("parent_user_id") or target["user_id"]
+    try:
+        return await data_migration.get_draft(db, draft_id, owner_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@admin_router.post("/users/{user_id}/data-migration/analyze")
+@limiter.limit("60/hour")
+async def admin_analyze_migration_file(
+    request: Request,
+    user_id: str,
+    store_id: Optional[str] = Query(None),
+    file: Optional[UploadFile] = File(None),
+    files: Optional[List[UploadFile]] = File(None),
+    admin: User = Depends(require_admin_access),
+):
+    owner_id, resolved_store_id = await _admin_migration_target_context(user_id, store_id)
+    model = _migration_model()
+    uploads = [u for u in ([file] + list(files or [])) if u is not None]
+    tables, warnings, label = await _extract_migration_tables_from_uploads(uploads, admin, model)
+    try:
+        return await data_migration.create_draft(
+            db, owner_id, resolved_store_id, admin.user_id, label, tables, model, file_warnings=warnings
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@admin_router.post("/users/{user_id}/data-migration/analyze-text")
+@limiter.limit("60/hour")
+async def admin_analyze_migration_text(
+    request: Request,
+    user_id: str,
+    data: MigrationTextAnalyzeRequest,
+    store_id: Optional[str] = Query(None),
+    admin: User = Depends(require_admin_access),
+):
+    owner_id, resolved_store_id = await _admin_migration_target_context(user_id, store_id)
+    raw_text = (data.text or "").strip()
+    if not raw_text:
+        raise HTTPException(status_code=400, detail="Collez ou dictez d'abord un texte à analyser.")
+    if len(raw_text) > 50000:
+        raise HTTPException(status_code=400, detail="Texte trop long (50 000 caractères maximum).")
+    model = _migration_model()
+    tables = await data_migration.parse_free_text_to_tables(raw_text, model=model)
+    if not tables:
+        raise HTTPException(status_code=400, detail="Aucune ligne exploitable n'a été détectée dans ce texte.")
+    try:
+        if data.draft_id:
+            draft = await data_migration.get_draft(db, data.draft_id, owner_id)
+            return await data_migration.append_tables_to_draft(
+                db, draft, "Saisie libre (Concierge)", tables, model=model
+            )
+        return await data_migration.create_draft(
+            db, owner_id, resolved_store_id, admin.user_id, "Saisie libre (Concierge)", tables, model=model
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@admin_router.post("/users/{user_id}/data-migration/drafts/{draft_id}/append")
+@limiter.limit("60/hour")
+async def admin_append_migration_files(
+    request: Request,
+    user_id: str,
+    draft_id: str,
+    file: Optional[UploadFile] = File(None),
+    files: Optional[List[UploadFile]] = File(None),
+    admin: User = Depends(require_admin_access),
+):
+    draft = await _load_admin_migration_draft(draft_id, user_id)
+    model = _migration_model()
+    uploads = [u for u in ([file] + list(files or [])) if u is not None]
+    tables, warnings, label = await _extract_migration_tables_from_uploads(uploads, admin, model)
+    try:
+        return await data_migration.append_tables_to_draft(
+            db, draft, label, tables, model=model, file_warnings=warnings
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@admin_router.put("/users/{user_id}/data-migration/drafts/{draft_id}/tables/{index}/kind")
+async def admin_change_migration_table_kind(
+    user_id: str,
+    draft_id: str,
+    index: int,
+    data: MigrationTableKind,
+    admin: User = Depends(require_admin_access),
+):
+    draft = await _load_admin_migration_draft(draft_id, user_id)
+    try:
+        return await data_migration.change_table_kind(db, draft, index, data.kind, _migration_model())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@admin_router.put("/users/{user_id}/data-migration/drafts/{draft_id}/tables/{index}/mapping")
+async def admin_change_migration_table_mapping(
+    user_id: str,
+    draft_id: str,
+    index: int,
+    data: MigrationTableMapping,
+    admin: User = Depends(require_admin_access),
+):
+    draft = await _load_admin_migration_draft(draft_id, user_id)
+    try:
+        return await data_migration.change_table_mapping(db, draft, index, data.mapping, _migration_model())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@admin_router.put("/users/{user_id}/data-migration/drafts/{draft_id}/tables/{index}/options")
+async def admin_change_migration_table_options(
+    user_id: str,
+    draft_id: str,
+    index: int,
+    data: MigrationTableOptions,
+    admin: User = Depends(require_admin_access),
+):
+    draft = await _load_admin_migration_draft(draft_id, user_id)
+    try:
+        return await data_migration.change_table_options(
+            db, draft, index, data.model_dump(exclude_none=True)
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@admin_router.get("/users/{user_id}/data-migration/drafts/{draft_id}/tables/{index}/rows")
+async def admin_get_migration_table_rows(
+    user_id: str,
+    draft_id: str,
+    index: int,
+    offset: int = 0,
+    limit: int = 100,
+    errors_only: bool = False,
+    admin: User = Depends(require_admin_access),
+):
+    draft = await _load_admin_migration_draft(draft_id, user_id)
+    try:
+        return await data_migration.get_table_rows_page(
+            db, draft, index, offset=offset, limit=limit, errors_only=errors_only
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@admin_router.put("/users/{user_id}/data-migration/drafts/{draft_id}/tables/{index}/rows/{row_index}")
+async def admin_update_migration_table_row(
+    user_id: str,
+    draft_id: str,
+    index: int,
+    row_index: int,
+    data: MigrationRowValues,
+    admin: User = Depends(require_admin_access),
+):
+    draft = await _load_admin_migration_draft(draft_id, user_id)
+    try:
+        return await data_migration.update_table_row(db, draft, index, row_index, data.values, _migration_model())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@admin_router.delete("/users/{user_id}/data-migration/drafts/{draft_id}/tables/{index}/rows/{row_index}")
+async def admin_delete_migration_table_row(
+    user_id: str,
+    draft_id: str,
+    index: int,
+    row_index: int,
+    admin: User = Depends(require_admin_access),
+):
+    draft = await _load_admin_migration_draft(draft_id, user_id)
+    try:
+        return await data_migration.delete_table_row(db, draft, index, row_index)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@admin_router.post("/users/{user_id}/data-migration/drafts/{draft_id}/tables/{index}/rows")
+async def admin_add_migration_table_row(
+    user_id: str,
+    draft_id: str,
+    index: int,
+    data: MigrationRowValues,
+    admin: User = Depends(require_admin_access),
+):
+    draft = await _load_admin_migration_draft(draft_id, user_id)
+    try:
+        return await data_migration.add_table_row(db, draft, index, data.values, _migration_model())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@admin_router.post("/users/{user_id}/data-migration/drafts/{draft_id}/tables/{index}/enrich-barcodes")
+@limiter.limit("40/hour")
+async def admin_enrich_migration_table_barcodes(
+    request: Request,
+    user_id: str,
+    draft_id: str,
+    index: int,
+    admin: User = Depends(require_admin_access),
+):
+    draft = await _load_admin_migration_draft(draft_id, user_id)
+    try:
+        return await data_migration.enrich_product_table_barcodes(
+            db, draft, index, catalog_service
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@admin_router.post("/users/{user_id}/data-migration/drafts/{draft_id}/confirm")
+async def admin_confirm_migration(
+    user_id: str,
+    draft_id: str,
+    data: MigrationConfirm,
+    admin: User = Depends(require_admin_access),
+):
+    draft = await _load_admin_migration_draft(draft_id, user_id)
+    try:
+        report = await data_migration.run_import(
+            db,
+            draft,
+            admin.user_id,
+            import_service,
+            unnamed_label=(data.unnamed_label or "").strip()[:60] or "Ventes reprises",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    await db.migration_batches.update_one(
+        {"batch_id": report["batch_id"]},
+        {"$set": {
+            "concierge_admin_id": admin.user_id,
+            "concierge_admin_email": admin.email,
+        }},
+    )
+    _invalidate_dashboard_ai_caches(draft["owner_id"], draft["store_id"])
+    await log_activity(
+        admin, "create", "admin_data_migration",
+        f"Reprise concierge pour {user_id} ({draft.get('file_name')}) : {report['products_created']} produits, {report.get('suppliers_created', 0)} fournisseurs, {report['customers_created']} clients, {report['sales_created']} ventes, {report['expenses_created']} dépenses",
+        {"batch_id": report["batch_id"], "target_user_id": user_id, "store_id": draft["store_id"]},
+    )
+    return report
+
+
+@admin_router.get("/users/{user_id}/data-migration/batches")
+async def admin_list_migration_batches(
+    user_id: str,
+    store_id: Optional[str] = Query(None),
+    admin: User = Depends(require_admin_access),
+):
+    owner_id, resolved_store_id = await _admin_migration_target_context(user_id, store_id)
+    return {"batches": await data_migration.list_batches(db, owner_id, resolved_store_id)}
+
+
+@admin_router.post("/users/{user_id}/data-migration/batches/{batch_id}/undo")
+async def admin_undo_migration_batch(
+    user_id: str,
+    batch_id: str,
+    admin: User = Depends(require_admin_access),
+):
+    target = await db.users.find_one({"user_id": user_id}, {"_id": 0, "user_id": 1, "parent_user_id": 1})
+    if not target:
+        raise HTTPException(status_code=404, detail="Utilisateur introuvable")
+    owner_id = target.get("parent_user_id") or target["user_id"]
+    batch = await db.migration_batches.find_one({"batch_id": batch_id, "owner_id": owner_id}, {"_id": 0, "store_id": 1})
+    try:
+        result = await data_migration.undo_batch(db, batch_id, owner_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    _invalidate_dashboard_ai_caches(owner_id, batch.get("store_id") if batch else None)
+    await log_activity(
+        admin, "delete", "admin_data_migration",
+        f"Annulation reprise concierge pour {user_id} : lot {batch_id}",
+        {"batch_id": batch_id, "target_user_id": user_id},
+    )
+    return result
 
 
 class AdminBulkPlanRequest(BaseModel):
@@ -22017,7 +22444,7 @@ async def lookup_catalog_barcode(
     user: User = Depends(require_auth),
 ):
     """Chercher un produit dans le catalogue global par code-barres."""
-    product = await catalog_service.lookup_barcode(barcode)
+    product = await catalog_service.lookup_barcode_enriched(barcode)
     if not product:
         raise HTTPException(status_code=404, detail="Produit non trouvé dans le catalogue global")
     return product
