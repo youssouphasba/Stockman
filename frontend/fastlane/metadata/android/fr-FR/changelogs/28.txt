@@ -1,0 +1,1 @@
+Nouveautés et corrections : encaissement par carte sans contact, impression de tickets, reprise de vos données et améliorations de stabilité.

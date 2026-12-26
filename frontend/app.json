@@ -2,11 +2,11 @@
   "expo": {
     "name": "Stockman",
     "slug": "stockman",
-    "version": "1.0.27",
+    "version": "1.0.28",
     "orientation": "default",
     "android": {
       "package": "com.youssouphasba.stockman",
-      "versionCode": 27,
+      "versionCode": 28,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -28,9 +28,9 @@
     },
     "ios": {
       "bundleIdentifier": "com.youssouphasba.stockman",
-      "version": "1.0.27",
-      "buildNumber": "18",
-      "runtimeVersion": "1.0.27",
+      "version": "1.0.28",
+      "buildNumber": "19",
+      "runtimeVersion": "1.0.28",
       "supportsTablet": true,
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
@@ -187,7 +187,7 @@
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 3000
     },
-    "runtimeVersion": "1.0.27",
+    "runtimeVersion": "1.0.28",
     "experiments": {
       "typedRoutes": true
     },
