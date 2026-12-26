@@ -36,11 +36,12 @@ PRODUCT_REMINDER_CONTENT: Dict[str, Dict[str, str]] = {
     "j1": {
         "email_subject": "Ajoutez vos premiers produits en quelques minutes",
         "push_title": "Vos produits vous attendent",
-        "push_body": "Collez votre liste de produits : Stockman prépare votre catalogue. Nous vous accompagnons jusqu'à votre première vente.",
+        "push_body": "Ajoutez vos produits en texte, par fichier CSV ou Excel, ou reprenez vos anciennes données. Nous vous accompagnons jusqu'à votre première vente.",
         "email_body": (
             "Votre compte est prêt, mais votre catalogue est encore vide. "
-            "Commencez simplement : collez la liste de vos produits les plus vendus "
-            "(nom, prix de vente et quantité approximative). Vous pourrez compléter "
+            "Ajoutez vos produits comme vous voulez : collez une liste en texte, "
+            "importez un fichier CSV ou Excel, ou reprenez les données de votre ancien logiciel. "
+            "Commencez par vos produits les plus vendus. Vous pourrez compléter "
             "les détails plus tard. Nous vous accompagnons pour créer vos produits et faire "
             "votre première vente : répondez simplement à cet e-mail avec le mot AIDE "
             "si vous voulez de l'aide pas à pas."
@@ -50,23 +51,25 @@ PRODUCT_REMINDER_CONTENT: Dict[str, Dict[str, str]] = {
     "j3": {
         "email_subject": "Votre boutique Stockman est encore vide",
         "push_title": "Créez votre catalogue",
-        "push_body": "Importez vos produits depuis une liste, sans tout saisir un par un. Nous vous accompagnons si besoin.",
+        "push_body": "Texte, fichier CSV ou Excel, ou reprise de vos anciennes données : ajoutez vos produits sans tout saisir un par un. Nous vous accompagnons si besoin.",
         "email_body": (
             "Sans produits, Stockman ne peut ni encaisser vos ventes ni suivre votre stock. "
-            "L'import texte transforme une liste existante, par exemple un message WhatsApp "
-            "ou un tableau, en produits prêts à vérifier puis à enregistrer. "
+            "Trois voies, au choix : collez une liste en texte, par exemple un message WhatsApp, "
+            "importez un fichier CSV ou Excel, ou reprenez les données de votre ancien logiciel. "
+            "Stockman prépare vos produits, vous vérifiez, puis vous enregistrez. "
             "Nous vous accompagnons pour créer vos produits et faire votre première vente : "
             "répondez simplement à cet e-mail avec le mot AIDE si vous voulez de l'aide pas à pas."
         ),
-        "action_label": "Importer ma liste de produits",
+        "action_label": "Ajouter mes produits",
     },
     "j7": {
         "email_subject": "Dernier rappel : mettez vos produits dans Stockman",
         "push_title": "Prêt à encaisser ?",
         "push_body": "Ajoutez vos produits les plus vendus et faites votre première vente. Nous vous accompagnons : répondez AIDE à notre e-mail.",
         "email_body": (
-            "C'est notre dernier rappel pour vos produits. Ajoutez seulement vos articles "
-            "les plus vendus pour commencer à encaisser, voir vos ruptures et connaître "
+            "C'est notre dernier rappel pour vos produits. Collez une liste en texte, importez "
+            "un fichier CSV ou Excel, ou reprenez les données de votre ancien logiciel. "
+            "Ajoutez seulement vos articles les plus vendus pour commencer à encaisser, voir vos ruptures et connaître "
             "votre résultat du jour. Nous vous accompagnons pour créer vos produits et faire "
             "votre première vente : répondez simplement à cet e-mail avec le mot AIDE "
             "et l'équipe Stockman vous aidera pas à pas."
@@ -185,10 +188,12 @@ BAKERY_CATALOG_REMINDER_CONTENT: Dict[str, Dict[str, str]] = {
     "j1": {
         "email_subject": "Créez la vitrine de votre boulangerie",
         "push_title": "Votre vitrine vous attend",
-        "push_body": "Ajoutez vos pains et pâtisseries pour faire votre première vente. Nous vous accompagnons si besoin.",
+        "push_body": "Ajoutez vos pains et pâtisseries en texte, par fichier CSV ou Excel, ou reprenez vos anciennes données.",
         "email_body": (
-            "Votre compte est prêt, mais votre vitrine est encore vide. Commencez par vos pains, "
-            "pâtisseries et articles les plus vendus, avec leur prix. Vous pourrez compléter les recettes "
+            "Votre compte est prêt, mais votre vitrine est encore vide. Ajoutez vos articles comme "
+            "vous voulez : collez une liste en texte, importez un fichier CSV ou Excel, ou reprenez "
+            "les données de votre ancien logiciel. Commencez par vos pains, pâtisseries et articles "
+            "les plus vendus, avec leur prix. Vous pourrez compléter les recettes "
             "et ingrédients plus tard. Nous vous accompagnons pour créer votre vitrine et faire votre "
             "première vente : répondez simplement à cet e-mail avec le mot AIDE si vous voulez de l'aide pas à pas."
         ),
@@ -197,21 +202,23 @@ BAKERY_CATALOG_REMINDER_CONTENT: Dict[str, Dict[str, str]] = {
     "j3": {
         "email_subject": "Votre vitrine Stockman est encore vide",
         "push_title": "Créez votre vitrine",
-        "push_body": "Importez vos pains et pâtisseries depuis une liste. Nous vous accompagnons si besoin.",
+        "push_body": "Texte, fichier CSV ou Excel, ou reprise de vos anciennes données : créez votre vitrine sans tout saisir un par un. Nous vous accompagnons si besoin.",
         "email_body": (
             "Sans articles en vitrine, Stockman ne peut ni encaisser vos ventes ni suivre vos fournées. "
-            "Importez une liste existante ou ajoutez vos articles les plus vendus. Nous vous accompagnons "
+            "Collez une liste en texte, importez un fichier CSV ou Excel, ou reprenez les données "
+            "de votre ancien logiciel. Nous vous accompagnons "
             "pour créer votre vitrine et faire votre première vente : répondez simplement à cet e-mail "
             "avec le mot AIDE si vous voulez de l'aide pas à pas."
         ),
-        "action_label": "Importer ma liste",
+        "action_label": "Ajouter mes articles",
     },
     "j7": {
         "email_subject": "Dernier rappel : mettez votre vitrine dans Stockman",
         "push_title": "Prêt à encaisser ?",
         "push_body": "Ajoutez vos pains et pâtisseries les plus vendus et faites votre première vente. Nous vous accompagnons si besoin.",
         "email_body": (
-            "C'est notre dernier rappel pour votre vitrine. Ajoutez seulement vos articles les plus vendus "
+            "C'est notre dernier rappel pour votre vitrine. Collez une liste en texte, importez un "
+            "fichier CSV ou Excel, ou reprenez les données de votre ancien logiciel. Ajoutez seulement vos articles les plus vendus "
             "pour encaisser, suivre vos fournées et connaître votre résultat du jour. Nous vous accompagnons "
             "pour créer votre vitrine et faire votre première vente : répondez simplement à cet e-mail avec "
             "le mot AIDE et l'équipe Stockman vous aidera pas à pas."
@@ -252,8 +259,9 @@ def welcome_content(profile: str) -> Dict[str, str]:
         return {
             "email_subject": "Bienvenue sur Stockman : créez votre vitrine",
             "email_body": (
-                "Votre compte Stockman est prêt. Commencez par une seule action : collez la liste de vos "
-                "pains, pâtisseries et articles les plus vendus. Stockman prépare votre vitrine, vous vérifiez, "
+                "Votre compte Stockman est prêt. Pour commencer, ajoutez vos pains, pâtisseries et "
+                "articles comme vous voulez : collez une liste en texte, importez un fichier CSV ou "
+                "Excel, ou reprenez les données de votre ancien logiciel. Stockman prépare votre vitrine, vous vérifiez, "
                 "puis vous pourrez enregistrer votre première vente. Nous vous accompagnons pour créer votre "
                 "vitrine et faire votre première vente : répondez simplement à cet e-mail avec le mot AIDE "
                 "et l'équipe Stockman vous aidera pas à pas."
@@ -264,8 +272,9 @@ def welcome_content(profile: str) -> Dict[str, str]:
     return {
         "email_subject": f"Bienvenue sur Stockman : ajoutez vos {labels['items']}",
         "email_body": (
-            f"Votre compte Stockman est prêt. Commencez par une seule action : collez la liste de vos "
-            f"{labels['items']} les plus vendus. Stockman prépare votre {labels['catalog']}, vous vérifiez, "
+            f"Votre compte Stockman est prêt. Pour commencer, ajoutez vos {labels['items']} comme "
+            "vous voulez : collez une liste en texte, importez un fichier CSV ou Excel, ou reprenez "
+            f"les données de votre ancien logiciel. Stockman prépare votre {labels['catalog']}, vous vérifiez, "
             f"puis vous pourrez enregistrer votre {labels['first_action']}. Nous vous accompagnons pour créer "
             f"vos {labels['items']} et faire votre {labels['first_action']} : répondez simplement à cet e-mail "
             "avec le mot AIDE et l'équipe Stockman vous aidera pas à pas."
