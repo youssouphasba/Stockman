@@ -2712,7 +2712,7 @@ export default function Accounting() {
                             {/* Total preview */}
                             <div className="flex justify-between items-center bg-primary/10 rounded-xl p-4 border border-primary/20">
                                 <span className="text-sm font-bold text-slate-300">Total estimé</span>
-                                <span className="text-xl font-black text-primary">{freeInvTotal.toLocaleString('fr-FR')} F</span>
+                                <span className="text-xl font-black text-primary">{formatCurrency(freeInvTotal)}</span>
                             </div>
                         </div>
 

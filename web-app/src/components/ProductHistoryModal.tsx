@@ -17,6 +17,7 @@ import {
 import { stock as stockApi, products as productsApi, sales as salesApi } from '../services/api';
 import Modal from './Modal';
 import SafeResponsiveContainer from './charts/SafeResponsiveContainer';
+import { useDateFormatter } from '../hooks/useDateFormatter';
 
 interface ProductHistoryModalProps {
     isOpen: boolean;
@@ -25,6 +26,7 @@ interface ProductHistoryModalProps {
 }
 
 export default function ProductHistoryModal({ isOpen, onClose, product }: ProductHistoryModalProps) {
+    const { formatCurrency } = useDateFormatter();
     const { confirm: confirmDialog, notify } = useFeedback();
     const { t } = useTranslation();
     const [movements, setMovements] = useState<any[]>([]);
@@ -225,7 +227,7 @@ export default function ProductHistoryModal({ isOpen, onClose, product }: Produc
                                         </div>
                                         <div className="bg-emerald-500/10 p-4 rounded-xl border border-emerald-500/20">
                                             <p className="text-xs text-emerald-400/80 mb-1">Chiffre d'affaires généré</p>
-                                            <p className="text-2xl font-bold text-emerald-400">{productStats.lifetime_revenue.toLocaleString()} F</p>
+                                            <p className="text-2xl font-bold text-emerald-400">{formatCurrency(productStats.lifetime_revenue)}</p>
                                             <p className="text-[10px] text-emerald-500/50 mt-1 uppercase">Total historique</p>
                                         </div>
                                         <div className="bg-white/5 p-4 rounded-xl border border-white/5">

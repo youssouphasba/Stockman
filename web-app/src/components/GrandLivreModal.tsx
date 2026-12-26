@@ -9,6 +9,7 @@ import {
 import Modal from './Modal';
 import { accounting as accountingApi } from '../services/api';
 import { exportToExcel, exportToPDF, ExcelColumn } from '../utils/ExportService';
+import { useDateFormatter } from '../hooks/useDateFormatter';
 
 interface GrandLivreModalProps {
     isOpen: boolean;
@@ -28,6 +29,7 @@ const TYPE_CONFIG: Record<string, { color: string; bg: string; icon: any }> = {
 const FILTERS = ['Tous', 'Vente', 'Dépense', 'Perte / Démarque', 'Achat Fournisseur'];
 
 export default function GrandLivreModal({ isOpen, onClose, period, startDate, endDate }: GrandLivreModalProps) {
+    const { formatCurrency } = useDateFormatter();
     const [data, setData] = useState<any>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -135,9 +137,9 @@ export default function GrandLivreModal({ isOpen, onClose, period, startDate, en
                     columns: [],
                     data: [],
                     kpiCards: [
-                        { label: 'Total Entrées', value: `${(data.total_in || 0).toLocaleString('fr-FR')} F` },
-                        { label: 'Total Sorties', value: `${(data.total_out || 0).toLocaleString('fr-FR')} F` },
-                        { label: 'Solde Net', value: `${(data.net_balance || 0).toLocaleString('fr-FR')} F` },
+                        { label: 'Total Entrées', value: formatCurrency(data.total_in || 0) },
+                        { label: 'Total Sorties', value: formatCurrency(data.total_out || 0) },
+                        { label: 'Solde Net', value: formatCurrency(data.net_balance || 0) },
                         { label: 'Nb Écritures', value: String(data.count || 0) },
                     ],
                 },
@@ -259,13 +261,13 @@ export default function GrandLivreModal({ isOpen, onClose, period, startDate, en
                                                 <td className="px-4 py-3 font-mono text-slate-300 whitespace-nowrap">{e.reference}</td>
                                                 <td className="px-4 py-3 text-slate-300 max-w-[200px] truncate" title={e.description}>{e.description}</td>
                                                 <td className="px-4 py-3 text-right font-mono text-emerald-400 whitespace-nowrap">
-                                                    {e.amount_in > 0 ? `+${fmt(e.amount_in)} F` : ''}
+                                                    {e.amount_in > 0 ? `+${formatCurrency(e.amount_in)}` : ''}
                                                 </td>
                                                 <td className="px-4 py-3 text-right font-mono text-red-400 whitespace-nowrap">
-                                                    {e.amount_out > 0 ? `–${fmt(e.amount_out)} F` : ''}
+                                                    {e.amount_out > 0 ? `–${formatCurrency(e.amount_out)}` : ''}
                                                 </td>
                                                 <td className={`px-4 py-3 text-right font-mono font-bold whitespace-nowrap ${e.balance >= 0 ? 'text-white' : 'text-red-400'}`}>
-                                                    {e.balance >= 0 ? '' : '–'}{fmt(Math.abs(e.balance))} F
+                                                    {e.balance >= 0 ? '' : '–'}{formatCurrency(Math.abs(e.balance))}
                                                 </td>
                                             </tr>
                                         );
