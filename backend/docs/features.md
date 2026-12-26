@@ -817,6 +817,7 @@ R: **Tableau de bord** → section **Alertes Péremption**, ou **Alertes** → f
 
 ### Administration des boutiques
 - Les listes **Utilisateurs** et **Boutiques** de l'administration excluent les comptes et les boutiques de démonstration. Les sessions de démonstration restent consultables dans l'onglet **Démos**.
+- **Mode démo par pays** : les prix de démonstration sont adaptés à la devise du pays choisi, jamais repris tels quels avec un autre symbole. Exemple : le sac de riz de 25 kg vaut 18 500 FCFA au Sénégal et environ 28 € en France. Produits, stocks, caisse, accueil et boutique affichent la devise du compte partout, sans FCFA résiduel hors zone franc CFA.
 - Le backoffice admin permet d'ouvrir une boutique pour consulter son inventaire réel.
 - Chaque produit affiche son état de stock, sa valeur, ses lots, sa prochaine date de péremption et ses alertes actives.
 - Les péremptions sont distinguées par statut : expiré, à surveiller ou valide.

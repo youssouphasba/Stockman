@@ -1435,7 +1435,7 @@ function CRMWorkspace() {
                                             <View style={{ width: 1, height: 20, backgroundColor: colors.divider }} />
                                             <View style={{ alignItems: 'center' }}>
                                                 <Text style={{ fontSize: FontSize.md, fontWeight: '700', color: colors.success }}>{formatNumber(detailCustomer.total_spent)}</Text>
-                                                <Text style={{ fontSize: 10, color: colors.textMuted }}>{t('common.currency_default')}</Text>
+                                                <Text style={{ fontSize: 10, color: colors.textMuted }}>{getCurrencySymbol(user?.currency)}</Text>
                                             </View>
                                             <View style={{ width: 1, height: 20, backgroundColor: colors.divider }} />
                                             <View style={{ alignItems: 'center' }}>
@@ -1497,7 +1497,7 @@ function CRMWorkspace() {
                                                                     {detailCustomer.current_debt > 0 ? t('crm.debt_in_progress') : t('crm.credit_advance')}
                                                                 </Text>
                                                                 <Text style={[styles.debtValue, (detailCustomer.current_debt || 0) < 0 && { color: colors.success }]}>
-                                                                    {formatNumber(Math.abs(detailCustomer.current_debt || 0))} {t('common.currency_default')}
+                                                                    {formatNumber(Math.abs(detailCustomer.current_debt || 0))} {getCurrencySymbol(user?.currency)}
                                                                 </Text>
                                                             </View>
                                                             <TouchableOpacity
@@ -1625,12 +1625,12 @@ function CRMWorkspace() {
                                                                         <View key={i} style={styles.saleItemRow}>
                                                                             <Text style={styles.saleItemName} numberOfLines={1}>{item.product_name}</Text>
                                                                             <Text style={styles.saleItemQty}>x{item.quantity}</Text>
-                                                                            <Text style={styles.saleItemPrice}>{formatNumber(item.total)} {t('common.currency_short')}</Text>
+                                                                            <Text style={styles.saleItemPrice}>{formatNumber(item.total)} {getCurrencySymbol(user?.currency)}</Text>
                                                                         </View>
                                                                     ))}
                                                                     <View style={styles.saleTotalRow}>
                                                                         <Text style={styles.saleTotalLabel}>{t('common.total')}</Text>
-                                                                        <Text style={styles.saleTotalValue}>{formatNumber(sale.total_amount)} {t('common.currency_default')}</Text>
+                                                                        <Text style={styles.saleTotalValue}>{formatNumber(sale.total_amount)} {getCurrencySymbol(user?.currency)}</Text>
                                                                     </View>
                                                                 </View>
                                                             ))}
@@ -1675,7 +1675,7 @@ function CRMWorkspace() {
                                                         </View>
 
                                                         <Text style={[styles.accountSummaryValue, { color: accountAccentColor }]}>
-                                                            {formatNumber(Math.abs(accountBalance))} {t('common.currency_default')}
+                                                            {formatNumber(Math.abs(accountBalance))} {getCurrencySymbol(user?.currency)}
                                                         </Text>
 
                                                         <TouchableOpacity
@@ -1769,7 +1769,7 @@ function CRMWorkspace() {
                                                                         </View>
 
                                                                         <Text style={[styles.accountHistoryAmount, { color: entryColor }]}>
-                                                                            {isDebtIncrease ? '+' : '-'}{formatNumber(Math.abs(item.amount))} {t('common.currency_short')}
+                                                                            {isDebtIncrease ? '+' : '-'}{formatNumber(Math.abs(item.amount))} {getCurrencySymbol(user?.currency)}
                                                                         </Text>
 
                                                                         {item.type === 'payment' && item.payment_id && (
@@ -2169,7 +2169,7 @@ function CRMWorkspace() {
                                             styles.balancePreviewValue,
                                             (detailCustomer.current_debt - (parseFloat(paymentAmount) || 0) * (paymentType === 'payment' ? 1 : -1)) > 0 ? { color: colors.danger } : { color: colors.success }
                                         ]}>
-                                            {formatNumber(detailCustomer.current_debt - (parseFloat(paymentAmount) || 0) * (paymentType === 'payment' ? 1 : -1))} {t('common.currency_default')}
+                                            {formatNumber(detailCustomer.current_debt - (parseFloat(paymentAmount) || 0) * (paymentType === 'payment' ? 1 : -1))} {getCurrencySymbol(user?.currency)}
                                         </Text>
                                     </View>
                                 )}

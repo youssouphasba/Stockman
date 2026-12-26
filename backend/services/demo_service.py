@@ -96,6 +96,29 @@ def get_demo_definition(demo_type: str) -> Dict[str, Any]:
     return DEMO_DEFINITIONS[normalize_demo_type(demo_type)]
 
 
+# Les prix de référence ci-dessous sont en FCFA (XOF). Pour toute autre
+# devise, le montant est converti à un niveau réaliste local, jamais repris
+# tel quel avec un autre symbole : un sac de riz à 18 500 FCFA vaut environ
+# 28 € en France, pas 18 500 €.
+_DEMO_PRICE_FACTORS = {"XOF": 1.0, "XAF": 1.0, "EUR": 1.0 / 655.957, "GNF": 13.7}
+
+
+def demo_price(amount_fcfa: float, currency: Optional[str]) -> float:
+    code = (currency or "XOF").upper()
+    factor = _DEMO_PRICE_FACTORS.get(code, 1.0 / 655.957)
+    converted = float(amount_fcfa) * factor
+    if code == "EUR" or factor < 1:
+        step = 0.10 if converted < 10 else 0.50
+        return round(round(converted / step) * step, 2)
+    if code == "GNF":
+        return float(round(converted / 500) * 500)
+    return float(round(converted))
+
+
+def demo_tax_rate(currency: Optional[str]) -> float:
+    return 20.0 if (currency or "").upper() == "EUR" else 18.0
+
+
 def resolve_demo_pricing(country_code: Optional[str]) -> Dict[str, Any]:
     return build_pricing_payload(country_code=country_code or DEFAULT_COUNTRY_CODE, currency=None, locked=False)
 
@@ -245,6 +268,7 @@ def _build_products_for_store(
     expires_at: datetime,
     now: datetime,
     offset_multiplier: int,
+    currency: str = "XOF",
 ) -> List[Dict[str, Any]]:
     category_map = {category["name"]: category["category_id"] for category in categories}
     products: List[Dict[str, Any]] = []
@@ -263,12 +287,12 @@ def _build_products_for_store(
             "measurement_type": "unit",
             "allows_fractional_sale": False,
             "quantity_precision": 1.0,
-            "purchase_price": float(blueprint["purchase_price"]),
-            "selling_price": float(blueprint["selling_price"]),
+            "purchase_price": demo_price(blueprint["purchase_price"], currency),
+            "selling_price": demo_price(blueprint["selling_price"], currency),
             "min_stock": float(blueprint["min_stock"]),
             "max_stock": float(max(blueprint["min_stock"] * 4, blueprint["quantity"] + 10)),
             "lead_time_days": 3 + (index % 3),
-            "tax_rate": 18.0,
+            "tax_rate": demo_tax_rate(currency),
             "user_id": owner_user_id,
             "store_id": store["store_id"],
             "is_active": True,
@@ -410,7 +434,7 @@ def _build_sales_docs(
             quantity_a = 1 + (sale_index % 3)
             quantity_b = 1 if demo_type == "restaurant" else 2
             item_a = _sale_item(product_a, quantity_a)
-            item_b = _sale_item(product_b, quantity_b, discount_amount=100 if sale_index == 1 else 0)
+            item_b = _sale_item(product_b, quantity_b, discount_amount=demo_price(100, currency) if sale_index == 1 else 0)
             sale_items = [item_a, item_b]
             payment_method = "credit" if sale_index == 2 and demo_type != "restaurant" else ("card" if sale_index % 2 else "cash")
             total_amount = round(sum(item["total"] for item in sale_items), 2)
@@ -524,7 +548,7 @@ def _build_sales_docs(
     return sales, customer_payments, invoices
 
 
-def _apply_customer_totals(customers: List[Dict[str, Any]], sales: List[Dict[str, Any]], payments: List[Dict[str, Any]]) -> None:
+def _apply_customer_totals(customers: List[Dict[str, Any]], sales: List[Dict[str, Any]], payments: List[Dict[str, Any]], currency: str = "XOF") -> None:
     spent_by_customer: Dict[str, float] = {}
     debt_by_customer: Dict[str, float] = {}
     visits_by_customer: Dict[str, int] = {}
@@ -557,7 +581,7 @@ def _apply_customer_totals(customers: List[Dict[str, Any]], sales: List[Dict[str
         customer["average_basket"] = round(total_spent / visit_count, 2) if visit_count else 0.0
         last_purchase = last_purchase_by_customer.get(customer_id)
         customer["last_purchase_date"] = last_purchase.date().isoformat() if last_purchase else None
-        customer["tier"] = "gold" if total_spent >= 60000 else ("silver" if total_spent >= 25000 else "bronze")
+        customer["tier"] = "gold" if total_spent >= demo_price(60000, currency) else ("silver" if total_spent >= demo_price(25000, currency) else "bronze")
 
 
 def _build_expense_docs(
@@ -566,6 +590,7 @@ def _build_expense_docs(
     demo_session_id: str,
     expires_at: datetime,
     now: datetime,
+    currency: str = "XOF",
 ) -> List[Dict[str, Any]]:
     expenses: List[Dict[str, Any]] = []
     categories = [("Electricite", 45000), ("Transport", 25000), ("Loyer", 120000)]
@@ -576,7 +601,7 @@ def _build_expense_docs(
                 "user_id": owner_user_id,
                 "store_id": store["store_id"],
                 "category": category,
-                "amount": float(amount + (store_index * 5000) + (offset * 2500)),
+                "amount": demo_price(amount + (store_index * 5000) + (offset * 2500), currency),
                 "description": f"{category} demo {store['name']}",
                 "created_at": now - timedelta(days=8 + offset * 6 + store_index),
             }, demo_session_id, expires_at))
@@ -816,6 +841,7 @@ async def create_demo_session(
                 expires_at,
                 now,
                 index,
+                resolved_currency,
             )
         )
     customers = _build_customer_docs(owner_user_id, normalized_type, demo_session_id, expires_at, now)
@@ -832,8 +858,8 @@ async def create_demo_session(
         expires_at,
         now,
     )
-    _apply_customer_totals(customers, sales, customer_payments)
-    expenses = _build_expense_docs(owner_user_id, stores, demo_session_id, expires_at, now)
+    _apply_customer_totals(customers, sales, customer_payments, resolved_currency)
+    expenses = _build_expense_docs(owner_user_id, stores, demo_session_id, expires_at, now, resolved_currency)
     orders, order_items = _build_order_docs(owner_user_id, stores, suppliers, supplier_products, demo_session_id, expires_at, now)
     stock_movements = _build_stock_movements(owner_user_id, products, sales, demo_session_id, expires_at, now)
     tables: List[Dict[str, Any]] = []
@@ -974,7 +1000,7 @@ async def create_demo_session(
         "notification_contacts": notification_contacts,
         "store_notification_contacts": notification_contacts,
         "tax_enabled": True,
-        "tax_rate": 18.0,
+        "tax_rate": demo_tax_rate(resolved_currency),
         "tax_mode": "ttc",
         "receipt_business_name": stores[0]["receipt_business_name"] if stores else owner_name,
         "receipt_footer": "Merci de tester Stockman en mode demo.",

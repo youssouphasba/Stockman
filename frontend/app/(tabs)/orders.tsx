@@ -55,7 +55,7 @@ import OrderStatusProgressBar from '../../components/OrderStatusProgressBar';
 import DeliveryConfirmationModal from '../../components/DeliveryConfirmationModal';
 import PeriodSelector, { Period } from '../../components/PeriodSelector';
 import { generateAndSharePdf, generatePurchaseOrderPdf } from '../../utils/pdfReports';
-import { formatCurrency, formatCurrencyDecimal, formatMinorCurrency, formatUserCurrency, formatNumber } from '../../utils/format';
+import { formatCurrency, formatCurrencyDecimal, formatMinorCurrency, formatUserCurrency, formatNumber, getCurrencySymbol } from '../../utils/format';
 import DenkmaShipModal from '../../components/DenkmaShipModal';
 import BoxtalOrderCard from '../../components/BoxtalOrderCard';
 import SupplierDebtCard from '../../components/SupplierDebtCard';
@@ -1868,11 +1868,11 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
                       <View style={{ flex: 1 }}>
                         <Text style={{ fontSize: 13, color: colors.text, fontWeight: '600' }} numberOfLines={1}>{item.name}</Text>
                         <Text style={{ fontSize: 11, color: colors.textMuted }}>
-                          {item.quantity} x {formatNumber(item.unit_price || 0)} {t('common.currency_default')}
+                          {item.quantity} x {formatNumber(item.unit_price || 0)} {getCurrencySymbol(user?.currency)}
                         </Text>
                       </View>
                       <Text style={{ fontSize: 13, color: colors.text, fontWeight: '700' }}>
-                        {formatNumber(item.total || item.quantity * item.unit_price || 0)} {t('common.currency_short')}
+                        {formatNumber(item.total || item.quantity * item.unit_price || 0)} {getCurrencySymbol(user?.currency)}
                       </Text>
                     </View>
                   ))}
@@ -1881,7 +1881,7 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
                   {scanResult.total_amount != null && (
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: Spacing.sm, marginTop: Spacing.xs }}>
                       <Text style={{ fontSize: 14, fontWeight: '800', color: colors.text }}>{t('common.total')}</Text>
-                      <Text style={{ fontSize: 14, fontWeight: '800', color: colors.primary }}>{formatNumber(scanResult.total_amount)} {t('common.currency_default')}</Text>
+                      <Text style={{ fontSize: 14, fontWeight: '800', color: colors.primary }}>{formatNumber(scanResult.total_amount)} {getCurrencySymbol(user?.currency)}</Text>
                     </View>
                   )}
 
