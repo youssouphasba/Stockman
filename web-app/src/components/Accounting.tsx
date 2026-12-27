@@ -76,6 +76,7 @@ import { mergeAccountingOfflineState } from '../services/offlineState';
 import { hasModulePermission, getAccessContext } from '../utils/access';
 import { isRestaurantSector, RESTAURANT_EXPENSE_CATEGORIES } from '../../../shared/restaurant';
 import RestaurantZClosurePanel from './RestaurantZClosurePanel';
+import { trWeb, getWebLocale } from '../lib/webText';
 
 type PeriodMode = '7d' | 'month' | 'quarter' | 'year' | 'custom';
 
@@ -184,7 +185,7 @@ function resolveAccountingRange(
     const endDay = daysInCalendarMonth(year, month);
     const prev = month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
     const prevEndDay = daysInCalendarMonth(prev.year, prev.month);
-    const formatted = new Intl.DateTimeFormat(locale || 'fr-FR', { month: 'long', year: 'numeric' }).format(new Date(year, month - 1, 1));
+    const formatted = new Intl.DateTimeFormat(locale || getWebLocale(), { month: 'long', year: 'numeric' }).format(new Date(year, month - 1, 1));
     return {
         startDate: toYmd(year, month, 1),
         endDate: toYmd(year, month, endDay),
@@ -692,7 +693,7 @@ export default function Accounting() {
             .map((value, line_index) => ({ line_index, quantity: parseFloat(value.replace(',', '.')) || 0 }))
             .filter((item) => item.quantity > 0);
         if (!items.length) {
-            setCreditNoteError('Indiquez au moins une quantité à annuler.');
+            setCreditNoteError(trWeb('web_text.indiquez_au_moins_une_quantite_a_8626d2', 'Indiquez au moins une quantité à annuler.'));
             return;
         }
         setCreditNoteSaving(true);
@@ -703,10 +704,10 @@ export default function Accounting() {
             });
             setCreditNoteInvoice(null);
             setSelectedInvoice(note);
-            notify(`Avoir ${note.invoice_number} créé, relié à la facture ${creditNoteInvoice.invoice_number}.`, 'success');
+            notify(trWeb('web_text.avoir_cree_relie_a_la_facture_a69cd5', 'Avoir {{v0}} créé, relié à la facture {{v1}}.', { v0: (note.invoice_number), v1: (creditNoteInvoice.invoice_number) }), 'success');
             await loadData();
         } catch (err: any) {
-            setCreditNoteError(err?.message || "Impossible de créer l'avoir pour le moment.");
+            setCreditNoteError(err?.message || trWeb('web_text.impossible_de_creer_l_avoir_pour_9539f6', 'Impossible de créer l\'avoir pour le moment.'));
         } finally {
             setCreditNoteSaving(false);
         }
@@ -717,11 +718,11 @@ export default function Accounting() {
         try {
             const res = await expensesApi.applyRecurring(activeMonthKey, recurringIds);
             if (res.created > 0) {
-                notify(`${res.created} charge(s) fixe(s) enregistrée(s) pour ${activeRange.label}.`, 'success');
+                notify(trWeb('web_text.charge_s_fixe_s_enregistree_s_368508', '{{v0}} charge(s) fixe(s) enregistrée(s) pour {{v1}}.', { v0: (res.created), v1: (activeRange.label) }), 'success');
                 await loadData();
             }
         } catch (err: any) {
-            notify(err?.message || "Impossible d'appliquer les charges fixes.", 'error');
+            notify(err?.message || trWeb('web_text.impossible_d_appliquer_les_charges_fixes_7002e9', 'Impossible d\'appliquer les charges fixes.'), 'error');
         } finally {
             setApplyingRecurring(false);
         }
@@ -743,7 +744,7 @@ export default function Accounting() {
             setNewRecurring({ category: 'rent', amount: '', description: '', day_of_month: '1' });
             await loadData();
         } catch (err: any) {
-            notify(err?.message || "Impossible d'ajouter cette charge fixe.", 'error');
+            notify(err?.message || trWeb('web_text.impossible_d_ajouter_cette_charge_fixe_c025ad', 'Impossible d\'ajouter cette charge fixe.'), 'error');
         } finally {
             setSavingRecurring(false);
         }
@@ -754,7 +755,7 @@ export default function Accounting() {
             await expensesApi.deleteRecurring(recurringId);
             await loadData();
         } catch (err: any) {
-            notify(err?.message || "Impossible de supprimer cette charge fixe.", 'error');
+            notify(err?.message || trWeb('web_text.impossible_de_supprimer_cette_charge_fixe_e08772', 'Impossible de supprimer cette charge fixe.'), 'error');
         }
     };
 
@@ -902,8 +903,8 @@ export default function Accounting() {
         } catch (err) {
             console.error('Accounting KPI detail error', err);
             setDetail({
-                title: 'Détail indisponible',
-                description: "Impossible de charger le détail de ce KPI.",
+                title: trWeb('web_text.detail_indisponible_009510', 'Détail indisponible'),
+                description: trWeb('web_text.impossible_de_charger_le_detail_de_3227e7', 'Impossible de charger le détail de ce KPI.'),
                 export_name: 'finance_detail_indisponible',
                 columns: [],
                 rows: [],
@@ -985,7 +986,7 @@ export default function Accounting() {
     const monthlyChartData = (stats.monthly_summary || []).map((row) => {
         const [y, m] = row.month.split('-').map(Number);
         const rawLabel = y && m
-            ? new Intl.DateTimeFormat(i18n.language || 'fr-FR', { month: 'short' }).format(new Date(y, m - 1, 1)).replace('.', '')
+            ? new Intl.DateTimeFormat(i18n.language || getWebLocale(), { month: 'short' }).format(new Date(y, m - 1, 1)).replace('.', '')
             : row.month;
         return {
             ...row,
@@ -1045,7 +1046,7 @@ export default function Accounting() {
     const saveOpeningCash = async () => {
         const amount = Number(openingCashAmount.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.'));
         if (!openingCashAmount.trim() || !Number.isFinite(amount) || amount < 0) {
-            notify('Montant invalide.', 'error');
+            notify(trWeb('web_text.montant_invalide_09082b', 'Montant invalide.'), 'error');
             return;
         }
         setSavingOpeningCash(true);
@@ -1054,7 +1055,7 @@ export default function Accounting() {
             setShowOpeningCash(false);
             await reloadAccounting();
         } catch (err: any) {
-            notify(err?.message || "Le solde de départ n'a pas pu être enregistré.", 'error');
+            notify(err?.message || trWeb('web_text.le_solde_de_depart_n_a_e5c953', 'Le solde de départ n\'a pas pu être enregistré.'), 'error');
         } finally {
             setSavingOpeningCash(false);
         }
@@ -1062,8 +1063,8 @@ export default function Accounting() {
 
     const deleteOpeningCash = async () => {
         const ok = await confirmDialog({
-            title: 'Supprimer le solde de départ',
-            message: "L'argent disponible ne sera plus estimé tant qu'un nouveau solde de départ n'est pas saisi.",
+            title: trWeb('web_text.supprimer_le_solde_de_depart_efc78e', 'Supprimer le solde de départ'),
+            message: trWeb('web_text.l_argent_disponible_ne_sera_plus_493c22', 'L\'argent disponible ne sera plus estimé tant qu\'un nouveau solde de départ n\'est pas saisi.'),
             confirmLabel: 'Supprimer',
         });
         if (!ok) return;
@@ -1072,7 +1073,7 @@ export default function Accounting() {
             setShowOpeningCash(false);
             await reloadAccounting();
         } catch (err: any) {
-            notify(err?.message || "Le solde de départ n'a pas pu être supprimé.", 'error');
+            notify(err?.message || trWeb('web_text.le_solde_de_depart_n_a_b359d8', 'Le solde de départ n\'a pas pu être supprimé.'), 'error');
         }
     };
 
@@ -1141,12 +1142,12 @@ export default function Accounting() {
             ],
         },
         {
-            title: "Utilisation de l'IA",
-            content: "L'IA en comptabilité sert à vous faire gagner du temps de lecture et de saisie. Elle ne remplace pas la validation métier avant décision ou export.",
+            title: trWeb('web_text.utilisation_de_l_ia_e1b549', 'Utilisation de l\'IA'),
+            content: trWeb('web_text.l_ia_en_comptabilite_sert_a_e8345e', 'L\'IA en comptabilité sert à vous faire gagner du temps de lecture et de saisie. Elle ne remplace pas la validation métier avant décision ou export.'),
             details: [
-                { label: 'Rapport mensuel IA', description: "Ce rapport se lance sur clic et produit une lecture rédigée de la période. Il ne se génère pas tout seul.", type: 'button' },
-                { label: 'Diagnostic IA', description: "Ce diagnostic donne une lecture courte et actionnable du P&L. Il est distinct du rapport mensuel plus complet.", type: 'button' },
-                { label: 'Catégorie suggérée', description: "Dans la modale de dépense, une suggestion peut apparaître sous la description après votre saisie. Elle doit être confirmée manuellement.", type: 'info' },
+                { label: trWeb('web_text.rapport_mensuel_ia_7a16d5', 'Rapport mensuel IA'), description: trWeb('web_text.ce_rapport_se_lance_sur_clic_40db9c', 'Ce rapport se lance sur clic et produit une lecture rédigée de la période. Il ne se génère pas tout seul.'), type: 'button' },
+                { label: trWeb('web_text.diagnostic_ia_fd3075', 'Diagnostic IA'), description: trWeb('web_text.ce_diagnostic_donne_une_lecture_courte_6f4d31', 'Ce diagnostic donne une lecture courte et actionnable du P&L. Il est distinct du rapport mensuel plus complet.'), type: 'button' },
+                { label: trWeb('web_text.categorie_suggeree_5100c3', 'Catégorie suggérée'), description: trWeb('web_text.dans_la_modale_de_depense_une_880d1e', 'Dans la modale de dépense, une suggestion peut apparaître sous la description après votre saisie. Elle doit être confirmée manuellement.'), type: 'info' },
             ],
         },
     ];
@@ -1157,19 +1158,19 @@ export default function Accounting() {
             {/* Header */}
             <header className="flex flex-col md:flex-row md:justify-between md:items-start gap-4 mb-10">
                 <div>
-                    <h1 className="text-3xl font-bold text-white mb-2">Finance & Comptabilité</h1>
+                    <h1 className="text-3xl font-bold text-white mb-2">{trWeb('web_text.finance_comptabilite_2ce10e', 'Finance & Comptabilité')}</h1>
                     <p className="text-slate-400">
-                        Analyse P&amp;L, dépenses et performance produits · <span className="font-semibold text-white">{activeRange.label}</span>
+                        {trWeb('web_text.analyse_p_l_depenses_et_performance_a6768a', 'Analyse P&L, dépenses et performance produits ·')} <span className="font-semibold text-white">{activeRange.label}</span>
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                     {/* Unified calendar-first period selector */}
                     <div className="bg-white/5 p-1 rounded-xl flex items-center gap-1 border border-white/10">
                         {([
-                            { id: '7d', label: '7j' },
-                            { id: 'month', label: 'Mois' },
+                            { id: '7d', label: trWeb('web_text.7j_bf2371', '7j') },
+                            { id: 'month', label: trWeb('web_text.mois_0d304b', 'Mois') },
                             { id: 'quarter', label: 'Trimestre' },
-                            { id: 'year', label: 'Année' },
+                            { id: 'year', label: trWeb('web_text.annee_1f910d', 'Année') },
                         ] as const).map((opt) => (
                             <button
                                 key={opt.id}
@@ -1187,7 +1188,7 @@ export default function Accounting() {
                             <button
                                 type="button"
                                 onClick={() => stepPeriod(-1)}
-                                aria-label="Période précédente"
+                                aria-label={trWeb('web_text.periode_precedente_5e420e', 'Période précédente')}
                                 className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 transition hover:bg-white/10 hover:text-white"
                             >
                                 <ChevronLeft size={16} />
@@ -1197,7 +1198,7 @@ export default function Accounting() {
                                 type="button"
                                 disabled={!canGoNextPeriod}
                                 onClick={() => stepPeriod(1)}
-                                aria-label="Période suivante"
+                                aria-label={trWeb('web_text.periode_suivante_0f0cc8', 'Période suivante')}
                                 className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 transition hover:bg-white/10 hover:text-white disabled:opacity-30"
                             >
                                 <ChevronRight size={16} />
@@ -1218,7 +1219,7 @@ export default function Accounting() {
                             }
                         }}
                         className={`p-2 rounded-xl border transition-all ${periodMode === 'custom' ? 'bg-primary/20 border-primary/40 text-primary' : 'bg-white/5 border-white/10 text-slate-400 hover:text-white'}`}
-                        title="Plage de dates personnalisée"
+                        title={trWeb('web_text.plage_de_dates_personnalisee_e1d3b7', 'Plage de dates personnalisée')}
                     >
                         <Calendar size={18} />
                     </button>
@@ -1231,7 +1232,7 @@ export default function Accounting() {
                                 onChange={e => setStartDate(e.target.value)}
                                 className="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-white text-sm outline-none focus:border-primary/50"
                             />
-                            <span className="text-slate-500 text-sm">à</span>
+                            <span className="text-slate-500 text-sm">{trWeb('web_text.a_c34f17', 'à')}</span>
                             <input
                                 type="date"
                                 value={endDate}
@@ -1243,8 +1244,7 @@ export default function Accounting() {
                                 disabled={!startDate || !endDate}
                                 className="btn-primary px-4 py-2 rounded-xl text-sm font-bold disabled:opacity-40"
                             >
-                                OK
-                            </button>
+                                {trWeb('web_text.ok_9ce3bd', 'OK')} </button>
                         </div>
                     )}
 
@@ -1265,8 +1265,7 @@ export default function Accounting() {
                                     onClick={() => { setShowReportsMenu(false); void handleGenerateReport(); }}
                                     className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-purple-300 hover:bg-purple-500/15 hover:text-white transition"
                                 >
-                                    <BarChart2 size={16} /> Rapport mensuel IA
-                                </button>
+                                    <BarChart2 size={16} /> {trWeb('web_text.rapport_mensuel_ia_7a16d5', 'Rapport mensuel IA')} </button>
                                 <button
                                     type="button"
                                     disabled={!canWriteAccounting}
@@ -1297,32 +1296,29 @@ export default function Accounting() {
                             onClick={() => setShowMigrationModal(true)}
                             className="bg-white/5 border border-white/10 rounded-xl px-4 py-2 flex items-center gap-2 text-sm text-slate-300 hover:text-white hover:bg-white/10 transition-all font-bold"
                         >
-                            <FileUp size={16} className="text-primary" /> Reprendre ventes &amp; dépenses
-                        </button>
+                            <FileUp size={16} className="text-primary" /> {trWeb('web_text.reprendre_ventes_depenses_06848a', 'Reprendre ventes & dépenses')} </button>
                     )}
                     <button
                         onClick={handleOpenFreeInvoice}
                         disabled={!canWriteAccounting}
                         className="bg-white/5 border border-white/10 rounded-xl px-4 py-2 flex items-center gap-2 text-sm text-slate-300 hover:text-white hover:bg-white/10 transition-all font-bold"
                     >
-                        <FileText size={18} className="text-emerald-400" /> Nouvelle facture
-                    </button>
+                        <FileText size={18} className="text-emerald-400" /> {trWeb('web_text.nouvelle_facture_cdf7e0', 'Nouvelle facture')} </button>
                     <button
                         onClick={handleOpenAddExpense}
                         disabled={!canWriteAccounting}
                         className="btn-primary rounded-xl px-4 py-2 flex items-center gap-2 text-sm shadow-lg shadow-primary/20"
                     >
-                        <Plus size={18} /> Nouvelle dépense
-                    </button>
+                        <Plus size={18} /> {trWeb('web_text.nouvelle_depense_66a071', 'Nouvelle dépense')} </button>
                 </div>
             </header>
 
             {/* Navigation principale en 3 espaces : Résultat / Trésorerie & Stock / Opérations */}
             <div role="tablist" aria-label="Espaces financiers" className="mb-6 flex flex-wrap gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-1.5">
                 {([
-                    { id: 'result', label: 'Résultat (P&L)', icon: TrendingUp },
-                    { id: 'treasury', label: 'Trésorerie & Stock', icon: Wallet },
-                    { id: 'operations', label: 'Opérations (Dépenses, Ventes, Factures)', icon: Files },
+                    { id: 'result', label: trWeb('web_text.resultat_p_l_f78203', 'Résultat (P&L)'), icon: TrendingUp },
+                    { id: 'treasury', label: trWeb('web_text.tresorerie_stock_dfe53d', 'Trésorerie & Stock'), icon: Wallet },
+                    { id: 'operations', label: trWeb('web_text.operations_depenses_ventes_factures_097953', 'Opérations (Dépenses, Ventes, Factures)'), icon: Files },
                 ] as const).map(({ id, label, icon: Icon }) => {
                     const active = workspaceTab === id;
                     const badgeCount = id === 'operations'
@@ -1354,7 +1350,7 @@ export default function Accounting() {
                     <div className="flex items-center gap-3 min-w-0">
                         <Repeat size={18} className="shrink-0 text-amber-300" />
                         <p className="text-sm text-amber-100">
-                            <strong>{recurringData.pending_count}</strong> charge{recurringData.pending_count > 1 ? 's' : ''} fixe{recurringData.pending_count > 1 ? 's' : ''} habituelle{recurringData.pending_count > 1 ? 's' : ''} à enregistrer pour <strong>{activeRange.label}</strong> ({formatCurrency(recurringData.pending_total)}).
+                            <strong>{recurringData.pending_count}</strong> charge{recurringData.pending_count > 1 ? 's' : ''} fixe{recurringData.pending_count > 1 ? 's' : ''} habituelle{recurringData.pending_count > 1 ? 's' : ''} {trWeb('web_text.a_enregistrer_pour_3ae518', 'à enregistrer pour')} <strong>{activeRange.label}</strong> ({formatCurrency(recurringData.pending_total)}).
                         </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1363,15 +1359,14 @@ export default function Accounting() {
                             onClick={() => setShowRecurringModal(true)}
                             className="rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-white/10"
                         >
-                            Gérer
-                        </button>
+                            {trWeb('web_text.gerer_c6fe5d', 'Gérer')} </button>
                         <button
                             type="button"
                             disabled={applyingRecurring || !canWriteAccounting}
                             onClick={() => void handleApplyRecurring()}
                             className="rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-black text-slate-950 hover:bg-amber-300 disabled:opacity-50"
                         >
-                            {applyingRecurring ? 'Enregistrement…' : 'Tout enregistrer'}
+                            {applyingRecurring ? trWeb('web_text.enregistrement_e7d5f2', 'Enregistrement…') : trWeb('web_text.tout_enregistrer_305f05', 'Tout enregistrer')}
                         </button>
                     </div>
                 </div>
@@ -1384,7 +1379,7 @@ export default function Accounting() {
                         <div className="flex items-center justify-between p-6 border-b border-white/10">
                             <h2 className="text-white font-bold text-lg flex items-center gap-2"><BarChart2 size={20} className="text-purple-400" /> Rapport Mensuel IA</h2>
                             <div className="flex gap-2">
-                                {monthlyReport && <button onClick={handleDownloadReport} className="text-xs text-primary hover:underline flex items-center gap-1"><Download size={14} /> Télécharger</button>}
+                                {monthlyReport && <button onClick={handleDownloadReport} className="text-xs text-primary hover:underline flex items-center gap-1"><Download size={14} /> {trWeb('web_text.telecharger_b332d0', 'Télécharger')}</button>}
                                 <button onClick={() => setShowMonthlyReport(false)} className="text-slate-400 hover:text-white"><X size={20} /></button>
                             </div>
                         </div>
@@ -1392,7 +1387,7 @@ export default function Accounting() {
                             {reportLoading ? (
                                 <div className="flex items-center justify-center py-10 gap-3">
                                     <div className="w-6 h-6 border-2 border-purple-400/30 border-t-purple-400 rounded-full animate-spin"></div>
-                                    <span className="text-slate-400 text-sm">Génération en cours...</span>
+                                    <span className="text-slate-400 text-sm">{trWeb('web_text.generation_en_cours_5f6dd3', 'Génération en cours...')}</span>
                                 </div>
                             ) : (
                                 <pre className="text-slate-300 text-sm leading-relaxed whitespace-pre-wrap font-sans">{monthlyReport}</pre>
@@ -1402,11 +1397,10 @@ export default function Accounting() {
                 </div>
             )}
 
-            <Modal isOpen={showOpeningCash} onClose={() => setShowOpeningCash(false)} title="Solde de départ" maxWidth="md">
+            <Modal isOpen={showOpeningCash} onClose={() => setShowOpeningCash(false)} title={trWeb('web_text.solde_de_depart_952c61', 'Solde de départ')} maxWidth="md">
                 <div className="space-y-4">
                     <label className="block text-sm font-semibold text-slate-300">
-                        Argent disponible ce jour-là (caisse, Mobile Money, banque)
-                        <input
+                        {trWeb('web_text.argent_disponible_ce_jour_la_caisse_3c4de5', 'Argent disponible ce jour-là (caisse, Mobile Money, banque)')} <input
                             type="text"
                             inputMode="decimal"
                             value={openingCashAmount}
@@ -1415,8 +1409,7 @@ export default function Accounting() {
                         />
                     </label>
                     <label className="block text-sm font-semibold text-slate-300">
-                        Date
-                        <input
+                        {trWeb('web_text.date_eb9a4b', 'Date')} <input
                             type="date"
                             value={openingCashDate}
                             max={new Date().toISOString().slice(0, 10)}
@@ -1427,12 +1420,11 @@ export default function Accounting() {
                     <div className="flex flex-wrap justify-end gap-2">
                         {stats.cash_position && (
                             <button type="button" onClick={() => void deleteOpeningCash()} className="mr-auto text-sm font-semibold text-rose-300 hover:text-rose-200">
-                                Supprimer le solde de départ
-                            </button>
+                                {trWeb('web_text.supprimer_le_solde_de_depart_efc78e', 'Supprimer le solde de départ')} </button>
                         )}
-                        <button type="button" onClick={() => setShowOpeningCash(false)} className="rounded-xl border border-white/10 px-4 py-2 text-sm text-white hover:bg-white/10">Annuler</button>
+                        <button type="button" onClick={() => setShowOpeningCash(false)} className="rounded-xl border border-white/10 px-4 py-2 text-sm text-white hover:bg-white/10">{trWeb('web_text.annuler_49ba32', 'Annuler')}</button>
                         <button type="button" disabled={savingOpeningCash} onClick={() => void saveOpeningCash()} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary/90 disabled:opacity-60">
-                            {savingOpeningCash ? 'Enregistrement…' : 'Enregistrer'}
+                            {savingOpeningCash ? trWeb('web_text.enregistrement_e7d5f2', 'Enregistrement…') : trWeb('web_text.enregistrer_f7c8bc', 'Enregistrer')}
                         </button>
                     </div>
                 </div>
@@ -1448,7 +1440,7 @@ export default function Accounting() {
 
                     {periodMode === '7d' && !isChannelView && (
                         <p className="mb-6 rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
-                            Vue 7 jours : les charges mensuelles (loyer, salaires, factures) tombant sur cette semaine peuvent déséquilibrer le résultat net. Utilisez la vue <strong>Mois</strong> pour une lecture comptable fiable.
+                            {trWeb('web_text.vue_7_jours_les_charges_mensuelles_1950ec', 'Vue 7 jours : les charges mensuelles (loyer, salaires, factures) tombant sur cette semaine peuvent déséquilibrer le résultat net. Utilisez la vue')} <strong>{trWeb('web_text.mois_0d304b', 'Mois')}</strong> pour une lecture comptable fiable.
                         </p>
                     )}
 
@@ -1458,16 +1450,16 @@ export default function Accounting() {
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4 mb-8">
                 <KpiCard
                     icon={DollarSign}
-                    label="Chiffre d'affaires"
+                    label={trWeb('web_text.chiffre_d_affaires_0a341b', 'Chiffre d\'affaires')}
                     value={formatCurrency(stats.revenue || 0)}
-                    hint={`${stats.sales_count || 0} ventes consolidées`}
+                    hint={trWeb('web_text.ventes_consolidees_39119b', '{{v0}} ventes consolidées', { v0: (stats.sales_count || 0) })}
                     onClick={() => handleOpenFinanceDetail('revenue')}
                 />
                 <KpiCard
                     icon={TrendingUp}
-                    label="Marge brute"
+                    label={trWeb('web_text.marge_brute_72223e', 'Marge brute')}
                     value={formatCurrency(stats.gross_profit || 0)}
-                    hint={`${marginPct.toFixed(1)}% du chiffre`}
+                    hint={trWeb('web_text.du_chiffre_bd9cad', '{{v0}}% du chiffre', { v0: (marginPct.toFixed(1)) })}
                     onClick={() => handleOpenFinanceDetail('gross_profit')}
                 />
                 {!isChannelView && (
@@ -1475,24 +1467,24 @@ export default function Accounting() {
                         label="Charges"
                         icon={Wallet}
                         value={formatCurrency(stats.expenses || 0)}
-                        hint={`${formatPercent(stats.expense_ratio ?? 0)} du chiffre`}
+                        hint={trWeb('web_text.du_chiffre_854c8e', '{{v0}} du chiffre', { v0: (formatPercent(stats.expense_ratio ?? 0)) })}
                         onClick={() => handleOpenFinanceDetail('expenses')}
                     />
                 )}
                 {!isChannelView && (
                     <KpiCard
-                        label="Résultat net"
+                        label={trWeb('web_text.resultat_net_1bbe6f', 'Résultat net')}
                         icon={TrendingDown}
                         value={formatCurrency(stats.net_profit || 0)}
-                        hint={`${netMarginPct.toFixed(1)}% de marge nette`}
+                        hint={trWeb('web_text.de_marge_nette_8a11f1', '{{v0}}% de marge nette', { v0: (netMarginPct.toFixed(1)) })}
                         onClick={() => handleOpenFinanceDetail('net_profit')}
                     />
                 )}
                 <KpiCard
-                    label="Panier moyen"
+                    label={trWeb('web_text.panier_moyen_e9ce57', 'Panier moyen')}
                     icon={ShoppingCart}
                     value={formatCurrency(stats.avg_sale || 0)}
-                    hint="Base des tickets de la période"
+                    hint={trWeb('web_text.base_des_tickets_de_la_periode_0f821d', 'Base des tickets de la période')}
                     onClick={() => handleOpenFinanceDetail('avg_sale')}
                 />
                 {!isChannelView && (
@@ -1500,16 +1492,16 @@ export default function Accounting() {
                         label="Pertes stock"
                         icon={AlertTriangle}
                         value={formatCurrency(stats.total_losses || 0)}
-                        hint={`${formatPercent(stats.loss_ratio ?? 0)} du chiffre`}
+                        hint={trWeb('web_text.du_chiffre_854c8e', '{{v0}} du chiffre', { v0: (formatPercent(stats.loss_ratio ?? 0)) })}
                         onClick={() => handleOpenFinanceDetail('total_losses')}
                     />
                 )}
                 {(stats.tax_collected || 0) > 0 && (
                     <KpiCard
                         icon={Receipt}
-                        label="TVA collectée"
+                        label={trWeb('web_text.tva_collectee_e21500', 'TVA collectée')}
                         value={formatCurrency(stats.tax_collected || 0)}
-                    hint={`${formatPercent(stats.tax_ratio ?? 0)} du chiffre`}
+                    hint={trWeb('web_text.du_chiffre_854c8e', '{{v0}} du chiffre', { v0: (formatPercent(stats.tax_ratio ?? 0)) })}
                         onClick={() => handleOpenFinanceDetail('tax_collected')}
                     />
                 )}
@@ -1520,13 +1512,11 @@ export default function Accounting() {
                 <div className="mb-6 space-y-2">
                     {(stats.merchandise_purchases || 0) > 0 && (
                         <p className="rounded-xl border border-sky-400/30 bg-sky-500/10 px-4 py-3 text-sm text-slate-200">
-                            Achats de marchandise de la période : <strong>{formatCurrency(stats.merchandise_purchases || 0)}</strong>. C'est de l'argent sorti de la caisse, mais il n'est pas déduit du résultat : leur coût est compté dans la marge, au moment où les produits sont vendus.
-                        </p>
+                            {trWeb('web_text.achats_de_marchandise_de_la_periode_41dd72', 'Achats de marchandise de la période :')} <strong>{formatCurrency(stats.merchandise_purchases || 0)}</strong>{trWeb('web_text.c_est_de_l_argent_sorti_515cab', '. C\'est de l\'argent sorti de la caisse, mais il n\'est pas déduit du résultat : leur coût est compté dans la marge, au moment où les produits sont vendus.')} </p>
                     )}
                     {(stats.missing_cost?.lines || 0) > 0 && (
                         <p className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-                            {formatCurrency(stats.missing_cost?.revenue || 0)} de ventes concernent des produits sans prix d'achat ({(stats.missing_cost?.products || []).slice(0, 3).join(', ')}) : elles comptent entièrement comme marge, ce qui gonfle le résultat. Renseignez leur prix d'achat dans la fiche produit.
-                        </p>
+                            {formatCurrency(stats.missing_cost?.revenue || 0)} {trWeb('web_text.de_ventes_concernent_des_produits_sans_f5b5aa', 'de ventes concernent des produits sans prix d\'achat (')}{(stats.missing_cost?.products || []).slice(0, 3).join(', ')}{trWeb('web_text.elles_comptent_entierement_comme_marge_ce_3c02b0', ') : elles comptent entièrement comme marge, ce qui gonfle le résultat. Renseignez leur prix d\'achat dans la fiche produit.')} </p>
                     )}
                 </div>
             )}
@@ -1546,13 +1536,13 @@ export default function Accounting() {
                             <ChevronDown size={18} className={`shrink-0 text-primary transition-transform ${showPilotage ? 'rotate-180' : ''}`} />
                             <span className="min-w-0">
                                 <span className="block text-sm font-black text-white">Pilotage financier</span>
-                                <span className="block text-xs text-slate-400">Comparaison avec la période précédente, objectifs et vue multi-magasins.</span>
+                                <span className="block text-xs text-slate-400">{trWeb('web_text.comparaison_avec_la_periode_precedente_objectifs_604ddf', 'Comparaison avec la période précédente, objectifs et vue multi-magasins.')}</span>
                             </span>
                         </button>
                         <div className="flex flex-wrap items-center gap-2">
                             {[
-                                { label: 'CA', value: comparison.revenueDelta },
-                                { label: 'Résultat net', value: comparison.netDelta },
+                                { label: trWeb('web_text.ca_09acbb', 'CA'), value: comparison.revenueDelta },
+                                { label: trWeb('web_text.resultat_net_1bbe6f', 'Résultat net'), value: comparison.netDelta },
                             ].map((item) => (
                                 <span key={item.label} className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-bold text-slate-300">
                                     {item.label} :{' '}
@@ -1568,8 +1558,7 @@ export default function Accounting() {
                                     disabled={!canWriteAccounting}
                                     className="rounded-xl border border-primary/25 bg-primary/15 px-3 py-1.5 text-xs font-black text-white transition-all hover:bg-primary/25 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
-                                    Export de synthèse
-                                </button>
+                                    {trWeb('web_text.export_de_synthese_8cc985', 'Export de synthèse')} </button>
                             )}
                         </div>
                     </div>
@@ -1580,29 +1569,29 @@ export default function Accounting() {
                                 <div className="rounded-2xl border border-white/10 bg-slate-950/40 p-5">
                                     <div className="flex items-center gap-3">
                                         <Building2 size={18} className="text-primary" />
-                                        <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">Vue consolidée multi-magasins</p>
+                                        <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">{trWeb('web_text.vue_consolidee_multi_magasins_c25f66', 'Vue consolidée multi-magasins')}</p>
                                     </div>
                                     <p className="mt-4 text-2xl font-black text-white">{consolidatedStats?.stores?.length ?? storeList.length}</p>
                                     <p className="mt-1 text-xs text-slate-400">magasins suivis</p>
                                     <p className="mt-4 text-sm font-bold text-primary">{formatCurrency(consolidatedStats?.total_revenue || 0)}</p>
-                                    <p className="text-xs text-slate-500">CA consolidé sur {consolidatedStats?.days || activeRange.daysCount} jours</p>
+                                    <p className="text-xs text-slate-500">{trWeb('web_text.ca_consolide_sur_62fc3d', 'CA consolidé sur')} {consolidatedStats?.days || activeRange.daysCount} {trWeb('web_text.jours_6abe3d', 'jours')}</p>
                                 </div>
 
                                 <div className="rounded-2xl border border-white/10 bg-slate-950/40 p-5">
                                     <div className="flex items-center gap-3">
                                         <ArrowUpRight size={18} className="text-emerald-300" />
-                                        <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">Comparaison des périodes</p>
+                                        <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">{trWeb('web_text.comparaison_des_periodes_69cc2f', 'Comparaison des périodes')}</p>
                                     </div>
                                     <div className="mt-3 rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2">
-                                        <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">Période affichée</p>
+                                        <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">{trWeb('web_text.periode_affichee_ef1c21', 'Période affichée')}</p>
                                         <p className="mt-1 text-xs font-bold text-white">{formatRangeLabel(currentComparisonRange)}</p>
-                                        <p className="mt-2 text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">Comparée à</p>
+                                        <p className="mt-2 text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">{trWeb('web_text.comparee_a_17666f', 'Comparée à')}</p>
                                         <p className="mt-1 text-xs font-bold text-white">{formatRangeLabel(previousComparisonRange)}</p>
                                     </div>
                                     <div className="mt-4 space-y-3">
                                         {[
-                                            { label: "Chiffre d'affaires", value: comparison.revenueDelta, current: stats?.revenue || 0, previous: comparisonStats?.revenue || 0 },
-                                            { label: 'Résultat net', value: comparison.netDelta, current: stats?.net_profit || 0, previous: comparisonStats?.net_profit || 0 },
+                                            { label: trWeb('web_text.chiffre_d_affaires_0a341b', 'Chiffre d\'affaires'), value: comparison.revenueDelta, current: stats?.revenue || 0, previous: comparisonStats?.revenue || 0 },
+                                            { label: trWeb('web_text.resultat_net_1bbe6f', 'Résultat net'), value: comparison.netDelta, current: stats?.net_profit || 0, previous: comparisonStats?.net_profit || 0 },
                                             { label: 'Charges', value: comparison.expensesDelta, current: stats?.expenses || 0, previous: comparisonStats?.expenses || 0 },
                                         ].map((item) => (
                                             <div key={item.label} className="rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2">
@@ -1613,7 +1602,7 @@ export default function Accounting() {
                                                     </span>
                                                 </div>
                                                 <p className="mt-1 text-[10px] text-slate-500">
-                                                    Actuel : {formatCurrency(item.current)} · précédent : {formatCurrency(item.previous)}
+                                                    Actuel : {formatCurrency(item.current)} {trWeb('web_text.precedent_70806a', '· précédent :')} {formatCurrency(item.previous)}
                                                 </p>
                                             </div>
                                         ))}
@@ -1623,18 +1612,17 @@ export default function Accounting() {
                                 <div className="rounded-2xl border border-white/10 bg-slate-950/40 p-5">
                                     <div className="flex items-center gap-3">
                                         <Target size={18} className="text-amber-300" />
-                                        <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">Objectifs de pilotage</p>
+                                        <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">{trWeb('web_text.objectifs_de_pilotage_831fe4', 'Objectifs de pilotage')}</p>
                                     </div>
                                     <p className="mt-3 text-xs leading-5 text-slate-500">
-                                        Ces objectifs ne bloquent aucun flux. Ils servent uniquement à suivre le CA, la marge nette et le poids des charges.
-                                    </p>
+                                        {trWeb('web_text.ces_objectifs_ne_bloquent_aucun_flux_955a57', 'Ces objectifs ne bloquent aucun flux. Ils servent uniquement à suivre le CA, la marge nette et le poids des charges.')} </p>
                                     <div className="mt-4 grid grid-cols-1 gap-2">
                                         <input
                                             value={goalDraft.revenue}
                                             onChange={(event) => setGoalDraft((prev) => ({ ...prev, revenue: event.target.value }))}
                                             type="number"
                                             min="0"
-                                            placeholder="Objectif de CA"
+                                            placeholder={trWeb('web_text.objectif_de_ca_54b68a', 'Objectif de CA')}
                                             className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none focus:border-amber-300/50"
                                         />
                                         <div className="grid grid-cols-2 gap-2">
@@ -1661,7 +1649,7 @@ export default function Accounting() {
                                             disabled={savingGoals || !canWriteAccounting}
                                             className="mt-1 rounded-xl border border-amber-300/20 bg-amber-300/10 px-3 py-2 text-xs font-black text-amber-200 transition-all hover:bg-amber-300/20 disabled:cursor-not-allowed disabled:opacity-50"
                                         >
-                                            {savingGoals ? 'Enregistrement...' : 'Enregistrer les objectifs'}
+                                            {savingGoals ? trWeb('web_text.enregistrement_9bf105', 'Enregistrement...') : trWeb('web_text.enregistrer_les_objectifs_e85878', 'Enregistrer les objectifs')}
                                         </button>
                                     </div>
                                 </div>
@@ -1678,7 +1666,7 @@ export default function Accounting() {
                                         <div className="mt-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                                             <div>
                                                 <p className="text-lg font-black text-white">{leadingStore.store_name}</p>
-                                                <p className="text-xs text-slate-500">{leadingStore.address || 'Adresse non renseignée'}</p>
+                                                <p className="text-xs text-slate-500">{leadingStore.address || trWeb('web_text.adresse_non_renseignee_7fbcb0', 'Adresse non renseignée')}</p>
                                             </div>
                                             <div className="text-left md:text-right">
                                                 <p className="text-xl font-black text-primary">{formatCurrency(leadingStore.revenue || 0)}</p>
@@ -1686,22 +1674,22 @@ export default function Accounting() {
                                             </div>
                                         </div>
                                     ) : (
-                                        <p className="mt-4 text-sm text-slate-500">Aucune donnée multi-magasins disponible sur cette période.</p>
+                                        <p className="mt-4 text-sm text-slate-500">{trWeb('web_text.aucune_donnee_multi_magasins_disponible_sur_7789b9', 'Aucune donnée multi-magasins disponible sur cette période.')}</p>
                                     )}
                                 </div>
 
                                 <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-                                    <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">Progression des objectifs</p>
+                                    <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">{trWeb('web_text.progression_des_objectifs_ad70b0', 'Progression des objectifs')}</p>
                                     <div className="mt-4 space-y-3">
                                         {[
                                             { label: 'CA cible', value: goalProgress.revenue, suffix: '%' },
                                             { label: 'Marge nette cible', value: goalProgress.netMargin, suffix: '%' },
-                                            { label: 'Plafond de charges', value: goalProgress.expenseRatio, suffix: '%' },
+                                            { label: trWeb('web_text.plafond_de_charges_57a303', 'Plafond de charges'), value: goalProgress.expenseRatio, suffix: '%' },
                                         ].map((goal) => (
                                             <div key={goal.label}>
                                                 <div className="mb-1 flex items-center justify-between gap-3 text-xs">
                                                     <span className="text-slate-400">{goal.label}</span>
-                                                    <span className="font-black text-white">{goal.value == null ? 'Non défini' : `${goal.value.toFixed(0)}${goal.suffix}`}</span>
+                                                    <span className="font-black text-white">{goal.value == null ? trWeb('web_text.non_defini_4ed844', 'Non défini') : `${goal.value.toFixed(0)}${goal.suffix}`}</span>
                                                 </div>
                                                 <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
                                                     <div
@@ -1727,25 +1715,23 @@ export default function Accounting() {
                 <div className="min-w-0 flex-1">
                     <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                         <div>
-                            <p className="text-xs font-bold text-purple-400 uppercase tracking-widest mb-1">Diagnostic IA</p>
+                            <p className="text-xs font-bold text-purple-400 uppercase tracking-widest mb-1">{trWeb('web_text.diagnostic_ia_fd3075', 'Diagnostic IA')}</p>
                             <p className="text-slate-400 text-sm leading-relaxed">
-                                Lecture rapide du P&L sur la période affichée. Rien ne se lance automatiquement et le contenu est plus court qu'un rapport mensuel IA.
-                            </p>
+                                {trWeb('web_text.lecture_rapide_du_p_l_sur_77b1f1', 'Lecture rapide du P&L sur la période affichée. Rien ne se lance automatiquement et le contenu est plus court qu\'un rapport mensuel IA.')} </p>
                         </div>
                         <button
                             onClick={handleGenerateAnalysis}
                             disabled={aiLoading}
                             className="shrink-0 rounded-xl border border-purple-500/30 bg-purple-500/10 px-4 py-2 text-sm font-bold text-purple-300 transition-all hover:bg-purple-500/20 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                            {aiLoading ? 'Analyse en cours...' : aiAnalysis ? 'Relancer le diagnostic IA' : 'Lancer le diagnostic IA'}
+                            {aiLoading ? trWeb('web_text.analyse_en_cours_39b1a3', 'Analyse en cours...') : aiAnalysis ? trWeb('web_text.relancer_le_diagnostic_ia_300842', 'Relancer le diagnostic IA') : trWeb('web_text.lancer_le_diagnostic_ia_1f53ca', 'Lancer le diagnostic IA')}
                         </button>
                     </div>
                     {aiAnalysis ? (
                         <p className="mt-4 text-slate-300 text-sm leading-relaxed">{aiAnalysis}</p>
                     ) : (
                         <p className="mt-4 text-xs font-medium text-slate-500">
-                            Cliquez sur le bouton pour générer un diagnostic IA court à partir des données de la période.
-                        </p>
+                            {trWeb('web_text.cliquez_sur_le_bouton_pour_generer_ec6f1c', 'Cliquez sur le bouton pour générer un diagnostic IA court à partir des données de la période.')} </p>
                     )}
                 </div>
             </div>
@@ -1754,23 +1740,23 @@ export default function Accounting() {
                 <section className="mb-8 rounded-3xl border border-primary/20 bg-primary/5 p-6">
                     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.4fr_1fr]">
                         <div>
-                            <p className="text-xs font-black uppercase tracking-[0.22em] text-primary">Finance avancée</p>
-                            <h2 className="mt-2 text-2xl font-black text-white">Vue rentabilité et pilotage</h2>
+                            <p className="text-xs font-black uppercase tracking-[0.22em] text-primary">{trWeb('web_text.finance_avancee_1e656e', 'Finance avancée')}</p>
+                            <h2 className="mt-2 text-2xl font-black text-white">{trWeb('web_text.vue_rentabilite_et_pilotage_342a27', 'Vue rentabilité et pilotage')}</h2>
                             {stats.scope_label ? (
                                 <p className="mt-2 text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">
                                     {stats.scope_label}
                                 </p>
                             ) : null}
                             <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-300">
-                                {stats.summary || 'Lecture consolidée du chiffre, des marges, des charges et de la TVA sur la sélection active.'}
+                                {stats.summary || trWeb('web_text.lecture_consolidee_du_chiffre_des_marges_a191e5', 'Lecture consolidée du chiffre, des marges, des charges et de la TVA sur la sélection active.')}
                             </p>
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                                 {[
-                                    { label: 'Marge brute', value: formatPercent(stats.gross_margin_pct ?? 0) },
-                                    { label: 'Marge nette', value: formatPercent(stats.net_margin_pct ?? 0) },
-                                    { label: 'Poids des charges', value: formatPercent(stats.expense_ratio ?? 0) },
-                                    { label: 'Poids des pertes', value: formatPercent(stats.loss_ratio ?? 0) },
+                                    { label: trWeb('web_text.marge_brute_72223e', 'Marge brute'), value: formatPercent(stats.gross_margin_pct ?? 0) },
+                                    { label: trWeb('web_text.marge_nette_246b74', 'Marge nette'), value: formatPercent(stats.net_margin_pct ?? 0) },
+                                    { label: trWeb('web_text.poids_des_charges_519f7c', 'Poids des charges'), value: formatPercent(stats.expense_ratio ?? 0) },
+                                    { label: trWeb('web_text.poids_des_pertes_f693d5', 'Poids des pertes'), value: formatPercent(stats.loss_ratio ?? 0) },
                                 ].map((item) => (
                                 <div key={item.label} className="rounded-2xl border border-white/10 bg-surface/85 px-4 py-4">
                                     <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">{item.label}</p>
@@ -1793,14 +1779,14 @@ export default function Accounting() {
                     ) : null}
                     {stats.top_expense_categories && stats.top_expense_categories.length > 0 ? (
                         <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                            <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">Postes de charges dominants</p>
+                            <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">{trWeb('web_text.postes_de_charges_dominants_c04241', 'Postes de charges dominants')}</p>
                             <div className="mt-4 space-y-3">
                                 {stats.top_expense_categories.slice(0, 3).map((expense) => (
                                     <div key={expense.category} className="rounded-2xl border border-white/5 bg-white/5 px-4 py-3">
                                         <div className="flex items-center justify-between gap-3">
                                             <div>
                                                 <p className="font-bold text-white">{expense.label}</p>
-                                                <p className="text-[11px] uppercase tracking-[0.16em] text-slate-500">{expense.ratio.toFixed(1)}% des charges</p>
+                                                <p className="text-[11px] uppercase tracking-[0.16em] text-slate-500">{expense.ratio.toFixed(1)}{trWeb('web_text.des_charges_9cbaf0', '% des charges')}</p>
                                             </div>
                                             <p className="text-sm font-black text-white">{formatCurrency(expense.amount)}</p>
                                         </div>
@@ -1816,19 +1802,16 @@ export default function Accounting() {
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <div>
                         <p className="text-[11px] font-black uppercase tracking-[0.22em] text-primary">Lecture rapide</p>
-                        <h3 className="mt-2 text-lg font-black text-white">Comment lire le résultat net</h3>
+                        <h3 className="mt-2 text-lg font-black text-white">{trWeb('web_text.comment_lire_le_resultat_net_7945c1', 'Comment lire le résultat net')}</h3>
                         <p className="mt-2 max-w-4xl text-sm leading-6 text-slate-300">
-                            Le résultat net correspond au chiffre d&apos;affaires, moins le coût d&apos;achat des produits vendus, moins les charges, moins les pertes de stock enregistrées.
-                            La valeur du stock restant n&apos;est pas retirée de ce calcul.
-                        </p>
+                            {trWeb('web_text.le_resultat_net_correspond_au_chiffre_9b347b', 'Le résultat net correspond au chiffre d\'affaires, moins le coût d\'achat des produits vendus, moins les charges, moins les pertes de stock enregistrées. La valeur du stock restant n\'est pas retirée de ce calcul.')} </p>
                     </div>
                     <button
                         type="button"
                         onClick={() => handleOpenFinanceDetail('net_profit')}
                         className="rounded-2xl border border-primary/20 bg-primary/10 px-4 py-3 text-sm font-black text-primary transition-all hover:bg-primary/20"
                     >
-                        Ouvrir le détail du résultat net
-                    </button>
+                        {trWeb('web_text.ouvrir_le_detail_du_resultat_net_8fa883', 'Ouvrir le détail du résultat net')} </button>
                 </div>
             </div>
 
@@ -1840,19 +1823,19 @@ export default function Accounting() {
                         <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
                             <h3 className="text-lg font-bold text-white flex items-center gap-2">
                                 <TrendingUp size={18} className="text-primary" />
-                                {useMonthlyBarChart ? 'Évolution mensuelle' : 'Évolution financière'}
+                                {useMonthlyBarChart ? trWeb('web_text.evolution_mensuelle_047f12', 'Évolution mensuelle') : trWeb('web_text.evolution_financiere_f95f57', 'Évolution financière')}
                                 <span className="text-xs text-slate-500 font-normal ml-1">{stats.period_label}</span>
                             </h3>
                             <div className="flex gap-4 text-xs">
                                 {useMonthlyBarChart ? (
                                     <>
-                                        <span className="flex items-center gap-1.5 text-slate-400"><span className="w-2.5 h-2.5 rounded-full bg-primary inline-block"></span>CA</span>
+                                        <span className="flex items-center gap-1.5 text-slate-400"><span className="w-2.5 h-2.5 rounded-full bg-primary inline-block"></span>{trWeb('web_text.ca_09acbb', 'CA')}</span>
                                         <span className="flex items-center gap-1.5 text-slate-400"><span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>Charges</span>
-                                        <span className="flex items-center gap-1.5 text-slate-400"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>Résultat net</span>
+                                        <span className="flex items-center gap-1.5 text-slate-400"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>{trWeb('web_text.resultat_net_1bbe6f', 'Résultat net')}</span>
                                     </>
                                 ) : (
                                     <>
-                                        <span className="flex items-center gap-1.5 text-slate-400"><span className="w-2.5 h-2.5 rounded-full bg-primary inline-block"></span>Revenus</span>
+                                        <span className="flex items-center gap-1.5 text-slate-400"><span className="w-2.5 h-2.5 rounded-full bg-primary inline-block"></span>{trWeb('web_text.revenus_a08a09', 'Revenus')}</span>
                                         <span className="flex items-center gap-1.5 text-slate-400"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>Profit</span>
                                     </>
                                 )}
@@ -1905,7 +1888,7 @@ export default function Accounting() {
                                     </AreaChart>
                                 </SafeResponsiveContainer>
                             ) : (
-                                <div className="h-full flex items-center justify-center text-slate-600 text-sm">Aucune donnée sur cette période</div>
+                                <div className="h-full flex items-center justify-center text-slate-600 text-sm">{trWeb('web_text.aucune_donnee_sur_cette_periode_72b5b2', 'Aucune donnée sur cette période')}</div>
                             )}
                         </div>
                     </div>
@@ -1927,7 +1910,7 @@ export default function Accounting() {
                                             <span className="text-[10px] font-black text-slate-600 w-5 text-right">#{i + 1}</span>
                                             <div className="flex-1 min-w-0">
                                                 <p className="text-white font-bold text-sm truncate">{p.name}</p>
-                                                <p className="text-[10px] text-slate-500">{p.qty_sold} unités vendues</p>
+                                                <p className="text-[10px] text-slate-500">{p.qty_sold} {trWeb('web_text.unites_vendues_bd94dc', 'unités vendues')}</p>
                                             </div>
                                             <div className="text-right">
                                                 <p className="text-white font-bold text-sm">{formatCurrency(p.revenue)}</p>
@@ -1956,7 +1939,7 @@ export default function Accounting() {
                     <div className="glass-card p-1.5 flex gap-1">
                         {([
                             { key: 'profitability', label: 'P&L' },
-                            { key: 'losses', label: 'Pertes' },
+                            { key: 'losses', label: trWeb('web_text.pertes_2cf271', 'Pertes') },
                             { key: 'products', label: 'Charges' },
                         ] as const).map(tab => {
                             const activeResultTab = (rightTab === 'losses' || rightTab === 'products') ? rightTab : 'profitability';
@@ -1972,7 +1955,7 @@ export default function Accounting() {
                     {/* P&L Tab */}
                     {((rightTab !== 'losses' && rightTab !== 'products')) && (
                         <div className="glass-card p-6 flex flex-col items-center">
-                            <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest self-start mb-6">Rentabilité opérationnelle</h3>
+                            <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest self-start mb-6">{trWeb('web_text.rentabilite_operationnelle_4d4366', 'Rentabilité opérationnelle')}</h3>
                             {/* Marge brute circular */}
                             <div className="relative w-44 h-44 mb-6">
                                 <svg viewBox="0 0 36 36" className="w-full h-full -rotate-90">
@@ -1982,13 +1965,13 @@ export default function Accounting() {
                                 </svg>
                                 <div className="absolute inset-0 flex flex-col items-center justify-center">
                                     <span className="text-3xl font-black text-white">{marginPct.toFixed(0)}%</span>
-                                    <span className="text-[9px] text-slate-500 font-black uppercase tracking-widest">Marge brute</span>
+                                    <span className="text-[9px] text-slate-500 font-black uppercase tracking-widest">{trWeb('web_text.marge_brute_72223e', 'Marge brute')}</span>
                                 </div>
                             </div>
                             <div className="w-full space-y-3">
                                 {[
-                                    { label: 'Chiffre d\'affaires', value: stats.revenue || 0, color: 'bg-emerald-500', pct: 100 },
-                                    { label: "Coût d'achat des produits vendus", value: stats.cogs || 0, color: 'bg-blue-500', pct: stats.revenue > 0 ? (stats.cogs / stats.revenue) * 100 : 0 },
+                                    { label: trWeb('web_text.chiffre_d_affaires_0a341b', 'Chiffre d\'affaires'), value: stats.revenue || 0, color: 'bg-emerald-500', pct: 100 },
+                                    { label: trWeb('web_text.cout_d_achat_des_produits_vendus_c430b7', 'Coût d\'achat des produits vendus'), value: stats.cogs || 0, color: 'bg-blue-500', pct: stats.revenue > 0 ? (stats.cogs / stats.revenue) * 100 : 0 },
                                     { label: 'Charges fixes', value: stats.expenses || 0, color: 'bg-rose-500', pct: stats.revenue > 0 ? (stats.expenses / stats.revenue) * 100 : 0 },
                                     { label: 'Pertes stock', value: stats.total_losses || 0, color: 'bg-orange-500', pct: stats.revenue > 0 ? (stats.total_losses / stats.revenue) * 100 : 0 },
                                 ].map(row => (
@@ -2004,7 +1987,7 @@ export default function Accounting() {
                                 ))}
                                 <div className="mt-2 p-3 rounded-xl border-2 border-primary/30 bg-primary/5">
                                     <div className="flex justify-between items-center">
-                                        <span className="text-xs font-black text-primary uppercase tracking-widest">Résultat net</span>
+                                        <span className="text-xs font-black text-primary uppercase tracking-widest">{trWeb('web_text.resultat_net_1bbe6f', 'Résultat net')}</span>
                                         <span className={`text-sm font-black ${(stats.net_profit || 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                                             {formatCurrency(stats.net_profit || 0)}
                                         </span>
@@ -2018,11 +2001,10 @@ export default function Accounting() {
                     {rightTab === 'losses' && (
                         <div className="glass-card p-6">
                             <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-6 flex items-center gap-2">
-                                <TrendingDown size={16} className="text-rose-400" /> Analyse des Pertes
-                            </h3>
+                                <TrendingDown size={16} className="text-rose-400" /> {trWeb('web_text.analyse_des_pertes_62cc2f', 'Analyse des Pertes')} </h3>
                             <div className="space-y-3">
                                 {Object.keys(stats.loss_breakdown || {}).length === 0 ? (
-                                    <p className="text-xs text-slate-500 italic text-center py-6">Aucune perte enregistrée.</p>
+                                    <p className="text-xs text-slate-500 italic text-center py-6">{trWeb('web_text.aucune_perte_enregistree_c5408b', 'Aucune perte enregistrée.')}</p>
                                 ) : (
                                     Object.entries(stats.loss_breakdown || {}).map(([reason, amount]: [string, any]) => (
                                         <div key={reason} className="flex justify-between items-center p-3 bg-rose-500/5 rounded-xl border border-rose-500/10">
@@ -2044,10 +2026,10 @@ export default function Accounting() {
                     {/* Charges breakdown Tab */}
                     {rightTab === 'products' && (
                         <div className="glass-card p-6">
-                            <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-6">Répartition des charges</h3>
+                            <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-6">{trWeb('web_text.repartition_des_charges_f58e90', 'Répartition des charges')}</h3>
                             <div className="space-y-3">
                                 {Object.keys(stats.expenses_breakdown || {}).length === 0 ? (
-                                    <p className="text-xs text-slate-500 italic text-center py-6">Aucune dépense sur cette période.</p>
+                                    <p className="text-xs text-slate-500 italic text-center py-6">{trWeb('web_text.aucune_depense_sur_cette_periode_71bdb5', 'Aucune dépense sur cette période.')}</p>
                                 ) : (
                                     Object.entries(stats.expenses_breakdown || {})
                                         .sort(([, a]: any, [, b]: any) => b - a)
@@ -2083,21 +2065,21 @@ export default function Accounting() {
                         <div className="rounded-2xl border border-primary/30 bg-primary/10 p-5">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div className="min-w-0 flex-1">
-                                    <p className="text-xs font-bold uppercase tracking-wide text-primary">Argent disponible (estimation)</p>
+                                    <p className="text-xs font-bold uppercase tracking-wide text-primary">{trWeb('web_text.argent_disponible_estimation_2f3954', 'Argent disponible (estimation)')}</p>
                                     {stats.cash_position ? (
                                         <>
                                             <p className="mt-1 text-2xl font-black text-white">{formatCurrency(stats.cash_position.estimate)}</p>
                                             <p className="mt-1 text-xs leading-5 text-slate-400">
-                                                Départ : {formatCurrency(stats.cash_position.opening_amount)} le {formatDate(stats.cash_position.opening_date)} · encaissé depuis : {formatCurrency(stats.cash_position.collected)} · dépenses payées : {formatCurrency(stats.cash_position.expenses)} · commandes fournisseurs reçues : {formatCurrency(stats.cash_position.purchases)}
+                                                {trWeb('web_text.depart_ba58cc', 'Départ :')} {formatCurrency(stats.cash_position.opening_amount)} {trWeb('web_text.le_593b74', 'le')} {formatDate(stats.cash_position.opening_date)} {trWeb('web_text.encaisse_depuis_98bf4c', '· encaissé depuis :')} {formatCurrency(stats.cash_position.collected)} {trWeb('web_text.depenses_payees_5a16a1', '· dépenses payées :')} {formatCurrency(stats.cash_position.expenses)} {trWeb('web_text.commandes_fournisseurs_recues_89f083', '· commandes fournisseurs reçues :')} {formatCurrency(stats.cash_position.purchases)}
                                             </p>
-                                            <p className="text-xs leading-5 text-slate-500">Estimation : elle suppose que toutes les dépenses et les commandes fournisseurs reçues ont été payées.</p>
+                                            <p className="text-xs leading-5 text-slate-500">{trWeb('web_text.estimation_elle_suppose_que_toutes_les_1bd77d', 'Estimation : elle suppose que toutes les dépenses et les commandes fournisseurs reçues ont été payées.')}</p>
                                         </>
                                     ) : (
-                                        <p className="mt-1 text-sm leading-6 text-slate-300">Indiquez l&apos;argent que vous aviez (caisse, Mobile Money, banque) le jour où vous commencez avec Stockman : l&apos;application estimera ensuite l&apos;argent disponible.</p>
+                                        <p className="mt-1 text-sm leading-6 text-slate-300">{trWeb('web_text.indiquez_l_argent_que_vous_aviez_c1d078', 'Indiquez l\'argent que vous aviez (caisse, Mobile Money, banque) le jour où vous commencez avec Stockman : l\'application estimera ensuite l\'argent disponible.')}</p>
                                     )}
                                 </div>
                                 <button type="button" onClick={openOpeningCash} className="rounded-xl border border-primary/40 px-4 py-2 text-sm font-bold text-primary hover:bg-primary/10">
-                                    {stats.cash_position ? 'Modifier le solde de départ' : 'Définir le solde de départ'}
+                                    {stats.cash_position ? trWeb('web_text.modifier_le_solde_de_depart_a3b7e0', 'Modifier le solde de départ') : trWeb('web_text.definir_le_solde_de_depart_2fa635', 'Définir le solde de départ')}
                                 </button>
                             </div>
                         </div>
@@ -2121,11 +2103,11 @@ export default function Accounting() {
                                 </div>
                                 <div>
                                     <div className="flex items-center gap-2">
-                                        <p className="text-xs text-slate-500 font-bold uppercase tracking-widest">Valeur Stock (Coût)</p>
-                                        <span className="rounded-md bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">Instantané actuel</span>
+                                        <p className="text-xs text-slate-500 font-bold uppercase tracking-widest">{trWeb('web_text.valeur_stock_cout_4c5a64', 'Valeur Stock (Coût)')}</p>
+                                        <span className="rounded-md bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">{trWeb('web_text.instantane_actuel_891ab4', 'Instantané actuel')}</span>
                                     </div>
                                     <p className="text-white font-black text-xl mt-0.5">{formatCurrency(stats.stock_value)}</p>
-                                    <p className="mt-1 text-[11px] font-black uppercase tracking-[0.16em] text-primary">Voir le détail</p>
+                                    <p className="mt-1 text-[11px] font-black uppercase tracking-[0.16em] text-primary">{trWeb('web_text.voir_le_detail_c6565c', 'Voir le détail')}</p>
                                 </div>
                             </button>
                             <button
@@ -2139,10 +2121,10 @@ export default function Accounting() {
                                 <div>
                                     <div className="flex items-center gap-2">
                                         <p className="text-xs text-slate-500 font-bold uppercase tracking-widest">Valeur Stock (Vente)</p>
-                                        <span className="rounded-md bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">Instantané actuel</span>
+                                        <span className="rounded-md bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">{trWeb('web_text.instantane_actuel_891ab4', 'Instantané actuel')}</span>
                                     </div>
                                     <p className="text-white font-black text-xl mt-0.5">{formatCurrency(stats.stock_selling_value)}</p>
-                                    <p className="mt-1 text-[11px] font-black uppercase tracking-[0.16em] text-primary">Voir le détail</p>
+                                    <p className="mt-1 text-[11px] font-black uppercase tracking-[0.16em] text-primary">{trWeb('web_text.voir_le_detail_c6565c', 'Voir le détail')}</p>
                                 </div>
                             </button>
                         </div>
@@ -2150,11 +2132,11 @@ export default function Accounting() {
 
                     <div className="glass-card p-6">
                         <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-6">
-                            Méthodes de paiement · {activeRange.label}
+                            {trWeb('web_text.methodes_de_paiement_5abf30', 'Méthodes de paiement ·')} {activeRange.label}
                         </h3>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                             {Object.keys(stats.payment_breakdown || {}).length === 0 ? (
-                                <p className="text-xs text-slate-500 italic text-center py-4 md:col-span-3">Aucune vente sur cette période.</p>
+                                <p className="text-xs text-slate-500 italic text-center py-4 md:col-span-3">{trWeb('web_text.aucune_vente_sur_cette_periode_2f6658', 'Aucune vente sur cette période.')}</p>
                             ) : (
                                 Object.entries(stats.payment_breakdown || {}).map(([method, amount]: [string, any]) => (
                                     <div key={method} className="p-4 bg-white/5 rounded-2xl border border-white/5">
@@ -2189,10 +2171,9 @@ export default function Accounting() {
                                 <div>
                                     <h3 className="text-lg font-bold text-white flex items-center gap-2">
                                         <Wallet size={18} className="text-primary" />
-                                        Historique des Dépenses
-                                    </h3>
+                                        {trWeb('web_text.historique_des_depenses_319907', 'Historique des Dépenses')} </h3>
                                     <p className="text-xs text-slate-400 mt-1">
-                                        {activeRange.label} · {filteredExpenses.length} dépense(s) · {formatCurrency(totalFilteredExpenses)}
+                                        {activeRange.label} · {filteredExpenses.length} {trWeb('web_text.depense_s_b944ab', 'dépense(s) ·')} {formatCurrency(totalFilteredExpenses)}
                                     </p>
                                 </div>
                                 <div className="flex items-center gap-2">
@@ -2217,8 +2198,7 @@ export default function Accounting() {
                                             <div className="absolute top-full right-0 mt-2 w-48 bg-surface-raised border border-white/10 rounded-2xl shadow-2xl z-50 p-2">
                                                 <button onClick={() => { setFilterExpenseCategory('all'); setIsExpenseFilterOpen(false); }}
                                                     className={`w-full text-left px-3 py-2 rounded-xl text-sm font-bold transition-all ${filterExpenseCategory === 'all' ? 'bg-primary/10 text-primary' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
-                                                    Toutes catégories
-                                                </button>
+                                                    {trWeb('web_text.toutes_categories_f85cd4', 'Toutes catégories')} </button>
                                                 {EXPENSE_CATEGORY_KEYS.map(cat => (
                                                     <button key={cat.value} onClick={() => { setFilterExpenseCategory(cat.value); setIsExpenseFilterOpen(false); }}
                                                         className={`w-full text-left px-3 py-2 rounded-xl text-sm font-bold transition-all ${filterExpenseCategory === cat.value ? 'bg-primary/10 text-primary' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
@@ -2240,12 +2220,12 @@ export default function Accounting() {
                                 {pendingSummary.pendingTotal > 0 && (
                                     <div className="mb-2 rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
                                         {pendingSummary.pendingTotal === 1
-                                            ? '1 écriture comptable est en attente de synchronisation.'
-                                            : `${pendingSummary.pendingTotal} écritures comptables sont en attente de synchronisation.`}
+                                            ? trWeb('web_text.1_ecriture_comptable_est_en_attente_cb1661', '1 écriture comptable est en attente de synchronisation.')
+                                            : trWeb('web_text.ecritures_comptables_sont_en_attente_de_6713df', '{{v0}} écritures comptables sont en attente de synchronisation.', { v0: (pendingSummary.pendingTotal) })}
                                     </div>
                                 )}
                                 {filteredExpenses.length === 0 ? (
-                                    <div className="text-center py-10 text-slate-500 font-medium">Aucune dépense sur cette période ({activeRange.label}).</div>
+                                    <div className="text-center py-10 text-slate-500 font-medium">{trWeb('web_text.aucune_depense_sur_cette_periode_fc750e', 'Aucune dépense sur cette période (')}{activeRange.label}).</div>
                                 ) : (
                                     filteredExpenses.map((exp: any) => (
                                         <div key={exp.expense_id} className="group flex items-center justify-between p-4 bg-white/5 border border-white/5 rounded-2xl hover:border-white/10 transition-all">
@@ -2259,7 +2239,7 @@ export default function Accounting() {
                                                         {formatDate(exp.created_at)} - {(() => { const c = EXPENSE_CATEGORY_KEYS.find(c => c.value === exp.category); return c ? t(c.labelKey) : exp.category; })()}
                                                     </p>
                                                     {exp.offline_pending && (
-                                                        <p className="mt-1 text-[10px] font-black uppercase tracking-widest text-amber-400">En attente de synchronisation</p>
+                                                        <p className="mt-1 text-[10px] font-black uppercase tracking-widest text-amber-400">{trWeb('web_text.en_attente_de_synchronisation_9b1f9e', 'En attente de synchronisation')}</p>
                                                     )}
                                                 </div>
                                             </div>
@@ -2304,8 +2284,7 @@ export default function Accounting() {
                                         onClick={handleOpenFreeInvoice}
                                         className="bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1"
                                     >
-                                        <Plus size={14} /> Nouvelle
-                                    </button>
+                                        <Plus size={14} /> {trWeb('web_text.nouvelle_3278b0', 'Nouvelle')} </button>
                                 )}
                             </div>
 
@@ -2315,11 +2294,11 @@ export default function Accounting() {
                                         <div className="mb-4 rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
                                             {pendingSummary.pendingSaleCancellations === 1
                                                 ? '1 annulation de vente est en attente de synchronisation.'
-                                                : `${pendingSummary.pendingSaleCancellations} annulations de vente sont en attente de synchronisation.`}
+                                                : trWeb('web_text.annulations_de_vente_sont_en_attente_f5b580', '{{v0}} annulations de vente sont en attente de synchronisation.', { v0: (pendingSummary.pendingSaleCancellations) })}
                                         </div>
                                     )}
                                     {channelSales.length === 0 ? (
-                                        <div className="text-center py-10 text-slate-500 font-medium">Aucune vente sur cette période ({activeRange.label}).</div>
+                                        <div className="text-center py-10 text-slate-500 font-medium">{trWeb('web_text.aucune_vente_sur_cette_periode_241a5b', 'Aucune vente sur cette période (')}{activeRange.label}).</div>
                                     ) : (
                                         channelSales.map((sale) => (
                                             <div key={sale.sale_id} className="p-4 bg-white/5 rounded-2xl border border-white/5 hover:border-white/10 transition-all">
@@ -2329,15 +2308,15 @@ export default function Accounting() {
                                                         onClick={() => setSelectedSaleDetail(sale)}
                                                         className="min-w-0 flex-1 text-left group/sale"
                                                     >
-                                                        <p className="text-white font-bold truncate group-hover/sale:text-primary transition-colors">{sale.customer_name || 'Client divers'}</p>
+                                                        <p className="text-white font-bold truncate group-hover/sale:text-primary transition-colors">{sale.customer_name || trWeb('web_text.client_divers_be8e11', 'Client divers')}</p>
                                                         <p className="text-[10px] uppercase tracking-widest text-slate-500 font-black mt-1">
                                                             {formatDate(sale.created_at)} • {sale.item_count} article(s){sale.source === 'ecommerce' ? ' • E-com' : ''}
                                                         </p>
                                                         <p className="text-xs text-slate-400 mt-2 truncate">
-                                                            {sale.items.map((item) => item.product_name).filter(Boolean).join(', ') || 'Vente'}
+                                                            {sale.items.map((item) => item.product_name).filter(Boolean).join(', ') || trWeb('web_text.vente_9e7753', 'Vente')}
                                                         </p>
                                                         <p className="text-[11px] font-bold text-primary mt-1.5">
-                                                            Voir le détail ({sale.items.length}) ›
+                                                            {trWeb('web_text.voir_le_detail_ee815d', 'Voir le détail (')}{sale.items.length}) ›
                                                             {(sale.returned_total || 0) > 0 && sale.status !== 'cancelled' ? (
                                                                 <span className="ml-2 text-amber-300">· Retour (-{formatCurrency(sale.returned_total || 0)})</span>
                                                             ) : null}
@@ -2361,8 +2340,7 @@ export default function Accounting() {
                                                         onClick={() => setSelectedSaleDetail(sale)}
                                                         className="bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 px-3 py-2 rounded-xl text-xs font-bold transition-all"
                                                     >
-                                                        Détail
-                                                    </button>
+                                                        {trWeb('web_text.detail_7ce06a', 'Détail')} </button>
                                                     {sale.invoice_id ? (
                                                         <button
                                                             onClick={() => handleOpenInvoice(sale.invoice_id!, invoiceHistory.find((invoice) => invoice.invoice_id === sale.invoice_id))}
@@ -2376,7 +2354,7 @@ export default function Accounting() {
                                                             disabled={invoiceBusyId === sale.sale_id}
                                                             className="flex-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 py-2 rounded-xl text-xs font-bold transition-all disabled:opacity-50"
                                                         >
-                                                            {invoiceBusyId === sale.sale_id ? 'Création...' : 'Créer une facture'}
+                                                            {invoiceBusyId === sale.sale_id ? trWeb('web_text.creation_dca950', 'Création...') : trWeb('web_text.creer_une_facture_13a9be', 'Créer une facture')}
                                                         </button>
                                                     ) : null}
                                                     {sale.status !== 'cancelled' && !sale.invoice_id ? (
@@ -2409,11 +2387,11 @@ export default function Accounting() {
                                         <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
                                             {pendingSummary.pendingInvoices === 1
                                                 ? '1 facture est en attente de synchronisation.'
-                                                : `${pendingSummary.pendingInvoices} factures sont en attente de synchronisation.`}
+                                                : trWeb('web_text.factures_sont_en_attente_de_synchronisation_e452c4', '{{v0}} factures sont en attente de synchronisation.', { v0: (pendingSummary.pendingInvoices) })}
                                         </div>
                                     )}
                                     {invoiceHistory.length === 0 ? (
-                                        <p className="text-xs text-slate-500 italic text-center py-6">Aucune facture sur cette période.</p>
+                                        <p className="text-xs text-slate-500 italic text-center py-6">{trWeb('web_text.aucune_facture_sur_cette_periode_5696de', 'Aucune facture sur cette période.')}</p>
                                     ) : (
                                         invoiceHistory.map((invoice) => (
                                             <div key={invoice.invoice_id} className="p-4 bg-white/5 rounded-2xl border border-white/5">
@@ -2423,12 +2401,12 @@ export default function Accounting() {
                                                         <p className="text-[10px] uppercase tracking-widest text-slate-500 font-black mt-1">
                                                             {(invoice.invoice_label || 'Facture').toUpperCase()} · {formatDate(invoice.issued_at)}
                                                         </p>
-                                                        <p className="text-xs text-slate-400 mt-2 truncate">{invoice.customer_name || 'Client divers'}</p>
+                                                        <p className="text-xs text-slate-400 mt-2 truncate">{invoice.customer_name || trWeb('web_text.client_divers_be8e11', 'Client divers')}</p>
                                                     </div>
                                                     <div className="text-right shrink-0">
                                                         <p className="text-white font-black">{formatCurrency(invoice.total_amount)}</p>
                                                         <p className="text-[10px] uppercase tracking-widest text-slate-500 font-black mt-1">
-                                                            {(invoice as any).offline_pending ? 'EN ATTENTE' : invoice.document_type === 'credit_note' ? 'AVOIR' : invoice.status === 'paid' ? 'PAYÉE' : invoice.status === 'credited' ? 'ANNULÉE' : invoice.status === 'partially_credited' ? 'PARTIELLEMENT ANNULÉE' : 'À PAYER'}
+                                                            {(invoice as any).offline_pending ? trWeb('web_text.en_attente_a63fe8', 'EN ATTENTE') : invoice.document_type === 'credit_note' ? trWeb('web_text.avoir_4d5324', 'AVOIR') : invoice.status === 'paid' ? trWeb('web_text.payee_c2e875', 'PAYÉE') : invoice.status === 'credited' ? trWeb('web_text.annulee_4bd760', 'ANNULÉE') : invoice.status === 'partially_credited' ? trWeb('web_text.partiellement_annulee_319d36', 'PARTIELLEMENT ANNULÉE') : trWeb('web_text.a_payer_4cc362', 'À PAYER')}
                                                         </p>
                                                     </div>
                                                 </div>
@@ -2437,15 +2415,13 @@ export default function Accounting() {
                                                         onClick={() => handleOpenInvoice(invoice.invoice_id, invoice)}
                                                         className="flex-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 py-2 rounded-xl text-xs font-bold transition-all"
                                                     >
-                                                        Ouvrir
-                                                    </button>
+                                                        {trWeb('web_text.ouvrir_42c077', 'Ouvrir')} </button>
                                                     {invoice.document_type !== 'credit_note' && invoice.status !== 'credited' && !(invoice as any).offline_pending && (
                                                         <button
                                                             onClick={() => openCreditNote(invoice)}
                                                             className="flex-1 bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 py-2 rounded-xl text-xs font-bold transition-all"
                                                         >
-                                                            Créer un avoir
-                                                        </button>
+                                                            {trWeb('web_text.creer_un_avoir_d6e925', 'Créer un avoir')} </button>
                                                     )}
                                                 </div>
                                             </div>
@@ -2480,11 +2456,11 @@ export default function Accounting() {
                 />
             )}
             {creditNoteInvoice && (
-                <Modal isOpen onClose={() => setCreditNoteInvoice(null)} title={`Avoir sur la facture ${creditNoteInvoice.invoice_number}`} maxWidth="lg">
+                <Modal isOpen onClose={() => setCreditNoteInvoice(null)} title={trWeb('web_text.avoir_sur_la_facture_01a11e', 'Avoir sur la facture {{v0}}', { v0: (creditNoteInvoice.invoice_number) })} maxWidth="lg">
                     <div className="space-y-4 py-2">
-                        <p className="text-sm text-slate-400">L'avoir annule tout ou partie de cette facture, avec la même TVA. La facture d'origine reste dans l'historique.</p>
+                        <p className="text-sm text-slate-400">{trWeb('web_text.l_avoir_annule_tout_ou_partie_954866', 'L\'avoir annule tout ou partie de cette facture, avec la même TVA. La facture d\'origine reste dans l\'historique.')}</p>
                         <div className="flex flex-wrap gap-2">
-                            {['Retour client', 'Erreur de prix', 'Remise accordée', 'Annulation'].map((reason) => (
+                            {[trWeb('web_text.retour_client_89ecd2', 'Retour client'), trWeb('web_text.erreur_de_prix_a47112', 'Erreur de prix'), trWeb('web_text.remise_accordee_e6beea', 'Remise accordée'), 'Annulation'].map((reason) => (
                                 <button key={reason} type="button" onClick={() => setCreditNoteReason(reason)}
                                     className={`rounded-full px-3 py-1.5 text-xs font-bold border ${creditNoteReason === reason ? 'bg-primary text-white border-primary' : 'bg-white/5 text-slate-300 border-white/10'}`}>
                                     {reason}
@@ -2495,8 +2471,7 @@ export default function Accounting() {
                             {creditNoteInvoice.items.map((item, index) => (
                                 <label key={index} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
                                     <span className="text-sm text-slate-200">{item.description} <span className="text-slate-500">({formatCurrency(item.line_total)})</span></span>
-                                    <span className="flex items-center gap-2 text-xs text-slate-400">Quantité à annuler
-                                        <input type="number" min="0" step="any" value={creditNoteQuantities[index] ?? ''}
+                                    <span className="flex items-center gap-2 text-xs text-slate-400">{trWeb('web_text.quantite_a_annuler_a3df91', 'Quantité à annuler')} <input type="number" min="0" step="any" value={creditNoteQuantities[index] ?? ''}
                                             onChange={(event) => setCreditNoteQuantities((current) => current.map((value, i) => (i === index ? event.target.value : value)))}
                                             className="w-20 rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-right text-sm font-bold text-white" />
                                     </span>
@@ -2505,9 +2480,9 @@ export default function Accounting() {
                         </div>
                         {creditNoteError && <p role="alert" className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-sm font-semibold text-rose-200">{creditNoteError}</p>}
                         <div className="flex gap-3">
-                            <button type="button" onClick={() => setCreditNoteInvoice(null)} className="flex-1 rounded-xl border border-white/10 py-3 text-sm font-bold text-slate-300">Annuler</button>
+                            <button type="button" onClick={() => setCreditNoteInvoice(null)} className="flex-1 rounded-xl border border-white/10 py-3 text-sm font-bold text-slate-300">{trWeb('web_text.annuler_49ba32', 'Annuler')}</button>
                             <button type="button" disabled={creditNoteSaving} onClick={() => void handleCreateCreditNote()} className="flex-1 rounded-xl bg-primary py-3 text-sm font-bold text-white disabled:opacity-50">
-                                {creditNoteSaving ? 'Création…' : "Créer l'avoir"}
+                                {creditNoteSaving ? trWeb('web_text.creation_2a06d1', 'Création…') : trWeb('web_text.creer_l_avoir_a4115a', 'Créer l\'avoir')}
                             </button>
                         </div>
                     </div>
@@ -2533,7 +2508,7 @@ export default function Accounting() {
                         }
                         : undefined
                 }
-                invoiceActionLabel={selectedSaleDetail?.invoice_id ? `Voir ${selectedSaleDetail.invoice_label || 'facture'}` : 'Créer une facture'}
+                invoiceActionLabel={selectedSaleDetail?.invoice_id ? `Voir ${selectedSaleDetail.invoice_label || 'facture'}` : trWeb('web_text.creer_une_facture_13a9be', 'Créer une facture')}
                 onSaleUpdated={(updatedSale) => {
                     setSelectedSaleDetail((prev) => prev ? { ...prev, ...updatedSale, item_count: updatedSale.items?.length ?? prev.item_count } : null);
                     void loadData();
@@ -2557,33 +2532,32 @@ export default function Accounting() {
                     <div className="bg-surface-raised rounded-2xl border border-white/10 w-full max-w-2xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
                         <div className="flex items-center justify-between p-6 border-b border-white/10">
                             <h2 className="text-white font-bold text-lg flex items-center gap-2">
-                                <FileText size={20} className="text-emerald-400" /> Nouvelle facture libre
-                            </h2>
+                                <FileText size={20} className="text-emerald-400" /> {trWeb('web_text.nouvelle_facture_libre_f261a6', 'Nouvelle facture libre')} </h2>
                             <button onClick={requestCloseFreeInvoiceModal} className="text-slate-400 hover:text-white"><X size={20} /></button>
                         </div>
                         <div className="p-6 overflow-y-auto custom-scrollbar space-y-5">
                             {/* Client */}
                             <div>
-                                <label className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2 block">Client</label>
+                                <label className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2 block">{trWeb('web_text.client_1bdd79', 'Client')}</label>
                                 <input
                                     type="text"
                                     value={freeInvCustomerName}
                                     onChange={e => setFreeInvCustomerName(e.target.value)}
-                                    placeholder="Nom du client (optionnel)"
+                                    placeholder={trWeb('web_text.nom_du_client_optionnel_c9c03a', 'Nom du client (optionnel)')}
                                     className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-500 focus:border-primary focus:outline-none"
                                 />
                                 <input
                                     type="text"
                                     value={freeInvCustomerAddress}
                                     onChange={e => setFreeInvCustomerAddress(e.target.value)}
-                                    placeholder="Adresse du client"
+                                    placeholder={trWeb('web_text.adresse_du_client_a30f46', 'Adresse du client')}
                                     className="mt-3 w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-500 focus:border-primary focus:outline-none"
                                 />
                                 <input
                                     type="text"
                                     value={freeInvCustomerLegalId}
                                     onChange={e => setFreeInvCustomerLegalId(e.target.value)}
-                                    placeholder="SIREN (France), NINEA (Sénégal) ou TVA intracommunautaire du client professionnel"
+                                    placeholder={trWeb('web_text.siren_france_ninea_senegal_ou_tva_d66b18', 'SIREN (France), NINEA (Sénégal) ou TVA intracommunautaire du client professionnel')}
                                     className="mt-3 w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-500 focus:border-primary focus:outline-none"
                                 />
                                 <label className="mt-3 flex items-center gap-2 text-sm text-slate-300">
@@ -2595,14 +2569,14 @@ export default function Accounting() {
                                         type="text"
                                         value={freeInvPurchaseOrder}
                                         onChange={e => setFreeInvPurchaseOrder(e.target.value)}
-                                        placeholder="Bon de commande (si établi)"
+                                        placeholder={trWeb('web_text.bon_de_commande_si_etabli_0053b4', 'Bon de commande (si établi)')}
                                         className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-500 focus:border-primary focus:outline-none"
                                     />
                                     <input
                                         type="date"
                                         value={freeInvDueDate}
                                         onChange={e => setFreeInvDueDate(e.target.value)}
-                                        aria-label="Échéance de paiement"
+                                        aria-label={trWeb('web_text.echeance_de_paiement_8d9436', 'Échéance de paiement')}
                                         className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:border-primary focus:outline-none"
                                     />
                                 </div>
@@ -2611,10 +2585,9 @@ export default function Accounting() {
                             {/* Items */}
                             <div>
                                 <div className="flex items-center justify-between mb-3">
-                                    <label className="text-xs font-bold text-slate-400 uppercase tracking-widest">Articles</label>
+                                    <label className="text-xs font-bold text-slate-400 uppercase tracking-widest">{trWeb('web_text.articles_7c4228', 'Articles')}</label>
                                     <button onClick={handleAddFreeInvItem} className="text-xs text-primary hover:text-primary/80 font-bold flex items-center gap-1">
-                                        <Plus size={14} /> Ajouter une ligne
-                                    </button>
+                                        <Plus size={14} /> {trWeb('web_text.ajouter_une_ligne_ba241f', 'Ajouter une ligne')} </button>
                                 </div>
                                 <div className="space-y-3">
                                     {freeInvItems.map((item, idx) => (
@@ -2635,7 +2608,7 @@ export default function Accounting() {
                                             </div>
                                             <div className="grid grid-cols-3 gap-3">
                                                 <div>
-                                                    <label className="text-[10px] text-slate-500 mb-1 block">Quantité</label>
+                                                    <label className="text-[10px] text-slate-500 mb-1 block">{trWeb('web_text.quantite_09a38f', 'Quantité')}</label>
                                                     <input
                                                         type="number"
                                                         value={item.quantity}
@@ -2644,7 +2617,7 @@ export default function Accounting() {
                                                     />
                                                 </div>
                                                 <div>
-                                                    <label className="text-[10px] text-slate-500 mb-1 block">Prix unitaire</label>
+                                                    <label className="text-[10px] text-slate-500 mb-1 block">{trWeb('web_text.prix_unitaire_3e848c', 'Prix unitaire')}</label>
                                                     <input
                                                         type="number"
                                                         value={item.unit_price}
@@ -2671,7 +2644,7 @@ export default function Accounting() {
                             {/* Discount */}
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2 block">Remise</label>
+                                    <label className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2 block">{trWeb('web_text.remise_ce12d9', 'Remise')}</label>
                                     <input
                                         type="number"
                                         value={freeInvDiscount}
@@ -2681,12 +2654,12 @@ export default function Accounting() {
                                     />
                                 </div>
                                 <div>
-                                    <label className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2 block">Conditions de paiement</label>
+                                    <label className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2 block">{trWeb('web_text.conditions_de_paiement_a9b1c9', 'Conditions de paiement')}</label>
                                     <input
                                         type="text"
                                         value={freeInvPaymentTerms}
                                         onChange={e => setFreeInvPaymentTerms(e.target.value)}
-                                        placeholder="Ex : paiement à 30 jours"
+                                        placeholder={trWeb('web_text.ex_paiement_a_30_jours_fed42e', 'Ex : paiement à 30 jours')}
                                         className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-500 focus:border-primary focus:outline-none"
                                     />
                                 </div>
@@ -2694,11 +2667,11 @@ export default function Accounting() {
 
                             {/* Notes */}
                             <div>
-                                <label className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2 block">Notes</label>
+                                <label className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2 block">{trWeb('web_text.notes_704400', 'Notes')}</label>
                                 <textarea
                                     value={freeInvNotes}
                                     onChange={e => setFreeInvNotes(e.target.value)}
-                                    placeholder="Notes ou remarques..."
+                                    placeholder={trWeb('web_text.notes_ou_remarques_fa712a', 'Notes ou remarques...')}
                                     rows={2}
                                     className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-500 focus:border-primary focus:outline-none resize-none"
                                 />
@@ -2706,12 +2679,11 @@ export default function Accounting() {
 
                             <label className="flex items-center gap-2 text-sm font-bold text-slate-200">
                                 <input type="checkbox" checked={freeInvPaid} onChange={(event) => setFreeInvPaid(event.target.checked)} className="h-4 w-4" />
-                                Déjà payée
-                            </label>
+                                {trWeb('web_text.deja_payee_28e2b6', 'Déjà payée')} </label>
 
                             {/* Total preview */}
                             <div className="flex justify-between items-center bg-primary/10 rounded-xl p-4 border border-primary/20">
-                                <span className="text-sm font-bold text-slate-300">Total estimé</span>
+                                <span className="text-sm font-bold text-slate-300">{trWeb('web_text.total_estime_c6028d', 'Total estimé')}</span>
                                 <span className="text-xl font-black text-primary">{formatCurrency(freeInvTotal)}</span>
                             </div>
                         </div>
@@ -2726,8 +2698,7 @@ export default function Accounting() {
                                     <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                                 ) : (
                                     <>
-                                        <FileText size={18} /> Créer la facture
-                                    </>
+                                        <FileText size={18} /> {trWeb('web_text.creer_la_facture_d28b4f', 'Créer la facture')} </>
                                 )}
                             </button>
                         </div>
@@ -2751,7 +2722,7 @@ export default function Accounting() {
                     <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={requestCloseExpenseModal} />
                     <div className="glass-card w-full max-w-md relative z-10 p-8">
                         <div className="flex justify-between items-center mb-6">
-                            <h2 className="text-2xl font-bold text-white">{editingExpense ? 'Modifier la dépense' : 'Nouvelle dépense'}</h2>
+                            <h2 className="text-2xl font-bold text-white">{editingExpense ? trWeb('web_text.modifier_la_depense_ceab6c', 'Modifier la dépense') : trWeb('web_text.nouvelle_depense_66a071', 'Nouvelle dépense')}</h2>
                             <button onClick={requestCloseExpenseModal} className="p-2 text-slate-500 hover:text-white transition-colors">
                                 <X size={20} />
                             </button>
@@ -2788,7 +2759,7 @@ export default function Accounting() {
                             </div>
                             <div className="grid grid-cols-2 gap-3">
                                 <div className="flex flex-col gap-2">
-                                    <label className="text-[10px] uppercase font-bold text-slate-500 tracking-widest">Montant</label>
+                                    <label className="text-[10px] uppercase font-bold text-slate-500 tracking-widest">{trWeb('web_text.montant_4adcd9', 'Montant')}</label>
                                     <input
                                         type="number"
                                         placeholder="0"
@@ -2799,7 +2770,7 @@ export default function Accounting() {
                                     />
                                 </div>
                                 <div className="flex flex-col gap-2">
-                                    <label className="text-[10px] uppercase font-bold text-slate-500 tracking-widest">Date</label>
+                                    <label className="text-[10px] uppercase font-bold text-slate-500 tracking-widest">{trWeb('web_text.date_eb9a4b', 'Date')}</label>
                                     <input
                                         type="date"
                                         max={localDateToYmd(new Date())}
@@ -2810,7 +2781,7 @@ export default function Accounting() {
                                 </div>
                             </div>
                             <div className="flex flex-col gap-2">
-                                <label className="text-[10px] uppercase font-bold text-slate-500 tracking-widest">Description</label>
+                                <label className="text-[10px] uppercase font-bold text-slate-500 tracking-widest">{trWeb('web_text.description_55f8eb', 'Description')}</label>
                                 <input
                                     type="text"
                                     placeholder="Ex: Facture SDE Janvier..."
@@ -2826,7 +2797,7 @@ export default function Accounting() {
                                         className="flex items-center gap-2 text-xs text-primary bg-primary/10 border border-primary/20 rounded-lg px-3 py-2 hover:bg-primary/20 transition-all text-left"
                                     >
                                         <span>💡</span>
-                                        <span>Catégorie suggérée : <strong>{categorySuggestion.label}</strong> — Cliquer pour appliquer</span>
+                                        <span>{trWeb('web_text.categorie_suggeree_03291a', 'Catégorie suggérée :')} <strong>{categorySuggestion.label}</strong> {trWeb('web_text.cliquer_pour_appliquer_c216d0', '— Cliquer pour appliquer')}</span>
                                     </button>
                                 )}
                             </div>
@@ -2838,17 +2809,16 @@ export default function Accounting() {
                                         onChange={(e) => setSaveAsRecurring(e.target.checked)}
                                         className="h-4 w-4 rounded border-white/20 bg-slate-900 text-primary focus:ring-primary"
                                     />
-                                    <span>Enregistrer aussi comme charge fixe mensuelle</span>
+                                    <span>{trWeb('web_text.enregistrer_aussi_comme_charge_fixe_mensuelle_6ea9d7', 'Enregistrer aussi comme charge fixe mensuelle')}</span>
                                 </label>
                             )}
                             <div className="flex gap-4 pt-4">
                                 <button type="button" onClick={requestCloseExpenseModal}
                                     className="flex-1 px-4 py-4 rounded-xl border border-white/10 text-white font-bold hover:bg-white/5 transition-all">
-                                    Annuler
-                                </button>
+                                    {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                                 <button type="submit" disabled={saving}
                                     className="flex-1 btn-primary py-4 rounded-xl font-black shadow-xl shadow-primary/20 flex items-center justify-center gap-2">
-                                    {saving ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : 'Enregistrer'}
+                                    {saving ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : trWeb('web_text.enregistrer_f7c8bc', 'Enregistrer')}
                                 </button>
                             </div>
                         </form>
@@ -2865,14 +2835,12 @@ export default function Accounting() {
             >
                 <div className="space-y-6">
                     <p className="text-xs leading-5 text-slate-400">
-                        Les modèles ci-dessous servent à enregistrer vos charges mensuelles (loyer, électricité, salaires, Internet…) en un clic pour chaque mois, sans création automatique fantôme.
-                    </p>
+                        {trWeb('web_text.les_modeles_ci_dessous_servent_a_b118db', 'Les modèles ci-dessous servent à enregistrer vos charges mensuelles (loyer, électricité, salaires, Internet…) en un clic pour chaque mois, sans création automatique fantôme.')} </p>
 
                     <div className="space-y-2 max-h-64 overflow-y-auto custom-scrollbar pr-1">
                         {!recurringData || recurringData.items.length === 0 ? (
                             <p className="rounded-xl border border-white/10 bg-white/5 py-6 text-center text-xs text-slate-400">
-                                Aucune charge fixe configurée pour le moment.
-                            </p>
+                                {trWeb('web_text.aucune_charge_fixe_configuree_pour_le_56a5ff', 'Aucune charge fixe configurée pour le moment.')} </p>
                         ) : (
                             recurringData.items.map((item) => {
                                 const catObj = EXPENSE_CATEGORY_KEYS.find((c) => c.value === item.category);
@@ -2884,7 +2852,7 @@ export default function Accounting() {
                                             <p className="text-[11px] text-slate-400">
                                                 {catLabel} · Jour {item.day_of_month} ·{' '}
                                                 <span className={item.applied_for_month ? 'text-emerald-400 font-semibold' : 'text-amber-300 font-semibold'}>
-                                                    {item.applied_for_month ? `Enregistrée (${activeMonthKey})` : `À enregistrer (${activeMonthKey})`}
+                                                    {item.applied_for_month ? trWeb('web_text.enregistree_d12fe6', 'Enregistrée ({{v0}})', { v0: (activeMonthKey) }) : trWeb('web_text.a_enregistrer_2b33b3', 'À enregistrer ({{v0}})', { v0: (activeMonthKey) })}
                                                 </span>
                                             </p>
                                         </div>
@@ -2894,7 +2862,7 @@ export default function Accounting() {
                                                 type="button"
                                                 onClick={() => void handleDeleteRecurringTemplate(item.recurring_id)}
                                                 className="p-2 text-slate-400 hover:text-rose-400 transition-colors"
-                                                aria-label="Supprimer cette charge fixe"
+                                                aria-label={trWeb('web_text.supprimer_cette_charge_fixe_6c3a38', 'Supprimer cette charge fixe')}
                                             >
                                                 <Trash2 size={15} />
                                             </button>
@@ -2906,7 +2874,7 @@ export default function Accounting() {
                     </div>
 
                     <form onSubmit={handleCreateRecurringTemplate} className="space-y-3 border-t border-white/10 pt-4">
-                        <h4 className="text-xs font-black uppercase tracking-widest text-slate-400">Ajouter une charge fixe</h4>
+                        <h4 className="text-xs font-black uppercase tracking-widest text-slate-400">{trWeb('web_text.ajouter_une_charge_fixe_25034d', 'Ajouter une charge fixe')}</h4>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <select
                                 className="bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm font-semibold focus:outline-none focus:border-primary/50"
@@ -2921,7 +2889,7 @@ export default function Accounting() {
                                 type="number"
                                 min="1"
                                 step="any"
-                                placeholder="Montant"
+                                placeholder={trWeb('web_text.montant_4adcd9', 'Montant')}
                                 className="bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm font-bold focus:outline-none focus:border-primary/50"
                                 value={newRecurring.amount}
                                 onChange={(e) => setNewRecurring({ ...newRecurring, amount: e.target.value })}
@@ -2939,7 +2907,7 @@ export default function Accounting() {
                         </div>
                         <input
                             type="text"
-                            placeholder="Libellé (ex. Loyer boutique)"
+                            placeholder={trWeb('web_text.libelle_ex_loyer_boutique_0c1157', 'Libellé (ex. Loyer boutique)')}
                             className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-primary/50"
                             value={newRecurring.description}
                             onChange={(e) => setNewRecurring({ ...newRecurring, description: e.target.value })}
@@ -2950,14 +2918,13 @@ export default function Accounting() {
                                 onClick={() => setShowRecurringModal(false)}
                                 className="rounded-xl border border-white/10 px-4 py-2 text-sm font-bold text-white hover:bg-white/10"
                             >
-                                Fermer
-                            </button>
+                                {trWeb('web_text.fermer_5ab4ec', 'Fermer')} </button>
                             <button
                                 type="submit"
                                 disabled={savingRecurring}
                                 className="btn-primary rounded-xl px-4 py-2 text-sm font-bold disabled:opacity-60"
                             >
-                                {savingRecurring ? 'Enregistrement…' : 'Ajouter'}
+                                {savingRecurring ? trWeb('web_text.enregistrement_e7d5f2', 'Enregistrement…') : trWeb('web_text.ajouter_87c57e', 'Ajouter')}
                             </button>
                         </div>
                     </form>

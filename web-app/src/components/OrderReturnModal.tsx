@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import Modal from './Modal';
 import { products as productsApi, returns as returnsApi } from '../services/api';
+import { trWeb } from '../lib/webText';
 
 interface OrderReturnModalProps {
     isOpen: boolean;
@@ -87,7 +88,7 @@ export default function OrderReturnModal({ isOpen, onClose, order, onSuccess }: 
     const handleSubmit = async () => {
         const validItems = returnItems.filter(i => i.quantity > 0);
         if (validItems.length === 0) {
-            notify("Veuillez ajouter au moins un article avec une quantité.");
+            notify(trWeb('web_text.veuillez_ajouter_au_moins_un_article_6b62b6', 'Veuillez ajouter au moins un article avec une quantité.'));
             return;
         }
 
@@ -103,7 +104,7 @@ export default function OrderReturnModal({ isOpen, onClose, order, onSuccess }: 
             onSuccess();
             onClose();
         } catch (err) {
-            notify("Erreur lors de la création du retour.", 'error');
+            notify(trWeb('web_text.erreur_lors_de_la_creation_du_dcfa5a', 'Erreur lors de la création du retour.'), 'error');
         } finally {
             setLoading(false);
         }
@@ -117,7 +118,7 @@ export default function OrderReturnModal({ isOpen, onClose, order, onSuccess }: 
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title={order ? `Retour #${(order.order_id || order.sale_id || '').substring(0, 8).toUpperCase()}` : "Nouveau Retour Fournisseur"}
+            title={order ? `Retour #${(order.order_id || order.sale_id || '').substring(0, 8).toUpperCase()}` : trWeb('web_text.nouveau_retour_fournisseur_7db991', 'Nouveau Retour Fournisseur')}
             maxWidth="lg"
         >
             <div className="space-y-6">
@@ -126,7 +127,7 @@ export default function OrderReturnModal({ isOpen, onClose, order, onSuccess }: 
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
                         <input
                             type="text"
-                            placeholder="Rechercher un produit à retourner..."
+                            placeholder={trWeb('web_text.rechercher_un_produit_a_retourner_cde42c', 'Rechercher un produit à retourner...')}
                             className="w-full bg-white/5 border border-white/10 rounded-xl pl-10 pr-4 py-3 text-white outline-none focus:border-primary/50"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
@@ -149,12 +150,12 @@ export default function OrderReturnModal({ isOpen, onClose, order, onSuccess }: 
                 )}
 
                 <div className="space-y-4">
-                    <h3 className="text-xs font-black uppercase tracking-[0.2em] text-slate-500 px-1">Articles du retour</h3>
+                    <h3 className="text-xs font-black uppercase tracking-[0.2em] text-slate-500 px-1">{trWeb('web_text.articles_du_retour_f3e487', 'Articles du retour')}</h3>
                     <div className="space-y-3 max-h-[400px] overflow-y-auto custom-scrollbar pr-2">
                         {returnItems.length === 0 ? (
                             <div className="text-center py-10 text-slate-500 flex flex-col items-center gap-3">
                                 <Package size={40} className="opacity-20" />
-                                <p>Aucun article sélectionné.</p>
+                                <p>{trWeb('web_text.aucun_article_selectionne_0f0d48', 'Aucun article sélectionné.')}</p>
                             </div>
                         ) : (
                             returnItems.map((item, idx) => (
@@ -173,7 +174,7 @@ export default function OrderReturnModal({ isOpen, onClose, order, onSuccess }: 
                                     </div>
                                     <div className="grid grid-cols-2 gap-4">
                                         <div>
-                                            <label className="text-[10px] font-black uppercase text-slate-500 block mb-1">Quantité</label>
+                                            <label className="text-[10px] font-black uppercase text-slate-500 block mb-1">{trWeb('web_text.quantite_09a38f', 'Quantité')}</label>
                                             <input
                                                 type="number"
                                                 className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white outline-none focus:border-primary/50"
@@ -186,7 +187,7 @@ export default function OrderReturnModal({ isOpen, onClose, order, onSuccess }: 
                                             <input
                                                 type="text"
                                                 className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white outline-none focus:border-primary/50"
-                                                placeholder="ex: Endommagé"
+                                                placeholder={trWeb('web_text.ex_endommage_a27ccc', 'ex: Endommagé')}
                                                 value={item.reason}
                                                 onChange={(e) => handleUpdateItem(idx, 'reason', e.target.value)}
                                             />
@@ -202,7 +203,7 @@ export default function OrderReturnModal({ isOpen, onClose, order, onSuccess }: 
                     <label className="text-[10px] font-black uppercase text-slate-500 block mb-2 px-1">Notes Additionnelles</label>
                     <textarea
                         className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white outline-none focus:border-primary/50 min-h-[80px] max-h-[150px] resize-none"
-                        placeholder="Détails sur l'expédition, numéro de suivi..."
+                        placeholder={trWeb('web_text.details_sur_l_expedition_numero_de_e67637', 'Détails sur l\'expédition, numéro de suivi...')}
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                     />
@@ -213,14 +214,13 @@ export default function OrderReturnModal({ isOpen, onClose, order, onSuccess }: 
                         onClick={onClose}
                         className="flex-1 px-6 py-3 rounded-xl font-bold text-slate-400 hover:bg-white/5 transition-all"
                     >
-                        Annuler
-                    </button>
+                        {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                     <button
                         onClick={handleSubmit}
                         disabled={loading || returnItems.length === 0}
                         className="flex-1 btn-primary px-6 py-3 rounded-xl font-bold flex items-center justify-center gap-2 disabled:opacity-50"
                     >
-                        {loading ? "Chargement..." : <><ArrowLeftRight size={20} /> Créer le Retour</>}
+                        {loading ? trWeb('web_text.chargement_a209b6', 'Chargement...') : <><ArrowLeftRight size={20} /> {trWeb('web_text.creer_le_retour_2b1d5d', 'Créer le Retour')}</>}
                     </button>
                 </div>
             </div>

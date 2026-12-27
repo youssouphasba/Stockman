@@ -13,6 +13,7 @@ import {
     policyStarter, toggleId, type PageTemplate, type PolicyKey, type ShopCollection, type ShopPolicies,
 } from '../lib/collectionsPolicies';
 import { inputClass, textareaClass } from './ui/Field';
+import { trWeb } from '../lib/webText';
 
 type CatalogProduct = { product_id: string; name: string };
 type CatalogCategory = { category_id: string; name: string };
@@ -176,7 +177,7 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
         return (
             <div className="space-y-3">
                 <p className="text-sm text-slate-500">{t('collections_policies.load_error')}</p>
-                <button type="button" onClick={() => void load()} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-black text-white">Réessayer</button>
+                <button type="button" onClick={() => void load()} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-black text-white">{trWeb('web_text.reessayer_895d41', 'Réessayer')}</button>
             </div>
         );
     }
@@ -206,7 +207,7 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
                         className="rounded-xl border border-slate-200">
                         <summary className="flex cursor-pointer items-baseline justify-between gap-3 px-3 py-2.5">
                             <span className="min-w-0 truncate text-sm font-bold text-slate-900">
-                                {collection.title.trim() || 'Brouillon sans titre'}
+                                {collection.title.trim() || trWeb('web_text.brouillon_sans_titre_b81091', 'Brouillon sans titre')}
                                 <span className={`ml-2 text-xs font-semibold ${collection.enabled ? 'text-emerald-700' : 'text-slate-400'}`}>
                                     {collection.enabled ? t('collections_policies.collection_enabled') : t('collections_policies.collection_disabled')}
                                 </span>
@@ -214,10 +215,10 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
                             <span className="flex shrink-0 items-center gap-2">
                                 <span className="text-xs text-slate-500">
                                     {!collection.title.trim() && !collection.product_ids.length && !collection.category_ids.length
-                                        ? 'Vide · à nommer ou supprimer'
-                                        : `${collection.product_ids.length} produit(s) · ${collection.category_ids.length} catégorie(s)`}
+                                        ? trWeb('web_text.vide_a_nommer_ou_supprimer_1483b8', 'Vide · à nommer ou supprimer')
+                                        : trWeb('web_text.produit_s_categorie_s_f3070d', '{{v0}} produit(s) · {{v1}} catégorie(s)', { v0: (collection.product_ids.length), v1: (collection.category_ids.length) })}
                                 </span>
-                                <span className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white">{collection.title.trim() ? 'Modifier' : 'Nommer'}</span>
+                                <span className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white">{collection.title.trim() ? trWeb('web_text.modifier_f260e7', 'Modifier') : 'Nommer'}</span>
                             </span>
                         </summary>
                         <div className="space-y-3 border-t border-slate-100 px-3 py-3">
@@ -367,9 +368,9 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
                     <div className="flex gap-3">
                         <button type="button" disabled={disabled || !draft.title.trim()}
                             onClick={() => { setCollections([...collections, draft]); setDraft(null); }}
-                            className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40">Créer la collection</button>
+                            className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40">{trWeb('web_text.creer_la_collection_fd2504', 'Créer la collection')}</button>
                         <button type="button" onClick={() => setDraft(null)}
-                            className="text-sm font-semibold text-slate-500">Annuler</button>
+                            className="text-sm font-semibold text-slate-500">{trWeb('web_text.annuler_49ba32', 'Annuler')}</button>
                     </div>
                 ) : (
                     <button type="button" disabled={disabled}
@@ -382,10 +383,10 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
                     <div>
                         <button type="button" disabled={disabled || saving === 'collections'} onClick={() => void saveCollections()}
                             className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40">
-                            {saving === 'collections' ? t('collections_policies.saving') : 'Enregistrer les modifications'}
+                            {saving === 'collections' ? t('collections_policies.saving') : trWeb('web_text.enregistrer_les_modifications_2a9459', 'Enregistrer les modifications')}
                         </button>
                     </div>
-                ) : <p className="text-xs text-slate-500">Aucune modification à enregistrer.</p>}
+                ) : <p className="text-xs text-slate-500">{trWeb('web_text.aucune_modification_a_enregistrer_8cdfc3', 'Aucune modification à enregistrer.')}</p>}
             </Section>
 
             <Section
@@ -405,9 +406,9 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
                                 <span className="text-sm font-bold text-slate-900">{t(`collections_policies.policy_${key}`)}</span>
                                 <span className="flex items-center gap-2">
                                     <span className={`text-xs font-semibold ${policy.enabled ? 'text-emerald-700' : 'text-slate-400'}`}>
-                                        {policy.enabled ? 'Affichée dans le pied de page' : (policy.body.trim() ? 'Masquée' : 'À écrire')}
+                                        {policy.enabled ? trWeb('web_text.affichee_dans_le_pied_de_page_901a7f', 'Affichée dans le pied de page') : (policy.body.trim() ? trWeb('web_text.masquee_c3a501', 'Masquée') : trWeb('web_text.a_ecrire_b70445', 'À écrire'))}
                                     </span>
-                                    <span className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white">{policy.body.trim() ? 'Modifier' : 'Écrire'}</span>
+                                    <span className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white">{policy.body.trim() ? trWeb('web_text.modifier_f260e7', 'Modifier') : trWeb('web_text.ecrire_4a2abc', 'Écrire')}</span>
                                 </span>
                             </summary>
                             <div className="space-y-3 border-t border-slate-100 px-3 py-3">
@@ -427,12 +428,12 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
                                     </div>
                                 )}
                                 <AreaField label={t('collections_policies.policy_body')} value={policy.body} disabled={disabled} rows={6}
-                                    placeholder="Collez ou écrivez votre texte ici…"
+                                    placeholder={trWeb('web_text.collez_ou_ecrivez_votre_texte_ici_0216d9', 'Collez ou écrivez votre texte ici…')}
                                     onChange={(body) => patch({ body })} />
                                 <p className="text-xs text-slate-500">
                                     {policy.enabled && policy.body.trim()
-                                        ? 'Aperçu : visible dans le pied de page de votre boutique.'
-                                        : 'Aperçu : pas encore visible. Écrivez le texte, activez, puis enregistrez.'}
+                                        ? trWeb('web_text.apercu_visible_dans_le_pied_de_caf24e', 'Aperçu : visible dans le pied de page de votre boutique.')
+                                        : trWeb('web_text.apercu_pas_encore_visible_ecrivez_le_d5494d', 'Aperçu : pas encore visible. Écrivez le texte, activez, puis enregistrez.')}
                                 </p>
                                 {policy.body.trim() && (
                                     <div className="rounded-xl border border-slate-200 p-3">
@@ -455,10 +456,10 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
                     <div>
                         <button type="button" disabled={disabled || saving === 'policies'} onClick={() => void savePolicies()}
                             className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40">
-                            {saving === 'policies' ? t('collections_policies.saving') : 'Enregistrer les modifications'}
+                            {saving === 'policies' ? t('collections_policies.saving') : trWeb('web_text.enregistrer_les_modifications_2a9459', 'Enregistrer les modifications')}
                         </button>
                     </div>
-                ) : <p className="text-xs text-slate-500">Aucune modification à enregistrer.</p>}
+                ) : <p className="text-xs text-slate-500">{trWeb('web_text.aucune_modification_a_enregistrer_8cdfc3', 'Aucune modification à enregistrer.')}</p>}
             </Section>
         </div>
     );

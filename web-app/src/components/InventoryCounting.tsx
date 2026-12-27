@@ -13,6 +13,7 @@ import {
 import { inventory as inventoryApi, ai as aiApi } from '../services/api';
 import { useDateFormatter } from '../hooks/useDateFormatter';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
+import { trWeb } from '../lib/webText';
 
 export default function InventoryCounting() {
     const { t } = useTranslation();
@@ -124,11 +125,11 @@ export default function InventoryCounting() {
             ],
         },
         {
-            title: "Utilisation de l'IA",
-            content: "L'IA intervient ici à deux moments : au lancement de la session pour choisir quoi compter, puis à la fin pour lire les écarts de stock.",
+            title: trWeb('web_text.utilisation_de_l_ia_e1b549', 'Utilisation de l\'IA'),
+            content: trWeb('web_text.l_ia_intervient_ici_a_deux_10d1d4', 'L\'IA intervient ici à deux moments : au lancement de la session pour choisir quoi compter, puis à la fin pour lire les écarts de stock.'),
             details: [
-                { label: 'Sélection des tâches', description: "Le choix des produits à compter est piloté par les signaux de risque et de rotation. Ce n'est pas un tirage aléatoire.", type: 'info' as const },
-                { label: 'Analyse de la démarque', description: "Le bloc d'analyse n'apparaît qu'une fois le cycle terminé et s'il existe réellement des écarts exploitables.", type: 'card' as const },
+                { label: trWeb('web_text.selection_des_taches_e3a98b', 'Sélection des tâches'), description: trWeb('web_text.le_choix_des_produits_a_compter_d60e8c', 'Le choix des produits à compter est piloté par les signaux de risque et de rotation. Ce n\'est pas un tirage aléatoire.'), type: 'info' as const },
+                { label: trWeb('web_text.analyse_de_la_demarque_fc4b2e', 'Analyse de la démarque'), description: trWeb('web_text.le_bloc_d_analyse_n_apparait_7622cf', 'Le bloc d\'analyse n\'apparaît qu\'une fois le cycle terminé et s\'il existe réellement des écarts exploitables.'), type: 'card' as const },
             ],
         },
     ];

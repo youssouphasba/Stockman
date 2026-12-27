@@ -9,6 +9,8 @@ import {
     type SelectedComboChoice,
     type SelectedModifierChoice,
 } from '../../../shared/restaurant';
+import { trWeb } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 export type { SelectedComboChoice, SelectedModifierChoice };
 
@@ -36,6 +38,7 @@ export default function DishCustomizationModal({
     onClose,
     onConfirm,
 }: Props) {
+    useTranslation();
     const [selectedOptionsByGroup, setSelectedOptionsByGroup] = useState<Record<string, string[]>>({});
     const [selectedComboByComponent, setSelectedComboByComponent] = useState<Record<string, string>>({});
     const [note, setNote] = useState('');
@@ -233,7 +236,7 @@ export default function DishCustomizationModal({
                             type="text"
                             value={note}
                             onChange={(e) => setNote(e.target.value)}
-                            placeholder="Ex. : sans oignons, bien cuit, sauce à part..."
+                            placeholder={trWeb('web_text.ex_sans_oignons_bien_cuit_sauce_a13d8f', 'Ex. : sans oignons, bien cuit, sauce à part...')}
                             className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none focus:border-primary/50"
                         />
                     </div>

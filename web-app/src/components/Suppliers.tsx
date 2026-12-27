@@ -55,6 +55,7 @@ import {
 } from '../services/api';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
 import { mergeSuppliersOfflineState } from '../services/offlineState';
+import { trWeb } from '../lib/webText';
 
 type TabType = 'manual' | 'orders' | 'replenishment' | 'marketplace' | 'insights';
 
@@ -286,7 +287,7 @@ export default function Suppliers() {
             await aiApi.resolveDuplicate('suppliers', itemAId, itemBId, status);
             removeSupplierDuplicateFromState(pairKey);
         } catch (err: any) {
-            notify(err.message || "Impossible d'enregistrer cette décision.", 'error');
+            notify(err.message || trWeb('web_text.impossible_d_enregistrer_cette_decision_52c810', 'Impossible d\'enregistrer cette décision.'), 'error');
         } finally {
             setSupplierDuplicateActionKey(null);
         }
@@ -525,17 +526,17 @@ export default function Suppliers() {
         downloadCsv(
             `procurement-ranking-${procurementOverview.days}j.csv`,
             [
-                'Fournisseur',
-                'Type',
+                trWeb('web_text.fournisseur_97d91d', 'Fournisseur'),
+                trWeb('web_text.type_3deb74', 'Type'),
                 'Score',
-                'Statut',
+                trWeb('web_text.statut_659499', 'Statut'),
                 'Depense livree',
-                'Commandes',
-                'Commandes ouvertes',
-                'Boutiques',
+                trWeb('web_text.commandes_172759', 'Commandes'),
+                trWeb('web_text.commandes_ouvertes_e0f5b1', 'Commandes ouvertes'),
+                trWeb('web_text.boutiques_74c4f1', 'Boutiques'),
                 'Delai moyen (jours)',
                 'Taux a l heure (%)',
-                'Taux de livraison complète (%)',
+                trWeb('web_text.taux_de_livraison_complete_8cd9b4', 'Taux de livraison complète (%)'),
                 'Taux livraison partielle (%)',
                 'Taux annulation (%)',
                 'Variance prix (%)',
@@ -971,13 +972,13 @@ export default function Suppliers() {
         reader.onload = () => {
             const result = reader.result;
             if (typeof result !== 'string') {
-                reject(new Error('Impossible de lire le fichier.'));
+                reject(new Error(trWeb('web_text.impossible_de_lire_le_fichier_87d5b2', 'Impossible de lire le fichier.')));
                 return;
             }
             const payload = result.includes(',') ? result.split(',')[1] : result;
             resolve(payload);
         };
-        reader.onerror = () => reject(reader.error || new Error('Lecture du fichier impossible.'));
+        reader.onerror = () => reject(reader.error || new Error(trWeb('web_text.lecture_du_fichier_impossible_707b02', 'Lecture du fichier impossible.')));
         reader.readAsDataURL(file);
     });
 
@@ -1008,9 +1009,9 @@ export default function Suppliers() {
                 amount: result.total_amount != null ? String(result.total_amount) : current.amount,
                 notes: [
                     current.notes.trim(),
-                    `Facture importée : ${file.name}`,
-                    result.supplier_name ? `Fournisseur détecté : ${result.supplier_name}` : '',
-                    result.date ? `Date détectée : ${result.date}` : '',
+                    trWeb('web_text.facture_importee_fa5482', 'Facture importée : {{v0}}', { v0: (file.name) }),
+                    result.supplier_name ? trWeb('web_text.fournisseur_detecte_59b369', 'Fournisseur détecté : {{v0}}', { v0: (result.supplier_name) }) : '',
+                    result.date ? trWeb('web_text.date_detectee_cfd58b', 'Date détectée : {{v0}}', { v0: (result.date) }) : '',
                 ].filter(Boolean).join('\n'),
             }));
             setSuccess('Facture importée. Vérifiez les champs avant de valider.');
@@ -1108,7 +1109,7 @@ export default function Suppliers() {
                 setTimeout(() => setSuccess(null), 3500);
             }
         } catch {
-            notify("Impossible de préparer le bon de commande.", 'error');
+            notify(trWeb('web_text.impossible_de_preparer_le_bon_de_996c00', 'Impossible de préparer le bon de commande.'), 'error');
         }
     };
 
@@ -1491,7 +1492,7 @@ export default function Suppliers() {
     const procurementAlerts = procurementOverview ? [
         ...(procurementOverview.approval.pending_orders > 0 ? [{
             key: 'pending_approvals',
-            label: 'Demandes en attente',
+            label: trWeb('web_text.demandes_en_attente_f70bc9', 'Demandes en attente'),
             value: `${procurementOverview.approval.pending_orders}`,
             tone: 'amber',
             action: 'Voir les commandes ouvertes',
@@ -1619,13 +1620,13 @@ export default function Suppliers() {
             ],
         },
         {
-            title: "Utilisation de l'IA",
-            content: "L'IA sur la page fournisseurs aide surtout à prioriser les achats et à lire la fiabilité des partenaires. Elle ne passe pas de commande seule sans validation.",
+            title: trWeb('web_text.utilisation_de_l_ia_e1b549', 'Utilisation de l\'IA'),
+            content: trWeb('web_text.l_ia_sur_la_page_fournisseurs_5d9ad1', 'L\'IA sur la page fournisseurs aide surtout à prioriser les achats et à lire la fiabilité des partenaires. Elle ne passe pas de commande seule sans validation.'),
             details: [
-                { label: 'Score IA fournisseur', description: "Le badge sur les cartes et le détail performance apparaissent seulement quand le fournisseur a assez d'historique analysable.", type: 'card' as const },
-                { label: 'Meilleur jour pour commander', description: "Cette information apparaît dans la fiche fournisseur quand un schéma de livraison exploitable a été trouvé.", type: 'info' as const },
-                { label: 'Commandes auto', description: "Le bouton ouvre des brouillons suggérés dans l'onglet Bons de commande. Il prépare, mais ne valide pas aveuglément.", type: 'button' as const },
-                { label: 'Réapprovisionnement', description: "Les suggestions de réapprovisionnement deviennent plus utiles quand les produits sont bien liés à un fournisseur et que le stock est correctement tenu.", type: 'tip' as const },
+                { label: trWeb('web_text.score_ia_fournisseur_b87847', 'Score IA fournisseur'), description: trWeb('web_text.le_badge_sur_les_cartes_et_6bd2b0', 'Le badge sur les cartes et le détail performance apparaissent seulement quand le fournisseur a assez d\'historique analysable.'), type: 'card' as const },
+                { label: trWeb('web_text.meilleur_jour_pour_commander_535d3a', 'Meilleur jour pour commander'), description: trWeb('web_text.cette_information_apparait_dans_la_fiche_6900db', 'Cette information apparaît dans la fiche fournisseur quand un schéma de livraison exploitable a été trouvé.'), type: 'info' as const },
+                { label: trWeb('web_text.commandes_auto_b9d040', 'Commandes auto'), description: trWeb('web_text.le_bouton_ouvre_des_brouillons_suggeres_a96743', 'Le bouton ouvre des brouillons suggérés dans l\'onglet Bons de commande. Il prépare, mais ne valide pas aveuglément.'), type: 'button' as const },
+                { label: trWeb('web_text.reapprovisionnement_77e72f', 'Réapprovisionnement'), description: trWeb('web_text.les_suggestions_de_reapprovisionnement_deviennen_3ddb24', 'Les suggestions de réapprovisionnement deviennent plus utiles quand les produits sont bien liés à un fournisseur et que le stock est correctement tenu.'), type: 'tip' as const },
             ],
         },
     ];
@@ -1636,7 +1637,7 @@ export default function Suppliers() {
             <header className="flex justify-between items-center mb-8">
                 <div>
                     <h1 className="text-3xl font-bold text-white mb-2">Fournisseurs & Commandes</h1>
-                    <p className="text-slate-400">Gérez vos approvisionnements et découvrez de nouveaux partenaires.</p>
+                    <p className="text-slate-400">{trWeb('web_text.gerez_vos_approvisionnements_et_decouvrez_de_5aac66', 'Gérez vos approvisionnements et découvrez de nouveaux partenaires.')}</p>
                 </div>
                 <div className="flex gap-3">
                     {activeTab === 'manual' && (
@@ -1645,8 +1646,7 @@ export default function Suppliers() {
                             className="btn-primary flex items-center gap-2"
                         >
                             <UserPlus size={18} />
-                            Nouveau Fournisseur
-                        </button>
+                            {trWeb('web_text.nouveau_fournisseur_efed70', 'Nouveau Fournisseur')} </button>
                     )}
                     {activeTab === 'orders' && ordersView === 'orders' && (
                         <button
@@ -1678,7 +1678,7 @@ export default function Suppliers() {
                             className="btn-primary flex items-center gap-2"
                         >
                             <Plus size={18} />
-                            {ordersView === 'returns' ? 'Nouveau retour' : 'Nouvelle Commande'}
+                            {ordersView === 'returns' ? trWeb('web_text.nouveau_retour_da2550', 'Nouveau retour') : trWeb('web_text.nouvelle_commande_e6ccde', 'Nouvelle Commande')}
                         </button>
                     )}
                     {activeTab === 'insights' && procurementOverview.supplier_ranking.length > 0 && (
@@ -1703,11 +1703,11 @@ export default function Suppliers() {
             {/* Tabs Navigation */}
             <div className="flex gap-1 bg-white/5 p-1 rounded-2xl w-fit mb-8 border border-white/5">
                 {[
-                    { id: 'manual', label: 'Mes Fournisseurs', icon: StoreIcon },
-                    { id: 'orders', label: 'Bons de Commande', icon: ClipboardList },
-                    { id: 'replenishment', label: 'Réapprovisionnement', icon: RefreshCcw },
+                    { id: 'manual', label: trWeb('web_text.mes_fournisseurs_04353c', 'Mes Fournisseurs'), icon: StoreIcon },
+                    { id: 'orders', label: trWeb('web_text.bons_de_commande_c25c06', 'Bons de Commande'), icon: ClipboardList },
+                    { id: 'replenishment', label: trWeb('web_text.reapprovisionnement_77e72f', 'Réapprovisionnement'), icon: RefreshCcw },
                     { id: 'insights', label: 'Pilotage', icon: TrendingUp },
-                    { id: 'marketplace', label: 'Marketplace', icon: GlobeIcon },
+                    { id: 'marketplace', label: trWeb('web_text.marketplace_983095', 'Marketplace'), icon: GlobeIcon },
                 ].map((tab) => (
                     <button
                         key={tab.id}
@@ -1731,7 +1731,7 @@ export default function Suppliers() {
                             <SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={20} />
                             <input
                                 type="text"
-                                placeholder="Rechercher parmi vos fournisseurs..."
+                                placeholder={trWeb('web_text.rechercher_parmi_vos_fournisseurs_a0b5f0', 'Rechercher parmi vos fournisseurs...')}
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                                 className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-4 text-white focus:outline-none focus:border-primary/50 transition-all text-lg"
@@ -1756,8 +1756,7 @@ export default function Suppliers() {
                         {supplierDuplicatesBlockedUntil > Date.now() && (
                             <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl mb-4">
                                 <p className="text-amber-200 text-xs">
-                                    La vérification des doublons est temporairement suspendue car le quota mensuel IA est atteint.
-                                </p>
+                                    {trWeb('web_text.la_verification_des_doublons_est_temporairement_f7de20', 'La vérification des doublons est temporairement suspendue car le quota mensuel IA est atteint.')} </p>
                             </div>
                         )}
                         {supplierDuplicates && supplierDuplicates.total_found > 0 && (
@@ -1766,13 +1765,12 @@ export default function Suppliers() {
                                     <AlertTriangle size={18} className="text-violet-400 shrink-0 mt-0.5" />
                                     <div className="flex-1">
                                         <p className="text-violet-300 font-bold text-sm">
-                                            {supplierDuplicates.total_found} doublon(s) potentiel(s) détecté(s)
-                                        </p>
+                                            {supplierDuplicates.total_found} {trWeb('web_text.doublon_s_potentiel_s_detecte_s_53d98f', 'doublon(s) potentiel(s) détecté(s)')} </p>
                                         <button
                                             onClick={() => setShowSupplierDups(!showSupplierDups)}
                                             className="mt-1 text-violet-200 text-xs font-bold hover:underline"
                                         >
-                                            {showSupplierDups ? 'Masquer' : 'Voir les doublons'}
+                                            {showSupplierDups ? trWeb('web_text.masquer_adb05f', 'Masquer') : trWeb('web_text.voir_les_doublons_e2e127', 'Voir les doublons')}
                                         </button>
                                         {showSupplierDups && (
                                             <div className="mt-3 space-y-2">
@@ -1781,7 +1779,7 @@ export default function Suppliers() {
                                                         <span className="text-white font-semibold flex-1 truncate">{d.item_a.name}</span>
                                                         <span className="text-violet-300 text-xs font-bold shrink-0">{Math.round(d.similarity * 100)}%</span>
                                                         <span className="text-white font-semibold flex-1 truncate text-right">{d.item_b.name}</span>
-                                                        {d.contact_match && <span className="text-[9px] bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded-full shrink-0">Même contact</span>}
+                                                        {d.contact_match && <span className="text-[9px] bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded-full shrink-0">{trWeb('web_text.meme_contact_3c2d2d', 'Même contact')}</span>}
                                                         <div className="shrink-0 flex flex-col gap-1 min-w-[150px]">
                                                             <button
                                                                 onClick={() => handleOpenDuplicateSupplier(d.item_a.id)}
@@ -1800,15 +1798,13 @@ export default function Suppliers() {
                                                                 disabled={supplierDuplicateActionKey === d.pair_key}
                                                                 className="rounded-lg border border-white/10 bg-amber-500/10 px-2 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/20 disabled:opacity-50"
                                                             >
-                                                                Ignorer
-                                                            </button>
+                                                                {trWeb('web_text.ignorer_b0d64e', 'Ignorer')} </button>
                                                             <button
                                                                 onClick={() => void handleResolveSupplierDuplicate(d.item_a.id, d.item_b.id, 'different')}
                                                                 disabled={supplierDuplicateActionKey === d.pair_key}
                                                                 className="rounded-lg border border-white/10 bg-emerald-500/10 px-2 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/20 disabled:opacity-50"
                                                             >
-                                                                Marquer différent
-                                                            </button>
+                                                                {trWeb('web_text.marquer_different_062e5c', 'Marquer différent')} </button>
                                                         </div>
                                                     </div>
                                                 ))}
@@ -1826,7 +1822,7 @@ export default function Suppliers() {
                         ) : filteredManualSuppliers.length === 0 ? (
                             <div className="py-20 text-center text-slate-500 glass-card">
                                 <UserPlus size={64} className="mx-auto mb-4 opacity-10" />
-                                <p className="text-xl mb-4">Vous n'avez pas encore de fournisseurs enregistrés.</p>
+                                <p className="text-xl mb-4">{trWeb('web_text.vous_n_avez_pas_encore_de_6ddd30', 'Vous n\'avez pas encore de fournisseurs enregistrés.')}</p>
                                 <button onClick={() => { setEditingSupplierId(null); setNewSupplier({ name: '', contact_name: '', email: '', phone: '', address: '', notes: '' }); setShowSupplierModal(true); }} className="text-primary font-bold hover:underline">
                                     Ajouter mon premier fournisseur
                                 </button>
@@ -1837,7 +1833,7 @@ export default function Suppliers() {
                                     <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
                                         {pendingOfflineSummary.pendingTotal === 1
                                             ? '1 fournisseur ou commande est en attente de synchronisation.'
-                                            : `${pendingOfflineSummary.pendingTotal} fournisseurs ou commandes sont en attente de synchronisation.`}
+                                            : trWeb('web_text.fournisseurs_ou_commandes_sont_en_attente_c3388a', '{{v0}} fournisseurs ou commandes sont en attente de synchronisation.', { v0: (pendingOfflineSummary.pendingTotal) })}
                                     </div>
                                 )}
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -1849,12 +1845,11 @@ export default function Suppliers() {
                                                     {(s.name || '?').charAt(0)}
                                                 </div>
                                                 <div>
-                                                    <h3 className="font-bold text-white text-lg group-hover:text-primary transition-colors">{s.name || 'Fournisseur sans nom'}</h3>
-                                                    <p className="text-sm text-slate-500">{s.contact_name || 'Aucun contact'}</p>
+                                                    <h3 className="font-bold text-white text-lg group-hover:text-primary transition-colors">{s.name || trWeb('web_text.fournisseur_sans_nom_4669c1', 'Fournisseur sans nom')}</h3>
+                                                    <p className="text-sm text-slate-500">{s.contact_name || trWeb('web_text.aucun_contact_0b15d3', 'Aucun contact')}</p>
                                                     {s.offline_pending && (
                                                         <span className="mt-1 inline-flex rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-amber-300">
-                                                            En attente
-                                                        </span>
+                                                            {trWeb('web_text.en_attente_523115', 'En attente')} </span>
                                                     )}
                                                 </div>
                                             </div>
@@ -1871,14 +1866,12 @@ export default function Suppliers() {
                                                             onClick={() => { openSupplierDetails(s, 'manual'); setContextMenuSupplierId(null); }}
                                                             className="w-full text-left px-4 py-2.5 text-sm text-slate-300 hover:bg-white/5 hover:text-white transition-all"
                                                         >
-                                                            Voir les détails
-                                                        </button>
+                                                            {trWeb('web_text.voir_les_details_21f2c6', 'Voir les détails')} </button>
                                                         <button
                                                             onClick={() => { handleDeleteSupplier(s.supplier_id); }}
                                                             className="w-full text-left px-4 py-2.5 text-sm text-rose-400 hover:bg-rose-500/10 transition-all"
                                                         >
-                                                            Supprimer
-                                                        </button>
+                                                            {trWeb('web_text.supprimer_1acfc1', 'Supprimer')} </button>
                                                     </div>
                                                 )}
                                             </div>
@@ -1931,14 +1924,12 @@ export default function Suppliers() {
                                                 onClick={() => void openLinkProductForSupplier(s)}
                                                 className="flex-1 py-2 rounded-lg bg-emerald-500/10 text-emerald-300 text-sm font-bold hover:bg-emerald-500/20 transition-colors"
                                             >
-                                                Lier un produit
-                                            </button>
+                                                {trWeb('web_text.lier_un_produit_86873e', 'Lier un produit')} </button>
                                             <button
                                                 onClick={() => openManualOrderDraft(s)}
                                                 className="flex-1 py-2 rounded-lg bg-primary/10 text-primary text-sm font-bold hover:bg-primary/20 transition-colors"
                                             >
-                                                Commander
-                                            </button>
+                                                {trWeb('web_text.commander_79056c', 'Commander')} </button>
                                         </div>
                                     </div>
                                 ))}
@@ -1956,8 +1947,7 @@ export default function Suppliers() {
                                     onClick={() => setOrdersView('orders')}
                                     className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${ordersView === 'orders' ? 'bg-primary text-white shadow-lg shadow-primary/20' : 'bg-white/5 text-slate-400 hover:text-white hover:bg-white/10'}`}
                                 >
-                                    Bons de commande
-                                </button>
+                                    {trWeb('web_text.bons_de_commande_aae719', 'Bons de commande')} </button>
                                 <button
                                     onClick={() => {
                                         setOrdersView('returns');
@@ -1965,16 +1955,14 @@ export default function Suppliers() {
                                     }}
                                     className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${ordersView === 'returns' ? 'bg-primary text-white shadow-lg shadow-primary/20' : 'bg-white/5 text-slate-400 hover:text-white hover:bg-white/10'}`}
                                 >
-                                    Retours et avoirs
-                                </button>
+                                    {trWeb('web_text.retours_et_avoirs_c2544e', 'Retours et avoirs')} </button>
                             </div>
                             {ordersView === 'returns' && (
                                 <button
                                     onClick={() => void openCreateReturn()}
                                     className="px-4 py-2 rounded-xl bg-amber-500/10 text-amber-400 text-sm font-bold hover:bg-amber-500 hover:text-white transition-all"
                                 >
-                                    Nouveau retour fournisseur
-                                </button>
+                                    {trWeb('web_text.nouveau_retour_fournisseur_f4832c', 'Nouveau retour fournisseur')} </button>
                             )}
                         </div>
 
@@ -1985,7 +1973,7 @@ export default function Suppliers() {
                         ) : ordersView === 'orders' && orders.length === 0 ? (
                             <div className="py-20 text-center text-slate-500 glass-card">
                                 <ClipboardList size={64} className="mx-auto mb-4 opacity-10" />
-                                <p className="text-xl">Aucun bon de commande trouvé.</p>
+                                <p className="text-xl">{trWeb('web_text.aucun_bon_de_commande_trouve_00db0e', 'Aucun bon de commande trouvé.')}</p>
                             </div>
                         ) : ordersView === 'orders' ? (
                             <div className="space-y-4">
@@ -1993,19 +1981,19 @@ export default function Suppliers() {
                                     <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
                                         {pendingOfflineSummary.pendingOrders === 1
                                             ? '1 bon de commande est en attente de synchronisation.'
-                                            : `${pendingOfflineSummary.pendingOrders} bons de commande sont en attente de synchronisation.`}
+                                            : trWeb('web_text.bons_de_commande_sont_en_attente_1fc388', '{{v0}} bons de commande sont en attente de synchronisation.', { v0: (pendingOfflineSummary.pendingOrders) })}
                                     </div>
                                 )}
                             <div className="overflow-hidden glass-card">
                                 <table className="w-full text-left">
                                     <thead>
                                         <tr className="bg-white/5 border-b border-white/10">
-                                            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Référence</th>
-                                            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Fournisseur</th>
-                                            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Date</th>
-                                            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Total</th>
-                                            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Statut</th>
-                                            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">Actions</th>
+                                            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">{trWeb('web_text.reference_f8130b', 'Référence')}</th>
+                                            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">{trWeb('web_text.fournisseur_97d91d', 'Fournisseur')}</th>
+                                            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">{trWeb('web_text.date_eb9a4b', 'Date')}</th>
+                                            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">{trWeb('web_text.total_b25928', 'Total')}</th>
+                                            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">{trWeb('web_text.statut_659499', 'Statut')}</th>
+                                            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">{trWeb('web_text.actions_c3cd63', 'Actions')}</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-white/5">
@@ -2021,7 +2009,7 @@ export default function Suppliers() {
                                                 <td className="px-6 py-4">
                                                     <div className="text-white font-bold">{o.supplier_name}</div>
                                                     {o.is_connected && (
-                                                        <span className="text-[10px] bg-blue-500/10 text-blue-400 px-1.5 py-0.5 rounded uppercase font-bold">Marketplace</span>
+                                                        <span className="text-[10px] bg-blue-500/10 text-blue-400 px-1.5 py-0.5 rounded uppercase font-bold">{trWeb('web_text.marketplace_983095', 'Marketplace')}</span>
                                                     )}
                                                 </td>
                                                 <td className="px-6 py-4">
@@ -2039,8 +2027,7 @@ export default function Suppliers() {
                                                     {o.offline_pending && (
                                                         <div className="mt-2">
                                                             <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1 text-[10px] font-bold uppercase text-amber-300">
-                                                                En attente
-                                                            </span>
+                                                                {trWeb('web_text.en_attente_523115', 'En attente')} </span>
                                                         </div>
                                                     )}
                                                 </td>
@@ -2063,7 +2050,7 @@ export default function Suppliers() {
                                         <p className="mt-3 text-3xl font-black text-amber-400">{returnsList.filter((item) => item.status === 'pending').length}</p>
                                     </div>
                                     <div className="bg-white/5 border border-white/5 rounded-2xl p-5">
-                                        <p className="text-[11px] uppercase tracking-widest text-slate-500 font-black">Retours finalisés</p>
+                                        <p className="text-[11px] uppercase tracking-widest text-slate-500 font-black">{trWeb('web_text.retours_finalises_6de546', 'Retours finalisés')}</p>
                                         <p className="mt-3 text-3xl font-black text-emerald-400">{returnsList.filter((item) => item.status === 'completed').length}</p>
                                     </div>
                                     <div className="bg-white/5 border border-white/5 rounded-2xl p-5">
@@ -2076,17 +2063,17 @@ export default function Suppliers() {
                                     <table className="w-full text-left text-sm">
                                         <thead className="bg-white/5 border-b border-white/10">
                                             <tr>
-                                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Retour</th>
-                                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Fournisseur</th>
-                                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Montant</th>
-                                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Statut</th>
-                                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">Actions</th>
+                                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">{trWeb('web_text.retour_e5befb', 'Retour')}</th>
+                                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">{trWeb('web_text.fournisseur_97d91d', 'Fournisseur')}</th>
+                                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">{trWeb('web_text.montant_4adcd9', 'Montant')}</th>
+                                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">{trWeb('web_text.statut_659499', 'Statut')}</th>
+                                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">{trWeb('web_text.actions_c3cd63', 'Actions')}</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-white/5">
                                             {returnsList.length === 0 ? (
                                                 <tr>
-                                                    <td colSpan={5} className="px-6 py-10 text-center text-slate-500">Aucun retour fournisseur enregistré.</td>
+                                                    <td colSpan={5} className="px-6 py-10 text-center text-slate-500">{trWeb('web_text.aucun_retour_fournisseur_enregistre_f66290', 'Aucun retour fournisseur enregistré.')}</td>
                                                 </tr>
                                             ) : returnsList.map((ret) => (
                                                 <tr key={ret.return_id} className="hover:bg-white/5 transition-colors">
@@ -2094,7 +2081,7 @@ export default function Suppliers() {
                                                         <div className="font-mono text-white">#{String(ret.return_id).substring(0, 8)}</div>
                                                         <div className="text-xs text-slate-500">{formatDate(ret.created_at)}</div>
                                                     </td>
-                                                    <td className="px-6 py-4 text-white font-bold">{ret.supplier_name || 'Fournisseur non renseigné'}</td>
+                                                    <td className="px-6 py-4 text-white font-bold">{ret.supplier_name || trWeb('web_text.fournisseur_non_renseigne_42c5a7', 'Fournisseur non renseigné')}</td>
                                                     <td className="px-6 py-4 text-primary font-bold">{formatCurrency(ret.total_amount || 0)}</td>
                                                     <td className="px-6 py-4">
                                                         <span className={`px-3 py-1 rounded-full text-[10px] font-bold border ${ret.status === 'completed' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : ret.status === 'pending' ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' : 'bg-slate-500/10 text-slate-300 border-white/10'}`}>
@@ -2110,7 +2097,7 @@ export default function Suppliers() {
                                                                 Finaliser
                                                             </button>
                                                         ) : (
-                                                            <span className="text-xs text-slate-500">Avoir généré</span>
+                                                            <span className="text-xs text-slate-500">{trWeb('web_text.avoir_genere_c95796', 'Avoir généré')}</span>
                                                         )}
                                                     </td>
                                                 </tr>
@@ -2123,16 +2110,16 @@ export default function Suppliers() {
                                     <table className="w-full text-left text-sm">
                                         <thead className="bg-white/5 border-b border-white/10">
                                             <tr>
-                                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Avoir</th>
-                                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Fournisseur</th>
-                                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Montant</th>
-                                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Statut</th>
+                                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">{trWeb('web_text.avoir_8ee247', 'Avoir')}</th>
+                                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">{trWeb('web_text.fournisseur_97d91d', 'Fournisseur')}</th>
+                                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">{trWeb('web_text.montant_4adcd9', 'Montant')}</th>
+                                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">{trWeb('web_text.statut_659499', 'Statut')}</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-white/5">
                                             {creditNotesList.length === 0 ? (
                                                 <tr>
-                                                    <td colSpan={4} className="px-6 py-10 text-center text-slate-500">Aucun avoir disponible.</td>
+                                                    <td colSpan={4} className="px-6 py-10 text-center text-slate-500">{trWeb('web_text.aucun_avoir_disponible_da4615', 'Aucun avoir disponible.')}</td>
                                                 </tr>
                                             ) : creditNotesList.map((note) => (
                                                 <tr key={note.credit_note_id} className="hover:bg-white/5 transition-colors">
@@ -2140,7 +2127,7 @@ export default function Suppliers() {
                                                         <div className="font-mono text-white">#{String(note.credit_note_id).substring(0, 8)}</div>
                                                         <div className="text-xs text-slate-500">{formatDate(note.created_at)}</div>
                                                     </td>
-                                                    <td className="px-6 py-4 text-white font-bold">{note.supplier_name || 'Fournisseur non renseigné'}</td>
+                                                    <td className="px-6 py-4 text-white font-bold">{note.supplier_name || trWeb('web_text.fournisseur_non_renseigne_42c5a7', 'Fournisseur non renseigné')}</td>
                                                     <td className="px-6 py-4 text-primary font-bold">{formatCurrency(note.amount || 0)}</td>
                                                     <td className="px-6 py-4">
                                                         <span className={`px-3 py-1 rounded-full text-[10px] font-bold border ${note.status === 'active' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : note.status === 'expired' ? 'bg-rose-500/10 text-rose-400 border-rose-500/20' : 'bg-amber-500/10 text-amber-400 border-amber-500/20'}`}>
@@ -2165,8 +2152,8 @@ export default function Suppliers() {
                                     <AlertTriangle size={24} />
                                 </div>
                                 <div>
-                                    <h3 className="text-lg font-bold text-white">Analyse de Stock Intelligente</h3>
-                                    <p className="text-sm text-slate-400">Ces suggestions sont basées sur vos ventes moyennes des 30 derniers jours.</p>
+                                    <h3 className="text-lg font-bold text-white">{trWeb('web_text.analyse_de_stock_intelligente_a25e53', 'Analyse de Stock Intelligente')}</h3>
+                                    <p className="text-sm text-slate-400">{trWeb('web_text.ces_suggestions_sont_basees_sur_vos_513087', 'Ces suggestions sont basées sur vos ventes moyennes des 30 derniers jours.')}</p>
                                 </div>
                             </div>
                             <button
@@ -2175,7 +2162,7 @@ export default function Suppliers() {
                                 className="btn-primary bg-amber-500 hover:bg-amber-600 text-white flex items-center gap-2 disabled:opacity-50"
                             >
                                 <RefreshCcw size={18} className={automating ? 'animate-spin' : ''} />
-                                {automating ? 'En cours...' : 'Tout Automatiser'}
+                                {automating ? trWeb('web_text.en_cours_0d406a', 'En cours...') : trWeb('web_text.tout_automatiser_ea4ea2', 'Tout Automatiser')}
                             </button>
                         </div>
 
@@ -2186,7 +2173,7 @@ export default function Suppliers() {
                         ) : suggestions.length === 0 ? (
                             <div className="py-20 text-center text-slate-500 glass-card">
                                 <CheckCircle size={64} className="mx-auto mb-4 opacity-10 text-emerald-500" />
-                                <p className="text-xl">Votre stock est optimal ! Aucune suggestion pour le moment.</p>
+                                <p className="text-xl">{trWeb('web_text.votre_stock_est_optimal_aucune_suggestion_c394d0', 'Votre stock est optimal ! Aucune suggestion pour le moment.')}</p>
                             </div>
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2206,7 +2193,7 @@ export default function Suppliers() {
 
                                         <div className="grid grid-cols-3 gap-2 mb-4">
                                             <div className="bg-white/5 p-2 rounded-lg text-center">
-                                                <div className="text-[10px] text-slate-500 font-bold uppercase mb-1">Actuel</div>
+                                                <div className="text-[10px] text-slate-500 font-bold uppercase mb-1">{trWeb('web_text.actuel_8a432a', 'Actuel')}</div>
                                                 <div className="text-white font-bold">{s.current_quantity}</div>
                                             </div>
                                             <div className="bg-white/5 p-2 rounded-lg text-center">
@@ -2223,8 +2210,7 @@ export default function Suppliers() {
 
                                         <div className="flex items-center justify-between gap-4">
                                             <div className="text-xs font-bold text-emerald-400">
-                                                Suggestion: +{s.suggested_quantity} unités
-                                            </div>
+                                                Suggestion: +{s.suggested_quantity} {trWeb('web_text.unites_b2ec0b', 'unités')} </div>
                                             <Button variant="soft" size="sm"
                                                 onClick={() => {
                                                     const supplier = manualSuppliers.find((ms: any) => ms.supplier_id === s.supplier_id);
@@ -2241,7 +2227,7 @@ export default function Suppliers() {
                                                 }}
                                                 className="text-xs"
                                             >
-                                                {s.supplier_id ? 'Commander' : 'Associer fournisseur'}
+                                                {s.supplier_id ? trWeb('web_text.commander_79056c', 'Commander') : 'Associer fournisseur'}
                                             </Button>
                                         </div>
                                     </div>
@@ -2259,8 +2245,7 @@ export default function Suppliers() {
                                     <p className="text-xs font-black uppercase tracking-[0.3em] text-slate-500">Procurement enterprise</p>
                                     <h3 className="text-2xl font-black text-white mt-2">Pilotage achats multi-boutiques</h3>
                                     <p className="text-sm text-slate-400 mt-2">
-                                        Consolidez les besoins, comparez les fournisseurs et détectez les opportunités d'achat groupé sans bloquer les responsables de boutique.
-                                    </p>
+                                        {trWeb('web_text.consolidez_les_besoins_comparez_les_fournisseurs_54e57b', 'Consolidez les besoins, comparez les fournisseurs et détectez les opportunités d\'achat groupé sans bloquer les responsables de boutique.')} </p>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
                                     {[30, 90, 365].map((days) => (
@@ -2272,8 +2257,7 @@ export default function Suppliers() {
                                                 : 'bg-white/5 text-slate-400 hover:text-white hover:bg-white/10'
                                                 }`}
                                         >
-                                            {days} jours
-                                        </button>
+                                            {days} {trWeb('web_text.jours_6abe3d', 'jours')} </button>
                                     ))}
                                 </div>
                             </div>
@@ -2286,8 +2270,7 @@ export default function Suppliers() {
                                         Workflow approbation : {procurementOverview.approval.workflow_enabled ? 'optionnel actif' : 'non bloque'}
                                     </span>
                                     <span className="px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400">
-                                        {procurementOverview.approval.pending_orders} demande(s) en attente
-                                    </span>
+                                        {procurementOverview.approval.pending_orders} {trWeb('web_text.demande_s_en_attente_94472c', 'demande(s) en attente')} </span>
                                 </div>
                             )}
                         </div>
@@ -2301,7 +2284,7 @@ export default function Suppliers() {
                         ) : !procurementOverview ? (
                             <div className="glass-card p-12 text-center text-slate-500">
                                 <TrendingUp size={56} className="mx-auto mb-4 opacity-10" />
-                                <p className="text-xl">Aucune donnee d'approvisionnement disponible.</p>
+                                <p className="text-xl">{trWeb('web_text.aucune_donnee_d_approvisionnement_disponible_6ddcdd', 'Aucune donnee d\'approvisionnement disponible.')}</p>
                             </div>
                         ) : (
                             <>
@@ -2309,73 +2292,73 @@ export default function Suppliers() {
                                     <div className="glass-card p-5">
                                         <p className="text-[10px] font-black uppercase text-slate-500">Depense livree</p>
                                         <p className="text-2xl font-black text-white mt-2">{formatCurrency(procurementOverview.kpis.total_spend || 0)}</p>
-                                        <p className="text-xs text-slate-400 mt-2">Sur {procurementOverview.days} jours.</p>
+                                        <p className="text-xs text-slate-400 mt-2">{trWeb('web_text.sur_5972a7', 'Sur')} {procurementOverview.days} jours.</p>
                                     </div>
                                     <div className="glass-card p-5">
                                         <p className="text-[10px] font-black uppercase text-slate-500">Fournisseurs suivis</p>
                                         <p className="text-2xl font-black text-white mt-2">{procurementOverview.kpis.suppliers_count || 0}</p>
-                                        <p className="text-xs text-slate-400 mt-2">Actifs sur le perimetre selectionne.</p>
+                                        <p className="text-xs text-slate-400 mt-2">{trWeb('web_text.actifs_sur_le_perimetre_selectionne_7c49a0', 'Actifs sur le perimetre selectionne.')}</p>
                                     </div>
                                     <div className="glass-card p-5">
                                         <p className="text-[10px] font-black uppercase text-slate-500">Score moyen</p>
                                         <p className="text-2xl font-black text-white mt-2">{procurementOverview.kpis.average_supplier_score || 0}/100</p>
-                                        <p className="text-xs text-slate-400 mt-2">Fiabilite moyenne des fournisseurs.</p>
+                                        <p className="text-xs text-slate-400 mt-2">{trWeb('web_text.fiabilite_moyenne_des_fournisseurs_abfb89', 'Fiabilite moyenne des fournisseurs.')}</p>
                                     </div>
                                     <div className="glass-card p-5">
-                                        <p className="text-[10px] font-black uppercase text-slate-500">Commandes ouvertes</p>
+                                        <p className="text-[10px] font-black uppercase text-slate-500">{trWeb('web_text.commandes_ouvertes_e0f5b1', 'Commandes ouvertes')}</p>
                                         <p className="text-2xl font-black text-amber-400 mt-2">{procurementOverview.kpis.open_orders || 0}</p>
-                                        <p className="text-xs text-slate-400 mt-2">A suivre par les boutiques.</p>
+                                        <p className="text-xs text-slate-400 mt-2">{trWeb('web_text.a_suivre_par_les_boutiques_63f189', 'A suivre par les boutiques.')}</p>
                                     </div>
                                     <div className="glass-card p-5">
                                         <p className="text-[10px] font-black uppercase text-slate-500">Opportunites groupees</p>
                                         <p className="text-2xl font-black text-primary mt-2">{procurementOverview.kpis.group_opportunities || 0}</p>
-                                        <p className="text-xs text-slate-400 mt-2">Consolidation possible sans fusion imposee.</p>
+                                        <p className="text-xs text-slate-400 mt-2">{trWeb('web_text.consolidation_possible_sans_fusion_imposee_4d52c5', 'Consolidation possible sans fusion imposee.')}</p>
                                     </div>
                                     <div className="glass-card p-5">
                                         <p className="text-[10px] font-black uppercase text-slate-500">Besoins locaux</p>
                                         <p className="text-2xl font-black text-rose-400 mt-2">{procurementOverview.kpis.local_replenishment_items || 0}</p>
-                                        <p className="text-xs text-slate-400 mt-2">Suggestions d'appro par boutique.</p>
+                                        <p className="text-xs text-slate-400 mt-2">{trWeb('web_text.suggestions_d_appro_par_boutique_dd8c51', 'Suggestions d\'appro par boutique.')}</p>
                                     </div>
                                 </div>
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
                                     <div className="glass-card p-5">
-                                        <p className="text-[10px] font-black uppercase text-slate-500">Taux à l'heure moyen</p>
+                                        <p className="text-[10px] font-black uppercase text-slate-500">{trWeb('web_text.taux_a_l_heure_moyen_2a65bc', 'Taux à l\'heure moyen')}</p>
                                         <p className="text-2xl font-black text-emerald-400 mt-2">
                                             {Math.round(((procurementOverview.supplier_ranking || []).reduce((sum: number, supplier: any) => sum + Number(supplier.on_time_rate || 0), 0) / Math.max((procurementOverview.supplier_ranking || []).length, 1)) || 0)}%
                                         </p>
-                                        <p className="text-xs text-slate-400 mt-2">Ponctualité moyenne de vos fournisseurs suivis.</p>
+                                        <p className="text-xs text-slate-400 mt-2">{trWeb('web_text.ponctualite_moyenne_de_vos_fournisseurs_suivis_d9c892', 'Ponctualité moyenne de vos fournisseurs suivis.')}</p>
                                     </div>
                                     <div className="glass-card p-5">
-                                        <p className="text-[10px] font-black uppercase text-slate-500">Livraison complète</p>
+                                        <p className="text-[10px] font-black uppercase text-slate-500">{trWeb('web_text.livraison_complete_65bcb7', 'Livraison complète')}</p>
                                         <p className="text-2xl font-black text-white mt-2">
                                             {Math.round(((procurementOverview.supplier_ranking || []).reduce((sum: number, supplier: any) => sum + Number(supplier.full_delivery_rate || 0), 0) / Math.max((procurementOverview.supplier_ranking || []).length, 1)) || 0)}%
                                         </p>
-                                        <p className="text-xs text-slate-400 mt-2">Capacit? ? livrer sans reliquat.</p>
+                                        <p className="text-xs text-slate-400 mt-2">{trWeb('web_text.capacit_livrer_sans_reliquat_a98c4b', 'Capacité à livrer sans reliquat.')}</p>
                                     </div>
                                     <div className="glass-card p-5">
-                                        <p className="text-[10px] font-black uppercase text-slate-500">Retours fournisseurs</p>
+                                        <p className="text-[10px] font-black uppercase text-slate-500">{trWeb('web_text.retours_fournisseurs_353b3d', 'Retours fournisseurs')}</p>
                                         <p className="text-2xl font-black text-amber-400 mt-2">{returnsList.length}</p>
-                                        <p className="text-xs text-slate-400 mt-2">Suivis retour et avoirs disponibles dans le flux commandes.</p>
+                                        <p className="text-xs text-slate-400 mt-2">{trWeb('web_text.suivis_retour_et_avoirs_disponibles_dans_0c01e2', 'Suivis retour et avoirs disponibles dans le flux commandes.')}</p>
                                     </div>
                                     <div className="glass-card p-5">
-                                        <p className="text-[10px] font-black uppercase text-slate-500">Avoirs utilisables</p>
+                                        <p className="text-[10px] font-black uppercase text-slate-500">{trWeb('web_text.avoirs_utilisables_1d9fe5', 'Avoirs utilisables')}</p>
                                         <p className="text-2xl font-black text-primary mt-2">{formatCurrency(activeCreditAmount || 0)}</p>
-                                        <p className="text-xs text-slate-400 mt-2">Montant réutilisable pour vos prochains achats.</p>
+                                        <p className="text-xs text-slate-400 mt-2">{trWeb('web_text.montant_reutilisable_pour_vos_prochains_achats_6cb74e', 'Montant réutilisable pour vos prochains achats.')}</p>
                                     </div>
                                 </div>
 
                                 <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
                                     <div className="xl:col-span-2 glass-card p-6 space-y-4">
                                         <div>
-                                            <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Alertes et actions prioritaires</p>
-                                            <p className="text-sm text-slate-400 mt-1">Repérez vite les commandes en attente, les produits à risque et les fournisseurs à surveiller.</p>
+                                            <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">{trWeb('web_text.alertes_et_actions_prioritaires_1c7d6c', 'Alertes et actions prioritaires')}</p>
+                                            <p className="text-sm text-slate-400 mt-1">{trWeb('web_text.reperez_vite_les_commandes_en_attente_8e7bc6', 'Repérez vite les commandes en attente, les produits à risque et les fournisseurs à surveiller.')}</p>
                                         </div>
                                         <div className="space-y-3">
                                             {procurementAlerts.length === 0 ? (
                                                 <div className="py-10 text-center bg-slate-950/30 rounded-2xl border border-dashed border-white/10">
                                                     <CheckCircle size={30} className="mx-auto text-emerald-500/50 mb-3" />
-                                                    <p className="text-sm text-slate-500 font-bold uppercase">Aucune alerte prioritaire</p>
+                                                    <p className="text-sm text-slate-500 font-bold uppercase">{trWeb('web_text.aucune_alerte_prioritaire_b3c810', 'Aucune alerte prioritaire')}</p>
                                                 </div>
                                             ) : procurementAlerts.map((alert) => (
                                                 <div key={alert.key} className="bg-slate-950/30 border border-white/5 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
@@ -2393,8 +2376,8 @@ export default function Suppliers() {
 
                                     <div className="glass-card p-6 space-y-4">
                                         <div>
-                                            <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Santé du réseau</p>
-                                            <p className="text-sm text-slate-400 mt-1">Synthèse rapide pour vérifier la robustesse de vos partenaires.</p>
+                                            <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">{trWeb('web_text.sante_du_reseau_386ae2', 'Santé du réseau')}</p>
+                                            <p className="text-sm text-slate-400 mt-1">{trWeb('web_text.synthese_rapide_pour_verifier_la_robustesse_361ba9', 'Synthèse rapide pour vérifier la robustesse de vos partenaires.')}</p>
                                         </div>
                                         <div className="space-y-3">
                                             <div className="bg-white/5 rounded-2xl p-4">
@@ -2402,15 +2385,15 @@ export default function Suppliers() {
                                                 <p className="text-2xl font-black text-white mt-2">{procurementOverview.kpis.suppliers_count || 0}</p>
                                             </div>
                                             <div className="bg-white/5 rounded-2xl p-4">
-                                                <p className="text-[10px] uppercase font-black text-slate-500">Commandes ouvertes</p>
+                                                <p className="text-[10px] uppercase font-black text-slate-500">{trWeb('web_text.commandes_ouvertes_e0f5b1', 'Commandes ouvertes')}</p>
                                                 <p className="text-2xl font-black text-amber-400 mt-2">{procurementOverview.kpis.open_orders || 0}</p>
                                             </div>
                                             <div className="bg-white/5 rounded-2xl p-4">
-                                                <p className="text-[10px] uppercase font-black text-slate-500">Produits à sécuriser</p>
+                                                <p className="text-[10px] uppercase font-black text-slate-500">{trWeb('web_text.produits_a_securiser_1cd4b0', 'Produits à sécuriser')}</p>
                                                 <p className="text-2xl font-black text-rose-400 mt-2">{productsToSecure.length}</p>
                                             </div>
                                             <div className="bg-white/5 rounded-2xl p-4">
-                                                <p className="text-[10px] uppercase font-black text-slate-500">Opportunités d'?conomie</p>
+                                                <p className="text-[10px] uppercase font-black text-slate-500">{trWeb('web_text.opportunites_d_conomie_55abd7', 'Opportunités d’économies')}</p>
                                                 <p className="text-2xl font-black text-primary mt-2">{procurementOverview.kpis.group_opportunities || 0}</p>
                                             </div>
                                         </div>
@@ -2420,8 +2403,8 @@ export default function Suppliers() {
                                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
                                     <div className="glass-card p-6 space-y-4">
                                         <div>
-                                            <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Retours, avoirs et factures</p>
-                                            <p className="text-sm text-slate-400 mt-1">Vision financière rapide sur les incidents et montants réutilisables.</p>
+                                            <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">{trWeb('web_text.retours_avoirs_et_factures_559cdd', 'Retours, avoirs et factures')}</p>
+                                            <p className="text-sm text-slate-400 mt-1">{trWeb('web_text.vision_financiere_rapide_sur_les_incidents_00c686', 'Vision financière rapide sur les incidents et montants réutilisables.')}</p>
                                         </div>
                                         <div className="grid grid-cols-2 gap-3">
                                             <div className="bg-white/5 rounded-2xl p-4">
@@ -2437,7 +2420,7 @@ export default function Suppliers() {
                                                 <p className="text-2xl font-black text-white mt-2">{formatCurrency(activeCreditAmount || 0)}</p>
                                             </div>
                                             <div className="bg-white/5 rounded-2xl p-4">
-                                                <p className="text-[10px] uppercase font-black text-slate-500">Retours finalisés</p>
+                                                <p className="text-[10px] uppercase font-black text-slate-500">{trWeb('web_text.retours_finalises_6de546', 'Retours finalisés')}</p>
                                                 <p className="text-2xl font-black text-emerald-400 mt-2">{returnsList.filter((ret: any) => ret.status === 'completed').length}</p>
                                             </div>
                                         </div>
@@ -2447,15 +2430,14 @@ export default function Suppliers() {
                                         <div className="flex items-center justify-between gap-4">
                                             <div>
                                                 <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Top fournisseurs</p>
-                                                <p className="text-sm text-slate-400 mt-1">Vos partenaires les plus solides sur la période sélectionnée.</p>
+                                                <p className="text-sm text-slate-400 mt-1">{trWeb('web_text.vos_partenaires_les_plus_solides_sur_66f05e', 'Vos partenaires les plus solides sur la période sélectionnée.')}</p>
                                             </div>
                                             <span className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-slate-300">
-                                                {topSuppliersPreview.length} affiché(s)
-                                            </span>
+                                                {topSuppliersPreview.length} {trWeb('web_text.affiche_s_6c45a1', 'affiché(s)')} </span>
                                         </div>
                                         <div className="space-y-3">
                                             {topSuppliersPreview.length === 0 ? (
-                                                <p className="text-sm text-slate-500">Aucun fournisseur ? mettre en avant pour le moment.</p>
+                                                <p className="text-sm text-slate-500">{trWeb('web_text.aucun_fournisseur_mettre_en_avant_pour_a5abe4', 'Aucun fournisseur à mettre en avant pour le moment.')}</p>
                                             ) : topSuppliersPreview.map((supplier: any) => (
                                                 <div key={supplier.supplier_key} className="bg-slate-950/30 border border-white/5 rounded-2xl p-4 flex items-center justify-between gap-4">
                                                     <div>
@@ -2476,8 +2458,8 @@ export default function Suppliers() {
                                     <div className="glass-card p-6 space-y-4">
                                         <div className="flex items-center justify-between gap-4">
                                             <div>
-                                                <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Produits à sécuriser</p>
-                                                <p className="text-sm text-slate-400 mt-1">Produits proches de la rupture ou sans marge de manœuvre fournisseur.</p>
+                                                <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">{trWeb('web_text.produits_a_securiser_1cd4b0', 'Produits à sécuriser')}</p>
+                                                <p className="text-sm text-slate-400 mt-1">{trWeb('web_text.produits_proches_de_la_rupture_ou_6e65d2', 'Produits proches de la rupture ou sans marge de manœuvre fournisseur.')}</p>
                                             </div>
                                             <span className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-slate-300">
                                                 {productsToSecure.length} ? revoir
@@ -2485,7 +2467,7 @@ export default function Suppliers() {
                                         </div>
                                         <div className="space-y-3">
                                             {productsToSecure.length === 0 ? (
-                                                <p className="text-sm text-slate-500">Aucun produit critique à sécuriser actuellement.</p>
+                                                <p className="text-sm text-slate-500">{trWeb('web_text.aucun_produit_critique_a_securiser_actuellement_5c0aa0', 'Aucun produit critique à sécuriser actuellement.')}</p>
                                             ) : productsToSecure.map((suggestion: any) => (
                                                 <div key={`${suggestion.store_id}-${suggestion.product_id}`} className="bg-slate-950/30 border border-white/5 rounded-2xl p-4 space-y-2">
                                                     <div className="flex items-start justify-between gap-4">
@@ -2499,7 +2481,7 @@ export default function Suppliers() {
                                                     </div>
                                                     <div className="grid grid-cols-3 gap-2 text-xs">
                                                         <div className="bg-white/5 rounded-xl p-3">
-                                                            <p className="text-slate-500 uppercase font-black text-[10px]">Actuel</p>
+                                                            <p className="text-slate-500 uppercase font-black text-[10px]">{trWeb('web_text.actuel_8a432a', 'Actuel')}</p>
                                                             <p className="text-white font-bold mt-1">{suggestion.current_quantity}</p>
                                                         </div>
                                                         <div className="bg-white/5 rounded-xl p-3">
@@ -2522,21 +2504,20 @@ export default function Suppliers() {
                                         <div className="flex items-center justify-between gap-4">
                                             <div>
                                                 <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Classement fournisseurs</p>
-                                                <p className="text-sm text-slate-400 mt-1">Comparez fiabilite, delais, prix et charge multi-boutiques.</p>
+                                                <p className="text-sm text-slate-400 mt-1">{trWeb('web_text.comparez_fiabilite_delais_prix_et_charge_656087', 'Comparez fiabilite, delais, prix et charge multi-boutiques.')}</p>
                                             </div>
                                             <button
                                                 onClick={exportProcurementRanking}
                                                 className="px-4 py-2 rounded-xl bg-white/5 text-slate-300 text-xs font-bold hover:bg-white/10 transition-all flex items-center gap-2"
                                             >
                                                 <Download size={14} />
-                                                Exporter
-                                            </button>
+                                                {trWeb('web_text.exporter_0cd84b', 'Exporter')} </button>
                                         </div>
                                         <div className="space-y-3">
                                             {procurementOverview.supplier_ranking.length === 0 ? (
                                                 <div className="py-12 text-center bg-slate-950/30 rounded-2xl border border-dashed border-white/10">
                                                     <StoreIcon size={32} className="mx-auto text-slate-700 mb-3" />
-                                                    <p className="text-sm text-slate-500 font-bold uppercase">Aucun fournisseur a classer</p>
+                                                    <p className="text-sm text-slate-500 font-bold uppercase">{trWeb('web_text.aucun_fournisseur_a_classer_aca0ac', 'Aucun fournisseur a classer')}</p>
                                                 </div>
                                             ) : procurementOverview.supplier_ranking.map((supplier: any) => (
                                                 <div key={supplier.supplier_key} className="bg-slate-950/30 border border-white/5 rounded-2xl p-4 space-y-4">
@@ -2548,7 +2529,7 @@ export default function Suppliers() {
                                                                     {supplier.score_label.replace('_', ' ') || 'neutre'}
                                                                 </span>
                                                                 <span className="px-2 py-1 rounded-full text-[10px] font-bold border bg-white/5 text-slate-300 border-white/10">
-                                                                    {supplier.kind === 'marketplace' ? 'Marketplace' : 'Manuel'}
+                                                                    {supplier.kind === 'marketplace' ? trWeb('web_text.marketplace_983095', 'Marketplace') : 'Manuel'}
                                                                 </span>
                                                             </div>
                                                             <p className="text-xs text-slate-400 mt-2">
@@ -2570,11 +2551,11 @@ export default function Suppliers() {
                                                             <p className="text-emerald-400 font-bold mt-1">{Math.round(supplier.on_time_rate || 0)}%</p>
                                                         </div>
                                                         <div className="bg-white/5 rounded-xl p-3">
-                                                            <p className="text-slate-500 uppercase font-black text-[10px]">Livraison complète</p>
+                                                            <p className="text-slate-500 uppercase font-black text-[10px]">{trWeb('web_text.livraison_complete_65bcb7', 'Livraison complète')}</p>
                                                             <p className="text-white font-bold mt-1">{Math.round(supplier.full_delivery_rate || 0)}%</p>
                                                         </div>
                                                         <div className="bg-white/5 rounded-xl p-3">
-                                                            <p className="text-slate-500 uppercase font-black text-[10px]">Livraison partielle</p>
+                                                            <p className="text-slate-500 uppercase font-black text-[10px]">{trWeb('web_text.livraison_partielle_f3abb6', 'Livraison partielle')}</p>
                                                             <p className="text-amber-400 font-bold mt-1">{Math.round(supplier.partial_delivery_rate || 0)}%</p>
                                                         </div>
                                                         <div className="bg-white/5 rounded-xl p-3">
@@ -2605,10 +2586,10 @@ export default function Suppliers() {
                                         <div className="glass-card p-6 space-y-4">
                                             <div>
                                                 <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Synthese IA</p>
-                                                <p className="text-sm text-slate-400 mt-1">Recommandations calcules sur la selection en cours.</p>
+                                                <p className="text-sm text-slate-400 mt-1">{trWeb('web_text.recommandations_calcules_sur_la_selection_en_8d9044', 'Recommandations calcules sur la selection en cours.')}</p>
                                             </div>
                                             {procurementOverview.recommendations.length === 0 ? (
-                                                <p className="text-sm text-slate-400">Aucun signal critique détecté. Les boutiques peuvent continuer leurs achats normalement.</p>
+                                                <p className="text-sm text-slate-400">{trWeb('web_text.aucun_signal_critique_detecte_les_boutiques_03b386', 'Aucun signal critique détecté. Les boutiques peuvent continuer leurs achats normalement.')}</p>
                                             ) : (
                                                 <div className="space-y-3">
                                                     {procurementOverview.recommendations.map((recommendation: string, index: number) => (
@@ -2623,12 +2604,12 @@ export default function Suppliers() {
 
                                         <div className="glass-card p-6 space-y-4">
                                             <div>
-                                                <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Boutiques</p>
-                                                <p className="text-sm text-slate-400 mt-1">Vue consolidee, sans perturber les responsables locaux.</p>
+                                                <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">{trWeb('web_text.boutiques_74c4f1', 'Boutiques')}</p>
+                                                <p className="text-sm text-slate-400 mt-1">{trWeb('web_text.vue_consolidee_sans_perturber_les_responsables_e30040', 'Vue consolidee, sans perturber les responsables locaux.')}</p>
                                             </div>
                                             <div className="space-y-3">
                                                 {procurementOverview.store_summaries.length === 0 ? (
-                                                    <p className="text-sm text-slate-500">Aucune boutique active sur ce perimetre.</p>
+                                                    <p className="text-sm text-slate-500">{trWeb('web_text.aucune_boutique_active_sur_ce_perimetre_1842d1', 'Aucune boutique active sur ce perimetre.')}</p>
                                                 ) : procurementOverview.store_summaries.map((store: any) => (
                                                     <div key={store.store_id} className="bg-slate-950/30 border border-white/5 rounded-2xl p-4 space-y-2">
                                                         <div className="flex items-center justify-between gap-3">
@@ -2660,13 +2641,13 @@ export default function Suppliers() {
                                     <div className="glass-card p-6 space-y-4">
                                         <div>
                                             <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Suggestions locales</p>
-                                            <p className="text-sm text-slate-400 mt-1">Aides a l'appro par boutique, jamais forcees.</p>
+                                            <p className="text-sm text-slate-400 mt-1">{trWeb('web_text.aides_a_l_appro_par_boutique_c253f6', 'Aides a l\'appro par boutique, jamais forcees.')}</p>
                                         </div>
                                         <div className="space-y-3">
                                             {procurementOverview.local_suggestions.length === 0 ? (
                                                 <div className="py-12 text-center bg-slate-950/30 rounded-2xl border border-dashed border-white/10">
                                                     <CheckCircle size={32} className="mx-auto text-emerald-500/50 mb-3" />
-                                                    <p className="text-sm text-slate-500 font-bold uppercase">Aucun besoin local critique</p>
+                                                    <p className="text-sm text-slate-500 font-bold uppercase">{trWeb('web_text.aucun_besoin_local_critique_27fa5c', 'Aucun besoin local critique')}</p>
                                                 </div>
                                             ) : procurementOverview.local_suggestions.map((suggestion: any) => (
                                                 <div key={`${suggestion.store_id}-${suggestion.product_id}`} className="bg-slate-950/30 border border-white/5 rounded-2xl p-4 space-y-3">
@@ -2682,11 +2663,11 @@ export default function Suppliers() {
                                                     </div>
                                                     <div className="grid grid-cols-3 gap-2 text-xs">
                                                         <div className="bg-white/5 rounded-xl p-3">
-                                                            <p className="text-slate-500 uppercase font-black text-[10px]">Actuel</p>
+                                                            <p className="text-slate-500 uppercase font-black text-[10px]">{trWeb('web_text.actuel_8a432a', 'Actuel')}</p>
                                                             <p className="text-white font-bold mt-1">{suggestion.current_quantity}</p>
                                                         </div>
                                                         <div className="bg-white/5 rounded-xl p-3">
-                                                            <p className="text-slate-500 uppercase font-black text-[10px]">Min</p>
+                                                            <p className="text-slate-500 uppercase font-black text-[10px]">{trWeb('web_text.min_7eb0ce', 'Min')}</p>
                                                             <p className="text-white font-bold mt-1">{suggestion.min_stock}</p>
                                                         </div>
                                                         <div className="bg-white/5 rounded-xl p-3">
@@ -2702,13 +2683,13 @@ export default function Suppliers() {
                                     <div className="glass-card p-6 space-y-4">
                                         <div>
                                             <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Opportunites d'achat groupe</p>
-                                            <p className="text-sm text-slate-400 mt-1">Suggestions consolidees pour gagner du volume, sans imposer une commande centrale.</p>
+                                            <p className="text-sm text-slate-400 mt-1">{trWeb('web_text.suggestions_consolidees_pour_gagner_du_volume_b29c8d', 'Suggestions consolidees pour gagner du volume, sans imposer une commande centrale.')}</p>
                                         </div>
                                         <div className="space-y-3">
                                             {procurementOverview.group_opportunities.length === 0 ? (
                                                 <div className="py-12 text-center bg-slate-950/30 rounded-2xl border border-dashed border-white/10">
                                                     <Truck size={32} className="mx-auto text-slate-700 mb-3" />
-                                                    <p className="text-sm text-slate-500 font-bold uppercase">Aucune opportunité groupée détectée</p>
+                                                    <p className="text-sm text-slate-500 font-bold uppercase">{trWeb('web_text.aucune_opportunite_groupee_detectee_8dfad8', 'Aucune opportunité groupée détectée')}</p>
                                                 </div>
                                             ) : procurementOverview.group_opportunities.map((opportunity: any) => (
                                                 <div key={`${opportunity.supplier_id || 'marketplace'}-${opportunity.supplier_name}`} className="bg-slate-950/30 border border-white/5 rounded-2xl p-4 space-y-3">
@@ -2748,7 +2729,7 @@ export default function Suppliers() {
                                 <SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={20} />
                                 <input
                                     type="text"
-                                    placeholder="Rechercher sur la Marketplace..."
+                                    placeholder={trWeb('web_text.rechercher_sur_la_marketplace_c39157', 'Rechercher sur la Marketplace...')}
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
                                     className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-4 text-white focus:outline-none focus:border-primary/50 transition-all text-lg"
@@ -2760,7 +2741,7 @@ export default function Suppliers() {
                                     className={`px-6 py-4 rounded-2xl border flex items-center gap-2 transition-all ${regionFilter ? 'bg-primary/10 border-primary/30 text-primary' : 'bg-white/5 border-white/10 text-slate-400 hover:text-white'}`}
                                 >
                                     <FilterIcon size={20} />
-                                    <span>{regionFilter || 'Région'}</span>
+                                    <span>{regionFilter || trWeb('web_text.region_357f27', 'Région')}</span>
                                 </button>
                                 {isRegionDropdownOpen && (
                                     <div className="absolute top-full right-0 mt-2 w-40 bg-surface-raised border border-white/10 rounded-2xl shadow-2xl z-50 p-2">
@@ -2774,15 +2755,14 @@ export default function Suppliers() {
                                             </button>
                                         ))}
                                         {marketplaceCitySuggestions.length === 0 && (
-                                            <div className="px-3 py-2 text-xs text-slate-500">Aucune ville</div>
+                                            <div className="px-3 py-2 text-xs text-slate-500">{trWeb('web_text.aucune_ville_493831', 'Aucune ville')}</div>
                                         )}
                                         {regionFilter && (
                                             <button
                                                 onClick={() => { setRegionFilter(''); setIsRegionDropdownOpen(false); }}
                                                 className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold text-rose-400 hover:bg-rose-500/10 transition-all mt-1 border-t border-white/5"
                                             >
-                                                Effacer le filtre
-                                            </button>
+                                                {trWeb('web_text.effacer_le_filtre_46f23a', 'Effacer le filtre')} </button>
                                         )}
                                     </div>
                                 )}
@@ -2802,7 +2782,7 @@ export default function Suppliers() {
                                 onChange={(e) => setCountryFilter(e.target.value)}
                                 className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary/50"
                             >
-                                <option value="">Pays</option>
+                                <option value="">{trWeb('web_text.pays_2a78f0', 'Pays')}</option>
                                 {marketplaceCountrySuggestions.map((country) => (
                                     <option key={country} value={country} className="bg-slate-900">
                                         {country}
@@ -2839,8 +2819,7 @@ export default function Suppliers() {
                                 }}
                                 className="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-bold text-slate-300 hover:text-white hover:bg-white/10 transition-all md:col-span-4"
                             >
-                                Réinitialiser les filtres
-                            </button>
+                                {trWeb('web_text.reinitialiser_les_filtres_d8915f', 'Réinitialiser les filtres')} </button>
                         </div>
 
                         {(marketplaceCountrySuggestions.length > 0 || marketplaceCitySuggestions.length > 0) && (
@@ -2881,7 +2860,7 @@ export default function Suppliers() {
                         ) : filteredMarketplace.length === 0 ? (
                             <div className="py-20 text-center text-slate-500 glass-card">
                                 <GlobeIcon size={64} className="mx-auto mb-4 opacity-10" />
-                                <p className="text-xl">Aucun fournisseur trouvé.</p>
+                                <p className="text-xl">{trWeb('web_text.aucun_fournisseur_trouve_5b936f', 'Aucun fournisseur trouvé.')}</p>
                             </div>
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -2913,7 +2892,7 @@ export default function Suppliers() {
                                                         {s.is_verified && <ShieldCheckIcon size={14} className="text-blue-400" />}
                                                     </div>
                                                     <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                                                        {s.category || 'Grossiste'}
+                                                        {s.category || trWeb('web_text.grossiste_9464a7', 'Grossiste')}
                                                     </p>
                                                 </div>
                                                 <div className="flex items-center gap-1 bg-amber-500/10 text-amber-500 px-1.5 py-0.5 rounded-lg text-[10px] font-bold">
@@ -2931,17 +2910,17 @@ export default function Suppliers() {
 
                                             {leadMatch && (
                                                 <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-xs">
-                                                    <p className="font-bold text-emerald-300">Produit trouvé chez ce fournisseur</p>
+                                                    <p className="font-bold text-emerald-300">{trWeb('web_text.produit_trouve_chez_ce_fournisseur_781c4a', 'Produit trouvé chez ce fournisseur')}</p>
                                                     <p className="mt-1 font-semibold text-white">{leadMatch.name}</p>
                                                     <div className="mt-2 flex flex-wrap gap-2 text-[11px] text-slate-300">
                                                         <span className="rounded-full border border-white/10 px-2 py-0.5">
-                                                            Prix : {formatCurrency(leadMatch.price || 0)}
+                                                            {trWeb('web_text.prix_9c80cf', 'Prix :')} {formatCurrency(leadMatch.price || 0)}
                                                         </span>
                                                         <span className="rounded-full border border-white/10 px-2 py-0.5">
-                                                            Unité : {leadMatch.unit || 'unité'}
+                                                            {trWeb('web_text.unite_ec0d16', 'Unité :')} {leadMatch.unit || trWeb('web_text.unite_d48fa2', 'unité')}
                                                         </span>
                                                         <span className="rounded-full border border-white/10 px-2 py-0.5">
-                                                            Stock : {leadMatch.stock_available || 0}
+                                                            {trWeb('web_text.stock_db4c89', 'Stock :')} {leadMatch.stock_available || 0}
                                                         </span>
                                                         <span className="rounded-full border border-white/10 px-2 py-0.5">
                                                             Min : {leadMatch.min_order_quantity || 1}
@@ -2949,8 +2928,7 @@ export default function Suppliers() {
                                                     </div>
                                                     {productMatches.length > 1 && (
                                                         <p className="mt-2 text-[11px] text-slate-400">
-                                                            {productMatches.length} références correspondantes dans son catalogue.
-                                                        </p>
+                                                            {productMatches.length} {trWeb('web_text.references_correspondantes_dans_son_catalogue_834d63', 'références correspondantes dans son catalogue.')} </p>
                                                     )}
                                                 </div>
                                             )}
@@ -2970,8 +2948,7 @@ export default function Suppliers() {
                                                     )}
                                                     className="flex-1 text-xs"
                                                 >
-                                                    Commander
-                                                </Button>
+                                                    {trWeb('web_text.commander_79056c', 'Commander')} </Button>
                                                 <button
                                                     onClick={() => openSupplierDetails(s, 'marketplace')}
                                                     className="w-10 h-10 rounded-lg bg-white/5 flex items-center justify-center text-slate-400 group-hover:bg-primary group-hover:text-white transition-all"
@@ -2994,14 +2971,14 @@ export default function Suppliers() {
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
                     <div className="bg-surface-raised border border-white/10 rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
                         <div className="p-6 border-b border-white/10 flex justify-between items-center">
-                            <h2 className="text-xl font-bold text-white">{editingSupplierId ? t('supplier_experience.edit_supplier') : 'Ajouter un fournisseur'}</h2>
+                            <h2 className="text-xl font-bold text-white">{editingSupplierId ? t('supplier_experience.edit_supplier') : trWeb('web_text.ajouter_un_fournisseur_cfb5e6', 'Ajouter un fournisseur')}</h2>
                             <button onClick={requestCloseSupplierModal} className="p-2 text-slate-400 hover:text-white">
                                 <X size={24} />
                             </button>
                         </div>
                         <form onSubmit={handleCreateSupplier} className="p-6 space-y-4">
                             <div>
-                                <label className="block text-sm font-bold text-slate-400 mb-1">Nom de l'entreprise *</label>
+                                <label className="block text-sm font-bold text-slate-400 mb-1">{trWeb('web_text.nom_de_l_entreprise_97f7b4', 'Nom de l\'entreprise *')}</label>
                                 <input
                                     required
                                     type="text"
@@ -3021,7 +2998,7 @@ export default function Suppliers() {
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-bold text-slate-400 mb-1">Téléphone</label>
+                                    <label className="block text-sm font-bold text-slate-400 mb-1">{trWeb('web_text.telephone_d3b023', 'Téléphone')}</label>
                                     <input
                                         type="tel"
                                         value={newSupplier.phone}
@@ -3031,7 +3008,7 @@ export default function Suppliers() {
                                 </div>
                             </div>
                             <div>
-                                <label className="block text-sm font-bold text-slate-400 mb-1">E-mail</label>
+                                <label className="block text-sm font-bold text-slate-400 mb-1">{trWeb('web_text.e_mail_0d01e2', 'E-mail')}</label>
                                 <input
                                     type="email"
                                     value={newSupplier.email}
@@ -3040,7 +3017,7 @@ export default function Suppliers() {
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-bold text-slate-400 mb-1">Adresse</label>
+                                <label className="block text-sm font-bold text-slate-400 mb-1">{trWeb('web_text.adresse_522e14', 'Adresse')}</label>
                                 <textarea
                                     rows={2}
                                     value={newSupplier.address}
@@ -3054,8 +3031,7 @@ export default function Suppliers() {
                                 className="w-full btn-primary py-4 mt-2 font-bold flex justify-center items-center gap-2"
                             >
                                 {submitting ? <RefreshCcw size={20} className="animate-spin" /> : <UserPlus size={20} />}
-                                Enregistrer le fournisseur
-                            </button>
+                                {trWeb('web_text.enregistrer_le_fournisseur_23ca93', 'Enregistrer le fournisseur')} </button>
                         </form>
                     </div>
                 </div>
@@ -3067,7 +3043,7 @@ export default function Suppliers() {
                     <div className="w-full max-w-xl rounded-3xl border border-white/10 bg-surface-raised shadow-2xl">
                         <div className="flex items-center justify-between border-b border-white/10 p-6">
                             <div>
-                                <h2 className="text-lg font-black text-white">Associer un fournisseur</h2>
+                                <h2 className="text-lg font-black text-white">{trWeb('web_text.associer_un_fournisseur_d412bb', 'Associer un fournisseur')}</h2>
                                 <p className="mt-1 text-xs text-slate-400">{pendingSuggestion.product_name}</p>
                             </div>
                             <button
@@ -3085,17 +3061,16 @@ export default function Suppliers() {
 
                         <div className="space-y-4 p-6">
                             <p className="text-sm text-slate-300">
-                                Ce produit n'a pas encore de fournisseur lié. Choisissez un fournisseur pour enregistrer la relation durablement.
-                            </p>
+                                {trWeb('web_text.ce_produit_n_a_pas_encore_4d2466', 'Ce produit n\'a pas encore de fournisseur lié. Choisissez un fournisseur pour enregistrer la relation durablement.')} </p>
                             <select
                                 value={selectedSuggestionSupplierId}
                                 onChange={(e) => setSelectedSuggestionSupplierId(e.target.value)}
                                 className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white outline-none focus:border-primary/50"
                             >
-                                <option value="" className="bg-slate-800">Sélectionner un fournisseur...</option>
+                                <option value="" className="bg-slate-800">{trWeb('web_text.selectionner_un_fournisseur_b4811f', 'Sélectionner un fournisseur...')}</option>
                                 {suggestionSupplierCandidates.map(({ supplier, score }) => (
                                     <option key={supplier.supplier_id} value={supplier.supplier_id} className="bg-slate-800">
-                                        {supplier.name} {score > 0 ? '? match' : ''}
+                                        {supplier.name} {score > 0 ? '· match' : ''}
                                     </option>
                                 ))}
                             </select>
@@ -3111,15 +3086,14 @@ export default function Suppliers() {
                                 }}
                                 className="rounded-xl px-5 py-2 text-sm font-bold text-slate-300 hover:text-white"
                             >
-                                Annuler
-                            </button>
+                                {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                             <button
                                 type="button"
                                 onClick={handleLinkSuggestionSupplier}
                                 disabled={submitting || !selectedSuggestionSupplierId}
                                 className="btn-primary rounded-xl px-6 py-2 text-sm font-bold disabled:opacity-50"
                             >
-                                {submitting ? 'Association...' : 'Associer et commander'}
+                                {submitting ? 'Association...' : trWeb('web_text.associer_et_commander_c375ed', 'Associer et commander')}
                             </button>
                         </div>
                     </div>
@@ -3146,7 +3120,7 @@ export default function Suppliers() {
                                                 {marketplaceOrderSupplier.name || marketplaceOrderSupplier.company_name}
                                             </div>
                                             <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-400">
-                                                <span>{marketplaceOrderSupplier.city || 'Marketplace'}</span>
+                                                <span>{marketplaceOrderSupplier.city || trWeb('web_text.marketplace_983095', 'Marketplace')}</span>
                                                 <span>{t('suppliers.order_modal.catalog_count', 'Catalogue')}: {marketplaceSupplierCatalog.length} {t('suppliers.order_modal.products', 'produits')}</span>
                                                 <span>{t('suppliers.order_modal.rating', 'Note')}: {(marketplaceOrderSupplier.rating || 0).toFixed(1)}/5</span>
                                             </div>
@@ -3308,8 +3282,8 @@ export default function Suppliers() {
                     <div className="bg-surface-raised border border-white/10 rounded-3xl w-full max-w-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
                         <div className="p-6 border-b border-white/10 flex justify-between items-center">
                             <div>
-                                <h2 className="text-xl font-bold text-white">Créer un retour fournisseur</h2>
-                                <p className="text-sm text-slate-400 mt-1">Sélectionnez une commande, indiquez les quantités retournées, puis générez l'avoir.</p>
+                                <h2 className="text-xl font-bold text-white">{trWeb('web_text.creer_un_retour_fournisseur_8d0d8a', 'Créer un retour fournisseur')}</h2>
+                                <p className="text-sm text-slate-400 mt-1">{trWeb('web_text.selectionnez_une_commande_indiquez_les_quantites_65458b', 'Sélectionnez une commande, indiquez les quantités retournées, puis générez l\'avoir.')}</p>
                             </div>
                             <button onClick={requestCloseReturnModal} className="p-2 text-slate-400 hover:text-white">
                                 <X size={24} />
@@ -3318,7 +3292,7 @@ export default function Suppliers() {
                         <form onSubmit={handleCreateReturn} className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Commande liée</label>
+                                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-500">{trWeb('web_text.commande_liee_26398c', 'Commande liée')}</label>
                                     <select
                                         value={returnForm.order_id}
                                         onChange={async (e) => {
@@ -3331,7 +3305,7 @@ export default function Suppliers() {
                                         }}
                                         className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none transition-all focus:border-primary/40"
                                     >
-                                        <option value="">Sélectionner une commande</option>
+                                        <option value="">{trWeb('web_text.selectionner_une_commande_4f0fb3', 'Sélectionner une commande')}</option>
                                         {orders.map((order) => (
                                             <option key={order.order_id} value={order.order_id}>
                                                 #{order.order_id.substring(0, 8)} ? {order.supplier_name}
@@ -3340,9 +3314,9 @@ export default function Suppliers() {
                                     </select>
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Fournisseur</label>
+                                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-500">{trWeb('web_text.fournisseur_97d91d', 'Fournisseur')}</label>
                                     <div className="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white">
-                                        {returnOrderDetail.supplier_name || "Sélectionnez d'abord une commande"}
+                                        {returnOrderDetail.supplier_name || trWeb('web_text.selectionnez_d_abord_une_commande_db1005', 'Sélectionnez d\'abord une commande')}
                                     </div>
                                 </div>
                             </div>
@@ -3351,11 +3325,11 @@ export default function Suppliers() {
                                 <div className="flex items-center justify-between">
                                     <p className="text-xs font-black uppercase tracking-widest text-slate-500">Articles ? retourner</p>
                                     {returnOrderDetail.expected_delivery && (
-                                        <span className="text-xs text-slate-400">Livraison prévue : {formatDate(returnOrderDetail.expected_delivery)}</span>
+                                        <span className="text-xs text-slate-400">{trWeb('web_text.livraison_prevue_d54b5b', 'Livraison prévue :')} {formatDate(returnOrderDetail.expected_delivery)}</span>
                                     )}
                                 </div>
                                 {returnForm.items.length === 0 ? (
-                                    <p className="py-6 text-center text-sm text-slate-500">Choisissez une commande pour charger les articles concernés.</p>
+                                    <p className="py-6 text-center text-sm text-slate-500">{trWeb('web_text.choisissez_une_commande_pour_charger_les_15ee02', 'Choisissez une commande pour charger les articles concernés.')}</p>
                                 ) : (
                                     <div className="space-y-3">
                                         {returnForm.items.map((item, idx) => (
@@ -3390,7 +3364,7 @@ export default function Suppliers() {
                                                                 items: current.items.map((currentItem, currentIdx) => currentIdx === idx ? { ...currentItem, reason: nextReason } : currentItem),
                                                             }));
                                                         }}
-                                                        placeholder="Motif du retour"
+                                                        placeholder={trWeb('web_text.motif_du_retour_122f27', 'Motif du retour')}
                                                         className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none focus:border-primary/40"
                                                     />
                                                 </div>
@@ -3401,26 +3375,25 @@ export default function Suppliers() {
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Notes</label>
+                                <label className="text-[10px] font-black uppercase tracking-widest text-slate-500">{trWeb('web_text.notes_704400', 'Notes')}</label>
                                 <textarea
                                     rows={3}
                                     value={returnForm.notes}
                                     onChange={(e) => setReturnForm((current) => ({ ...current, notes: e.target.value }))}
                                     className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none resize-none focus:border-primary/40"
-                                    placeholder="Précisez le contexte du retour si nécessaire."
+                                    placeholder={trWeb('web_text.precisez_le_contexte_du_retour_si_85de1c', 'Précisez le contexte du retour si nécessaire.')}
                                 />
                             </div>
 
                             <div className="flex justify-end gap-3 border-t border-white/10 pt-4">
                                 <button type="button" onClick={requestCloseReturnModal} className="px-6 py-2 rounded-xl text-slate-400 font-bold hover:text-white transition-all">
-                                    Annuler
-                                </button>
+                                    {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                                 <button
                                     type="submit"
                                     disabled={returnSaving || !returnForm.order_id || !returnForm.items.some((item) => Number(item.quantity) > 0)}
                                     className="px-6 py-2 rounded-xl bg-amber-500 text-white font-bold hover:bg-amber-600 transition-all disabled:opacity-50"
                                 >
-                                    {returnSaving ? 'Création...' : 'Créer le retour'}
+                                    {returnSaving ? trWeb('web_text.creation_dca950', 'Création...') : trWeb('web_text.creer_le_retour_fb2576', 'Créer le retour')}
                                 </button>
                             </div>
                         </form>
@@ -3435,7 +3408,7 @@ export default function Suppliers() {
                         <div className="p-8 border-b border-white/10 flex justify-between items-center">
                             <div>
                                 <h2 className="text-2xl font-bold text-white flex items-center gap-3">
-                                    {selectedOrder ? `Bon de Commande #${selectedOrder.order_id.substring(0, 8)}` : 'Chargement du bon'}
+                                    {selectedOrder ? trWeb('web_text.bon_de_commande_813500', 'Bon de Commande #{{v0}}', { v0: (selectedOrder.order_id.substring(0, 8)) }) : trWeb('web_text.chargement_du_bon_556546', 'Chargement du bon')}
                                     {selectedOrder && (
                                         <span className={`px-3 py-1 rounded-full text-[10px] font-bold border ${getStatusStyle(selectedOrder.status)}`}>
                                             {selectedOrder.status.replace('_', ' ').toUpperCase()}
@@ -3449,7 +3422,7 @@ export default function Suppliers() {
                                     onClick={() => selectedOrder && generateOrderPDF(selectedOrder)}
                                     disabled={!selectedOrder}
                                     className="p-2 text-primary hover:text-white bg-primary/10 rounded-xl transition-all disabled:opacity-40"
-                                    title="Télécharger PDF"
+                                    title={trWeb('web_text.telecharger_pdf_06b2ee', 'Télécharger PDF')}
                                 >
                                     <FileText size={20} />
                                 </button>
@@ -3473,40 +3446,35 @@ export default function Suppliers() {
                                         onClick={() => void openCreateReturn(selectedOrder.order_id)}
                                         className="px-6 py-3 bg-amber-500/10 text-amber-400 font-bold rounded-xl hover:bg-amber-500 hover:text-white transition-all"
                                     >
-                                        Créer un retour
-                                    </button>
+                                        {trWeb('web_text.creer_un_retour_a826ca', 'Créer un retour')} </button>
                                 )}
                                 {selectedOrder.status === 'pending' && (
                                     <button
                                         onClick={() => handleUpdateOrderStatus(selectedOrder.order_id, 'confirmed')}
                                         className="flex-1 py-3 bg-blue-500 text-white font-bold rounded-xl hover:bg-blue-600 transition-all flex items-center justify-center gap-2"
                                     >
-                                        <CheckCircle size={20} /> Confirmer la commande
-                                    </button>
+                                        <CheckCircle size={20} /> {trWeb('web_text.confirmer_la_commande_3af7f4', 'Confirmer la commande')} </button>
                                 )}
                                 {selectedOrder.status === 'confirmed' && (
                                     <button
                                         onClick={() => handleUpdateOrderStatus(selectedOrder.order_id, 'shipped')}
                                         className="flex-1 py-3 bg-purple-500 text-white font-bold rounded-xl hover:bg-purple-600 transition-all flex items-center justify-center gap-2"
                                     >
-                                        <Truck size={20} /> Marquer comme expédiée
-                                    </button>
+                                        <Truck size={20} /> {trWeb('web_text.marquer_comme_expediee_50348a', 'Marquer comme expédiée')} </button>
                                 )}
                                 {(['shipped', 'partially_delivered'].includes(selectedOrder.status)) && (
                                     <button
                                         onClick={() => selectedOrder.is_connected ? setDeliveryOrderId(selectedOrder.order_id) : handleUpdateOrderStatus(selectedOrder.order_id, 'delivered')}
                                         className="flex-1 py-3 bg-emerald-500 text-white font-bold rounded-xl hover:bg-emerald-600 transition-all flex items-center justify-center gap-2"
                                     >
-                                        <PackageIcon size={20} /> Réception Finale (Total)
-                                    </button>
+                                        <PackageIcon size={20} /> {trWeb('web_text.reception_finale_total_c77402', 'Réception Finale (Total)')} </button>
                                 )}
                                 {selectedOrder.status !== 'delivered' && selectedOrder.status !== 'cancelled' && (
                                     <button
                                         onClick={() => handleUpdateOrderStatus(selectedOrder.order_id, 'cancelled')}
                                         className="px-6 py-3 bg-rose-500/10 text-rose-500 font-bold rounded-xl hover:bg-rose-500/20 transition-all"
                                     >
-                                        Annuler
-                                    </button>
+                                        {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                                 )}
                             </div>
 
@@ -3520,8 +3488,8 @@ export default function Suppliers() {
                             {selectedOrder.delivery && (
                                 <div className="bg-white/5 rounded-2xl p-5 border border-white/5 space-y-2 text-sm text-slate-300">
                                     <h3 className="font-bold text-white">{t('supplier_experience.delivery_title')}</h3>
-                                    <p>{t('supplier_experience.delivery_address')} : {selectedOrder.delivery.delivery_address || 'Non précisée'}</p>
-                                    <p>{t('supplier_experience.delivery_phone')} : {selectedOrder.delivery.delivery_phone || 'Non précisé'}</p>
+                                    <p>{t('supplier_experience.delivery_address')} : {selectedOrder.delivery.delivery_address || trWeb('web_text.non_precisee_d47b06', 'Non précisée')}</p>
+                                    <p>{t('supplier_experience.delivery_phone')} : {selectedOrder.delivery.delivery_phone || trWeb('web_text.non_precise_43f01d', 'Non précisé')}</p>
                                     {selectedOrder.delivery.next_step && <p>{t('supplier_experience.next_step')} : {selectedOrder.delivery.next_step}</p>}
                                 </div>
                             )}
@@ -3530,16 +3498,15 @@ export default function Suppliers() {
                             <div className="space-y-4">
                                 <h3 className="text-lg font-bold text-white flex items-center gap-2">
                                     <PackageIcon size={20} className="text-primary" />
-                                    Articles commandés
-                                </h3>
+                                    {trWeb('web_text.articles_commandes_b08ea7', 'Articles commandés')} </h3>
                                 <div className="glass-card overflow-hidden">
                                     <table className="w-full text-left text-sm">
                                         <thead className="bg-white/5 text-slate-500 font-bold">
                                             <tr>
-                                                <th className="px-4 py-3">Produit</th>
-                                                <th className="px-4 py-3 text-center">Commandé</th>
-                                                <th className="px-4 py-3 text-center">Reçu</th>
-                                                <th className="px-4 py-3 text-right">Prix</th>
+                                                <th className="px-4 py-3">{trWeb('web_text.produit_ff673d', 'Produit')}</th>
+                                                <th className="px-4 py-3 text-center">{trWeb('web_text.commande_e460aa', 'Commandé')}</th>
+                                                <th className="px-4 py-3 text-center">{trWeb('web_text.recu_fdbf39', 'Reçu')}</th>
+                                                <th className="px-4 py-3 text-right">{trWeb('web_text.prix_2d5edd', 'Prix')}</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-white/5">
@@ -3550,7 +3517,7 @@ export default function Suppliers() {
                                                         <td className="px-4 py-3 font-bold text-white">{item.product_name}</td>
                                                         <td className="px-4 py-3 text-center text-slate-400">{item.quantity}</td>
                                                         <td className="px-4 py-3 text-center text-emerald-400 font-bold">{receivedQuantity}</td>
-                                                        <td className="px-4 py-3 text-right text-white">{Number(item.unit_price || 0).toLocaleString()} FCFA</td>
+                                                        <td className="px-4 py-3 text-right text-white">{Number(item.unit_price || 0).toLocaleString()} {trWeb('web_text.fcfa_990674', 'FCFA')}</td>
                                                     </tr>
                                                 );
                                             })}
@@ -3575,11 +3542,10 @@ export default function Suppliers() {
                                     <div className="flex justify-between items-center">
                                         <h3 className="font-bold text-white flex items-center gap-2">
                                             <Truck size={18} className="text-indigo-400" />
-                                            Réception Partielle
-                                        </h3>
-                                        <span className="text-[10px] bg-indigo-500/20 text-indigo-400 px-2 py-0.5 rounded font-bold uppercase">Mise à jour stock</span>
+                                            {trWeb('web_text.reception_partielle_580a88', 'Réception Partielle')} </h3>
+                                        <span className="text-[10px] bg-indigo-500/20 text-indigo-400 px-2 py-0.5 rounded font-bold uppercase">{trWeb('web_text.mise_a_jour_stock_09c477', 'Mise à jour stock')}</span>
                                     </div>
-                                    <p className="text-xs text-slate-500">Saisissez les quantités réellement reçues pour mettre à jour votre stock immédiatement.</p>
+                                    <p className="text-xs text-slate-500">{trWeb('web_text.saisissez_les_quantites_reellement_recues_pour_79eb15', 'Saisissez les quantités réellement reçues pour mettre à jour votre stock immédiatement.')}</p>
 
                                     <div className="space-y-3">
                                         {selectedOrder.items.map((item: any, idx: number) => {
@@ -3666,15 +3632,14 @@ export default function Suppliers() {
                                         disabled={submitting || !partialItems.some((item) => Number(item.received_quantity) > 0)}
                                         className="w-full py-3 bg-indigo-500 text-white font-bold rounded-xl hover:bg-indigo-600 transition-all disabled:opacity-50"
                                     >
-                                        Valider la réception partielle
-                                    </button>
+                                        {trWeb('web_text.valider_la_reception_partielle_ef305a', 'Valider la réception partielle')} </button>
                                 </div>
                             )}
 
                             {/* Summary Card */}
                             <div className="bg-white/5 p-6 rounded-2xl border border-white/5">
                                 <div className="flex justify-between items-center mb-4">
-                                    <span className="text-slate-500 font-bold text-xs uppercase">Résumé financier</span>
+                                    <span className="text-slate-500 font-bold text-xs uppercase">{trWeb('web_text.resume_financier_00e0cf', 'Résumé financier')}</span>
                                     <History size={16} className="text-slate-500" />
                                 </div>
                                 <div className="space-y-2">
@@ -3683,7 +3648,7 @@ export default function Suppliers() {
                                         <span className="text-white font-bold">{selectedOrder.total_amount.toLocaleString()} F</span>
                                     </div>
                                     <div className="flex justify-between text-sm">
-                                        <span className="text-slate-400">Date de création</span>
+                                        <span className="text-slate-400">{trWeb('web_text.date_de_creation_d5e8d1', 'Date de création')}</span>
                                         <span className="text-white">{new Date(selectedOrder.created_at).toLocaleDateString()}</span>
                                     </div>
                                     {selectedOrder.expected_delivery && (
@@ -3704,7 +3669,7 @@ export default function Suppliers() {
             <Modal
                 isOpen={showSupplierDetails}
                 onClose={() => setShowSupplierDetails(false)}
-                title={selectedSupplier?.name || "Fournisseur"}
+                title={selectedSupplier?.name || trWeb('web_text.fournisseur_97d91d', 'Fournisseur')}
                 maxWidth="xl"
             >
                 {selectedSupplier && (
@@ -3720,13 +3685,13 @@ export default function Suppliers() {
                                 onClick={() => setSupplierTab('logs')}
                                 className={`px-6 py-2 rounded-lg text-xs font-bold transition-all ${supplierTab === 'logs' ? 'bg-primary text-white shadow-lg' : 'text-slate-500 hover:text-white'}`}
                             >
-                                {selectedSupplier.kind === 'marketplace' ? 'Catalogue' : 'Journal de Bord'}
+                                {selectedSupplier.kind === 'marketplace' ? trWeb('web_text.catalogue_5a2410', 'Catalogue') : trWeb('web_text.journal_de_bord_6700a3', 'Journal de Bord')}
                             </button>
                             <button
                                 onClick={() => setSupplierTab('invoices')}
                                 className={`px-6 py-2 rounded-lg text-xs font-bold transition-all ${supplierTab === 'invoices' ? 'bg-primary text-white shadow-lg' : 'text-slate-500 hover:text-white'}`}
                             >
-                                {selectedSupplier.kind === 'marketplace' ? 'Avis' : 'Factures'}
+                                {selectedSupplier.kind === 'marketplace' ? trWeb('web_text.avis_69f2e1', 'Avis') : trWeb('web_text.factures_da35e4', 'Factures')}
                             </button>
                         </div>
 
@@ -3742,36 +3707,36 @@ export default function Suppliers() {
                                         <p className="text-2xl font-black text-white">{Number(marketplaceSupplierProfile.rating_average || 0).toFixed(1)}/5</p>
                                     </div>
                                     <div className="p-5 bg-white/5 border border-white/5 rounded-3xl">
-                                        <p className="text-[10px] font-black text-slate-500 uppercase">Avis</p>
+                                        <p className="text-[10px] font-black text-slate-500 uppercase">{trWeb('web_text.avis_69f2e1', 'Avis')}</p>
                                         <p className="text-2xl font-black text-white">{marketplaceSupplierProfile.rating_count || 0}</p>
                                     </div>
                                     <div className="p-5 bg-white/5 border border-white/5 rounded-3xl">
-                                        <p className="text-[10px] font-black text-slate-500 uppercase">Catalogue</p>
+                                        <p className="text-[10px] font-black text-slate-500 uppercase">{trWeb('web_text.catalogue_5a2410', 'Catalogue')}</p>
                                         <p className="text-2xl font-black text-white">{marketplaceSupplierCatalog.length}</p>
                                     </div>
                                 </div>
                                 <div className="bg-white/5 rounded-3xl p-6 border border-white/5 space-y-3 text-sm">
                                     <p className="text-white font-bold">{marketplaceSupplierProfile.company_name || selectedSupplier.name}</p>
-                                    <p className="text-slate-300 leading-relaxed">{marketplaceSupplierProfile.description || "Ce fournisseur n'a pas encore ajouté de description détaillée."}</p>
-                                    <div className="flex justify-between gap-4"><span className="text-slate-400">Ville</span><span className="text-white font-bold">{marketplaceSupplierProfile.city || '-'}</span></div>
+                                    <p className="text-slate-300 leading-relaxed">{marketplaceSupplierProfile.description || trWeb('web_text.ce_fournisseur_n_a_pas_encore_9e9673', 'Ce fournisseur n\'a pas encore ajouté de description détaillée.')}</p>
+                                    <div className="flex justify-between gap-4"><span className="text-slate-400">{trWeb('web_text.ville_972176', 'Ville')}</span><span className="text-white font-bold">{marketplaceSupplierProfile.city || '-'}</span></div>
                                     <div className="flex justify-between gap-4"><span className="text-slate-400">Commande min.</span><span className="text-white font-bold">{formatCurrency(marketplaceSupplierProfile.min_order_amount || 0)}</span></div>
-                                    <div className="flex justify-between gap-4"><span className="text-slate-400">Délai moyen</span><span className="text-white font-bold">{marketplaceSupplierProfile.average_delivery_days || 0} jours</span></div>
-                                    <div className="flex justify-between gap-4"><span className="text-slate-400">Zones</span><span className="text-white font-bold text-right">{(marketplaceSupplierProfile.delivery_zones || []).join(', ') || 'Non renseignées'}</span></div>
+                                    <div className="flex justify-between gap-4"><span className="text-slate-400">{trWeb('web_text.delai_moyen_f25423', 'Délai moyen')}</span><span className="text-white font-bold">{marketplaceSupplierProfile.average_delivery_days || 0} {trWeb('web_text.jours_6abe3d', 'jours')}</span></div>
+                                    <div className="flex justify-between gap-4"><span className="text-slate-400">Zones</span><span className="text-white font-bold text-right">{(marketplaceSupplierProfile.delivery_zones || []).join(', ') || trWeb('web_text.non_renseignees_632180', 'Non renseignées')}</span></div>
                                 </div>
                             </div>
                         ) : supplierTab === 'perf' && selectedSupplier.kind !== 'marketplace' ? (
                             <div className="space-y-4">
                                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                                    <div className="p-5 bg-white/5 border border-white/5 rounded-3xl"><p className="text-[10px] font-black text-slate-500 uppercase">Commandes</p><p className="text-2xl font-black text-white">{supplierStats.orders_count || 0}</p></div>
-                                    <div className="p-5 bg-white/5 border border-white/5 rounded-3xl"><p className="text-[10px] font-black text-slate-500 uppercase">Total livré</p><p className="text-xl font-black text-white">{formatCurrency(supplierStats.total_spent || 0)}</p></div>
-                                    <div className="p-5 bg-white/5 border border-white/5 rounded-3xl"><p className="text-[10px] font-black text-slate-500 uppercase">En attente</p><p className="text-xl font-black text-amber-400">{formatCurrency(supplierStats.pending_spent || 0)}</p></div>
-                                    <div className="p-5 bg-emerald-500/5 border border-emerald-500/20 rounded-3xl"><p className="text-[10px] font-black text-emerald-500/50 uppercase">Taux de service</p><p className="text-xl font-black text-emerald-400">{supplierStats.orders_count ? Math.round(((supplierStats.delivered_count || 0) / supplierStats.orders_count) * 100) : 0}%</p></div>
+                                    <div className="p-5 bg-white/5 border border-white/5 rounded-3xl"><p className="text-[10px] font-black text-slate-500 uppercase">{trWeb('web_text.commandes_172759', 'Commandes')}</p><p className="text-2xl font-black text-white">{supplierStats.orders_count || 0}</p></div>
+                                    <div className="p-5 bg-white/5 border border-white/5 rounded-3xl"><p className="text-[10px] font-black text-slate-500 uppercase">{trWeb('web_text.total_livre_6bde08', 'Total livré')}</p><p className="text-xl font-black text-white">{formatCurrency(supplierStats.total_spent || 0)}</p></div>
+                                    <div className="p-5 bg-white/5 border border-white/5 rounded-3xl"><p className="text-[10px] font-black text-slate-500 uppercase">{trWeb('web_text.en_attente_523115', 'En attente')}</p><p className="text-xl font-black text-amber-400">{formatCurrency(supplierStats.pending_spent || 0)}</p></div>
+                                    <div className="p-5 bg-emerald-500/5 border border-emerald-500/20 rounded-3xl"><p className="text-[10px] font-black text-emerald-500/50 uppercase">{trWeb('web_text.taux_de_service_e60902', 'Taux de service')}</p><p className="text-xl font-black text-emerald-400">{supplierStats.orders_count ? Math.round(((supplierStats.delivered_count || 0) / supplierStats.orders_count) * 100) : 0}%</p></div>
                                 </div>
                                 <div className="bg-white/5 rounded-3xl p-6 border border-white/5 space-y-3 text-sm">
-                                    <div className="flex justify-between gap-4"><span className="text-slate-400">Commandes livrées</span><span className="text-white font-bold">{supplierStats.delivered_count || 0}</span></div>
-                                    <div className="flex justify-between gap-4"><span className="text-slate-400">Commandes ouvertes</span><span className="text-white font-bold">{supplierStats.pending_orders || 0}</span></div>
-                                    <div className="flex justify-between gap-4"><span className="text-slate-400">Délai moyen</span><span className="text-white font-bold">{supplierStats.avg_delivery_days || 0} jours</span></div>
-                                    <div className="flex justify-between gap-4"><span className="text-slate-400">Contact</span><span className="text-white font-bold text-right">{selectedSupplier.contact_name || selectedSupplier.phone || 'Non renseigné'}</span></div>
+                                    <div className="flex justify-between gap-4"><span className="text-slate-400">{trWeb('web_text.commandes_livrees_53e569', 'Commandes livrées')}</span><span className="text-white font-bold">{supplierStats.delivered_count || 0}</span></div>
+                                    <div className="flex justify-between gap-4"><span className="text-slate-400">{trWeb('web_text.commandes_ouvertes_e0f5b1', 'Commandes ouvertes')}</span><span className="text-white font-bold">{supplierStats.pending_orders || 0}</span></div>
+                                    <div className="flex justify-between gap-4"><span className="text-slate-400">{trWeb('web_text.delai_moyen_f25423', 'Délai moyen')}</span><span className="text-white font-bold">{supplierStats.avg_delivery_days || 0} {trWeb('web_text.jours_6abe3d', 'jours')}</span></div>
+                                    <div className="flex justify-between gap-4"><span className="text-slate-400">{trWeb('web_text.contact_b37456', 'Contact')}</span><span className="text-white font-bold text-right">{selectedSupplier.contact_name || selectedSupplier.phone || trWeb('web_text.non_renseigne_9ccfe1', 'Non renseigné')}</span></div>
                                     <button onClick={() => openEditSupplier(selectedSupplier)} className="mt-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-bold text-white hover:bg-white/10">
                                         {t('supplier_experience.edit_supplier')}
                                     </button>
@@ -3883,10 +3848,10 @@ export default function Suppliers() {
                                     <div className="p-5 bg-white/5 border border-white/5 rounded-3xl">
                                         <p className="text-[10px] font-black text-slate-500 uppercase">A l'heure</p>
                                         <p className="text-xl font-black text-emerald-400">{Math.round(supplierStats.on_time_rate || 0)}%</p>
-                                        <p className="text-xs text-slate-400 mt-2">Livraison complète : {Math.round(supplierStats.full_delivery_rate || 0)}%</p>
+                                        <p className="text-xs text-slate-400 mt-2">{trWeb('web_text.livraison_complete_286659', 'Livraison complète :')} {Math.round(supplierStats.full_delivery_rate || 0)}%</p>
                                     </div>
                                     <div className="p-5 bg-white/5 border border-white/5 rounded-3xl">
-                                        <p className="text-[10px] font-black text-slate-500 uppercase">Livraison partielle</p>
+                                        <p className="text-[10px] font-black text-slate-500 uppercase">{trWeb('web_text.livraison_partielle_f3abb6', 'Livraison partielle')}</p>
                                         <p className="text-xl font-black text-amber-400">{Math.round(supplierStats.partial_delivery_rate || 0)}%</p>
                                         <p className="text-xs text-slate-400 mt-2">Annulation: {Math.round(supplierStats.cancel_rate || 0)}%</p>
                                     </div>
@@ -3900,7 +3865,7 @@ export default function Suppliers() {
                                     <div className="bg-white/5 rounded-3xl p-6 border border-white/5 space-y-4">
                                         <div>
                                             <p className="text-xs font-black uppercase tracking-widest text-slate-500">Incidents recents</p>
-                                            <p className="text-sm text-slate-400 mt-1">Retards, annulations ou livraisons partielles détectés sur ce fournisseur.</p>
+                                            <p className="text-sm text-slate-400 mt-1">{trWeb('web_text.retards_annulations_ou_livraisons_partielles_det_5771cf', 'Retards, annulations ou livraisons partielles détectés sur ce fournisseur.')}</p>
                                         </div>
                                         {supplierStats.recent_incidents.length ? (
                                             <div className="flex flex-wrap gap-2">
@@ -3913,14 +3878,14 @@ export default function Suppliers() {
                                         ) : (
                                             <div className="py-8 text-center bg-slate-950/30 rounded-2xl border border-dashed border-white/10">
                                                 <CheckCircle size={28} className="mx-auto text-emerald-500/50 mb-3" />
-                                                <p className="text-sm text-slate-500 font-bold uppercase">Aucun incident recent</p>
+                                                <p className="text-sm text-slate-500 font-bold uppercase">{trWeb('web_text.aucun_incident_recent_cec0c6', 'Aucun incident recent')}</p>
                                             </div>
                                         )}
                                     </div>
                                     <div className="bg-white/5 rounded-3xl p-6 border border-white/5 space-y-4">
                                         <div>
-                                            <p className="text-xs font-black uppercase tracking-widest text-slate-500">Repartition par boutique</p>
-                                            <p className="text-sm text-slate-400 mt-1">Pour piloter sans casser l'autonomie des responsables locaux.</p>
+                                            <p className="text-xs font-black uppercase tracking-widest text-slate-500">{trWeb('web_text.repartition_par_boutique_aa1d3e', 'Repartition par boutique')}</p>
+                                            <p className="text-sm text-slate-400 mt-1">{trWeb('web_text.pour_piloter_sans_casser_l_autonomie_eba906', 'Pour piloter sans casser l\'autonomie des responsables locaux.')}</p>
                                         </div>
                                         <div className="space-y-3">
                                             {supplierStats.store_breakdown.length ? supplierStats.store_breakdown.map((store: any) => (
@@ -3945,20 +3910,20 @@ export default function Suppliers() {
                                                     </div>
                                                 </div>
                                             )) : (
-                                                <p className="text-sm text-slate-500">Aucune ventilation par boutique disponible.</p>
+                                                <p className="text-sm text-slate-500">{trWeb('web_text.aucune_ventilation_par_boutique_disponible_7109e4', 'Aucune ventilation par boutique disponible.')}</p>
                                             )}
                                         </div>
                                     </div>
                                 </div>
                                 <div className="bg-white/5 rounded-3xl p-6 border border-white/5 space-y-4">
                                     <div>
-                                        <p className="text-xs font-black uppercase tracking-widest text-slate-500">Historique de prix</p>
-                                        <p className="text-sm text-slate-400 mt-1">Suivez les variations recentes et comparez avec les autres fournisseurs lies.</p>
+                                        <p className="text-xs font-black uppercase tracking-widest text-slate-500">{trWeb('web_text.historique_de_prix_e0531d', 'Historique de prix')}</p>
+                                        <p className="text-sm text-slate-400 mt-1">{trWeb('web_text.suivez_les_variations_recentes_et_comparez_82c518', 'Suivez les variations recentes et comparez avec les autres fournisseurs lies.')}</p>
                                     </div>
                                     {supplierPriceHistory.length === 0 ? (
                                         <div className="py-12 text-center bg-slate-950/30 rounded-2xl border border-dashed border-white/10">
                                             <History size={32} className="mx-auto text-slate-700 mb-3" />
-                                            <p className="text-sm text-slate-500 font-bold uppercase">Pas encore d'historique de prix exploitable</p>
+                                            <p className="text-sm text-slate-500 font-bold uppercase">{trWeb('web_text.pas_encore_d_historique_de_prix_d29e08', 'Pas encore d\'historique de prix exploitable')}</p>
                                         </div>
                                     ) : (
                                         <div className="space-y-3 max-h-80 overflow-y-auto custom-scrollbar pr-2">
@@ -3967,7 +3932,7 @@ export default function Suppliers() {
                                                     <div className="flex items-start justify-between gap-4">
                                                         <div>
                                                             <p className="text-sm font-bold text-white">{item.product_name}</p>
-                                                            <p className="text-xs text-slate-500 mt-1">Derniere commande: {item.last_ordered_at ? formatDate(item.last_ordered_at) : 'jamais'}</p>
+                                                            <p className="text-xs text-slate-500 mt-1">{trWeb('web_text.derniere_commande_label', 'Dernière commande :')} {item.last_ordered_at ? formatDate(item.last_ordered_at) : trWeb('web_text.jamais_label', 'jamais')}</p>
                                                         </div>
                                                         <div className="text-right">
                                                             <p className="text-sm font-black text-primary">{formatCurrency(item.current_supplier_price || 0)}</p>
@@ -4014,19 +3979,18 @@ export default function Suppliers() {
                                     <div className="flex items-center justify-between gap-4">
                                         <div>
                                             <p className="text-xs font-black uppercase tracking-widest text-slate-500">Produits lies</p>
-                                            <p className="text-sm text-slate-400 mt-1">Reliez votre catalogue a ce fournisseur pour commander plus vite et benchmarker les prix.</p>
+                                            <p className="text-sm text-slate-400 mt-1">{trWeb('web_text.reliez_votre_catalogue_a_ce_fournisseur_c9b500', 'Reliez votre catalogue a ce fournisseur pour commander plus vite et benchmarker les prix.')}</p>
                                         </div>
                                         <Button variant="soft" size="sm"
                                             onClick={openLinkProduct}
                                             className="text-xs"
                                         >
-                                            <Plus size={14} className="inline mr-1" /> Lier un produit
-                                        </Button>
+                                            <Plus size={14} className="inline mr-1" /> {trWeb('web_text.lier_un_produit_86873e', 'Lier un produit')} </Button>
                                     </div>
                                     {linkedProducts.length === 0 ? (
                                         <div className="py-12 text-center bg-slate-950/30 rounded-2xl border border-dashed border-white/10">
                                             <PackageIcon size={32} className="mx-auto text-slate-700 mb-3" />
-                                            <p className="text-sm text-slate-500 font-bold uppercase">Aucun produit lie</p>
+                                            <p className="text-sm text-slate-500 font-bold uppercase">{trWeb('web_text.aucun_produit_lie_eeed88', 'Aucun produit lie')}</p>
                                         </div>
                                     ) : (
                                         <div className="space-y-3 max-h-80 overflow-y-auto custom-scrollbar pr-2">
@@ -4034,14 +3998,14 @@ export default function Suppliers() {
                                                 <div key={link.link_id} className="bg-slate-950/30 border border-white/5 p-4 rounded-2xl space-y-3">
                                                     <div className="flex items-start justify-between gap-4">
                                                         <div>
-                                                            <p className="text-sm font-bold text-white">{link.product.name || 'Produit'}</p>
+                                                            <p className="text-sm font-bold text-white">{link.product.name || trWeb('web_text.produit_ff673d', 'Produit')}</p>
                                                             <p className="text-xs text-slate-500 mt-1">
-                                                                Stock: {link.product.quantity ?? 0} {link.product.unit || 'unite'}
+                                                                {trWeb('web_text.stock_de3ee6', 'Stock:')} {link.product.quantity ?? 0} {link.product.unit || 'unite'}
                                                             </p>
                                                         </div>
                                                         <div className="text-right">
                                                             <p className="text-sm font-black text-primary">{formatCurrency(link.supplier_price || 0)}</p>
-                                                            <p className="text-[10px] text-slate-500 uppercase">Prix fournisseur</p>
+                                                            <p className="text-[10px] text-slate-500 uppercase">{trWeb('web_text.prix_fournisseur_305bc5', 'Prix fournisseur')}</p>
                                                         </div>
                                                     </div>
                                                     <div className="flex gap-2">
@@ -4067,19 +4031,18 @@ export default function Suppliers() {
                                     <div className="flex items-center justify-between gap-4">
                                         <div>
                                             <p className="text-xs font-black uppercase tracking-widest text-slate-500">Historique commandes</p>
-                                            <p className="text-sm text-slate-400 mt-1">Ouvrez les derniers bons de commande depuis la fiche fournisseur.</p>
+                                            <p className="text-sm text-slate-400 mt-1">{trWeb('web_text.ouvrez_les_derniers_bons_de_commande_880969', 'Ouvrez les derniers bons de commande depuis la fiche fournisseur.')}</p>
                                         </div>
                                         <button
                                             onClick={() => setActiveTab('orders')}
                                             className="px-4 py-2 rounded-xl bg-white/5 text-slate-300 text-xs font-bold hover:bg-white/10 transition-all"
                                         >
-                                            Voir tout
-                                        </button>
+                                            {trWeb('web_text.voir_tout_7b7d86', 'Voir tout')} </button>
                                     </div>
                                     {supplierOrderHistory.length === 0 ? (
                                         <div className="py-12 text-center bg-slate-950/30 rounded-2xl border border-dashed border-white/10">
                                             <ClipboardList size={32} className="mx-auto text-slate-700 mb-3" />
-                                            <p className="text-sm text-slate-500 font-bold uppercase">Aucune commande pour ce fournisseur</p>
+                                            <p className="text-sm text-slate-500 font-bold uppercase">{trWeb('web_text.aucune_commande_pour_ce_fournisseur_be8b4d', 'Aucune commande pour ce fournisseur')}</p>
                                         </div>
                                     ) : (
                                         <div className="space-y-3">
@@ -4113,7 +4076,7 @@ export default function Suppliers() {
                                 {marketplaceSupplierCatalog.length === 0 ? (
                                     <div className="py-16 text-center bg-white/5 rounded-3xl border border-dashed border-white/10">
                                         <PackageIcon size={40} className="mx-auto text-slate-700 mb-3" />
-                                        <p className="text-sm text-slate-500 font-bold uppercase">Catalogue vide pour le moment</p>
+                                        <p className="text-sm text-slate-500 font-bold uppercase">{trWeb('web_text.catalogue_vide_pour_le_moment_2e6d7a', 'Catalogue vide pour le moment')}</p>
                                     </div>
                                 ) : marketplaceSupplierCatalog.map((product: any) => (
                                     <div key={product.catalog_id} className="bg-white/5 border border-white/5 p-4 rounded-2xl space-y-3">
@@ -4124,15 +4087,15 @@ export default function Suppliers() {
                                             </div>
                                             <div className="text-right">
                                                 <p className="text-sm font-black text-primary">{formatCurrency(product.price || 0)}</p>
-                                                <p className="text-[10px] text-slate-500 uppercase">{product.unit || 'unité'}</p>
+                                                <p className="text-[10px] text-slate-500 uppercase">{product.unit || trWeb('web_text.unite_d48fa2', 'unité')}</p>
                                             </div>
                                         </div>
                                         <div className="flex items-center justify-between text-[10px] text-slate-500 font-bold uppercase">
                                             <span>Min: {product.min_order_quantity || 1}</span>
-                                            <span>Stock: {product.stock_available || 0}</span>
+                                            <span>{trWeb('web_text.stock_de3ee6', 'Stock:')} {product.stock_available || 0}</span>
                                         </div>
                                         <div className="flex gap-2">
-                                            <Button variant="soft" size="sm" onClick={() => openMarketplaceOrderDraft(selectedSupplier, { product_id: product.catalog_id, name: product.name, quantity: product.min_order_quantity || 1, unit_price: product.price || 0 })} className="flex-1 text-xs">Commander</Button>
+                                            <Button variant="soft" size="sm" onClick={() => openMarketplaceOrderDraft(selectedSupplier, { product_id: product.catalog_id, name: product.name, quantity: product.min_order_quantity || 1, unit_price: product.price || 0 })} className="flex-1 text-xs">{trWeb('web_text.commander_79056c', 'Commander')}</Button>
                                             <button onClick={() => openBenchmarkForProduct(product)} className="flex-1 py-2 rounded-xl bg-white/5 text-slate-300 text-xs font-bold hover:bg-white/10 transition-all">Benchmark</button>
                                         </div>
                                     </div>
@@ -4141,15 +4104,14 @@ export default function Suppliers() {
                         ) : supplierTab === 'logs' && selectedSupplier.kind !== 'marketplace' ? (
                             <div className="space-y-4">
                                 <div className="flex justify-between items-center px-2">
-                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Journal des ?changes</label>
+                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{trWeb('web_text.journal_des_echanges_199245', 'Journal des échanges')}</label>
                                     <button onClick={() => { setLogForm({ type: 'other', subject: '', content: '' }); setShowLogModal(true); }} className="text-[10px] font-bold text-primary flex items-center gap-1 hover:underline">
-                                        <Plus size={12} /> Ajouter une note
-                                    </button>
+                                        <Plus size={12} /> {trWeb('web_text.ajouter_une_note_1368dd', 'Ajouter une note')} </button>
                                 </div>
                                 {supplierLogs.length === 0 ? (
                                     <div className="py-16 text-center bg-white/5 rounded-3xl border border-dashed border-white/10">
                                         <History size={40} className="mx-auto text-slate-700 mb-3" />
-                                        <p className="text-sm text-slate-500 font-bold uppercase">Aucune note fournisseur</p>
+                                        <p className="text-sm text-slate-500 font-bold uppercase">{trWeb('web_text.aucune_note_fournisseur_79f934', 'Aucune note fournisseur')}</p>
                                     </div>
                                 ) : (
                                     <div className="space-y-3 max-h-64 overflow-y-auto custom-scrollbar pr-2">
@@ -4173,7 +4135,7 @@ export default function Suppliers() {
                                 {marketplaceSupplierRatings.length === 0 ? (
                                     <div className="py-16 text-center bg-white/5 rounded-3xl border border-dashed border-white/10">
                                         <StarIcon size={40} className="mx-auto text-slate-700 mb-3" />
-                                        <p className="text-sm text-slate-500 font-bold uppercase">Aucun avis publié</p>
+                                        <p className="text-sm text-slate-500 font-bold uppercase">{trWeb('web_text.aucun_avis_publie_405f75', 'Aucun avis publié')}</p>
                                     </div>
                                 ) : marketplaceSupplierRatings.map((rating: any) => (
                                     <div key={rating.rating_id} className="bg-white/5 border border-white/5 p-4 rounded-2xl space-y-2">
@@ -4203,8 +4165,8 @@ export default function Suppliers() {
                                     />
                                     <div className="flex items-center justify-between gap-4">
                                         <div>
-                                            <p className="text-xs font-black uppercase tracking-widest text-slate-500">Nouvelle facture fournisseur</p>
-                                            <p className="text-sm text-slate-400 mt-1">Enregistrez une facture, rattachez-la ? une commande si besoin et suivez son statut.</p>
+                                            <p className="text-xs font-black uppercase tracking-widest text-slate-500">{trWeb('web_text.nouvelle_facture_fournisseur_9342d1', 'Nouvelle facture fournisseur')}</p>
+                                            <p className="text-sm text-slate-400 mt-1">{trWeb('web_text.enregistrez_une_facture_rattachez_la_une_158a35', 'Enregistrez une facture, rattachez-la à une commande si besoin et suivez son statut.')}</p>
                                         </div>
                                         <div className="flex items-center gap-2">
                                             <button
@@ -4213,14 +4175,14 @@ export default function Suppliers() {
                                                 disabled={invoiceImporting}
                                                 className="px-4 py-2 rounded-xl bg-white/5 text-slate-300 text-xs font-bold hover:bg-white/10 transition-all disabled:opacity-50"
                                             >
-                                                {invoiceImporting ? 'Import…' : 'Importer une facture'}
+                                                {invoiceImporting ? 'Import…' : trWeb('web_text.importer_une_facture_66ed88', 'Importer une facture')}
                                             </button>
                                             <Button variant="primary" size="sm"
                                                 type="submit"
                                                 disabled={invoiceSaving || !invoiceForm.invoice_number.trim() || !invoiceForm.amount}
                                                 className="text-xs"
                                             >
-                                                {invoiceSaving ? 'Enregistrement…' : 'Ajouter la facture'}
+                                                {invoiceSaving ? trWeb('web_text.enregistrement_e7d5f2', 'Enregistrement…') : trWeb('web_text.ajouter_la_facture_b449b8', 'Ajouter la facture')}
                                             </Button>
                                         </div>
                                     </div>
@@ -4228,10 +4190,10 @@ export default function Suppliers() {
                                         <div className="rounded-2xl border border-primary/20 bg-primary/10 p-4 space-y-3">
                                             <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
                                                 <div>
-                                                    <p className="text-xs font-black uppercase tracking-widest text-primary">Facture importée</p>
+                                                    <p className="text-xs font-black uppercase tracking-widest text-primary">{trWeb('web_text.facture_importee_a8ae26', 'Facture importée')}</p>
                                                     <p className="text-sm text-white font-bold mt-1">{importedInvoicePreview.fileName}</p>
                                                     <p className="text-xs text-slate-400 mt-1">
-                                                        {importedInvoicePreview.invoice_number ? `N° ${importedInvoicePreview.invoice_number}` : 'Numéro non détecté'}
+                                                        {importedInvoicePreview.invoice_number ? `N° ${importedInvoicePreview.invoice_number}` : trWeb('web_text.numero_non_detecte_ee2f1a', 'Numéro non détecté')}
                                                         {importedInvoicePreview.date ? ` - ${importedInvoicePreview.date}` : ''}
                                                         {importedInvoicePreview.supplier_name ? ` - ${importedInvoicePreview.supplier_name}` : ''}
                                                     </p>
@@ -4241,8 +4203,7 @@ export default function Suppliers() {
                                                     onClick={() => void handlePrepareOrderFromImportedInvoice()}
                                                     className="text-xs"
                                                 >
-                                                    Préparer une commande
-                                                </Button>
+                                                    {trWeb('web_text.preparer_une_commande_b40488', 'Préparer une commande')} </Button>
                                             </div>
                                             <div className="space-y-2">
                                                 {importedInvoicePreview.items.slice(0, 4).map((item: any, idx: number) => (
@@ -4252,24 +4213,24 @@ export default function Suppliers() {
                                                     </div>
                                                 ))}
                                                 {importedInvoicePreview.items.length > 4 && (
-                                                    <p className="text-xs text-slate-400">+ {importedInvoicePreview.items.length - 4} ligne(s) supplémentaire(s)</p>
+                                                    <p className="text-xs text-slate-400">+ {importedInvoicePreview.items.length - 4} {trWeb('web_text.ligne_s_supplementaire_s_d1df93', 'ligne(s) supplémentaire(s)')}</p>
                                                 )}
                                             </div>
                                         </div>
                                     )}
                                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                                         <div className="space-y-2">
-                                            <label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Numéro</label>
+                                            <label className="text-[10px] font-black uppercase tracking-widest text-slate-500">{trWeb('web_text.numero_15e73d', 'Numéro')}</label>
                                             <input
                                                 type="text"
                                                 value={invoiceForm.invoice_number}
                                                 onChange={(e) => setInvoiceForm((current) => ({ ...current, invoice_number: e.target.value }))}
                                                 className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none transition-all focus:border-primary/40"
-                                                placeholder="FAC-2026-001"
+                                                placeholder={trWeb('web_text.fac_2026_001_e9fcf4', 'FAC-2026-001')}
                                             />
                                         </div>
                                         <div className="space-y-2">
-                                            <label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Montant</label>
+                                            <label className="text-[10px] font-black uppercase tracking-widest text-slate-500">{trWeb('web_text.montant_4adcd9', 'Montant')}</label>
                                             <input
                                                 type="number"
                                                 min="0"
@@ -4281,8 +4242,8 @@ export default function Suppliers() {
                                             />
                                         </div>
                                         <div className="space-y-2">
-                                            <label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Statut</label>
-                                            <p className="text-sm text-slate-400 py-3">Impayée à la création : le statut résulte des paiements enregistrés sur la commande.</p>
+                                            <label className="text-[10px] font-black uppercase tracking-widest text-slate-500">{trWeb('web_text.statut_659499', 'Statut')}</label>
+                                            <p className="text-sm text-slate-400 py-3">{trWeb('web_text.impayee_a_la_creation_le_statut_1cdb22', 'Impayée à la création : le statut résulte des paiements enregistrés sur la commande.')}</p>
                                         </div>
                                         <div className="space-y-2">
                                             <label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Echeance</label>
@@ -4294,13 +4255,13 @@ export default function Suppliers() {
                                             />
                                         </div>
                                         <div className="space-y-2">
-                                            <label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Commande liée</label>
+                                            <label className="text-[10px] font-black uppercase tracking-widest text-slate-500">{trWeb('web_text.commande_liee_26398c', 'Commande liée')}</label>
                                             <select
                                                 value={invoiceForm.order_id}
                                                 onChange={(e) => setInvoiceForm((current) => ({ ...current, order_id: e.target.value }))}
                                                 className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none transition-all focus:border-primary/40"
                                             >
-                                                <option value="">Aucune</option>
+                                                <option value="">{trWeb('web_text.aucune_e8f882', 'Aucune')}</option>
                                                 {supplierOrderHistory.map((order: any) => (
                                                     <option key={order.order_id} value={order.order_id}>
                                                         {`#${order.order_id.substring(0, 8)} · ${new Date(order.created_at).toLocaleDateString()}`}
@@ -4320,13 +4281,13 @@ export default function Suppliers() {
                                         </div>
                                     </div>
                                     <div className="space-y-2">
-                                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Notes</label>
+                                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-500">{trWeb('web_text.notes_704400', 'Notes')}</label>
                                         <textarea
                                             value={invoiceForm.notes}
                                             onChange={(e) => setInvoiceForm((current) => ({ ...current, notes: e.target.value }))}
                                             rows={3}
                                             className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none transition-all resize-none focus:border-primary/40"
-                                            placeholder="Conditions, référence interne, commentaire de réception..."
+                                            placeholder={trWeb('web_text.conditions_reference_interne_commentaire_de_rece_2f710f', 'Conditions, référence interne, commentaire de réception...')}
                                         />
                                     </div>
                                 </form>
@@ -4334,15 +4295,15 @@ export default function Suppliers() {
                                 <table className="w-full text-left text-xs">
                                     <thead className="bg-white/10 text-slate-500 font-bold">
                                         <tr>
-                                            <th className="px-4 py-3">Numéro</th>
-                                            <th className="px-4 py-3">Date</th>
-                                            <th className="px-4 py-3 text-right">Montant</th>
-                                            <th className="px-4 py-3 text-center">Statut</th>
+                                            <th className="px-4 py-3">{trWeb('web_text.numero_15e73d', 'Numéro')}</th>
+                                            <th className="px-4 py-3">{trWeb('web_text.date_eb9a4b', 'Date')}</th>
+                                            <th className="px-4 py-3 text-right">{trWeb('web_text.montant_4adcd9', 'Montant')}</th>
+                                            <th className="px-4 py-3 text-center">{trWeb('web_text.statut_659499', 'Statut')}</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-white/5">
                                         {supplierInvoices.length === 0 ? (
-                                            <tr><td colSpan={4} className="px-4 py-8 text-center text-slate-500">Aucune facture fournisseur</td></tr>
+                                            <tr><td colSpan={4} className="px-4 py-8 text-center text-slate-500">{trWeb('web_text.aucune_facture_fournisseur_7b87b3', 'Aucune facture fournisseur')}</td></tr>
                                         ) : supplierInvoices.map((invoice: any) => (
                                             <tr key={invoice.invoice_id} className="hover:bg-white/5">
                                                 <td className="px-4 py-3 font-mono text-white">
@@ -4359,10 +4320,10 @@ export default function Suppliers() {
                                                 </td>
                                                 <td className="px-4 py-3 text-right font-bold text-white">
                                                     <div>{formatCurrency(invoice.amount || invoice.debt?.total_amount || 0)}</div>
-                                                    {invoice.debt && <div className="text-[10px] font-semibold text-slate-400">Payé {formatCurrency(invoice.debt.paid_amount)} · Reste {formatCurrency(invoice.debt.remaining_amount)}</div>}
+                                                    {invoice.debt && <div className="text-[10px] font-semibold text-slate-400">{trWeb('web_text.paye_fa02fd', 'Payé')} {formatCurrency(invoice.debt.paid_amount)} · Reste {formatCurrency(invoice.debt.remaining_amount)}</div>}
                                                 </td>
                                                 <td className="px-4 py-3 text-center">
-                                                    <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${invoice.status === 'paid' ? 'bg-emerald-500/10 text-emerald-400' : invoice.status === 'partial' ? 'bg-amber-500/10 text-amber-400' : 'bg-rose-500/10 text-rose-400'}`}>{invoice.status === 'paid' ? 'Payée' : invoice.status === 'partial' ? 'Partielle' : 'Impayée'}</span>
+                                                    <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${invoice.status === 'paid' ? 'bg-emerald-500/10 text-emerald-400' : invoice.status === 'partial' ? 'bg-amber-500/10 text-amber-400' : 'bg-rose-500/10 text-rose-400'}`}>{invoice.status === 'paid' ? trWeb('web_text.payee_65b240', 'Payée') : invoice.status === 'partial' ? trWeb('web_text.partielle_c703af', 'Partielle') : trWeb('web_text.impayee_7ca4b6', 'Impayée')}</span>
                                                 </td>
                                             </tr>
                                         ))}
@@ -4374,15 +4335,15 @@ export default function Suppliers() {
                             <div className="animate-in fade-in duration-300 space-y-6">
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                                     <div className="p-5 bg-white/5 border border-white/5 rounded-3xl space-y-1">
-                                        <p className="text-[10px] font-black text-slate-500 uppercase">Commandes</p>
+                                        <p className="text-[10px] font-black text-slate-500 uppercase">{trWeb('web_text.commandes_172759', 'Commandes')}</p>
                                         <p className="text-2xl font-black text-white">12</p>
                                     </div>
                                     <div className="p-5 bg-white/5 border border-white/5 rounded-3xl space-y-1">
-                                        <p className="text-[10px] font-black text-slate-500 uppercase">Total commandé</p>
+                                        <p className="text-[10px] font-black text-slate-500 uppercase">{trWeb('web_text.total_commande_319c32', 'Total commandé')}</p>
                                         <p className="text-xl font-black text-white">450,000 F</p>
                                     </div>
                                     <div className="p-5 bg-emerald-500/5 border border-emerald-500/20 rounded-3xl space-y-1">
-                                        <p className="text-[10px] font-black text-emerald-500/50 uppercase">Taux de Service</p>
+                                        <p className="text-[10px] font-black text-emerald-500/50 uppercase">{trWeb('web_text.taux_de_service_060ed2', 'Taux de Service')}</p>
                                         <p className="text-xl font-black text-emerald-500">92%</p>
                                     </div>
                                 </div>
@@ -4407,10 +4368,9 @@ export default function Suppliers() {
                         ) : supplierTab === 'logs' ? (
                             <div className="animate-in fade-in duration-300 space-y-4">
                                 <div className="flex justify-between items-center px-2">
-                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Journal des ?changes</label>
+                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{trWeb('web_text.journal_des_echanges_199245', 'Journal des échanges')}</label>
                                     <button className="text-[10px] font-bold text-primary flex items-center gap-1 hover:underline">
-                                        <Plus size={12} /> Ajouter une note
-                                    </button>
+                                        <Plus size={12} /> {trWeb('web_text.ajouter_une_note_1368dd', 'Ajouter une note')} </button>
                                 </div>
                                 <div className="space-y-3 max-h-64 overflow-y-auto custom-scrollbar pr-2">
                                     {[
@@ -4436,9 +4396,9 @@ export default function Suppliers() {
                                     <table className="w-full text-left text-xs">
                                         <thead className="bg-white/10 text-slate-500 font-bold">
                                             <tr>
-                                                <th className="px-4 py-3">Numéro</th>
-                                                <th className="px-4 py-3">Date</th>
-                                                <th className="px-4 py-3 text-right">Montant</th>
+                                                <th className="px-4 py-3">{trWeb('web_text.numero_15e73d', 'Numéro')}</th>
+                                                <th className="px-4 py-3">{trWeb('web_text.date_eb9a4b', 'Date')}</th>
+                                                <th className="px-4 py-3 text-right">{trWeb('web_text.montant_4adcd9', 'Montant')}</th>
                                                 <th className="px-4 py-3 text-center">Status</th>
                                             </tr>
                                         </thead>
@@ -4449,7 +4409,7 @@ export default function Suppliers() {
                                                     <td className="px-4 py-3 text-slate-400">12/02/2024</td>
                                                     <td className="px-4 py-3 text-right font-bold text-white">45,000 F</td>
                                                     <td className="px-4 py-3 text-center">
-                                                        <span className="bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded-full text-[9px] font-black uppercase">Payée</span>
+                                                        <span className="bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded-full text-[9px] font-black uppercase">{trWeb('web_text.payee_65b240', 'Payée')}</span>
                                                     </td>
                                                 </tr>
                                             ))}
@@ -4465,29 +4425,25 @@ export default function Suppliers() {
                                     onClick={openLinkProduct}
                                     className="flex-1 py-4 bg-white/5 border border-white/10 text-white font-black rounded-2xl hover:bg-white/10 transition-all text-sm uppercase tracking-wider"
                                 >
-                                    <Plus size={18} className="inline mr-2" /> Lier un produit de mon stock
-                                </button>
+                                    <Plus size={18} className="inline mr-2" /> {trWeb('web_text.lier_un_produit_de_mon_stock_90ca9f', 'Lier un produit de mon stock')} </button>
                             )}
                             {selectedSupplier.kind === 'marketplace' && (
                                 <Button variant="primary" size="lg"
                                     onClick={() => openMarketplaceOrderDraft(selectedSupplier)}
                                     className="flex-1 text-sm uppercase tracking-wider"
                                 >
-                                    <ClipboardList size={18} /> Commander
-                                </Button>
+                                    <ClipboardList size={18} /> {trWeb('web_text.commander_79056c', 'Commander')} </Button>
                             )}
                             <button
                                 onClick={() => handleWhatsApp(selectedSupplier.phone || marketplaceSupplierProfile.phone)}
                                 className="flex-1 py-4 bg-emerald-500 text-white font-black rounded-2xl shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 active:scale-95 transition-all text-sm uppercase tracking-wider"
                             >
-                                <MessageSquare size={18} /> WhatsApp
-                            </button>
+                                <MessageSquare size={18} /> {trWeb('web_text.whatsapp_b336fc', 'WhatsApp')} </button>
                             <button
                                 onClick={() => setShowSupplierDetails(false)}
                                 className="px-8 py-4 border border-white/10 text-slate-400 font-bold rounded-2xl hover:bg-white/5 transition-all"
                             >
-                                Fermer
-                            </button>
+                                {trWeb('web_text.fermer_5ab4ec', 'Fermer')} </button>
                         </div>
                     </div>
                 )}
@@ -4495,21 +4451,21 @@ export default function Suppliers() {
             <Modal
                 isOpen={showLogModal}
                 onClose={requestCloseLogModal}
-                title="Ajouter une note fournisseur"
+                title={trWeb('web_text.ajouter_une_note_fournisseur_1511f4', 'Ajouter une note fournisseur')}
             >
                 <form onSubmit={handleCreateSupplierLog} className="space-y-4">
                     <div>
-                        <label className="block text-sm font-bold text-slate-400 mb-1">Type</label>
+                        <label className="block text-sm font-bold text-slate-400 mb-1">{trWeb('web_text.type_3deb74', 'Type')}</label>
                         <select
                             value={logForm.type}
                             onChange={(e) => setLogForm({ ...logForm, type: e.target.value })}
                             className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:border-primary/50 outline-none"
                         >
-                            <option value="other" className="bg-slate-800">Note</option>
-                            <option value="call" className="bg-slate-800">Appel</option>
-                            <option value="email" className="bg-slate-800">Email</option>
-                            <option value="whatsapp" className="bg-slate-800">WhatsApp</option>
-                            <option value="visit" className="bg-slate-800">Visite</option>
+                            <option value="other" className="bg-slate-800">{trWeb('web_text.note_2c924e', 'Note')}</option>
+                            <option value="call" className="bg-slate-800">{trWeb('web_text.appel_7c5322', 'Appel')}</option>
+                            <option value="email" className="bg-slate-800">{trWeb('web_text.email_84add5', 'Email')}</option>
+                            <option value="whatsapp" className="bg-slate-800">{trWeb('web_text.whatsapp_b336fc', 'WhatsApp')}</option>
+                            <option value="visit" className="bg-slate-800">{trWeb('web_text.visite_f058f3', 'Visite')}</option>
                         </select>
                     </div>
                     <div>
@@ -4533,10 +4489,9 @@ export default function Suppliers() {
                     </div>
                     <div className="flex gap-3 pt-2">
                         <button type="button" onClick={requestCloseLogModal} className="flex-1 px-4 py-3 rounded-xl text-slate-400 font-bold hover:text-white transition-all">
-                            Annuler
-                        </button>
+                            {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                         <button type="submit" disabled={submitting} className="flex-1 btn-primary py-3 font-bold">
-                            {submitting ? '...' : 'Enregistrer'}
+                            {submitting ? '...' : trWeb('web_text.enregistrer_f7c8bc', 'Enregistrer')}
                         </button>
                     </div>
                 </form>
@@ -4544,13 +4499,13 @@ export default function Suppliers() {
             <Modal
                 isOpen={showLinkModal}
                 onClose={() => !submitting && requestCloseLinkModal()}
-                title="Lier un produit au fournisseur"
+                title={trWeb('web_text.lier_un_produit_au_fournisseur_2d269f', 'Lier un produit au fournisseur')}
             >
                 <div className="space-y-4">
                     <div className="rounded-xl border border-primary/20 bg-primary/10 px-4 py-3 text-xs text-slate-200">
                         {selectedSupplier?.name
-                            ? `Choisissez un produit de votre stock a associer durablement au fournisseur ${selectedSupplier.name}.`
-                            : "Choisissez un produit de votre stock a associer durablement a ce fournisseur."}
+                            ? trWeb('web_text.choisissez_un_produit_de_votre_stock_46793e', 'Choisissez un produit de votre stock a associer durablement au fournisseur {{v0}}.', { v0: (selectedSupplier.name) })
+                            : trWeb('web_text.choisissez_un_produit_de_votre_stock_df8c28', 'Choisissez un produit de votre stock a associer durablement a ce fournisseur.')}
                     </div>
                     <div>
                         <label className="block text-sm font-bold text-slate-400 mb-1">Produit interne</label>
@@ -4559,7 +4514,7 @@ export default function Suppliers() {
                             onChange={(e) => setSelectedProductId(e.target.value || null)}
                             className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:border-primary/50 outline-none"
                         >
-                            <option value="" className="bg-slate-800">Choisir un produit</option>
+                            <option value="" className="bg-slate-800">{trWeb('web_text.choisir_un_produit_8ac0dc', 'Choisir un produit')}</option>
                             {allProducts.map((product: any) => (
                                 <option key={product.product_id} value={product.product_id} className="bg-slate-800">
                                     {product.name}
@@ -4568,7 +4523,7 @@ export default function Suppliers() {
                         </select>
                     </div>
                     <div>
-                        <label className="block text-sm font-bold text-slate-400 mb-1">Prix fournisseur</label>
+                        <label className="block text-sm font-bold text-slate-400 mb-1">{trWeb('web_text.prix_fournisseur_305bc5', 'Prix fournisseur')}</label>
                         <input
                             type="number"
                             min="0"
@@ -4581,10 +4536,9 @@ export default function Suppliers() {
                     </div>
                     <div className="flex gap-3 pt-2">
                         <button type="button" onClick={requestCloseLinkModal} className="flex-1 px-4 py-3 rounded-xl text-slate-400 font-bold hover:text-white transition-all">
-                            Annuler
-                        </button>
+                            {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                         <button type="button" onClick={handleLinkProduct} disabled={submitting || !selectedProductId} className="flex-1 btn-primary py-3 font-bold disabled:opacity-50">
-                            {submitting ? '...' : 'Lier le produit'}
+                            {submitting ? '...' : trWeb('web_text.lier_le_produit_e07e02', 'Lier le produit')}
                         </button>
                     </div>
                 </div>
@@ -4614,8 +4568,7 @@ export default function Suppliers() {
             >
                 <div className="space-y-4">
                     <p className="text-sm text-slate-400">
-                        Comparez les offres disponibles pour ce produit, puis préparez directement une commande vers le fournisseur le plus intéressant.
-                    </p>
+                        {trWeb('web_text.comparez_les_offres_disponibles_pour_ce_c41af2', 'Comparez les offres disponibles pour ce produit, puis préparez directement une commande vers le fournisseur le plus intéressant.')} </p>
                     {benchmarkLoading ? (
                         <div className="py-16 flex justify-center">
                             <div className="w-10 h-10 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
@@ -4623,7 +4576,7 @@ export default function Suppliers() {
                     ) : benchmarkResults.length === 0 ? (
                         <div className="py-16 text-center bg-white/5 rounded-3xl border border-dashed border-white/10">
                             <SearchIcon size={40} className="mx-auto text-slate-700 mb-3" />
-                            <p className="text-sm text-slate-500 font-bold uppercase">Aucun résultat comparable trouvé</p>
+                            <p className="text-sm text-slate-500 font-bold uppercase">{trWeb('web_text.aucun_resultat_comparable_trouve_6b8553', 'Aucun résultat comparable trouvé')}</p>
                         </div>
                     ) : (
                         <div className="space-y-3 max-h-96 overflow-y-auto custom-scrollbar pr-2">
@@ -4636,11 +4589,11 @@ export default function Suppliers() {
                                                 {index === 0 && <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 text-[9px] font-black uppercase">Meilleur prix</span>}
                                             </div>
                                             <p className="text-xs text-slate-400 mt-1">{result.name}</p>
-                                            <p className="text-[10px] text-slate-500 uppercase mt-1">{result.supplier_city || 'Marketplace'} • note {(result.supplier_rating || 0).toFixed(1)}/5</p>
+                                            <p className="text-[10px] text-slate-500 uppercase mt-1">{result.supplier_city || trWeb('web_text.marketplace_983095', 'Marketplace')} • note {(result.supplier_rating || 0).toFixed(1)}/5</p>
                                         </div>
                                         <div className="text-right">
                                             <p className="text-lg font-black text-primary">{formatCurrency(result.price || 0)}</p>
-                                            <p className="text-[10px] text-slate-500 uppercase">{result.unit || 'unité'}</p>
+                                            <p className="text-[10px] text-slate-500 uppercase">{result.unit || trWeb('web_text.unite_d48fa2', 'unité')}</p>
                                         </div>
                                     </div>
                                     <div className="mt-4 flex gap-2">
@@ -4661,8 +4614,7 @@ export default function Suppliers() {
                                             }}
                                             className="flex-1 text-xs"
                                         >
-                                            Commander
-                                        </Button>
+                                            {trWeb('web_text.commander_79056c', 'Commander')} </Button>
                                     </div>
                                 </div>
                             ))}

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, Mail, RefreshCw } from 'lucide-react';
 import { auth, type User } from '../services/api';
+import { trWeb } from '../lib/webText';
 
 type Props = {
   user: User;
@@ -92,12 +93,11 @@ export default function VerifyEmailPanel({ user, onVerified, onLogout }: Props) 
           {pendingDomain && (
             <div className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs text-slate-200 text-left">
               <span className="font-semibold text-primary">
-                {pendingDomain.kind === 'connect' ? 'Domaine à connecter : ' : 'Domaine choisi : '}
+                {pendingDomain.kind === 'connect' ? trWeb('web_text.domaine_a_connecter_6cd7e3', 'Domaine à connecter :') : 'Domaine choisi : '}
               </span>
               <span className="font-bold text-white">{pendingDomain.domain}</span>
               <span className="block mt-1 text-slate-300">
-                Plus qu&apos;une étape : validez votre code pour accéder directement à la configuration de votre domaine.
-              </span>
+                {trWeb('web_text.plus_qu_une_etape_validez_votre_971418', 'Plus qu\'une étape : validez votre code pour accéder directement à la configuration de votre domaine.')} </span>
             </div>
           )}
         </div>

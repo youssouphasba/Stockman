@@ -5,6 +5,8 @@ import {
     Utensils, Zap, Coffee, Salad, Beef,
 } from 'lucide-react';
 import { DEFAULT_KITCHEN_STATIONS, matchesKitchenStation } from '../../../shared/restaurant';
+import { trWeb, getWebLocale } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 // ─── API helper (request not exported from api.ts) ────────────────────────────
 
@@ -69,11 +71,11 @@ const URGENCY_THRESHOLD_MS = 15 * 60 * 1000; // 15 minutes
 type StationTab = 'all' | 'entrees' | 'plats' | 'desserts' | 'boissons';
 
 const STATION_TABS: { key: StationTab; label: string; icon: React.ReactNode; keywords: string[] }[] = [
-    { key: 'all', label: 'Tout', icon: <ChefHat size={14} />, keywords: [] },
-    { key: 'entrees', label: 'Entrées', icon: <Salad size={14} />, keywords: ['entrée', 'entree', 'starter', 'salade'] },
-    { key: 'plats', label: 'Plats', icon: <Beef size={14} />, keywords: ['plat', 'main', 'principal', 'viande', 'poisson', 'pasta', 'grill'] },
-    { key: 'desserts', label: 'Desserts', icon: <Utensils size={14} />, keywords: ['dessert', 'cake', 'glace', 'sucré'] },
-    { key: 'boissons', label: 'Boissons', icon: <Coffee size={14} />, keywords: ['boisson', 'drink', 'bière', 'vin', 'eau', 'jus', 'café', 'cocktail'] },
+    { key: 'all', get label() { return trWeb('web_text.tout_6b0b09', 'Tout'); }, icon: <ChefHat size={14} />, keywords: [] },
+    { key: 'entrees', get label() { return trWeb('web_text.entrees_f41ca4', 'Entrées'); }, icon: <Salad size={14} />, get keywords() { return [trWeb('web_text.entree_90ad87', 'entrée'), 'entree', 'starter', 'salade']; } },
+    { key: 'plats', get label() { return trWeb('web_text.plats_558a5c', 'Plats'); }, icon: <Beef size={14} />, keywords: ['plat', 'main', 'principal', 'viande', 'poisson', 'pasta', 'grill'] },
+    { key: 'desserts', get label() { return trWeb('web_text.desserts_3cf2b9', 'Desserts'); }, icon: <Utensils size={14} />, get keywords() { return ['dessert', 'cake', 'glace', trWeb('web_text.sucre_8c8bb9', 'sucré')]; } },
+    { key: 'boissons', get label() { return trWeb('web_text.boissons_26b5d2', 'Boissons'); }, icon: <Coffee size={14} />, get keywords() { return ['boisson', 'drink', trWeb('web_text.biere_a74635', 'bière'), 'vin', 'eau', 'jus', trWeb('web_text.cafe_f42445', 'café'), 'cocktail']; } },
 ];
 
 const STATION_COLORS: Record<string, string> = {
@@ -150,6 +152,7 @@ interface TicketCardProps {
 }
 
 function TicketCard({ ticket, readyItems, warningMs, urgencyMs, canServeWholeTicket, onItemReady, onServed, onError, onToggle86, readOnly }: TicketCardProps) {
+    useTranslation();
     const ms = elapsedMs(ticket.kitchen_sent_at);
     const urgent = ms >= urgencyMs;
     const warning = !urgent && ms >= warningMs;
@@ -163,7 +166,7 @@ function TicketCard({ ticket, readyItems, warningMs, urgencyMs, canServeWholeTic
             await apiRequest(`/sales/${ticket.sale_id}/serve`, 'POST');
             onServed(ticket.sale_id);
         } catch (err: any) {
-            onError(err?.message || "Impossible de marquer le ticket servi. Vérifiez la connexion.");
+            onError(err?.message || trWeb('web_text.impossible_de_marquer_le_ticket_servi_410921', 'Impossible de marquer le ticket servi. Vérifiez la connexion.'));
         } finally {
             setServing(false);
         }
@@ -194,7 +197,7 @@ function TicketCard({ ticket, readyItems, warningMs, urgencyMs, canServeWholeTic
                         </span>
                     )}
                     <span className="text-white font-bold text-sm truncate">
-                        {ticket.table_name || (ticket.service_type === 'delivery' ? 'Livraison' : ticket.service_type === 'dine_in' ? 'Sur place' : 'Comptoir / À emporter')}
+                        {ticket.table_name || (ticket.service_type === 'delivery' ? trWeb('web_text.livraison_5755a8', 'Livraison') : ticket.service_type === 'dine_in' ? trWeb('web_text.sur_place_40f4d0', 'Sur place') : trWeb('web_text.comptoir_a_emporter_62f01b', 'Comptoir / À emporter'))}
                     </span>
                     {ticket.covers != null && ticket.covers > 0 && (
                         <span className="text-xs text-slate-500 shrink-0">{ticket.covers} cvt</span>
@@ -252,7 +255,7 @@ function TicketCard({ ticket, readyItems, warningMs, urgencyMs, canServeWholeTic
                                         : 'border-white/20 hover:border-emerald-400'
                                     }
                                 `}
-                                title={isReady ? 'Marquer non prêt' : 'Marquer prêt'}
+                                title={isReady ? trWeb('web_text.marquer_non_pret_af5266', 'Marquer non prêt') : trWeb('web_text.marquer_pret_7a0768', 'Marquer prêt')}
                             >
                                 {isReady && <CheckCircle2 size={12} />}
                             </button>
@@ -293,10 +296,9 @@ function TicketCard({ ticket, readyItems, warningMs, urgencyMs, canServeWholeTic
                                             type="button"
                                             onClick={() => onToggle86(item.product_id!, item.product_name)}
                                             className="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 transition"
-                                            title="Basculer en épuisé (86) sur la caisse"
+                                            title={trWeb('web_text.basculer_en_epuise_86_sur_la_fff761', 'Basculer en épuisé (86) sur la caisse')}
                                         >
-                                            Épuisé (86)
-                                        </button>
+                                            {trWeb('web_text.epuise_86_46a472', 'Épuisé (86)')} </button>
                                     )}
                                 </div>
                             </div>
@@ -310,7 +312,7 @@ function TicketCard({ ticket, readyItems, warningMs, urgencyMs, canServeWholeTic
                 {allReady ? (
                     <div className="flex items-center gap-2">
                         <div className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-emerald-500/15 rounded-xl text-emerald-400 text-xs font-bold border border-emerald-500/30">
-                            <CheckCircle2 size={15} /> {canServeWholeTicket ? 'Prêt à servir' : 'Poste prêt · attente autres postes'}
+                            <CheckCircle2 size={15} /> {canServeWholeTicket ? trWeb('web_text.pret_a_servir_e46849', 'Prêt à servir') : trWeb('web_text.poste_pret_attente_autres_postes_f77bc1', 'Poste prêt · attente autres postes')}
                         </div>
                         {canServeWholeTicket && (
                             <button
@@ -319,21 +321,21 @@ function TicketCard({ ticket, readyItems, warningMs, urgencyMs, canServeWholeTic
                                 className="btn-primary px-3 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5 disabled:opacity-60"
                             >
                                 <CheckCheck size={14} />
-                                {serving ? '…' : 'Servi'}
+                                {serving ? '…' : trWeb('web_text.servi_33c440', 'Servi')}
                             </button>
                         )}
                     </div>
                 ) : (
                     <div className="flex items-center justify-between">
                         <span className="text-xs text-slate-600">
-                            {readyItems.size}/{ticket.items.length} article{ticket.items.length > 1 ? 's' : ''} prêt{readyItems.size > 1 ? 's' : ''}
+                            {readyItems.size}/{ticket.items.length} article{ticket.items.length > 1 ? 's' : ''} {trWeb('web_text.pret_1c8236', 'prêt')}{readyItems.size > 1 ? 's' : ''}
                         </span>
                         <button
                             onClick={handleServed}
                             disabled={serving}
                             className="text-xs text-slate-500 hover:text-slate-300 transition-colors underline underline-offset-2 disabled:opacity-40"
                         >
-                            {serving ? '…' : 'Marquer servi quand même'}
+                            {serving ? '…' : trWeb('web_text.marquer_servi_quand_meme_d6ca88', 'Marquer servi quand même')}
                         </button>
                     </div>
                 )}
@@ -345,6 +347,7 @@ function TicketCard({ ticket, readyItems, warningMs, urgencyMs, canServeWholeTic
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function KitchenDisplay() {
+    useTranslation();
     const [viewTab, setViewTab] = useState<'pending' | 'ready'>('pending');
     const [tickets, setTickets] = useState<KitchenTicket[]>([]);
     const [readyTickets, setReadyTickets] = useState<KitchenTicket[]>([]);
@@ -428,7 +431,7 @@ export default function KitchenDisplay() {
             setLoadError(null);
         } catch (err: any) {
             // Jamais une cuisine vide trompeuse : on garde les tickets affichés et on signale.
-            setLoadError(err?.message || 'Impossible d’actualiser la cuisine.');
+            setLoadError(err?.message || trWeb('web_text.impossible_d_actualiser_la_cuisine_ee0eb9', 'Impossible d’actualiser la cuisine.'));
         } finally {
             loadingRef.current = false;
             if (!silent) setLoading(false);
@@ -444,7 +447,7 @@ export default function KitchenDisplay() {
     // ── Item ready toggle ─────────────────────────────────────────────────────
 
     const handleItemReady = useCallback(async (saleId: string, itemIdx: number, checked: boolean) => {
-        if (consultationOnly) { setActionError('Web en consultation (Starter/Pro) : utilisez l’application mobile pour agir en cuisine.'); return; }
+        if (consultationOnly) { setActionError(trWeb('web_text.web_en_consultation_starter_pro_utilisez_71c82d', 'Web en consultation (Starter/Pro) : utilisez l’application mobile pour agir en cuisine.')); return; }
         // Optimistic update (restauré si l’API échoue : aucun ticket perdu)
         setReadyMap(prev => {
             const next = new Map(prev);
@@ -468,7 +471,7 @@ export default function KitchenDisplay() {
                 next.set(saleId, set);
                 return next;
             });
-            setActionError(err?.message || 'Impossible de mettre à jour le statut en cuisine. Le ticket est conservé.');
+            setActionError(err?.message || trWeb('web_text.impossible_de_mettre_a_jour_le_5b78e8', 'Impossible de mettre à jour le statut en cuisine. Le ticket est conservé.'));
         }
     }, [consultationOnly]);
 
@@ -486,7 +489,7 @@ export default function KitchenDisplay() {
     const [infoBanner, setInfoBanner] = useState<string | null>(null);
 
     const handleToggle86 = useCallback(async (productId: string, productName: string) => {
-        if (consultationOnly) { setActionError('Web en consultation (Starter/Pro) : utilisez l’application mobile.'); return; }
+        if (consultationOnly) { setActionError(trWeb('web_text.web_en_consultation_starter_pro_utilisez_713da2', 'Web en consultation (Starter/Pro) : utilisez l’application mobile.')); return; }
         setActionError(null);
         setInfoBanner(null);
         try {
@@ -501,12 +504,12 @@ export default function KitchenDisplay() {
                     : `« ${res.name || productName} » remis disponible sur la caisse.`
             );
         } catch (err: any) {
-            setActionError(err?.message || "Impossible de mettre à jour la disponibilité du plat.");
+            setActionError(err?.message || trWeb('web_text.impossible_de_mettre_a_jour_la_eddfc1', 'Impossible de mettre à jour la disponibilité du plat.'));
         }
     }, []);
 
     const handleRecall = useCallback(async (saleId: string) => {
-        if (consultationOnly) { setActionError('Web en consultation (Starter/Pro) : utilisez l’application mobile.'); return; }
+        if (consultationOnly) { setActionError(trWeb('web_text.web_en_consultation_starter_pro_utilisez_713da2', 'Web en consultation (Starter/Pro) : utilisez l’application mobile.')); return; }
         setActionError(null);
         setInfoBanner(null);
         try {
@@ -515,7 +518,7 @@ export default function KitchenDisplay() {
             setInfoBanner('Commande rappelée en préparation.');
             void load();
         } catch (err: any) {
-            setActionError(err?.message || 'Impossible de rappeler la commande.');
+            setActionError(err?.message || trWeb('web_text.impossible_de_rappeler_la_commande_8aec4a', 'Impossible de rappeler la commande.'));
         }
     }, [load]);
 
@@ -569,7 +572,7 @@ export default function KitchenDisplay() {
                     </div>
                     <div className="flex items-center gap-2">
                         <span className="text-xs text-slate-600">
-                            {lastRefresh.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                            {lastRefresh.toLocaleTimeString(getWebLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                         </span>
                         <button
                             onClick={() => load(false)}
@@ -587,14 +590,13 @@ export default function KitchenDisplay() {
                 )}
                 {loadError && (
                     <div className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm font-semibold text-rose-300 flex items-center justify-between gap-3">
-                        <span>Cuisine non actualisée depuis {lastRefresh.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} : {loadError} Les tickets affichés sont conservés.</span>
-                        <button type="button" onClick={() => load(false)} className="underline shrink-0">Réessayer</button>
+                        <span>{trWeb('web_text.cuisine_non_actualisee_depuis_e54950', 'Cuisine non actualisée depuis')} {lastRefresh.toLocaleTimeString(getWebLocale(), { hour: '2-digit', minute: '2-digit' })} : {loadError} {trWeb('web_text.les_tickets_affiches_sont_conserves_0d54df', 'Les tickets affichés sont conservés.')}</span>
+                        <button type="button" onClick={() => load(false)} className="underline shrink-0">{trWeb('web_text.reessayer_895d41', 'Réessayer')}</button>
                     </div>
                 )}
                 {consultationOnly && (
                     <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm font-semibold text-amber-200">
-                        Web en consultation (Starter/Pro) : actions cuisine depuis l’application mobile.
-                    </div>
+                        {trWeb('web_text.web_en_consultation_starter_pro_actions_f63ba9', 'Web en consultation (Starter/Pro) : actions cuisine depuis l’application mobile.')} </div>
                 )}
                 {infoBanner && (
                     <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm font-semibold text-emerald-300">
@@ -609,14 +611,14 @@ export default function KitchenDisplay() {
                         onClick={() => setViewTab('pending')}
                         className={`px-4 py-2 rounded-xl text-sm font-bold border transition ${viewTab === 'pending' ? 'bg-primary text-white border-primary' : 'bg-white/5 text-slate-400 border-white/10'}`}
                     >
-                        En préparation ({tickets.length})
+                        {trWeb('web_text.en_preparation_b5f207', 'En préparation (')}{tickets.length})
                     </button>
                     <button
                         type="button"
                         onClick={() => setViewTab('ready')}
                         className={`px-4 py-2 rounded-xl text-sm font-bold border transition ${viewTab === 'ready' ? 'bg-emerald-600 text-white border-emerald-500' : 'bg-white/5 text-slate-400 border-white/10'}`}
                     >
-                        {serviceMode === 'table' ? `Prêts à servir (${readyTickets.length})` : `Prêts à remettre (${readyTickets.length})`}
+                        {serviceMode === 'table' ? trWeb('web_text.prets_a_servir_bf0450', 'Prêts à servir ({{v0}})', { v0: (readyTickets.length) }) : trWeb('web_text.prets_a_remettre_16caf0', 'Prêts à remettre ({{v0}})', { v0: (readyTickets.length) })}
                     </button>
                 </div>
 
@@ -624,7 +626,7 @@ export default function KitchenDisplay() {
                 {viewTab === 'pending' && (
                 <div className="flex gap-1 mb-6 flex-wrap">
                     {(customStations.length > 0
-                        ? [{ key: 'all', label: 'Tout', icon: <ChefHat size={14} /> }, ...customStations.map((st) => ({ key: st.toLowerCase(), label: st, icon: <Utensils size={14} /> }))]
+                        ? [{ key: 'all', label: trWeb('web_text.tout_6b0b09', 'Tout'), icon: <ChefHat size={14} /> }, ...customStations.map((st) => ({ key: st.toLowerCase(), label: st, icon: <Utensils size={14} /> }))]
                         : STATION_TABS
                     ).map(tab => (
                         <button
@@ -654,7 +656,7 @@ export default function KitchenDisplay() {
                     readyTickets.length === 0 ? (
                         <div className="text-center py-20 text-slate-500">
                             <ChefHat size={48} className="mx-auto mb-4 opacity-20" />
-                            <p className="text-base">Aucune commande prête en attente de remise</p>
+                            <p className="text-base">{trWeb('web_text.aucune_commande_prete_en_attente_de_9b5e93', 'Aucune commande prête en attente de remise')}</p>
                         </div>
                     ) : (
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -668,7 +670,7 @@ export default function KitchenDisplay() {
                                                 </span>
                                             )}
                                             <span className="font-bold text-white text-sm">
-                                                {ticket.table_name || (ticket.service_type === 'delivery' ? 'Livraison' : 'Comptoir / À emporter')}
+                                                {ticket.table_name || (ticket.service_type === 'delivery' ? trWeb('web_text.livraison_5755a8', 'Livraison') : trWeb('web_text.comptoir_a_emporter_62f01b', 'Comptoir / À emporter'))}
                                             </span>
                                         </div>
                                     </div>
@@ -682,25 +684,25 @@ export default function KitchenDisplay() {
                                             type="button"
                                             onClick={() => handleRecall(ticket.sale_id)}
                                             className="px-3 py-2 rounded-xl bg-white/10 text-amber-300 text-xs font-bold hover:bg-white/15 border border-amber-500/30"
-                                            title="Renvoyer ce ticket en préparation"
+                                            title={trWeb('web_text.renvoyer_ce_ticket_en_preparation_0ab32d', 'Renvoyer ce ticket en préparation')}
                                         >
                                             Rappeler
                                         </button>
                                         <button
                                             type="button"
                                             onClick={async () => {
-                                                if (consultationOnly) { setActionError('Web en consultation (Starter/Pro) : utilisez l’application mobile.'); return; }
+                                                if (consultationOnly) { setActionError(trWeb('web_text.web_en_consultation_starter_pro_utilisez_713da2', 'Web en consultation (Starter/Pro) : utilisez l’application mobile.')); return; }
                                                 setActionError(null);
                                                 try {
                                                     await apiRequest(`/sales/${ticket.sale_id}/pickup`, 'POST');
                                                     setReadyTickets(prev => prev.filter(r => r.sale_id !== ticket.sale_id));
                                                 } catch (err: any) {
-                                                    setActionError(err?.message || "Impossible de valider la remise. Vérifiez la connexion.");
+                                                    setActionError(err?.message || trWeb('web_text.impossible_de_valider_la_remise_verifiez_524877', 'Impossible de valider la remise. Vérifiez la connexion.'));
                                                 }
                                             }}
                                             className="flex-1 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary/90"
                                         >
-                                            {serviceMode === 'table' ? 'Servi' : 'Remis au client'}
+                                            {serviceMode === 'table' ? trWeb('web_text.servi_33c440', 'Servi') : trWeb('web_text.remis_au_client_a01785', 'Remis au client')}
                                         </button>
                                     </div>
                                 </div>
@@ -712,11 +714,11 @@ export default function KitchenDisplay() {
                         <ChefHat size={48} className="mx-auto mb-4 opacity-20" />
                         <p className="text-base">
                             {tickets.length === 0
-                                ? 'Aucune commande en attente en cuisine'
-                                : `Aucune commande pour la station « ${STATION_TABS.find(t => t.key === activeStation)?.label || activeStation} »`
+                                ? trWeb('web_text.aucune_commande_en_attente_en_cuisine_c9f79b', 'Aucune commande en attente en cuisine')
+                                : trWeb('web_text.aucune_commande_pour_la_station_0305fd', 'Aucune commande pour la station « {{v0}} »', { v0: (STATION_TABS.find(t => t.key === activeStation)?.label || activeStation) })
                             }
                         </p>
-                        <p className="text-sm mt-1 opacity-60">Rafraîchissement automatique toutes les 15 secondes</p>
+                        <p className="text-sm mt-1 opacity-60">{trWeb('web_text.rafraichissement_automatique_toutes_les_15_secon_0d41a0', 'Rafraîchissement automatique toutes les 15 secondes')}</p>
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">

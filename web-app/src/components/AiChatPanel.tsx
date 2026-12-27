@@ -5,6 +5,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Sparkles, X, Send, Loader2, Trash2, Bot, User } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ai } from '../services/api';
+import { trWeb } from '../lib/webText';
 
 interface Message {
     id: string;
@@ -24,7 +25,7 @@ interface Props {
 const WELCOME: Message = {
     id: 'welcome',
     role: 'assistant',
-    content: "Bonjour ! Je suis votre assistant Stockman alimenté par l'IA. Posez-moi n'importe quelle question sur votre stock, vos ventes, votre comptabilité ou demandez-moi des conseils.",
+    get content() { return trWeb('web_text.bonjour_je_suis_votre_assistant_stockman_dbac3b', 'Bonjour ! Je suis votre assistant Stockman alimenté par l\'IA. Posez-moi n\'importe quelle question sur votre stock, vos ventes, votre comptabilité ou demandez-moi des conseils.'); },
 };
 
 export default function AiChatPanel({ isOpen, onClose, currentUser, features }: Props) {
@@ -82,8 +83,8 @@ export default function AiChatPanel({ isOpen, onClose, currentUser, features }: 
                 id: Date.now().toString() + '_err',
                 role: 'assistant',
                 content: unavailable
-                    ? "L'assistant IA est momentanément indisponible. Réessayez un peu plus tard ; en attendant, vous pouvez consulter le guide de cette page :"
-                    : "Désolé, une erreur est survenue. Réessayez.",
+                    ? trWeb('web_text.l_assistant_ia_est_momentanement_indisponible_34f4e2', 'L\'assistant IA est momentanément indisponible. Réessayez un peu plus tard ; en attendant, vous pouvez consulter le guide de cette page :')
+                    : trWeb('web_text.desole_une_erreur_est_survenue_reessayez_deefd2', 'Désolé, une erreur est survenue. Réessayez.'),
                 showGuideActions: unavailable,
             }]);
         } finally {
@@ -129,7 +130,7 @@ export default function AiChatPanel({ isOpen, onClose, currentUser, features }: 
                     </div>
                     <div className="flex-1">
                         <p className="text-white font-black text-sm">Assistant Stockman IA</p>
-                        <p className="text-slate-500 text-xs">Propulsé par Gemini</p>
+                        <p className="text-slate-500 text-xs">{trWeb('web_text.propulse_par_gemini_53216f', 'Propulsé par Gemini')}</p>
                     </div>
                     <button onClick={clearHistory} className="p-2 text-slate-600 hover:text-slate-400 transition-colors" title="Effacer l'historique">
                         <Trash2 size={15} />
@@ -163,8 +164,7 @@ export default function AiChatPanel({ isOpen, onClose, currentUser, features }: 
                                         }}
                                         className="mt-3 inline-flex items-center gap-2 rounded-full bg-primary px-3.5 py-1.5 text-xs font-bold text-white hover:bg-primary/80"
                                     >
-                                        Guide de cette page
-                                    </button>
+                                        {trWeb('web_text.guide_de_cette_page_f42db3', 'Guide de cette page')} </button>
                                 )}
                             </div>
                         </div>
@@ -176,7 +176,7 @@ export default function AiChatPanel({ isOpen, onClose, currentUser, features }: 
                             </div>
                             <div className="bg-white/5 rounded-2xl rounded-tl-sm px-4 py-3 flex items-center gap-2">
                                 <Loader2 size={14} className="text-primary animate-spin" />
-                                <span className="text-slate-500 text-sm">Réflexion en cours…</span>
+                                <span className="text-slate-500 text-sm">{trWeb('web_text.reflexion_en_cours_537e1a', 'Réflexion en cours…')}</span>
                             </div>
                         </div>
                     )}
@@ -191,7 +191,7 @@ export default function AiChatPanel({ isOpen, onClose, currentUser, features }: 
                             value={input}
                             onChange={e => setInput(e.target.value)}
                             onKeyDown={handleKey}
-                            placeholder="Posez votre question…"
+                            placeholder={trWeb('web_text.posez_votre_question_7b2723', 'Posez votre question…')}
                             disabled={loading}
                             className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-primary/50 disabled:opacity-50 resize-none"
                         />
@@ -202,7 +202,7 @@ export default function AiChatPanel({ isOpen, onClose, currentUser, features }: 
                             <Send size={16} />
                         </Button>
                     </div>
-                    <p className="text-slate-700 text-[11px] mt-2 text-center">Entrée pour envoyer · Shift+Entrée pour saut de ligne</p>
+                    <p className="text-slate-700 text-[11px] mt-2 text-center">{trWeb('web_text.entree_pour_envoyer_shift_entree_pour_b95fbb', 'Entrée pour envoyer · Shift+Entrée pour saut de ligne')}</p>
                 </div>
             </div>
         </>

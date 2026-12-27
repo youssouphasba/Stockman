@@ -29,6 +29,7 @@ import Modal from './Modal';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
 import { hasPlatformModule } from '../utils/access';
 import { STAFF_ROLE_PRESETS, type StaffRolePresetKey } from '../../../shared/restaurant';
+import { trWeb } from '../lib/webText';
 
 const MODULE_LABEL_KEYS: Record<string, string> = {
     dashboard: 'staff.module_dashboard',
@@ -170,24 +171,24 @@ export default function Staff() {
             setStores(Array.isArray(storesData) ? storesData : []);
         } catch (err: any) {
             console.error("Staff load error", err);
-            setError(err.message || "Erreur de chargement");
+            setError(err.message || trWeb('web_text.erreur_de_chargement_d75684', 'Erreur de chargement'));
         } finally {
             setLoading(false);
         }
     };
 
     const handleCreatePinOperator = async () => {
-        if (consultationOnly) { notify('Web en consultation (Starter/Pro) : créez l’opérateur PIN depuis l’application mobile.', 'error'); return; }
-        if (!pinName.trim()) { notify('Indiquez le prénom de l’opérateur.', 'error'); return; }
-        if (!/^\d{4,6}$/.test(pinCode.trim())) { notify('Le code PIN doit contenir entre 4 et 6 chiffres, unique par personne.', 'error'); return; }
+        if (consultationOnly) { notify(trWeb('web_text.web_en_consultation_starter_pro_creez_e7d2c7', 'Web en consultation (Starter/Pro) : créez l’opérateur PIN depuis l’application mobile.'), 'error'); return; }
+        if (!pinName.trim()) { notify(trWeb('web_text.indiquez_le_prenom_de_l_operateur_3fa6b0', 'Indiquez le prénom de l’opérateur.'), 'error'); return; }
+        if (!/^\d{4,6}$/.test(pinCode.trim())) { notify(trWeb('web_text.le_code_pin_doit_contenir_entre_2156c9', 'Le code PIN doit contenir entre 4 et 6 chiffres, unique par personne.'), 'error'); return; }
         setCreatingPin(true);
         try {
             await staffPin.createOperator({ name: pinName.trim(), staff_role_preset: pinPreset, pos_pin: pinCode.trim() });
-            notify(`Opérateur PIN ${pinName.trim()} créé.`, 'success');
+            notify(trWeb('web_text.operateur_pin_cree_f3a946', 'Opérateur PIN {{v0}} créé.', { v0: (pinName.trim()) }), 'success');
             setPinName(''); setPinCode('');
             loadUsers();
         } catch (err: any) {
-            notify(err?.message || 'Impossible de créer l’opérateur PIN.', 'error');
+            notify(err?.message || trWeb('web_text.impossible_de_creer_l_operateur_pin_f97b6a', 'Impossible de créer l’opérateur PIN.'), 'error');
         } finally { setCreatingPin(false); }
     };
 
@@ -221,7 +222,7 @@ export default function Staff() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (consultationOnly) { notify('Web en consultation (Starter/Pro) : modifications équipe depuis l’application mobile.', 'error'); return; }
+        if (consultationOnly) { notify(trWeb('web_text.web_en_consultation_starter_pro_modifications_817a07', 'Web en consultation (Starter/Pro) : modifications équipe depuis l’application mobile.'), 'error'); return; }
         setSaving(true);
         try {
             if (editingUser) {
@@ -258,13 +259,13 @@ export default function Staff() {
     };
 
     const handleDelete = async (userId: string) => {
-        if (consultationOnly) { notify('Web en consultation (Starter/Pro) : modifications équipe depuis l’application mobile.', 'error'); return; }
+        if (consultationOnly) { notify(trWeb('web_text.web_en_consultation_starter_pro_modifications_817a07', 'Web en consultation (Starter/Pro) : modifications équipe depuis l’application mobile.'), 'error'); return; }
         if (!(await confirmDialog(t('users.delete_user_confirm')))) return;
         try {
             await subUsersApi.delete(userId);
             loadUsers();
         } catch (err: any) {
-            notify(err?.message || 'Impossible de supprimer ce membre.', 'error');
+            notify(err?.message || trWeb('web_text.impossible_de_supprimer_ce_membre_fb23f1', 'Impossible de supprimer ce membre.'), 'error');
         }
     };
 
@@ -420,36 +421,31 @@ export default function Staff() {
                         onClick={loadUsers}
                         className="text-[10px] font-black uppercase tracking-widest px-3 py-1 bg-rose-500 text-white rounded-lg hover:bg-rose-600 transition-all"
                     >
-                        Réessayer
-                    </button>
+                        {trWeb('web_text.reessayer_895d41', 'Réessayer')} </button>
                 </div>
             )}
 
             {consultationOnly && (
                 <div className="mb-6 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm font-semibold text-amber-200">
-                    Web en consultation (Starter/Pro) : l’équipe se crée et se modifie depuis l’application mobile. Le serveur refuse les modifications web sur ces plans.
-                </div>
+                    {trWeb('web_text.web_en_consultation_starter_pro_l_ee244e', 'Web en consultation (Starter/Pro) : l’équipe se crée et se modifie depuis l’application mobile. Le serveur refuse les modifications web sur ces plans.')} </div>
             )}
 
             <section className="glass-card p-6 mb-8 space-y-4">
                 <div>
-                    <h2 className="text-lg font-black text-white">Ajouter un opérateur PIN (sans e-mail)</h2>
-                    <p className="text-sm text-slate-400">Prénom, rôle et PIN unique. Inclus dès Starter (3 opérateurs), bascule depuis Salle, Cuisine, Réservations et Caisse.</p>
+                    <h2 className="text-lg font-black text-white">{trWeb('web_text.ajouter_un_operateur_pin_sans_e_77424b', 'Ajouter un opérateur PIN (sans e-mail)')}</h2>
+                    <p className="text-sm text-slate-400">{trWeb('web_text.prenom_role_et_pin_unique_inclus_5ddeee', 'Prénom, rôle et PIN unique. Inclus dès Starter (3 opérateurs), bascule depuis Salle, Cuisine, Réservations et Caisse.')}</p>
                 </div>
                 <div className="flex flex-wrap gap-3 items-end">
-                    <label className="flex flex-col gap-1 text-xs text-slate-400">Prénom
-                        <input value={pinName} onChange={(ev) => setPinName(ev.target.value)} placeholder="Awa" disabled={consultationOnly} className="bg-white/5 border border-white/10 rounded-xl p-3 text-white text-sm outline-none disabled:opacity-50" />
+                    <label className="flex flex-col gap-1 text-xs text-slate-400">{trWeb('web_text.prenom_e4387a', 'Prénom')} <input value={pinName} onChange={(ev) => setPinName(ev.target.value)} placeholder="Awa" disabled={consultationOnly} className="bg-white/5 border border-white/10 rounded-xl p-3 text-white text-sm outline-none disabled:opacity-50" />
                     </label>
-                    <label className="flex flex-col gap-1 text-xs text-slate-400">Rôle
-                        <select value={pinPreset} onChange={(ev) => setPinPreset(ev.target.value as StaffRolePresetKey)} disabled={consultationOnly} className="bg-background border border-white/10 rounded-xl p-3 text-white text-sm outline-none disabled:opacity-50">
+                    <label className="flex flex-col gap-1 text-xs text-slate-400">{trWeb('web_text.role_8b8247', 'Rôle')} <select value={pinPreset} onChange={(ev) => setPinPreset(ev.target.value as StaffRolePresetKey)} disabled={consultationOnly} className="bg-background border border-white/10 rounded-xl p-3 text-white text-sm outline-none disabled:opacity-50">
                             {STAFF_ROLE_PRESETS.map((preset) => <option key={preset.key} value={preset.key}>{preset.label}</option>)}
                         </select>
                     </label>
-                    <label className="flex flex-col gap-1 text-xs text-slate-400">PIN unique (4 à 6 chiffres)
-                        <input value={pinCode} onChange={(ev) => setPinCode(ev.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" type="password" disabled={consultationOnly} className="bg-white/5 border border-white/10 rounded-xl p-3 text-white text-sm outline-none disabled:opacity-50" />
+                    <label className="flex flex-col gap-1 text-xs text-slate-400">{trWeb('web_text.pin_unique_4_a_6_chiffres_db457c', 'PIN unique (4 à 6 chiffres)')} <input value={pinCode} onChange={(ev) => setPinCode(ev.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" type="password" disabled={consultationOnly} className="bg-white/5 border border-white/10 rounded-xl p-3 text-white text-sm outline-none disabled:opacity-50" />
                     </label>
                     <button type="button" onClick={handleCreatePinOperator} disabled={creatingPin || consultationOnly} className="btn-primary rounded-xl px-5 py-3 text-sm font-bold disabled:opacity-50">
-                        {creatingPin ? 'Création…' : 'Créer l’opérateur PIN'}
+                        {creatingPin ? trWeb('web_text.creation_2a06d1', 'Création…') : trWeb('web_text.creer_l_operateur_pin_35d996', 'Créer l’opérateur PIN')}
                     </button>
                 </div>
                 <p className="text-xs text-slate-500">{STAFF_ROLE_PRESETS.find((preset) => preset.key === pinPreset)?.description}</p>
@@ -457,14 +453,14 @@ export default function Staff() {
 
             <header className="flex justify-between items-center mb-10">
                 <div>
-                    <h1 className="text-3xl font-bold text-white mb-2">{t('users.title') || 'Gestion de l\'Équipe'}</h1>
-                    <p className="text-slate-400">{t('users.subtitle_empty') || 'Gérez vos employés et leurs accès aux différents modules.'}</p>
+                    <h1 className="text-3xl font-bold text-white mb-2">{t('users.title') || trWeb('web_text.gestion_de_l_equipe_41fe78', 'Gestion de l\'Équipe')}</h1>
+                    <p className="text-slate-400">{t('users.subtitle_empty') || trWeb('web_text.gerez_vos_employes_et_leurs_acces_bdcc4d', 'Gérez vos employés et leurs accès aux différents modules.')}</p>
                 </div>
                 <button
                     onClick={handleOpenAdd}
                     className="btn-primary rounded-xl px-5 py-3 flex items-center gap-2 shadow-lg shadow-primary/20 transition-all hover:scale-105"
                 >
-                    <UserPlus size={20} /> {t('users.new_employee_title') || 'Ajouter un employée'}
+                    <UserPlus size={20} /> {t('users.new_employee_title') || trWeb('web_text.ajouter_un_employee_3adb89', 'Ajouter un employée')}
                 </button>
             </header>
 
@@ -479,9 +475,9 @@ export default function Staff() {
                                 </div>
                                 <div>
                                     <h3 className="text-white font-bold">{user.name}</h3>
-                                    <p className="text-xs text-slate-400">{user.email?.endsWith('@operators.stockman.local') ? `Opérateur PIN · ${STAFF_ROLE_PRESETS.find((preset) => preset.key === user.staff_role_preset)?.label || 'Équipe'}` : user.email}</p>
+                                    <p className="text-xs text-slate-400">{user.email?.endsWith('@operators.stockman.local') ? trWeb('web_text.operateur_pin_e4c10e', 'Opérateur PIN · {{v0}}', { v0: (STAFF_ROLE_PRESETS.find((preset) => preset.key === user.staff_role_preset)?.label || 'Équipe') }) : user.email}</p>
                                     {!!(user.store_ids || []).length && (
-                                        <p className="text-[11px] text-slate-500 mt-1">{user.store_ids.length} magasin(s) assignés</p>
+                                        <p className="text-[11px] text-slate-500 mt-1">{user.store_ids.length} {trWeb('web_text.magasin_s_assignes_92bf9b', 'magasin(s) assignés')}</p>
                                     )}
                                 </div>
                             </div>
@@ -503,7 +499,7 @@ export default function Staff() {
                                 <div className="flex flex-wrap gap-2 mb-3">
                                     {(user.account_roles || []).map((role: AccountRole) => (
                                         <span key={role} className="text-[10px] font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20 uppercase">
-                                            {role === 'org_admin' ? 'Admin opérations' : 'Admin facturation'}
+                                            {role === 'org_admin' ? trWeb('web_text.admin_operations_945dc9', 'Admin opérations') : trWeb('web_text.admin_facturation_acab75', 'Admin facturation')}
                                         </span>
                                     ))}
                                 </div>
@@ -581,20 +577,20 @@ export default function Staff() {
                     </div>
 
                     <div className="flex flex-col gap-2">
-                        <label className="text-sm text-slate-400 font-medium">Code PIN rapide caisse (4 à 6 chiffres, optionnel)</label>
+                        <label className="text-sm text-slate-400 font-medium">{trWeb('web_text.code_pin_rapide_caisse_4_a_bb047e', 'Code PIN rapide caisse (4 à 6 chiffres, optionnel)')}</label>
                         <input
                             type="password"
                             inputMode="numeric"
                             maxLength={6}
                             value={form.posPin}
                             onChange={e => setForm({ ...form, posPin: e.target.value.replace(/\D/g, '').slice(0, 6) })}
-                            placeholder={editingUser?.has_pos_pin ? 'PIN déjà actif (laisser vide pour conserver)' : 'Ex. : 1234'}
+                            placeholder={editingUser?.has_pos_pin ? trWeb('web_text.pin_deja_actif_laisser_vide_pour_7b670a', 'PIN déjà actif (laisser vide pour conserver)') : 'Ex. : 1234'}
                             className="bg-white/5 border border-white/10 rounded-xl p-3 text-white focus:outline-none focus:border-primary/50 transition-all font-medium"
                         />
                     </div>
 
                     <div className="space-y-2 pt-2 border-t border-white/10">
-                        <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Profil métier rapide (Restaurant / Caisse)</p>
+                        <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{trWeb('web_text.profil_metier_rapide_restaurant_caisse_cb8aef', 'Profil métier rapide (Restaurant / Caisse)')}</p>
                         <div className="flex flex-wrap gap-2">
                             {STAFF_ROLE_PRESETS.map((preset) => {
                                 const active = form.staffRolePreset === preset.key;
@@ -652,7 +648,7 @@ export default function Staff() {
                         <div className="space-y-3 pt-2">
                             <div>
                                 <h4 className="text-sm font-bold text-white">Magasins assignes</h4>
-                                <p className="text-xs text-slate-500 mt-1">Les droits generaux s appliquent partout, puis tu peux affiner magasin par magasin.</p>
+                                <p className="text-xs text-slate-500 mt-1">{trWeb('web_text.les_droits_generaux_s_appliquent_partout_595192', 'Les droits generaux s appliquent partout, puis tu peux affiner magasin par magasin.')}</p>
                             </div>
                             <div className="flex flex-wrap gap-2">
                                 {stores.map((store) => {
@@ -683,7 +679,7 @@ export default function Staff() {
                                             <div>
                                                 <div className="text-sm font-bold text-white">{store?.name || storeId}</div>
                                                 <div className="text-[11px] text-slate-500 mt-1">
-                                                    {form.storePermissions[storeId] ? 'Droits specifiques configures' : 'Suit les permissions generales'}
+                                                    {form.storePermissions[storeId] ? 'Droits specifiques configures' : trWeb('web_text.suit_les_permissions_generales_e47605', 'Suit les permissions generales')}
                                                 </div>
                                             </div>
                                             {isExpanded ? <ChevronUp size={16} className="text-slate-500" /> : <ChevronDown size={16} className="text-slate-500" />}
@@ -710,25 +706,25 @@ export default function Staff() {
                         </div>
 
                         {canAssignAccountRoles && <div className="space-y-2 pt-2">
-                            <div className="text-xs text-slate-500">`Admin facturation` gere l abonnement. `Admin operations` gere les magasins, les modules et l equipe.</div>
+                            <div className="text-xs text-slate-500">{trWeb('web_text.admin_facturation_gere_l_abonnement_admin_460034', '`Admin facturation` gere l abonnement. `Admin operations` gere les magasins, les modules et l equipe.')}</div>
                             <div className="flex items-center justify-between p-3 glass-card bg-white/5 border-white/10">
-                                <span className="text-slate-200 font-medium">Admin facturation</span>
+                                <span className="text-slate-200 font-medium">{trWeb('web_text.admin_facturation_acab75', 'Admin facturation')}</span>
                                 <button
                                     type="button"
                                     onClick={() => toggleAccountRole('billing_admin')}
                                     className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-all ${form.accountRoles.includes('billing_admin') ? 'bg-primary/20 text-primary border border-primary/30' : 'bg-white/5 text-slate-400 border border-white/10'}`}
                                 >
-                                    {form.accountRoles.includes('billing_admin') ? 'Actif' : 'Inactif'}
+                                    {form.accountRoles.includes('billing_admin') ? trWeb('web_text.actif_2eb75f', 'Actif') : 'Inactif'}
                                 </button>
                             </div>
                             <div className="flex items-center justify-between p-3 glass-card bg-white/5 border-white/10">
-                                <span className="text-slate-200 font-medium">Admin opérations</span>
+                                <span className="text-slate-200 font-medium">{trWeb('web_text.admin_operations_945dc9', 'Admin opérations')}</span>
                                 <button
                                     type="button"
                                     onClick={() => toggleAccountRole('org_admin')}
                                     className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-all ${form.accountRoles.includes('org_admin') ? 'bg-primary/20 text-primary border border-primary/30' : 'bg-white/5 text-slate-400 border border-white/10'}`}
                                 >
-                                    {form.accountRoles.includes('org_admin') ? 'Actif' : 'Inactif'}
+                                    {form.accountRoles.includes('org_admin') ? trWeb('web_text.actif_2eb75f', 'Actif') : 'Inactif'}
                                 </button>
                             </div>
                         </div>}

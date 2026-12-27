@@ -1,4 +1,6 @@
-﻿export type MeasurementType = 'unit' | 'weight' | 'volume';
+﻿import { trWeb } from '../lib/webText';
+
+export type MeasurementType = 'unit' | 'weight' | 'volume';
 
 type MeasurementAwareProduct = {
     unit?: string;
@@ -28,7 +30,7 @@ const UNIT_ALIASES: Record<string, string> = {
 };
 
 const UNIT_DISPLAY: Record<string, string> = {
-    piece: 'Piece',
+    get piece() { return trWeb('web_text.piece_label', 'Pièce'); },
     kg: 'kg',
     g: 'g',
     l: 'L',
@@ -131,7 +133,7 @@ export function convertMeasurementQuantity(
     const to = normalizeUnitLabel(toUnit);
     const ratios = getRatios(measurementType);
     if (!(from in ratios) || !(to in ratios)) {
-        throw new Error('Unite incompatible');
+        throw new Error(trWeb('web_text.unite_incompatible', 'Unité incompatible'));
     }
     const baseValue = (Number(value) || 0) * ratios[from];
     return roundQuantity(baseValue / ratios[to]);

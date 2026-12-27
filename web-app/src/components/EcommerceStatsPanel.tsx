@@ -8,6 +8,8 @@
 //   commandes sont reçues mais pas encore livrées.
 import React, { useCallback, useEffect, useState } from 'react';
 import { ecommerce as ecommerceApi, EcommerceStats } from '../services/api';
+import { trWeb, getWebLocale } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 function Card({ label, value, definition }: { label: string; value: string; definition: string }) {
     return (
@@ -32,6 +34,7 @@ export default function EcommerceStatsPanel({ onOpenOrders, onOpenSettings }: {
     onOpenOrders?: () => void;
     onOpenSettings?: () => void;
 }) {
+    useTranslation();
     const [days, setDays] = useState(30);
     const [stats, setStats] = useState<EcommerceStats | null>(null);
     const [report, setReport] = useState<any>(null);
@@ -63,57 +66,56 @@ export default function EcommerceStatsPanel({ onOpenOrders, onOpenSettings }: {
     const money = (value?: number | null) => {
         if (value == null) return '—';
         try {
-            return new Intl.NumberFormat('fr-FR', {
+            return new Intl.NumberFormat(getWebLocale(), {
                 style: 'currency', currency,
                 maximumFractionDigits: currency === 'XOF' ? 0 : 2,
             }).format(value);
         } catch {
-            return `${new Intl.NumberFormat('fr-FR').format(value)} ${currency}`;
+            return `${new Intl.NumberFormat(getWebLocale()).format(value)} ${currency}`;
         }
     };
-    const num = (value?: number | null) => value == null ? '—' : Number(value).toLocaleString('fr-FR');
+    const num = (value?: number | null) => value == null ? '—' : Number(value).toLocaleString(getWebLocale());
     const pct = (value?: number | null) => value == null ? '—'
-        : `${Number(value).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} %`;
+        : `${Number(value).toLocaleString(getWebLocale(), { maximumFractionDigits: 2 })} %`;
 
     return (
         <div className="space-y-6">
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Période">
+            <div className="flex flex-wrap gap-2" role="group" aria-label={trWeb('web_text.periode_de2110', 'Période')}>
                 {[7, 30, 90].map((value) => (
                     <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(value)}
                         className={`min-h-[44px] rounded-full border px-4 text-sm font-bold ${days === value
                             ? 'border-primary bg-primary text-white'
                             : 'border-white/10 text-slate-300 hover:text-white'}`}>
-                        {value} jours
-                    </button>
+                        {value} {trWeb('web_text.jours_6abe3d', 'jours')} </button>
                 ))}
             </div>
 
-            {loading && <p className="rounded-2xl border border-white/10 bg-white/[0.04] p-8 text-center text-sm font-bold text-slate-300">Chargement des statistiques…</p>}
+            {loading && <p className="rounded-2xl border border-white/10 bg-white/[0.04] p-8 text-center text-sm font-bold text-slate-300">{trWeb('web_text.chargement_des_statistiques_a64db4', 'Chargement des statistiques…')}</p>}
             {!loading && error && (
                 <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-6 text-sm text-slate-300">
-                    <p>Statistiques indisponibles pour le moment.</p>
-                    <button type="button" onClick={() => void load()} className="mt-3 rounded-xl bg-primary px-4 py-2 font-black text-white">Réessayer</button>
+                    <p>{trWeb('web_text.statistiques_indisponibles_pour_le_moment_945bf9', 'Statistiques indisponibles pour le moment.')}</p>
+                    <button type="button" onClick={() => void load()} className="mt-3 rounded-xl bg-primary px-4 py-2 font-black text-white">{trWeb('web_text.reessayer_895d41', 'Réessayer')}</button>
                 </div>
             )}
 
             {!loading && stats && <>
                 <Section title="Vue d’ensemble">
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        <Card label="Commandes reçues" value={num(stats.kept_orders_30d ?? stats.orders_30d)} definition={`Sur ${days} jours, hors annulées et refusées.`} />
-                        <Card label="Chiffre des commandes" value={money(stats.ordered_amount_30d)} definition="Total des commandes reçues, pas encore forcément livrées." />
-                        <Card label="Panier moyen" value={money(stats.average_order_30d)} definition={stats.average_order_30d == null ? "Pas encore de commande sur la période." : "Chiffre des commandes divisé par les commandes reçues."} />
-                        <Card label="Conversion" value={pct(stats.conversion_rate_30d)} definition={stats.conversion_rate_30d == null ? "Pas encore de visite mesurée sur la période." : "Commandes reçues pour 100 visites de la boutique."} />
-                        <Card label="CA livré" value={money(stats.revenue_30d)} definition="Ventes des commandes livrées. À 0 si rien n’est encore livré." />
-                        <Card label="Encaissé" value={money(stats.collected_30d)} definition="Argent déjà reçu sur les ventes en ligne." />
+                        <Card label={trWeb('web_text.commandes_recues_5f23e0', 'Commandes reçues')} value={num(stats.kept_orders_30d ?? stats.orders_30d)} definition={trWeb('web_text.sur_jours_hors_annulees_et_refusees_6523a1', 'Sur {{v0}} jours, hors annulées et refusées.', { v0: (days) })} />
+                        <Card label={trWeb('web_text.chiffre_des_commandes_4faea6', 'Chiffre des commandes')} value={money(stats.ordered_amount_30d)} definition="Total des commandes reçues, pas encore forcément livrées." />
+                        <Card label={trWeb('web_text.panier_moyen_e9ce57', 'Panier moyen')} value={money(stats.average_order_30d)} definition={stats.average_order_30d == null ? trWeb('web_text.pas_encore_de_commande_sur_la_28399a', 'Pas encore de commande sur la période.') : trWeb('web_text.chiffre_des_commandes_divise_par_les_d43eef', 'Chiffre des commandes divisé par les commandes reçues.')} />
+                        <Card label="Conversion" value={pct(stats.conversion_rate_30d)} definition={stats.conversion_rate_30d == null ? trWeb('web_text.pas_encore_de_visite_mesuree_sur_72546e', 'Pas encore de visite mesurée sur la période.') : trWeb('web_text.commandes_recues_pour_100_visites_de_0ee941', 'Commandes reçues pour 100 visites de la boutique.')} />
+                        <Card label={trWeb('web_text.ca_livre_ecc183', 'CA livré')} value={money(stats.revenue_30d)} definition="Ventes des commandes livrées. À 0 si rien n’est encore livré." />
+                        <Card label={trWeb('web_text.encaisse_370069', 'Encaissé')} value={money(stats.collected_30d)} definition="Argent déjà reçu sur les ventes en ligne." />
                     </div>
                 </Section>
 
-                <Section title="À traiter">
+                <Section title={trWeb('web_text.a_traiter_db4de4', 'À traiter')}>
                     <div className="grid gap-3 lg:grid-cols-3">
                         {([
-                            ['Commandes en attente', stats.pending_orders, onOpenOrders],
-                            ['Paniers abandonnés', stats.abandoned_carts_open_period ?? report?.abandoned?.open ?? null, onOpenSettings],
-                            ['Avis en attente de validation', stats.reviews_pending ?? null, onOpenSettings],
+                            [trWeb('web_text.commandes_en_attente_d424a2', 'Commandes en attente'), stats.pending_orders, onOpenOrders],
+                            [trWeb('web_text.paniers_abandonnes_af372d', 'Paniers abandonnés'), stats.abandoned_carts_open_period ?? report?.abandoned?.open ?? null, onOpenSettings],
+                            [trWeb('web_text.avis_en_attente_de_validation_991882', 'Avis en attente de validation'), stats.reviews_pending ?? null, onOpenSettings],
                         ] as const).map(([label, count, action]) => (
                             <button key={label} type="button" onClick={action}
                                 className="flex min-h-[56px] items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-left hover:border-primary">
@@ -123,52 +125,52 @@ export default function EcommerceStatsPanel({ onOpenOrders, onOpenSettings }: {
                         ))}
                     </div>
                     {(stats.cancelled_orders_30d ?? 0) > 0 && (
-                        <p className="text-xs text-slate-400">{num(stats.cancelled_orders_30d)} commande(s) annulée(s) ou refusée(s) sur la période, exclues des montants.</p>
+                        <p className="text-xs text-slate-400">{num(stats.cancelled_orders_30d)} {trWeb('web_text.commande_s_annulee_s_ou_refusee_5be9e8', 'commande(s) annulée(s) ou refusée(s) sur la période, exclues des montants.')}</p>
                     )}
                 </Section>
 
                 <Section title="Trafic">
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        <Card label="Visites" value={num(stats.visits_30d)} definition={`Ouvertures de la boutique sur ${days} jours.`} />
+                        <Card label={trWeb('web_text.visites_c3cee1', 'Visites')} value={num(stats.visits_30d)} definition={trWeb('web_text.ouvertures_de_la_boutique_sur_jours_806b93', 'Ouvertures de la boutique sur {{v0}} jours.', { v0: (days) })} />
                         <Card label="Visiteurs uniques" value={num(stats.unique_visitors_30d)} definition="Personnes différentes venues sur la boutique." />
                         <Card label="Fiches vues" value={num(stats.product_views_period)} definition="Pages produit ouvertes par les visiteurs." />
-                        <Card label="Ajouts au panier" value={num(stats.add_to_cart_30d)} definition="Produits mis au panier, sans commande forcément." />
-                        <Card label="Commandes commencées" value={num(stats.checkout_started_period)} definition="Passages à la caisse commencés." />
-                        <Card label="Panier vers commande" value={pct(stats.cart_to_order_rate_30d)} definition="Commandes reçues pour 100 ajouts au panier." />
+                        <Card label={trWeb('web_text.ajouts_au_panier_e720d1', 'Ajouts au panier')} value={num(stats.add_to_cart_30d)} definition="Produits mis au panier, sans commande forcément." />
+                        <Card label={trWeb('web_text.commandes_commencees_94e092', 'Commandes commencées')} value={num(stats.checkout_started_period)} definition="Passages à la caisse commencés." />
+                        <Card label={trWeb('web_text.panier_vers_commande_46c0b9', 'Panier vers commande')} value={pct(stats.cart_to_order_rate_30d)} definition="Commandes reçues pour 100 ajouts au panier." />
                     </div>
                 </Section>
 
                 <div className="grid gap-6 lg:grid-cols-2">
-                    <Section title="Produits les plus commandés">
+                    <Section title={trWeb('web_text.produits_les_plus_commandes_aa79b2', 'Produits les plus commandés')}>
                         {stats.top_ordered_products.length ? stats.top_ordered_products.map((item) => (
                             <div key={item.product_id} className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.04] px-3 py-2 text-sm">
                                 <span className="truncate text-slate-200">{item.name}</span>
                                 <span className="text-slate-400">{num(item.quantity)} vendu(s)</span>
                                 <span className="font-black text-white">{money(item.amount)}</span>
                             </div>
-                        )) : <p className="text-sm text-slate-400">Aucun produit commandé sur la période.</p>}
+                        )) : <p className="text-sm text-slate-400">{trWeb('web_text.aucun_produit_commande_sur_la_periode_619457', 'Aucun produit commandé sur la période.')}</p>}
                         <p className="text-xs text-slate-400">
-                            {num(stats.visible_products)} produit(s) visible(s) sur {num(stats.catalog_products)} au catalogue
-                            {stats.out_of_stock_products ? ` · ${num(stats.out_of_stock_products)} en rupture` : ''}.
+                            {num(stats.visible_products)} {trWeb('web_text.produit_s_visible_s_sur_298bcb', 'produit(s) visible(s) sur')} {num(stats.catalog_products)} au catalogue
+                            {stats.out_of_stock_products ? trWeb('web_text.en_rupture_873f99', '· {{v0}} en rupture', { v0: (num(stats.out_of_stock_products)) }) : ''}.
                         </p>
                     </Section>
-                    <Section title="Le plus souvent mis au panier">
+                    <Section title={trWeb('web_text.le_plus_souvent_mis_au_panier_837fcb', 'Le plus souvent mis au panier')}>
                         {stats.top_cart_products.length ? stats.top_cart_products.map((item) => (
                             <div key={item.product_id} className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.04] px-3 py-2 text-sm">
                                 <span className="truncate text-slate-200">{item.name}</span>
                                 <span className="font-black text-white">{num(item.quantity)} au panier</span>
                             </div>
-                        )) : <p className="text-sm text-slate-400">Aucun ajout au panier sur la période.</p>}
+                        )) : <p className="text-sm text-slate-400">{trWeb('web_text.aucun_ajout_au_panier_sur_la_f0f634', 'Aucun ajout au panier sur la période.')}</p>}
                     </Section>
                 </div>
 
                 {report && (
-                    <Section title="Clients et sources">
+                    <Section title={trWeb('web_text.clients_et_sources_e68c19', 'Clients et sources')}>
                         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                            <Card label="Nouveaux clients" value={report.customers?.new == null ? 'Inconnu' : num(report.customers.new)} definition="Première commande sur la période." />
-                            <Card label="Clients récurrents" value={report.customers?.recurring == null ? 'Inconnu' : num(report.customers.recurring)} definition="Déjà commandé avant ou plusieurs fois." />
-                            <Card label="Paniers récupérés" value={num(report.abandoned?.recovered)} definition="Paniers abandonnés devenus des commandes." />
-                            <Card label="Relances envoyées" value={num(report.abandoned?.reminders_sent)} definition="Relances de panier envoyées avec consentement." />
+                            <Card label={trWeb('web_text.nouveaux_clients_d19aa7', 'Nouveaux clients')} value={report.customers?.new == null ? trWeb('web_text.inconnu_f3cfc6', 'Inconnu') : num(report.customers.new)} definition="Première commande sur la période." />
+                            <Card label={trWeb('web_text.clients_recurrents_e37793', 'Clients récurrents')} value={report.customers?.recurring == null ? trWeb('web_text.inconnu_f3cfc6', 'Inconnu') : num(report.customers.recurring)} definition="Déjà commandé avant ou plusieurs fois." />
+                            <Card label={trWeb('web_text.paniers_recuperes_1c879a', 'Paniers récupérés')} value={num(report.abandoned?.recovered)} definition="Paniers abandonnés devenus des commandes." />
+                            <Card label={trWeb('web_text.relances_envoyees_09d5ca', 'Relances envoyées')} value={num(report.abandoned?.reminders_sent)} definition="Relances de panier envoyées avec consentement." />
                         </div>
                         <div className="grid gap-4 lg:grid-cols-2">
                             <div>

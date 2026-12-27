@@ -15,6 +15,8 @@ import {
     type ScaleBarcodeMode,
     type ScaleBarcodeUnit,
 } from '../utils/scaleBarcode';
+import { trWeb, getWebLocale } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 export default function ScaleBarcodeSettingsCard({
     initialConfig,
@@ -27,6 +29,7 @@ export default function ScaleBarcodeSettingsCard({
     onSaved: (updated: any) => void;
     onFeedback: (tone: 'success' | 'error', message: string) => void;
 }) {
+    useTranslation();
     const [savedSnapshot, setSavedSnapshot] = useState<ScaleBarcodeConfig>(() =>
         normalizeScaleBarcodeConfig(initialConfig, currency)
     );
@@ -49,22 +52,22 @@ export default function ScaleBarcodeSettingsCard({
     const presetButtons = useMemo(() => {
         if (zeroDec) {
             return [
-                { id: 'uemoa' as const, label: `${currencyCode || 'FCFA'} sans centimes (Recommandé)`, recommended: true },
-                { id: 'plu4' as const, label: 'Code article à 4 chiffres', recommended: false },
-                { id: 'europe' as const, label: 'Format 2 décimales (EUR / USD)', recommended: false },
+                { id: 'uemoa' as const, label: trWeb('web_text.sans_centimes_recommande_c025f0', '{{v0}} sans centimes (Recommandé)', { v0: (currencyCode || 'FCFA') }), recommended: true },
+                { id: 'plu4' as const, label: trWeb('web_text.code_article_a_4_chiffres_f01636', 'Code article à 4 chiffres'), recommended: false },
+                { id: 'europe' as const, label: trWeb('web_text.format_2_decimales_eur_usd_bc71c4', 'Format 2 décimales (EUR / USD)'), recommended: false },
             ];
         }
         if (currencyCode === 'EUR') {
             return [
-                { id: 'europe' as const, label: 'France / Europe — EUR (Recommandé)', recommended: true },
-                { id: 'plu4' as const, label: 'Code article à 4 chiffres', recommended: false },
-                { id: 'uemoa' as const, label: 'Sans centimes (FCFA)', recommended: false },
+                { id: 'europe' as const, label: trWeb('web_text.france_europe_eur_recommande_7fff67', 'France / Europe — EUR (Recommandé)'), recommended: true },
+                { id: 'plu4' as const, label: trWeb('web_text.code_article_a_4_chiffres_f01636', 'Code article à 4 chiffres'), recommended: false },
+                { id: 'uemoa' as const, label: trWeb('web_text.sans_centimes_fcfa_746392', 'Sans centimes (FCFA)'), recommended: false },
             ];
         }
         return [
             { id: 'europe' as const, label: `Standard ${currencyCode || ''} — 2 décimales (Recommandé)`.replace(/\s+/g, ' '), recommended: true },
-            { id: 'plu4' as const, label: 'Code article à 4 chiffres', recommended: false },
-            { id: 'uemoa' as const, label: 'Sans centimes', recommended: false },
+            { id: 'plu4' as const, label: trWeb('web_text.code_article_a_4_chiffres_f01636', 'Code article à 4 chiffres'), recommended: false },
+            { id: 'uemoa' as const, label: trWeb('web_text.sans_centimes_28ffb6', 'Sans centimes'), recommended: false },
         ];
     }, [currencyCode, zeroDec]);
 
@@ -110,7 +113,7 @@ export default function ScaleBarcodeSettingsCard({
         const clean = testCode.replace(/\s+/g, '');
         if (!clean) return null;
         if (!/^\d{13}$/.test(clean)) {
-            return { ok: false, message: "Saisissez ou scannez les 13 chiffres imprimés sur l'étiquette." };
+            return { ok: false, message: trWeb('web_text.saisissez_ou_scannez_les_13_chiffres_b5171c', 'Saisissez ou scannez les 13 chiffres imprimés sur l\'étiquette.') };
         }
         const checkValid = validateEan13CheckDigit(clean);
         const parsed = parseScaleBarcode(clean, config, currency);
@@ -118,10 +121,10 @@ export default function ScaleBarcodeSettingsCard({
             return {
                 ok: false,
                 message: !checkValid && config.verify_check_digit
-                    ? "Ce code ne semble pas valide (vérifiez les 13 chiffres de l'étiquette)."
+                    ? trWeb('web_text.ce_code_ne_semble_pas_valide_b6580a', 'Ce code ne semble pas valide (vérifiez les 13 chiffres de l\'étiquette).')
                     : !config.enabled
-                        ? 'La lecture des étiquettes de balance est désactivée.'
-                        : `Le début « ${clean.slice(0, 2)} » n'est pas reconnu comme une étiquette de balance (attendu : 20 à 29).`,
+                        ? trWeb('web_text.la_lecture_des_etiquettes_de_balance_484d61', 'La lecture des étiquettes de balance est désactivée.')
+                        : trWeb('web_text.le_debut_n_est_pas_reconnu_a69736', 'Le début « {{v0}} » n\'est pas reconnu comme une étiquette de balance (attendu : 20 à 29).', { v0: (clean.slice(0, 2)) }),
             };
         }
         return {
@@ -183,7 +186,7 @@ export default function ScaleBarcodeSettingsCard({
                         </div>
                         <div>
                             <div className="flex flex-wrap items-center gap-2">
-                                <p className="text-sm font-black text-white">Lecteur de codes-barres (USB / Bluetooth)</p>
+                                <p className="text-sm font-black text-white">{trWeb('web_text.lecteur_de_codes_barres_usb_bluetooth_324784', 'Lecteur de codes-barres (USB / Bluetooth)')}</p>
                                 <span
                                     className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
                                         readerActive
@@ -191,19 +194,18 @@ export default function ScaleBarcodeSettingsCard({
                                             : 'border-white/10 bg-white/5 text-slate-400'
                                     }`}
                                 >
-                                    {readerActive ? 'Actif par défaut' : 'Manuel'}
+                                    {readerActive ? trWeb('web_text.actif_par_defaut_e6d235', 'Actif par défaut') : 'Manuel'}
                                 </span>
                             </div>
                             <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-400">
-                                Active automatiquement la capture continue en caisse dès l&apos;ouverture, sans avoir à cliquer dans la barre de recherche.
-                            </p>
+                                {trWeb('web_text.active_automatiquement_la_capture_continue_en_6d76e0', 'Active automatiquement la capture continue en caisse dès l\'ouverture, sans avoir à cliquer dans la barre de recherche.')} </p>
                         </div>
                     </div>
                     <button
                         type="button"
                         role="switch"
                         aria-checked={readerActive}
-                        aria-label="Activer le mode lecteur par défaut en caisse"
+                        aria-label={trWeb('web_text.activer_le_mode_lecteur_par_defaut_005cf9', 'Activer le mode lecteur par défaut en caisse')}
                         disabled={savingReader}
                         onClick={() => void handleToggleReaderDefault()}
                         className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${readerActive ? 'bg-teal-500' : 'bg-white/10'}`}
@@ -230,12 +232,11 @@ export default function ScaleBarcodeSettingsCard({
                                             : 'border-white/10 bg-white/5 text-slate-400'
                                     }`}
                                 >
-                                    {config.enabled ? 'Active' : 'Désactivée'}
+                                    {config.enabled ? trWeb('web_text.active_a733b8', 'Active') : trWeb('web_text.desactivee_74cc3b', 'Désactivée')}
                                 </span>
                             </div>
                             <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-400">
-                                Lit automatiquement le poids ou le prix imprimé par votre balance (boucherie, primeur, épicerie en vrac) sans saisie manuelle.
-                            </p>
+                                {trWeb('web_text.lit_automatiquement_le_poids_ou_le_e4e7fc', 'Lit automatiquement le poids ou le prix imprimé par votre balance (boucherie, primeur, épicerie en vrac) sans saisie manuelle.')} </p>
                         </div>
                     </div>
                     <button
@@ -244,7 +245,7 @@ export default function ScaleBarcodeSettingsCard({
                         aria-checked={config.enabled}
                         onClick={() => setConfig((prev) => ({ ...prev, enabled: !prev.enabled }))}
                         className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${config.enabled ? 'bg-teal-500' : 'bg-white/10'}`}
-                        aria-label="Activer la lecture des étiquettes de balance"
+                        aria-label={trWeb('web_text.activer_la_lecture_des_etiquettes_de_d0bf5e', 'Activer la lecture des étiquettes de balance')}
                     >
                         <span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-transform ${config.enabled ? 'left-6' : 'left-1'}`} />
                     </button>
@@ -260,14 +261,14 @@ export default function ScaleBarcodeSettingsCard({
                                 className="btn-primary inline-flex items-center gap-2 rounded-2xl px-6 py-3 disabled:opacity-50"
                             >
                                 <Save size={18} />
-                                {saving ? 'Enregistrement…' : 'Enregistrer'}
+                                {saving ? trWeb('web_text.enregistrement_e7d5f2', 'Enregistrement…') : trWeb('web_text.enregistrer_f7c8bc', 'Enregistrer')}
                             </button>
                         </div>
                     ) : null
                 ) : (
                     <>
                         <div className="mt-5">
-                            <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-400">Format de votre balance</p>
+                            <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-400">{trWeb('web_text.format_de_votre_balance_1968c3', 'Format de votre balance')}</p>
                             <div className="flex flex-wrap items-center gap-2">
                                 {presetButtons.map((btn) => (
                                     <button
@@ -289,14 +290,13 @@ export default function ScaleBarcodeSettingsCard({
                         <div className="mt-5 rounded-2xl border border-white/10 bg-slate-950/50 p-4">
                             <label className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-slate-300">
                                 <ScanBarcode size={14} className="text-teal-300" />
-                                Tester une étiquette de balance
-                            </label>
+                                {trWeb('web_text.tester_une_etiquette_de_balance_86eb25', 'Tester une étiquette de balance')} </label>
                             <input
                                 type="text"
                                 inputMode="numeric"
                                 value={testCode}
                                 onChange={(e) => setTestCode(e.target.value)}
-                                placeholder="Scannez ou saisissez les 13 chiffres d'une étiquette…"
+                                placeholder={trWeb('web_text.scannez_ou_saisissez_les_13_chiffres_5a4c10', 'Scannez ou saisissez les 13 chiffres d\'une étiquette…')}
                                 className="mt-2 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 font-mono text-sm text-white placeholder:text-slate-500 focus:border-teal-400 focus:outline-none"
                             />
                             {testResult && (
@@ -310,14 +310,14 @@ export default function ScaleBarcodeSettingsCard({
                                     {testResult.ok && testResult.parsed ? (
                                         <>
                                             <CheckCircle2 size={15} className="text-emerald-300 shrink-0" />
-                                            <span className="font-bold">Étiquette reconnue</span>
+                                            <span className="font-bold">{trWeb('web_text.etiquette_reconnue_0b12a2', 'Étiquette reconnue')}</span>
                                             <span className="text-slate-400">·</span>
                                             <span>Code produit <strong>{testResult.parsed.plu}</strong></span>
                                             <span className="text-slate-400">·</span>
                                             <span>
                                                 {testResult.parsed.mode === 'weight'
                                                     ? `Poids : ${testResult.parsed.value} ${testResult.parsed.unit}`
-                                                    : `Prix : ${testResult.parsed.value.toLocaleString('fr-FR')} ${currency || ''}`}
+                                                    : `Prix : ${testResult.parsed.value.toLocaleString(getWebLocale())} ${currency || ''}`}
                                             </span>
                                         </>
                                     ) : (
@@ -337,8 +337,7 @@ export default function ScaleBarcodeSettingsCard({
                                 onClick={() => setShowRules((v) => !v)}
                                 className="inline-flex items-center gap-2 text-xs font-bold text-slate-300 transition hover:text-white"
                             >
-                                Options avancées (préfixes 20 à 29)
-                                <ChevronDown size={14} className={`transition-transform ${showRules ? 'rotate-180' : ''}`} />
+                                {trWeb('web_text.options_avancees_prefixes_20_a_29_b039b9', 'Options avancées (préfixes 20 à 29)')} <ChevronDown size={14} className={`transition-transform ${showRules ? 'rotate-180' : ''}`} />
                             </button>
                             {showRules && (
                                 <div className="mt-3 space-y-3">
@@ -349,17 +348,16 @@ export default function ScaleBarcodeSettingsCard({
                                             onChange={(e) => setConfig((prev) => ({ ...prev, verify_check_digit: e.target.checked }))}
                                             className="rounded border-white/20 bg-slate-900 text-teal-400 focus:ring-teal-500"
                                         />
-                                        Vérifier la clé de contrôle (EAN-13)
-                                    </label>
+                                        {trWeb('web_text.verifier_la_cle_de_controle_ean_ed9830', 'Vérifier la clé de contrôle (EAN-13)')} </label>
                                     <div className="overflow-x-auto rounded-2xl border border-white/10">
                                         <table className="w-full min-w-[540px] text-left text-xs">
                                             <thead className="bg-white/5 text-[10px] font-black uppercase tracking-wider text-slate-400">
                                                 <tr>
-                                                    <th className="px-3 py-2.5">Préfixe</th>
-                                                    <th className="px-3 py-2.5">Type</th>
+                                                    <th className="px-3 py-2.5">{trWeb('web_text.prefixe_2fe0a6', 'Préfixe')}</th>
+                                                    <th className="px-3 py-2.5">{trWeb('web_text.type_3deb74', 'Type')}</th>
                                                     <th className="px-3 py-2.5">Code article (PLU)</th>
-                                                    <th className="px-3 py-2.5">Unité</th>
-                                                    <th className="px-3 py-2.5">Décimales</th>
+                                                    <th className="px-3 py-2.5">{trWeb('web_text.unite_388fd9', 'Unité')}</th>
+                                                    <th className="px-3 py-2.5">{trWeb('web_text.decimales_ac27f7', 'Décimales')}</th>
                                                 </tr>
                                             </thead>
                                             <tbody className="divide-y divide-white/5">
@@ -372,9 +370,9 @@ export default function ScaleBarcodeSettingsCard({
                                                                 onChange={(e) => updateRule(rule.prefix, { mode: e.target.value as ScaleBarcodeMode })}
                                                                 className="rounded-lg border border-white/10 bg-slate-900 px-2 py-1 text-xs text-white"
                                                             >
-                                                                <option value="weight">Poids</option>
-                                                                <option value="price">Prix</option>
-                                                                <option value="disabled">Ignoré</option>
+                                                                <option value="weight">{trWeb('web_text.poids_2cc4c1', 'Poids')}</option>
+                                                                <option value="price">{trWeb('web_text.prix_2d5edd', 'Prix')}</option>
+                                                                <option value="disabled">{trWeb('web_text.ignore_2af074', 'Ignoré')}</option>
                                                             </select>
                                                         </td>
                                                         <td className="px-3 py-2">
@@ -384,7 +382,7 @@ export default function ScaleBarcodeSettingsCard({
                                                                 className="rounded-lg border border-white/10 bg-slate-900 px-2 py-1 text-xs text-white"
                                                             >
                                                                 <option value={5}>5 chiffres</option>
-                                                                <option value={4}>4 chiffres (+ clé)</option>
+                                                                <option value={4}>{trWeb('web_text.4_chiffres_cle_60335f', '4 chiffres (+ clé)')}</option>
                                                             </select>
                                                         </td>
                                                         <td className="px-3 py-2">
@@ -431,7 +429,7 @@ export default function ScaleBarcodeSettingsCard({
                             className="btn-primary mt-5 inline-flex items-center gap-2 rounded-2xl px-6 py-3 disabled:opacity-50"
                         >
                             <Save size={18} />
-                            {saving ? 'Enregistrement…' : 'Enregistrer'}
+                            {saving ? trWeb('web_text.enregistrement_e7d5f2', 'Enregistrement…') : trWeb('web_text.enregistrer_f7c8bc', 'Enregistrer')}
                         </button>
                     </>
                 )}

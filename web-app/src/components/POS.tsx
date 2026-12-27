@@ -95,6 +95,7 @@ import {
     type ThermalPrinterConfig,
 } from '../utils/escpos';
 import { openCashDrawerWeb, printReceiptThermal } from '../utils/thermalPrinter';
+import { trWeb, getWebLocale } from '../lib/webText';
 
 const createCartKey = (prefix: 'draft' | 'persisted' = 'draft') =>
     `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -376,7 +377,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
         if (!weightedDraftProduct) return;
         const inputQty = parseFloat(String(weightedQuantityInput).replace(',', '.'));
         if (!inputQty || inputQty <= 0) {
-            setError('Saisissez une quantité valide.');
+            setError(trWeb('web_text.saisissez_une_quantite_valide_c43ccc', 'Saisissez une quantité valide.'));
             return;
         }
 
@@ -388,7 +389,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                 .reduce((sum, item) => sum + (item.quantity || 0), 0);
 
             if (requiresFinishedStock(product) && currentQtyInCart + measurementPayload.quantity > product.quantity) {
-                setError(`Stock insuffisant pour ${product.name}`);
+                setError(trWeb('web_text.stock_insuffisant_pour_1becef', 'Stock insuffisant pour {{v0}}', { v0: (product.name) }));
                 return;
             }
 
@@ -424,7 +425,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
             setError(null);
             closeWeightedModal();
         } catch (err: any) {
-            setError(err?.message || 'Impossible d\'ajouter cette quantité');
+            setError(err?.message || trWeb('web_text.impossible_d_ajouter_cette_quantite_9ca733', 'Impossible d\'ajouter cette quantité'));
         }
     };
 
@@ -454,10 +455,10 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
 
     const addToCart = (product: any, variant?: any) => {
         if (stockoutWarnMode && (product?.production_mode || 'prepped') !== 'on_demand' && Number(product?.quantity || 0) <= 0) {
-            setError(`Rupture de stock : « ${product.name} » — réglage « avertir sans bloquer », l’ajout reste possible.`);
+            setError(trWeb('web_text.rupture_de_stock_reglage_avertir_sans_44f3dd', 'Rupture de stock : « {{v0}} » — réglage « avertir sans bloquer », l’ajout reste possible.', { v0: (product.name) }));
         }
         if (product?.is_sold_out) {
-            setError(`${product.name} est indiqué épuisé par la cuisine.`);
+            setError(trWeb('web_text.est_indique_epuise_par_la_cuisine_e329c6', '{{v0}} est indiqué épuisé par la cuisine.', { v0: (product.name) }));
             return;
         }
         if ((product.modifier_groups?.length || 0) > 0 || (product.combo_components?.length || 0) > 0) {
@@ -639,13 +640,13 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
         const base = taxSummary.taxableBase;
         return base + calculateTipAmount() + calculateServiceCharge() + calculatePackagingFee();
     };
-    const taxLabel = taxSummary.ratesUsed.length === 1 ? `TVA (${taxSummary.ratesUsed[0]}%)` : 'TVA';
+    const taxLabel = taxSummary.ratesUsed.length === 1 ? `TVA (${taxSummary.ratesUsed[0]}%)` : trWeb('web_text.tva_fb62cb', 'TVA');
 
     const handleSplitCheckout = async () => {
         const total = Math.max(0, calculateGrandTotal() - paidAmount);
         const paid = splitPayments.reduce((s, p) => s + (p.amount || 0), 0);
         if (Math.abs(paid - total) > 0.01) {
-            setError(`Les paiements (${paid}) ne couvrent pas le total (${total})`);
+            setError(trWeb('web_text.les_paiements_ne_couvrent_pas_le_96b84e', 'Les paiements ({{v0}}) ne couvrent pas le total ({{v1}})', { v0: (paid), v1: (total) }));
             return;
         }
         await handleCheckout(splitPayments[0].method, splitPayments);
@@ -656,7 +657,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
     const handlePartialPayments = async (payments: any[]) => {
         if (cart.length === 0 || submitting || payments.length === 0) return;
         if (payments.some((payment) => payment.method === 'credit') && !selectedCustomer) {
-            setError('Ardoise : associez un client avant d’encaisser cette part.');
+            setError(trWeb('web_text.ardoise_associez_un_client_avant_d_51afc1', 'Ardoise : associez un client avant d’encaisser cette part.'));
             return;
         }
         if (restaurantMode && openOrderId && draftCartItems.length > 0) {
@@ -700,14 +701,14 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
             } else {
                 setPaidAmount(Number(result?.paid_amount || 0));
                 const remaining = Number(result?.remaining_due ?? 0);
-                window.alert(`Part encaissée. Reste dû : ${formatCurrency(remaining)}. La table reste ouverte.`);
+                window.alert(trWeb('web_text.part_encaissee_reste_du_la_table_a4bfb9', 'Part encaissée. Reste dû : {{v0}}. La table reste ouverte.', { v0: (formatCurrency(remaining)) }));
             }
             if (restaurantMode) {
                 tablesApi.list().then((res) => setTableList(Array.isArray(res) ? res : [])).catch(() => {});
                 restaurantOrders.listOpen().then((o) => setOpenOrdersList(Array.isArray(o) ? o : [])).catch(() => {});
             }
         } catch (err: any) {
-            setError(err?.message || 'Erreur lors du règlement partiel');
+            setError(err?.message || trWeb('web_text.erreur_lors_du_reglement_partiel_03d9aa', 'Erreur lors du règlement partiel'));
         } finally {
             setSubmitting(false);
         }
@@ -717,7 +718,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
         if (cart.length === 0 || submitting || omLoading) return;
         const amount = Math.round(amountOverride ?? Math.max(0, calculateGrandTotal() - paidAmount));
         if (amount <= 0) {
-            setError('Montant invalide pour Orange Money.');
+            setError(trWeb('web_text.montant_invalide_pour_orange_money_404307', 'Montant invalide pour Orange Money.'));
             return;
         }
         setOmLoading(true);
@@ -730,7 +731,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
             });
             setOmIntent(intent);
         } catch (err: any) {
-            setError(err?.message || 'Impossible de générer le QR code Orange Money.');
+            setError(err?.message || trWeb('web_text.impossible_de_generer_le_qr_code_52e821', 'Impossible de générer le QR code Orange Money.'));
         } finally {
             setOmLoading(false);
         }
@@ -754,7 +755,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                 }
             }
         } catch (err: any) {
-            setError(err?.message || 'Erreur lors de la simulation Orange Money.');
+            setError(err?.message || trWeb('web_text.erreur_lors_de_la_simulation_orange_918173', 'Erreur lors de la simulation Orange Money.'));
         } finally {
             setOmSimulating(false);
         }
@@ -793,7 +794,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
         if (cart.length === 0 || submitting || waveLoading) return;
         const amount = Math.round(amountOverride ?? Math.max(0, calculateGrandTotal() - paidAmount));
         if (amount <= 0) {
-            setError('Montant invalide pour Wave.');
+            setError(trWeb('web_text.montant_invalide_pour_wave_cf9adc', 'Montant invalide pour Wave.'));
             return;
         }
         setWaveLoading(true);
@@ -807,7 +808,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
             setWaveIntent(intent);
         } catch (err: any) {
             wavePendingPartialRef.current = null;
-            setError(err?.message || 'Impossible de générer le QR code Wave.');
+            setError(err?.message || trWeb('web_text.impossible_de_generer_le_qr_code_ed5fd5', 'Impossible de générer le QR code Wave.'));
         } finally {
             setWaveLoading(false);
         }
@@ -850,20 +851,20 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
         }
         const effectiveOrderType = selectedTable ? 'dine_in' : serviceType;
         if (restaurantMode && effectiveOrderType === 'delivery' && restaurantSettings?.require_delivery_customer && !selectedCustomer) {
-            setError('Associez un client (nom / téléphone) avant d’encaisser une livraison.');
+            setError(trWeb('web_text.associez_un_client_nom_telephone_avant_945cdd', 'Associez un client (nom / téléphone) avant d’encaisser une livraison.'));
             return;
         }
         if (restaurantMode && restaurantSettings?.require_covers && effectiveOrderType === 'dine_in' && !coversTouched && !openOrderId) {
-            setError('Indiquez le nombre de couverts avant d’encaisser (réglage du service : couverts obligatoires).');
+            setError(trWeb('web_text.indiquez_le_nombre_de_couverts_avant_1ecf77', 'Indiquez le nombre de couverts avant d’encaisser (réglage du service : couverts obligatoires).'));
             setShowRestaurantPanel(true);
             return;
         }
         if (restaurantMode && restaurantSettings?.payment_timing === 'after_meal' && selectedTable && !openOrderId) {
-            setError('Encaissement en fin de repas : envoyez d’abord la commande en cuisine pour ouvrir l’addition de la table.');
+            setError(trWeb('web_text.encaissement_en_fin_de_repas_envoyez_a5b5a5', 'Encaissement en fin de repas : envoyez d’abord la commande en cuisine pour ouvrir l’addition de la table.'));
             return;
         }
         if (restaurantSettings?.require_manager_pin_for_discount && calculateDiscount() > 0 && currentUser?.role === 'staff' && !/^\d{4,6}$/.test(discountManagerPin.trim())) {
-            setError('Saisissez le code PIN du gérant pour accorder cette remise.');
+            setError(trWeb('web_text.saisissez_le_code_pin_du_gerant_e897cb', 'Saisissez le code PIN du gérant pour accorder cette remise.'));
             return;
         }
         if (restaurantMode && openOrderId && draftCartItems.length > 0) {
@@ -965,7 +966,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                 setCart([]);
                 setIsReceiptOpen(true);
             } else {
-                setError(err?.message || "Erreur lors de la validation");
+                setError(err?.message || trWeb('web_text.erreur_lors_de_la_validation_828d31', 'Erreur lors de la validation'));
             }
         } finally {
             setSubmitting(false);
@@ -994,7 +995,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                 ? `${window.location.origin}/api/public/receipts/t/${completedSale.public_receipt_token}?download=1`
                 : '';
             void printReceiptThermal(completedSale, thermalPrinterConfig, {
-                businessName: storeSettings?.receipt_business_name || 'Mon commerce',
+                businessName: storeSettings?.receipt_business_name || trWeb('web_text.mon_commerce_77819e', 'Mon commerce'),
                 footer: storeSettings?.receipt_footer,
                 currency: storeSettings?.currency || currentUser?.currency,
                 copyLabel: 'ORIGINAL',
@@ -1400,7 +1401,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
             details: [
                 { label: t('guide.pos.search', "Barre de recherche"), description: t('guide.pos.search_desc', "Recherchez un produit par nom, SKU ou code-barres. La liste se filtre à chaque caractère saisi."), type: 'filter' },
                 { label: t('guide.pos.scan_btn', "Lecteur USB / Bluetooth & Balances EAN-13"), description: t('guide.pos.scan_btn_desc', "Activez la pilule « Lecteur » pour scanner sans cliquer dans un champ. Les étiquettes poids-prix des balances (EAN-13 préfixes 20 à 29) sont décodées automatiquement avec ajout direct du poids ou du prix au panier."), type: 'button' },
-                { label: "Imprimante de tickets & Tiroir-caisse", description: "Configurez votre imprimante 58 ou 80 mm et votre tiroir-caisse dans Réglages → Boutique → Matériel de caisse. Chaque ouverture manuelle est enregistrée dans le journal de caisse.", type: 'button' },
+                { label: trWeb('web_text.imprimante_de_tickets_tiroir_caisse_4e9bc2', 'Imprimante de tickets & Tiroir-caisse'), description: trWeb('web_text.configurez_votre_imprimante_58_ou_80_153e68', 'Configurez votre imprimante 58 ou 80 mm et votre tiroir-caisse dans Réglages → Boutique → Matériel de caisse. Chaque ouverture manuelle est enregistrée dans le journal de caisse.'), type: 'button' },
                 { label: t('guide.pos.category_chips', "Filtres de catégorie"), description: t('guide.pos.category_chips_desc', "Cliquez sur une catégorie pour afficher uniquement ses produits. Cliquez sur 'Tous' pour tout afficher."), type: 'filter' },
                 { label: t('guide.pos.product_card', "Carte produit"), description: t('guide.pos.product_card_desc', "Affiche le nom, le prix et le stock disponible. Un produit en rupture est grisé et ne peut pas être vendu."), type: 'card' },
             ],
@@ -1451,7 +1452,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                         <input
                             id="pos-search-input"
                             type="text"
-                            placeholder={restaurantMode ? "Rechercher un plat, une boisson, une formule..." : "Rechercher ou scanner un produit / étiquette balance…"}
+                            placeholder={restaurantMode ? trWeb('web_text.rechercher_un_plat_une_boisson_une_f42178', 'Rechercher un plat, une boisson, une formule...') : trWeb('web_text.rechercher_ou_scanner_un_produit_etiquette_d1cf3d', 'Rechercher ou scanner un produit / étiquette balance…')}
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             onKeyDown={(e) => {
@@ -1493,14 +1494,14 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                     if (typeof window !== 'undefined') window.localStorage.setItem('stockman_pos_scan_sound', next ? '1' : '0');
                                 }}
                                 className="p-3.5 rounded-2xl border border-white/10 bg-white/5 text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
-                                title={scannerSoundOn ? 'Couper le bip de scan' : 'Activer le bip de scan'}
+                                title={scannerSoundOn ? trWeb('web_text.couper_le_bip_de_scan_4cd592', 'Couper le bip de scan') : trWeb('web_text.activer_le_bip_de_scan_bd7b0d', 'Activer le bip de scan')}
                             >
                                 {scannerSoundOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
                             </button>
                             <button
                                 onClick={() => setIsScannerOpen(true)}
                                 className="p-3.5 glass-card text-primary hover:bg-white/10 transition-colors"
-                                title="Scanner avec la caméra"
+                                title={trWeb('web_text.scanner_avec_la_camera_604c4b', 'Scanner avec la caméra')}
                             >
                                 <Scan size={20} />
                             </button>
@@ -1520,7 +1521,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                     });
                             }}
                             className="inline-flex items-center gap-1.5 px-3 py-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20 text-xs font-black whitespace-nowrap transition-all"
-                            title="Ouvrir le tiroir-caisse RJ11 (journalisé dans le JET)"
+                            title={trWeb('web_text.ouvrir_le_tiroir_caisse_rj11_journalise_36c235', 'Ouvrir le tiroir-caisse RJ11 (journalisé dans le JET)')}
                         >
                             <Box size={16} />
                             Tiroir
@@ -1538,15 +1539,14 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                 ? 'border-rose-500 bg-rose-500/20 text-rose-200'
                                 : 'border-white/10 bg-white/5 text-slate-400 hover:text-white'
                         }`}
-                        title="Activer ou désactiver le mode formation (tickets factices hors comptabilité)"
+                        title={trWeb('web_text.activer_ou_desactiver_le_mode_formation_6e73c8', 'Activer ou désactiver le mode formation (tickets factices hors comptabilité)')}
                     >
                         {trainingMode ? 'Formation active' : 'Mode formation'}
                     </button>
                 </header>
                 {trainingMode && (
                     <div className="mb-4 rounded-xl border-2 border-dashed border-rose-500/70 bg-rose-500/15 px-4 py-2 text-center text-xs font-black uppercase tracking-wider text-rose-200">
-                        MODE FORMATION — TICKETS FACTICES (HORS COMPTABILITÉ ET HORS STOCK)
-                    </div>
+                        {trWeb('web_text.mode_formation_tickets_factices_hors_comptabilit_4c0863', 'MODE FORMATION — TICKETS FACTICES (HORS COMPTABILITÉ ET HORS STOCK)')} </div>
                 )}
                 {lastScanFeedback && (
                     <div
@@ -1575,7 +1575,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                             type="button"
                             onClick={() => setLastScanFeedback(null)}
                             className="p-1 opacity-70 hover:opacity-100"
-                            aria-label="Fermer la notification de scan"
+                            aria-label={trWeb('web_text.fermer_la_notification_de_scan_d7cad1', 'Fermer la notification de scan')}
                         >
                             <X size={14} />
                         </button>
@@ -1587,8 +1587,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                         onClick={() => setSelectedCategory(null)}
                         className={`px-6 py-2 rounded-xl whitespace-nowrap transition-all font-black text-xs uppercase tracking-widest ${!selectedCategory ? 'bg-primary text-white shadow-lg shadow-primary/20' : 'bg-white/5 text-slate-400 hover:text-white border border-white/5'}`}
                     >
-                        Tous
-                    </button>
+                        {trWeb('web_text.tous_b97ae3', 'Tous')} </button>
                     {(Array.isArray(categoriesList) ? categoriesList : []).map(cat => (
                         <button
                             key={cat.category_id}
@@ -1638,7 +1637,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                         {isWeightedProduct(p) ? ` / ${formatMeasurementQuantity(1, p.pricing_unit || p.unit).split(' ')[1]}` : ''}
                                     </span>
                                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${p.is_sold_out ? 'bg-rose-500/25 text-rose-300' : (requiresFinishedStock(p) && p.quantity < 5) ? 'bg-rose-500/20 text-rose-400' : restaurantMode && !requiresFinishedStock(p) ? 'bg-sky-500/20 text-sky-300' : 'bg-white/5 text-slate-500'}`}>
-                                        {p.is_sold_out ? 'Épuisé' : requiresFinishedStock(p) ? `${p.quantity} ${t('pos.menu_stock_label', 'en stock')}` : t('pos.made_to_order_stock_label', 'à la commande')}
+                                        {p.is_sold_out ? trWeb('web_text.epuise_c9df52', 'Épuisé') : requiresFinishedStock(p) ? `${p.quantity} ${t('pos.menu_stock_label', 'en stock')}` : t('pos.made_to_order_stock_label', 'à la commande')}
                                     </span>
                                 </div>
                             </button>
@@ -1661,7 +1660,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                         className="btn-primary px-5 py-3 rounded-2xl text-sm font-black flex items-center gap-2 shrink-0"
                     >
                         {restaurantMode ? <Utensils size={16} /> : <ShoppingCart size={16} />}
-                        {restaurantMode ? 'Voir l’addition' : 'Voir le panier'}
+                        {restaurantMode ? 'Voir l’addition' : trWeb('web_text.voir_le_panier_c4a8a3', 'Voir le panier')}
                     </button>
                 </div>
             </div>
@@ -1690,18 +1689,17 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                     {selectedTable
                                         ? `${covers} couvert${covers > 1 ? 's' : ''}${openOrderId ? ' · Commande ouverte' : ''}`
                                         : serviceType === 'takeaway'
-                                            ? 'À emporter'
+                                            ? trWeb('web_text.a_emporter_ffb3b2', 'À emporter')
                                             : serviceType === 'delivery'
-                                                ? 'Livraison'
-                                                : 'Sur place'}
+                                                ? trWeb('web_text.livraison_5755a8', 'Livraison')
+                                                : trWeb('web_text.sur_place_40f4d0', 'Sur place')}
                                 </p>
                             )}
                         </div>
                         <div className="flex items-center gap-2">
                             {cart.length > 0 && (
                                 <button onClick={() => setCart(current => openOrderId ? current.filter(item => item.persisted) : [])} className="text-[10px] font-black text-rose-400 hover:text-rose-300 uppercase tracking-widest bg-rose-400/10 px-3 py-1 rounded-full">
-                                    Vider
-                                </button>
+                                    {trWeb('web_text.vider_139011', 'Vider')} </button>
                             )}
                             <button
                                 type="button"
@@ -1723,7 +1721,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                 </div>
                                 <div className="flex-1">
                                     <p className="text-white font-bold text-sm">{selectedCustomer.name}</p>
-                                    <p className="text-[10px] text-slate-500 uppercase font-black tracking-widest">{selectedCustomer.phone || 'Sans téléphone'}</p>
+                                    <p className="text-[10px] text-slate-500 uppercase font-black tracking-widest">{selectedCustomer.phone || trWeb('web_text.sans_telephone_2bb42f', 'Sans téléphone')}</p>
                                 </div>
                                 <button onClick={() => setSelectedCustomer(null)} className="p-2 hover:bg-white/10 rounded-lg text-slate-500">
                                     <X size={16} />
@@ -1763,8 +1761,8 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                 </p>
                                 <p className="mt-2 text-xs leading-5 text-slate-400">
                                     {restaurantMode
-                                        ? 'Touchez un plat ou une boisson dans la carte pour lancer la commande.'
-                                        : 'Scannez un article ou sélectionnez un produit pour commencer la vente.'}
+                                        ? trWeb('web_text.touchez_un_plat_ou_une_boisson_b9ed5d', 'Touchez un plat ou une boisson dans la carte pour lancer la commande.')
+                                        : trWeb('web_text.scannez_un_article_ou_selectionnez_un_124b93', 'Scannez un article ou sélectionnez un produit pour commencer la vente.')}
                                 </p>
                             </div>
                         ) : (
@@ -1776,7 +1774,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                                 <p className="text-white font-bold text-sm leading-tight">{item.name}{item.variant_name ? ` — ${item.variant_name}` : ''}</p>
                                                 {restaurantMode && (
                                                     <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${item.persisted ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'}`}>
-                                                        {item.persisted ? 'En cuisine' : 'À envoyer'}
+                                                        {item.persisted ? trWeb('web_text.en_cuisine_c748fe', 'En cuisine') : trWeb('web_text.a_envoyer_1bb7b6', 'À envoyer')}
                                                     </span>
                                                 )}
                                             </div>
@@ -1803,7 +1801,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                                     setShowLineDiscount(true);
                                                 }}
                                                 disabled={item.persisted}
-                                                className="p-1 text-slate-500 hover:text-amber-400 transition-colors" title="Remise ligne">
+                                                className="p-1 text-slate-500 hover:text-amber-400 transition-colors" title={trWeb('web_text.remise_ligne_1ec8c8', 'Remise ligne')}>
                                                 <Tag size={14} />
                                             </button>
                                             <button
@@ -1816,7 +1814,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                                         deleteFromCart(item.cart_key);
                                                     }
                                                 }}
-                                                title={item.persisted ? 'Annuler la ligne envoyée' : 'Retirer'}
+                                                title={item.persisted ? trWeb('web_text.annuler_la_ligne_envoyee_258bf5', 'Annuler la ligne envoyée') : trWeb('web_text.retirer_54ec24', 'Retirer')}
                                                 className="p-1 text-slate-600 hover:text-rose-400 transition-all"
                                             >
                                                 <Trash2 size={16} />
@@ -1871,7 +1869,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                 onChange={e => setSelectedTerminal(e.target.value)}
                                 className="ml-auto bg-transparent text-white font-bold text-xs outline-none"
                             >
-                                <option value="" className="bg-slate-900">— Sélectionner —</option>
+                                <option value="" className="bg-slate-900">{trWeb('web_text.selectionner_7ae1af', '— Sélectionner —')}</option>
                                 {storeSettings.terminals.map((t: string) => (
                                     <option key={t} value={t} className="bg-slate-900">{t}</option>
                                 ))}
@@ -1911,10 +1909,10 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                         }}
                                         className="bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-bold rounded-lg px-2 py-1 outline-none"
                                     >
-                                        <option value="" className="bg-slate-900">En cours ({openOrdersList.length})</option>
+                                        <option value="" className="bg-slate-900">{trWeb('web_text.en_cours_1b2f36', 'En cours (')}{openOrdersList.length})</option>
                                         {openOrdersList.map((o) => (
                                             <option key={o.sale_id} value={o.sale_id} className="bg-slate-900">
-                                                {o.daily_order_number ? `#${String(o.daily_order_number).padStart(2, '0')} · ` : ''}{o.table_name || (o.service_type === 'delivery' ? 'Livraison' : 'Comptoir')}
+                                                {o.daily_order_number ? `#${String(o.daily_order_number).padStart(2, '0')} · ` : ''}{o.table_name || (o.service_type === 'delivery' ? trWeb('web_text.livraison_5755a8', 'Livraison') : 'Comptoir')}
                                             </option>
                                         ))}
                                     </select>
@@ -1922,9 +1920,9 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                             </div>
                             <div className="grid grid-cols-3 gap-1.5">
                                 {[
-                                    { id: 'dine_in' as const, label: 'Sur place' },
-                                    { id: 'takeaway' as const, label: 'À emporter' },
-                                    { id: 'delivery' as const, label: 'Livraison' },
+                                    { id: 'dine_in' as const, label: trWeb('web_text.sur_place_40f4d0', 'Sur place') },
+                                    { id: 'takeaway' as const, label: trWeb('web_text.a_emporter_ffb3b2', 'À emporter') },
+                                    { id: 'delivery' as const, label: trWeb('web_text.livraison_5755a8', 'Livraison') },
                                 ].map((mode) => (
                                     <button
                                         key={mode.id}
@@ -2006,8 +2004,8 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                             )}
                             {restaurantSettings?.require_manager_pin_for_discount && (
                                 <div className="flex flex-col gap-1">
-                                    <label className="text-xs text-slate-400">PIN gérant pour remise</label>
-                                    <input value={discountManagerPin} onChange={ev => setDiscountManagerPin(ev.target.value.replace(/\D/g, '').slice(0, 6))} type="password" inputMode="numeric" placeholder="Code PIN du gérant" className="bg-white/5 border border-white/10 rounded-xl p-2 text-white text-xs outline-none" />
+                                    <label className="text-xs text-slate-400">{trWeb('web_text.pin_gerant_pour_remise_f566c1', 'PIN gérant pour remise')}</label>
+                                    <input value={discountManagerPin} onChange={ev => setDiscountManagerPin(ev.target.value.replace(/\D/g, '').slice(0, 6))} type="password" inputMode="numeric" placeholder={trWeb('web_text.code_pin_du_gerant_96c7fe', 'Code PIN du gérant')} className="bg-white/5 border border-white/10 rounded-xl p-2 text-white text-xs outline-none" />
                                 </div>
                             )}
                             {/* Notes */}
@@ -2086,7 +2084,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                             </div>
                         )}
                         <div className="flex justify-between items-end border-b border-white/5 pb-4">
-                            <span className="text-3xl font-black text-white tracking-tighter italic">{effectiveTaxEnabled ? 'TTC' : 'TOTAL'}</span>
+                            <span className="text-3xl font-black text-white tracking-tighter italic">{effectiveTaxEnabled ? trWeb('web_text.ttc_69be4d', 'TTC') : trWeb('web_text.total_5c6505', 'TOTAL')}</span>
                             <div className="text-right">
                                 {calculateDiscount() > 0 && (
                                     <p className="text-xs text-slate-500 line-through">{formatCurrency(calculateSubtotal())}</p>
@@ -2117,16 +2115,16 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                 onClick={async () => {
                                     if (submitting) return;
                                     if (restaurantSettings?.payment_timing === 'before_prep') {
-                                        setError('Encaissement à la commande : encaissez le client, la commande partira en cuisine après paiement.');
+                                        setError(trWeb('web_text.encaissement_a_la_commande_encaissez_le_b1fceb', 'Encaissement à la commande : encaissez le client, la commande partira en cuisine après paiement.'));
                                         return;
                                     }
                                     if (restaurantSettings?.require_covers && (selectedTable || serviceType === 'dine_in') && !coversTouched && !openOrderId) {
-                                        setError('Indiquez le nombre de couverts avant l’envoi en cuisine (couverts obligatoires).');
+                                        setError(trWeb('web_text.indiquez_le_nombre_de_couverts_avant_e6bdd8', 'Indiquez le nombre de couverts avant l’envoi en cuisine (couverts obligatoires).'));
                                         setShowRestaurantPanel(true);
                                         return;
                                     }
                                     if (restaurantSettings?.require_manager_pin_for_discount && calculateDiscount() > 0 && currentUser?.role === 'staff' && !/^\d{4,6}$/.test(discountManagerPin.trim())) {
-                                        setError('Saisissez le code PIN du gérant pour accorder cette remise.');
+                                        setError(trWeb('web_text.saisissez_le_code_pin_du_gerant_e897cb', 'Saisissez le code PIN du gérant pour accorder cette remise.'));
                                         return;
                                     }
                                     setSubmitting(true);
@@ -2285,14 +2283,14 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                             className="w-full py-3 rounded-2xl bg-[#FF7900] text-white font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 transition-all disabled:opacity-50"
                                         >
                                             <Smartphone size={16} />
-                                            Orange Money{paymentOptions.orange_money.phone ? ` · ${paymentOptions.orange_money.phone}` : paymentOptions.orange_money.merchant_code ? ` · ${paymentOptions.orange_money.merchant_code}` : ''}
+                                            {trWeb('web_text.orange_money_578246', 'Orange Money')}{paymentOptions.orange_money.phone ? ` · ${paymentOptions.orange_money.phone}` : paymentOptions.orange_money.merchant_code ? ` · ${paymentOptions.orange_money.merchant_code}` : ''}
                                         </button>
                                     )}
                                 </div>
                             )}
                             {restaurantMode && paidAmount > 0 && cart.length > 0 && (
                                 <p className="text-xs font-black text-amber-400">
-                                    Déjà encaissé : {formatCurrency(paidAmount)} · Reste dû : {formatCurrency(Math.max(0, calculateGrandTotal() - paidAmount))}
+                                    {trWeb('web_text.deja_encaisse_575312', 'Déjà encaissé :')} {formatCurrency(paidAmount)} {trWeb('web_text.reste_du_0fa319', '· Reste dû :')} {formatCurrency(Math.max(0, calculateGrandTotal() - paidAmount))}
                                 </p>
                             )}
                             <div className="grid grid-cols-3 gap-3">
@@ -2302,7 +2300,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                     className="flex flex-col items-center gap-2 p-4 bg-emerald-500 text-white rounded-2xl hover:bg-emerald-600 transition-all disabled:opacity-50 group shadow-lg shadow-emerald-500/10"
                                 >
                                     <Wallet size={24} className="group-hover:scale-110 transition-transform" />
-                                    <span className="text-[10px] font-black uppercase tracking-widest">Espèces</span>
+                                    <span className="text-[10px] font-black uppercase tracking-widest">{trWeb('web_text.especes_b7679d', 'Espèces')}</span>
                                 </button>
                                 {(hasMobileMoneyButton(paymentOptions) || useWaveQr) && mmButtons.any && (
                                 <button
@@ -2311,7 +2309,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                     className="flex flex-col items-center gap-2 p-4 bg-amber-500 text-white rounded-2xl hover:bg-amber-600 transition-all disabled:opacity-50 group shadow-lg shadow-amber-500/10"
                                 >
                                     <Smartphone size={24} className="group-hover:scale-110 transition-transform" />
-                                    <span className="text-[10px] font-black uppercase tracking-widest">Mobile {showMobileMoneyOptions ? '▾' : '▴'}</span>
+                                    <span className="text-[10px] font-black uppercase tracking-widest">{trWeb('web_text.mobile_b1d702', 'Mobile')} {showMobileMoneyOptions ? '▾' : '▴'}</span>
                                 </button>
                                 )}
                                 <button
@@ -2331,8 +2329,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                 disabled={cart.length === 0}
                                 className="w-full py-2 text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-slate-300 transition-colors disabled:opacity-30"
                             >
-                                ⇄ Paiement partagé
-                            </button>
+                                {trWeb('web_text.paiement_partage_ad8cb9', '⇄ Paiement partagé')} </button>
                         </div>
                         )}
 
@@ -2348,8 +2345,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                             <Sparkles size={12} /> {t('pos.suggestions_title')}
                                         </h4>
                                         <p className="mt-1 text-xs text-slate-400">
-                                            Produits proposes pour completer le panier sans cacher vos lignes de vente.
-                                        </p>
+                                            {trWeb('web_text.produits_proposes_pour_completer_le_panier_e9520a', 'Produits proposes pour completer le panier sans cacher vos lignes de vente.')} </p>
                                     </div>
                                     <ChevronRight
                                         size={16}
@@ -2405,7 +2401,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                 <p className="text-white font-black text-lg">Quantite a vendre</p>
                                 <p className="text-slate-400 text-sm">{weightedDraftProduct.name}</p>
                                 <p className="text-slate-500 text-xs mt-1">
-                                    Prix: {formatCurrency(weightedDraftProduct.selling_price)} / {formatMeasurementQuantity(1, weightedDraftProduct.pricing_unit || weightedDraftProduct.unit).split(' ')[1]}
+                                    {trWeb('web_text.prix_794560', 'Prix:')} {formatCurrency(weightedDraftProduct.selling_price)} / {formatMeasurementQuantity(1, weightedDraftProduct.pricing_unit || weightedDraftProduct.unit).split(' ')[1]}
                                     {' '}· Stock: {formatMeasurementQuantity(weightedDraftProduct.quantity, weightedDraftProduct.display_unit || weightedDraftProduct.unit)}
                                 </p>
                             </div>
@@ -2458,7 +2454,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                         </div>
 
                         <p className="text-slate-500 text-xs mb-6">
-                            Pas conseille: {formatMeasurementQuantity(getInputStep(weightedDraftProduct, weightedUnit), weightedUnit)}
+                            {trWeb('web_text.pas_conseille_1419b6', 'Pas conseille:')} {formatMeasurementQuantity(getInputStep(weightedDraftProduct, weightedUnit), weightedUnit)}
                         </p>
 
                         <div className="flex gap-3">
@@ -2466,13 +2462,12 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                 onClick={closeWeightedModal}
                                 className="flex-1 py-3 rounded-2xl bg-white/5 border border-white/10 text-slate-300 font-bold"
                             >
-                                Annuler
-                            </button>
+                                {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                             <button
                                 onClick={confirmWeightedSelection}
                                 className="flex-1 py-3 rounded-2xl bg-primary text-white font-black shadow-lg shadow-primary/20"
                             >
-                                {weightedEditingCartKey ? 'Mettre a jour' : 'Ajouter au panier'}
+                                {weightedEditingCartKey ? 'Mettre a jour' : trWeb('web_text.ajouter_au_panier_b6799d', 'Ajouter au panier')}
                             </button>
                         </div>
                     </div>
@@ -2498,14 +2493,14 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                             <div>
                                 <p className="text-[11px] font-black uppercase tracking-widest text-[#FF7900]">Caisse Orange Money</p>
                                 <h3 className="text-lg font-black mt-1">
-                                    {omIntent.amount.toLocaleString('fr-FR')} {omIntent.currency}
+                                    {omIntent.amount.toLocaleString(getWebLocale())} {omIntent.currency}
                                 </h3>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setOmIntent(null)}
                                 className="rounded-xl border border-white/10 p-2 text-slate-400 hover:text-white"
-                                aria-label="Fermer"
+                                aria-label={trWeb('web_text.fermer_5ab4ec', 'Fermer')}
                             >
                                 <X size={18} />
                             </button>
@@ -2530,7 +2525,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                             <RefreshCw size={14} className={omIntent.status === 'pending' ? 'animate-spin text-[#FF7900]' : ''} />
                             <span>
                                 {omIntent.status === 'pending'
-                                    ? 'Faites scanner par le client. La vente sera encaissée automatiquement.'
+                                    ? trWeb('web_text.faites_scanner_par_le_client_la_3ded38', 'Faites scanner par le client. La vente sera encaissée automatiquement.')
                                     : `Statut : ${omIntent.status}`}
                             </span>
                         </div>
@@ -2554,7 +2549,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                     disabled={omSimulating}
                                     className="w-full rounded-xl border border-amber-400/40 bg-amber-500/15 py-2.5 text-xs font-bold text-amber-300 hover:bg-amber-500/25 disabled:opacity-50"
                                 >
-                                    {omSimulating ? 'Simulation en cours...' : 'Simuler encaissement (Sandbox)'}
+                                    {omSimulating ? trWeb('web_text.simulation_en_cours_57b654', 'Simulation en cours...') : 'Simuler encaissement (Sandbox)'}
                                 </button>
                             )}
                         </div>
@@ -2569,14 +2564,14 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                             <div>
                                 <p className="text-[11px] font-black uppercase tracking-widest text-[#1DC3FF]">Caisse Wave</p>
                                 <h3 className="text-lg font-black mt-1">
-                                    {waveIntent.amount.toLocaleString('fr-FR')} {waveIntent.currency}
+                                    {waveIntent.amount.toLocaleString(getWebLocale())} {waveIntent.currency}
                                 </h3>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => { wavePendingPartialRef.current = null; setWaveIntent(null); }}
                                 className="rounded-xl border border-white/10 p-2 text-slate-400 hover:text-white"
-                                aria-label="Fermer"
+                                aria-label={trWeb('web_text.fermer_5ab4ec', 'Fermer')}
                             >
                                 <X size={18} />
                             </button>
@@ -2588,19 +2583,19 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                             ) : (
                                 <p className="text-sm text-slate-500">QR Code indisponible</p>
                             )}
-                            <p className="text-xs font-semibold text-slate-600">Montant déjà rempli dans Wave</p>
+                            <p className="text-xs font-semibold text-slate-600">{trWeb('web_text.montant_deja_rempli_dans_wave_07f526', 'Montant déjà rempli dans Wave')}</p>
                         </div>
 
                         <div className="flex items-center justify-center gap-2 text-center text-xs text-slate-400">
                             <RefreshCw size={14} className={waveIntent.status === 'pending' ? 'animate-spin text-[#1DC3FF]' : ''} />
                             <span>
                                 {waveIntent.status === 'pending'
-                                    ? 'Faites scanner par le client. La vente sera encaissée automatiquement.'
+                                    ? trWeb('web_text.faites_scanner_par_le_client_la_3ded38', 'Faites scanner par le client. La vente sera encaissée automatiquement.')
                                     : waveIntent.status === 'expired'
-                                        ? 'Ce QR code a expiré. Fermez puis relancez le paiement Wave.'
+                                        ? trWeb('web_text.ce_qr_code_a_expire_fermez_403048', 'Ce QR code a expiré. Fermez puis relancez le paiement Wave.')
                                         : `Statut : ${waveIntent.status}`}
                                 {waveIntent.expires_at && waveIntent.status === 'pending'
-                                    ? ` Expire à ${new Date(waveIntent.expires_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.`
+                                    ? trWeb('web_text.expire_a_da2f4e', 'Expire à {{v0}}.', { v0: (new Date(waveIntent.expires_at).toLocaleTimeString(getWebLocale(), { hour: '2-digit', minute: '2-digit' })) })
                                     : ''}
                             </span>
                         </div>
@@ -2636,14 +2631,14 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
             />
 
             {variantPickerProduct && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`Choisir une variante de ${variantPickerProduct.name}`}>
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={trWeb('web_text.choisir_une_variante_de_847936', 'Choisir une variante de {{v0}}', { v0: (variantPickerProduct.name) })}>
                     <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#121622] p-6 space-y-4 max-h-[85vh] overflow-y-auto">
                         <div className="flex items-start justify-between gap-3">
                             <div>
                                 <h3 className="text-lg font-bold text-white">{variantPickerProduct.name}</h3>
-                                <p className="text-xs text-slate-400">Choisissez la variante vendue.</p>
+                                <p className="text-xs text-slate-400">{trWeb('web_text.choisissez_la_variante_vendue_daeb08', 'Choisissez la variante vendue.')}</p>
                             </div>
-                            <button type="button" onClick={() => setVariantPickerProduct(null)} className="p-1 text-slate-400 hover:text-white" aria-label="Fermer">
+                            <button type="button" onClick={() => setVariantPickerProduct(null)} className="p-1 text-slate-400 hover:text-white" aria-label={trWeb('web_text.fermer_5ab4ec', 'Fermer')}>
                                 <X size={20} />
                             </button>
                         </div>
@@ -2668,7 +2663,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                         <span>
                                             <span className="block text-sm font-bold text-white">{variant.name}</span>
                                             <span className="block text-[11px] text-slate-400">
-                                                {disabled ? 'Rupture de stock' : `${stock} en stock`}{inCartQty > 0 ? ` · ${inCartQty} au panier` : ''}
+                                                {disabled ? trWeb('web_text.rupture_de_stock_7703fc', 'Rupture de stock') : trWeb('web_text.en_stock_2b06e9', '{{v0}} en stock', { v0: (stock) })}{inCartQty > 0 ? trWeb('web_text.au_panier_3066ce', '· {{v0}} au panier', { v0: (inCartQty) }) : ''}
                                             </span>
                                         </span>
                                         <span className="text-primary font-black">{formatCurrency(variantSellingPrice(variantPickerProduct, variant))}</span>
@@ -2723,13 +2718,12 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                     <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#121622] p-6 space-y-4">
                         <h3 className="text-lg font-bold text-white">Annuler « {voidTargetItem.name} »</h3>
                         <p className="text-xs text-slate-400">
-                            Cette ligne a déjà été envoyée en cuisine. Indiquez le motif de l’annulation.
-                        </p>
+                            {trWeb('web_text.cette_ligne_a_deja_ete_envoyee_97cf44', 'Cette ligne a déjà été envoyée en cuisine. Indiquez le motif de l’annulation.')} </p>
                         <input
                             type="text"
                             value={voidReason}
                             onChange={(e) => setVoidReason(e.target.value)}
-                            placeholder="Motif (ex. erreur de saisie, rupture…)"
+                            placeholder={trWeb('web_text.motif_ex_erreur_de_saisie_rupture_33aac0', 'Motif (ex. erreur de saisie, rupture…)')}
                             className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white outline-none focus:border-primary"
                         />
                         {restaurantSettings?.require_manager_pin_for_void
@@ -2743,7 +2737,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                 maxLength={6}
                                 value={voidManagerPin}
                                 onChange={(e) => setVoidManagerPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                                placeholder="Code PIN gérant / propriétaire (4 à 6 chiffres)"
+                                placeholder={trWeb('web_text.code_pin_gerant_proprietaire_4_a_d58d30', 'Code PIN gérant / propriétaire (4 à 6 chiffres)')}
                                 className="w-full rounded-xl border border-amber-500/40 bg-white/5 px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400"
                             />
                         )}
@@ -2753,8 +2747,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                 onClick={() => setVoidTargetItem(null)}
                                 className="flex-1 rounded-xl border border-white/10 bg-white/5 py-2.5 text-sm font-bold text-slate-300 hover:bg-white/10"
                             >
-                                Retour
-                            </button>
+                                {trWeb('web_text.retour_e5befb', 'Retour')} </button>
                             <button
                                 type="button"
                                 disabled={voidSubmitting}
@@ -2774,14 +2767,14 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                             setCart(prev => prev.filter(ci => ci.cart_key !== voidTargetItem.cart_key));
                                         }
                                     } catch (err: any) {
-                                        setError(err?.message || 'Impossible d’annuler cette ligne.');
+                                        setError(err?.message || trWeb('web_text.impossible_d_annuler_cette_ligne_a5d422', 'Impossible d’annuler cette ligne.'));
                                     } finally {
                                         setVoidSubmitting(false);
                                     }
                                 }}
                                 className="flex-1 rounded-xl bg-rose-600 py-2.5 text-sm font-bold text-white hover:bg-rose-500 disabled:opacity-50"
                             >
-                                {voidSubmitting ? 'Annulation…' : 'Confirmer'}
+                                {voidSubmitting ? 'Annulation…' : trWeb('web_text.confirmer_80a664', 'Confirmer')}
                             </button>
                         </div>
                     </div>

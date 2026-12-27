@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { UserPlus, X, Phone, User } from 'lucide-react';
 import { customers as customersApi } from '../services/api';
 import Modal from './Modal';
+import { trWeb } from '../lib/webText';
 
 interface QuickCustomerModalProps {
     isOpen: boolean;
@@ -32,7 +33,7 @@ export default function QuickCustomerModal({ isOpen, onClose, onSuccess }: Quick
             setPhone('');
             onClose();
         } catch (err: any) {
-            setError(err.message || "Erreur lors de la création");
+            setError(err.message || trWeb('web_text.erreur_lors_de_la_creation_18def0', 'Erreur lors de la création'));
         } finally {
             setLoading(false);
         }
@@ -42,13 +43,13 @@ export default function QuickCustomerModal({ isOpen, onClose, onSuccess }: Quick
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title="Nouveau Client Rapide"
+            title={trWeb('web_text.nouveau_client_rapide_dfb458', 'Nouveau Client Rapide')}
             maxWidth="sm"
         >
             <form onSubmit={handleSubmit} className="space-y-6 py-4">
                 <div className="space-y-4">
                     <div>
-                        <label className="block text-[10px] font-black uppercase tracking-widest text-slate-500 mb-2">Nom du client</label>
+                        <label className="block text-[10px] font-black uppercase tracking-widest text-slate-500 mb-2">{trWeb('web_text.nom_du_client_8626bd', 'Nom du client')}</label>
                         <div className="relative">
                             <User className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
                             <input
@@ -64,7 +65,7 @@ export default function QuickCustomerModal({ isOpen, onClose, onSuccess }: Quick
                     </div>
 
                     <div>
-                        <label className="block text-[10px] font-black uppercase tracking-widest text-slate-500 mb-2">Téléphone (Optionnel)</label>
+                        <label className="block text-[10px] font-black uppercase tracking-widest text-slate-500 mb-2">{trWeb('web_text.telephone_optionnel_7de74b', 'Téléphone (Optionnel)')}</label>
                         <div className="relative">
                             <Phone className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
                             <input
@@ -90,8 +91,7 @@ export default function QuickCustomerModal({ isOpen, onClose, onSuccess }: Quick
                         onClick={onClose}
                         className="px-4 py-3 rounded-xl border border-white/10 text-slate-400 font-bold hover:bg-white/5 transition-all text-sm"
                     >
-                        Annuler
-                    </button>
+                        {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                     <button
                         type="submit"
                         disabled={loading || !name.trim()}
@@ -102,8 +102,7 @@ export default function QuickCustomerModal({ isOpen, onClose, onSuccess }: Quick
                         ) : (
                             <UserPlus size={18} />
                         )}
-                        Créer
-                    </button>
+                        {trWeb('web_text.creer_1a6861', 'Créer')} </button>
                 </div>
             </form>
         </Modal>

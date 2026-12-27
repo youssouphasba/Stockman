@@ -48,6 +48,7 @@ import EcommerceStatsPanel from './EcommerceStatsPanel';
 import { KeyRound } from 'lucide-react';
 import { academy as academyApi, ecommerce as ecommerceApi, stores as storesApi, type Store as StoreRecord } from '../services/api';
 import { useTheme } from '../contexts/ThemeContext';
+import { trWeb } from '../lib/webText';
 
 interface SidebarProps {
     activeTab: string;
@@ -190,34 +191,34 @@ export default function Sidebar({
 
     const menuEntries: SidebarEntry[] = isRestaurant ? [
         // ── ESPACE SERVICE (en direct pendant le coup de feu) ──
-        { id: 'sec_service', type: 'section', label: 'Service', badge: serviceModeBadge, accent: 'service' },
+        { id: 'sec_service', type: 'section', label: trWeb('web_text.service_329cb8', 'Service'), badge: serviceModeBadge, accent: 'service' },
         ...(!isCounterOnly ? [
             { id: 'tables', icon: UtensilsCrossed, label: 'Salle & Tables', roles: ['shopkeeper', 'staff', 'admin'], permission: 'pos' as keyof UserPermissions },
         ] : []),
         { id: 'pos', icon: ShoppingCart, label: isCounterOnly ? 'Comptoir & Caisse' : 'Caisse & Additions', roles: ['shopkeeper', 'staff', 'admin'], permission: 'pos' },
-        { id: 'kitchen', icon: ChefHat, label: isTraiteur ? 'Atelier / Préparation' : 'Cuisine (KDS)', roles: ['shopkeeper', 'staff', 'admin'], permission: 'kitchen' as keyof UserPermissions },
+        { id: 'kitchen', icon: ChefHat, label: isTraiteur ? trWeb('web_text.atelier_preparation_424e29', 'Atelier / Préparation') : trWeb('web_text.cuisine_kds_26bfb6', 'Cuisine (KDS)'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'kitchen' as keyof UserPermissions },
         ...(!isCounterOnly && !isTraiteur ? [
             { id: 'reservations', icon: CalendarCheck, label: t('sidebar.reservations'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'pos' as keyof UserPermissions },
         ] : []),
         ...(ecommerceSite?.enabled ? [
-            { id: 'orders', icon: ClipboardList, label: 'Commandes en ligne', roles: ['shopkeeper', 'staff', 'admin'], permission: 'pos' as keyof UserPermissions },
+            { id: 'orders', icon: ClipboardList, label: trWeb('web_text.commandes_en_ligne_c1013e', 'Commandes en ligne'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'pos' as keyof UserPermissions },
         ] : []),
 
         // ── ESPACE GESTION (back-office gérant) ───────────────
-        { id: 'sec_gestion', type: 'section', label: 'Gestion', accent: 'gestion' },
+        { id: 'sec_gestion', type: 'section', label: trWeb('web_text.gestion_30af5a', 'Gestion'), accent: 'gestion' },
         { id: 'dashboard', icon: LayoutDashboard, label: t('dashboard.title'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'dashboard' },
-        { id: 'inventory', icon: UtensilsCrossed, label: 'Carte & Ingrédients', roles: ['shopkeeper', 'staff', 'admin'], permission: 'stock' as keyof UserPermissions },
+        { id: 'inventory', icon: UtensilsCrossed, label: trWeb('web_text.carte_ingredients_452680', 'Carte & Ingrédients'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'stock' as keyof UserPermissions },
         { id: 'production', icon: Factory, label: 'Fiches techniques', roles: ['shopkeeper', 'staff', 'admin'], permission: 'stock' as keyof UserPermissions },
-        { id: 'alerts', icon: AlertCircle, label: 'Alertes Ingrédients', roles: ['shopkeeper', 'staff', 'admin'], permission: 'stock' as keyof UserPermissions },
+        { id: 'alerts', icon: AlertCircle, label: trWeb('web_text.alertes_ingredients_d76d9b', 'Alertes Ingrédients'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'stock' as keyof UserPermissions },
         { id: 'crm', icon: Users, label: 'Clients & Ardoises', roles: ['shopkeeper', 'staff', 'admin'], permission: 'crm' as keyof UserPermissions },
-        { id: 'suppliers', icon: Truck, label: 'Fournisseurs', roles: ['shopkeeper', 'staff', 'admin'], permission: 'suppliers' as keyof UserPermissions },
+        { id: 'suppliers', icon: Truck, label: trWeb('web_text.fournisseurs_06b6d8', 'Fournisseurs'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'suppliers' as keyof UserPermissions },
         ...(ecommerceSite?.enabled ? [
-            { id: 'ecommerce', icon: Globe, label: 'Menu & Commande en ligne', roles: ['shopkeeper', 'staff', 'admin'], permission: 'pos' as keyof UserPermissions },
+            { id: 'ecommerce', icon: Globe, label: trWeb('web_text.menu_commande_en_ligne_3d8ed7', 'Menu & Commande en ligne'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'pos' as keyof UserPermissions },
         ] : []),
         { id: 'accounting', icon: TrendingUp, label: t('admin.segments.finance'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'accounting' },
         { id: 'reports', icon: FileText, label: t('sidebar.reports'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'accounting' },
         { id: 'staff', icon: UserCheck, label: t('sidebar.staff'), roles: ['shopkeeper', 'admin', 'staff'], permission: 'staff' },
-        { id: 'multi_stores', icon: Store, label: 'Mes établissements', roles: ['shopkeeper', 'staff', 'admin'], accountRole: 'org_admin', managerOnly: true },
+        { id: 'multi_stores', icon: Store, label: trWeb('web_text.mes_etablissements_e04da9', 'Mes établissements'), roles: ['shopkeeper', 'staff', 'admin'], accountRole: 'org_admin', managerOnly: true },
         {
             id: 'system_group', icon: Clock, label: t('sidebar.system'), roles: ['shopkeeper', 'staff', 'admin'], accountRole: 'org_admin', managerOnly: true,
             children: [{ id: 'activity', icon: Clock, label: t('sidebar.system_history'), roles: ['shopkeeper', 'staff', 'admin'], accountRole: 'org_admin' }],
@@ -568,7 +569,7 @@ export default function Sidebar({
                 <span className="font-medium text-sm text-left">{item.label}</span>
                 {item.id === 'orders' && ordersActionCount > 0 && (
                     <span
-                        aria-label={`${ordersActionCount} commande(s) à traiter`}
+                        aria-label={trWeb('web_text.commande_s_a_traiter_da74ff', '{{v0}} commande(s) à traiter', { v0: (ordersActionCount) })}
                         className="ml-auto min-w-[20px] rounded-full bg-amber-500 px-1.5 py-0.5 text-center text-[11px] font-black leading-4 text-white"
                     >
                         {ordersActionCount > 9 ? '9+' : ordersActionCount}
@@ -637,9 +638,9 @@ export default function Sidebar({
                     <div className="max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-3xl border border-white/10 bg-background p-6 shadow-2xl">
                         <div className="mb-5 flex items-start justify-between gap-4">
                             <div>
-                                <p className="text-xs font-black uppercase tracking-[0.2em] text-primary">Statistiques E-com</p>
-                                <h2 className="mt-1 text-2xl font-black text-white">Performance de la boutique</h2>
-                                <p className="mt-1 text-sm text-slate-400">Choisissez la période : 7, 30 ou 90 jours.</p>
+                                <p className="text-xs font-black uppercase tracking-[0.2em] text-primary">{trWeb('web_text.statistiques_e_com_ab3f63', 'Statistiques E-com')}</p>
+                                <h2 className="mt-1 text-2xl font-black text-white">{trWeb('web_text.performance_de_la_boutique_0f0610', 'Performance de la boutique')}</h2>
+                                <p className="mt-1 text-sm text-slate-400">{trWeb('web_text.choisissez_la_periode_7_30_ou_ebb3c3', 'Choisissez la période : 7, 30 ou 90 jours.')}</p>
                             </div>
                             <button type="button" onClick={() => setEcommerceStatsOpen(false)} className="rounded-full border border-white/10 p-2 text-slate-400 hover:text-white">
                                 <X size={18} />
@@ -661,16 +662,16 @@ export default function Sidebar({
                 <div className="flex items-center gap-2.5 mb-6 px-1">
                     <Image
                         src="/icon.png"
-                        alt="Stockman"
+                        alt={trWeb('web_text.stockman_e14846', 'Stockman')}
                         width={36}
                         height={36}
                         className="rounded-lg shrink-0"
                     />
-                    <h2 className="text-xl text-gradient tracking-tight flex-1">Stockman</h2>
+                    <h2 className="text-xl text-gradient tracking-tight flex-1">{trWeb('web_text.stockman_e14846', 'Stockman')}</h2>
                     <button
                         onClick={toggleTheme}
                         className="p-1.5 rounded-lg hover:bg-white/5 transition-colors theme-text-muted"
-                        title={isDark ? 'Mode clair' : 'Mode sombre'}
+                        title={isDark ? 'Mode clair' : trWeb('web_text.mode_sombre_18a505', 'Mode sombre')}
                     >
                         {isDark ? <Sun size={16} /> : <Moon size={16} />}
                     </button>
@@ -691,39 +692,33 @@ export default function Sidebar({
                             className="flex w-full items-center gap-3 rounded-2xl border border-primary/25 bg-primary/10 px-4 py-3 text-left text-primary transition-all hover:bg-primary/15 disabled:opacity-60"
                         >
                             <Globe size={17} className="shrink-0" />
-                            <span className="flex-1 text-sm font-black">Boutique en ligne</span>
-                            <span className="text-[11px] font-bold text-slate-400">{ecommerceSite?.enabled ? 'En ligne' : 'Hors ligne'}</span>
+                            <span className="flex-1 text-sm font-black">{trWeb('web_text.boutique_en_ligne_9e4adc', 'Boutique en ligne')}</span>
+                            <span className="text-[11px] font-bold text-slate-400">{ecommerceSite?.enabled ? trWeb('web_text.en_ligne_2810e2', 'En ligne') : trWeb('web_text.hors_ligne_2b3e7d', 'Hors ligne')}</span>
                             <ChevronDown size={14} />
                         </button>
                         {ecommerceMenuOpen && (
                             <div className="absolute left-0 right-0 top-full z-30 mt-2 rounded-2xl border border-white/10 bg-surface p-2 shadow-2xl">
                                 <button type="button" onClick={() => openEcommerceSettings()} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-slate-200 hover:bg-white/5">
                                     <Globe size={16} className="text-primary" />
-                                    Boutique : prête à vendre
-                                </button>
+                                    {trWeb('web_text.boutique_prete_a_vendre_beb66e', 'Boutique : prête à vendre')} </button>
                                 {ecommerceSite?.enabled && (
                                     <button type="button" onClick={() => { setEcommerceMenuOpen(false); handleTabClick('orders'); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-slate-200 hover:bg-white/5">
                                         <ClipboardList size={16} className="text-primary" />
-                                        Commandes en ligne
-                                    </button>
+                                        {trWeb('web_text.commandes_en_ligne_c1013e', 'Commandes en ligne')} </button>
                                 )}
                                 <button type="button" onClick={() => openEcommerceSettings('promotions')} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-slate-200 hover:bg-white/5">
                                     <CreditCard size={16} className="text-primary" />
-                                    Promotions
-                                </button>
+                                    {trWeb('web_text.promotions_086e09', 'Promotions')} </button>
                                 <button type="button" onClick={() => openEcommerceSettings('marketing')} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-slate-200 hover:bg-white/5">
                                     <TrendingUp size={16} className="text-primary" />
-                                    Marketing
-                                </button>
+                                    {trWeb('web_text.marketing_e0c534', 'Marketing')} </button>
                                 <button type="button" onClick={openEcommerceStats} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-slate-200 hover:bg-white/5">
                                     <BarChart3 size={16} className="text-primary" />
-                                    Statistiques
-                                </button>
+                                    {trWeb('web_text.statistiques_fdce30', 'Statistiques')} </button>
                                 {ecommerceSite?.enabled && (
                                     <button type="button" onClick={openEcommerceSite} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-slate-200 hover:bg-white/5">
                                         <Globe size={16} className="text-primary" />
-                                        Voir le site
-                                    </button>
+                                        {trWeb('web_text.voir_le_site_5bf013', 'Voir le site')} </button>
                                 )}
                             </div>
                         )}
@@ -734,7 +729,7 @@ export default function Sidebar({
                     <div className="mb-4 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
                         <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.16em] text-slate-500">
                             <Store size={13} className="text-primary" />
-                            <span>{isRestaurant ? 'Établissement actif' : t('sidebar.store_switcher.title', { defaultValue: 'Boutique active' })}</span>
+                            <span>{isRestaurant ? trWeb('web_text.etablissement_actif_5725f3', 'Établissement actif') : t('sidebar.store_switcher.title', { defaultValue: 'Boutique active' })}</span>
                         </div>
                         <p className="mt-2 truncate text-sm font-bold text-white">
                             {activeStore?.name || user?.store_name || t('sidebar.store_switcher.empty', { defaultValue: 'Aucune boutique active' })}
@@ -865,7 +860,7 @@ export default function Sidebar({
                         className="flex items-center gap-3 p-3 rounded-xl text-sky-400 hover:bg-sky-500/10 hover:text-sky-300 transition-all mt-1"
                     >
                         <KeyRound size={16} />
-                        <span className="font-medium text-sm">Changer d’opérateur (PIN)</span>
+                        <span className="font-medium text-sm">{trWeb('web_text.changer_d_operateur_pin_f52d9b', 'Changer d’opérateur (PIN)')}</span>
                     </button>
                 )}
 

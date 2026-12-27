@@ -46,6 +46,7 @@ import AiSummaryModal from './AiSummaryModal';
 import DigitalReceiptModal from './DigitalReceiptModal';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
 import { exportDashboard } from '../utils/ExportService';
+import { trWeb, getWebLocale } from '../lib/webText';
 
 const DASHBOARD_CACHE_TTL_MS = 30_000;
 type DashboardCacheShape = {
@@ -474,7 +475,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                         <button
                             onClick={() => handleExportStats('excel')}
                             className="glass-card px-3 py-2 text-sm font-black text-emerald-400 hover:bg-white/10 transition-colors border border-white/5 flex items-center gap-1.5"
-                            title="Exporter Excel"
+                            title={trWeb('web_text.exporter_excel_820da9', 'Exporter Excel')}
                         >
                             <ChevronDown size={14} />
                             XLS
@@ -482,7 +483,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                         <button
                             onClick={() => handleExportStats('pdf')}
                             className="glass-card px-3 py-2 text-sm font-black text-red-400 hover:bg-white/10 transition-colors border border-white/5"
-                            title="Exporter PDF"
+                            title={trWeb('web_text.exporter_pdf_9a2c39', 'Exporter PDF')}
                         >
                             PDF
                         </button>
@@ -501,19 +502,19 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
                     {isRestaurant ? (<>
                         <KpiCard
-                            label={period === 1 ? 'CA du jour' : `CA (${period} j)`}
+                            label={period === 1 ? trWeb('web_text.ca_du_jour_7b5de2', 'CA du jour') : `CA (${period} j)`}
                             value={formatCurrency(restaurantStats?.today_revenue || 0)}
                             icon={TrendingUp}
                             tone="bg-emerald-500"
                         />
                         <KpiCard
-                            label="Couverts servis"
+                            label={trWeb('web_text.couverts_servis_93ab00', 'Couverts servis')}
                             value={restaurantStats?.today_covers || 0}
                             icon={ShoppingCart}
                             tone="bg-blue-500"
                         />
                         <KpiCard
-                            label="Ticket moyen"
+                            label={trWeb('web_text.ticket_moyen_114917', 'Ticket moyen')}
                             value={formatCurrency(restaurantStats?.avg_ticket || 0)}
                             icon={TrendingUp}
                             tone="bg-amber-500"
@@ -527,8 +528,8 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                             />
                         ) : (
                             <KpiCard
-                                label={`Tables occupées (${restaurantStats?.tables_occupied || 0}/${restaurantStats?.tables_total || 0})`}
-                                value={restaurantStats?.kitchen_pending ? `${restaurantStats.kitchen_pending} en cuisine` : 'Cuisine calme'}
+                                label={trWeb('web_text.tables_occupees_dcb53c', 'Tables occupées ({{v0}}/{{v1}})', { v0: (restaurantStats?.tables_occupied || 0), v1: (restaurantStats?.tables_total || 0) })}
+                                value={restaurantStats?.kitchen_pending ? trWeb('web_text.en_cuisine_5928d6', '{{v0}} en cuisine', { v0: (restaurantStats.kitchen_pending) }) : 'Cuisine calme'}
                                 icon={Package}
                                 tone="bg-purple-500"
                             />
@@ -566,7 +567,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
             {!isStarterOrProPlan && isRestaurant && restaurantStats && (
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-10">
                     <div className="glass-card p-6 space-y-3 border-emerald-500/15">
-                        <h3 className="text-xs font-black uppercase tracking-widest text-slate-400">Food Cost &amp; Rentabilité</h3>
+                        <h3 className="text-xs font-black uppercase tracking-widest text-slate-400">{trWeb('web_text.food_cost_rentabilite_7cd972', 'Food Cost & Rentabilité')}</h3>
                         <div className="flex items-baseline justify-between">
                             <span className={`text-3xl font-black ${(restaurantStats.food_cost_percent || 0) > 40 ? 'text-rose-400' : (restaurantStats.food_cost_percent || 0) > 35 ? 'text-amber-400' : 'text-emerald-400'}`}>
                                 {Number(restaurantStats.food_cost_percent || 0).toFixed(1)} %
@@ -574,7 +575,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                             <span className="text-xs text-slate-400">Objectif ≤ 35 %</span>
                         </div>
                         <div className="text-xs text-slate-300 space-y-1 pt-2 border-t border-white/10">
-                            <div className="flex justify-between"><span>Coût matière estimé</span><strong>{formatCurrency(restaurantStats.food_cost_amount || 0)}</strong></div>
+                            <div className="flex justify-between"><span>{trWeb('web_text.cout_matiere_estime_8eed30', 'Coût matière estimé')}</span><strong>{formatCurrency(restaurantStats.food_cost_amount || 0)}</strong></div>
                             <div className="flex justify-between"><span>Ticket / couvert</span><strong>{formatCurrency(restaurantStats.avg_per_cover || 0)}</strong></div>
                             <div className="flex justify-between"><span>Pourboires</span><strong className="text-emerald-300">+{formatCurrency(restaurantStats.tips_total || 0)}</strong></div>
                             <div className="flex justify-between"><span>Remises / Annulations</span><strong className="text-amber-300">{formatCurrency(restaurantStats.discounts_total || 0)} · {restaurantStats.voided_count || 0} ann.</strong></div>
@@ -582,12 +583,12 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                     </div>
 
                     <div className="glass-card p-6 space-y-3">
-                        <h3 className="text-xs font-black uppercase tracking-widest text-slate-400">Répartition par canal</h3>
+                        <h3 className="text-xs font-black uppercase tracking-widest text-slate-400">{trWeb('web_text.repartition_par_canal_b7d769', 'Répartition par canal')}</h3>
                         <div className="space-y-2.5">
                             {[
-                                { key: 'dine_in', label: 'Sur place', color: 'bg-emerald-500' },
-                                { key: 'takeaway', label: 'À emporter / Comptoir', color: 'bg-sky-500' },
-                                { key: 'delivery', label: 'Livraison', color: 'bg-amber-500' },
+                                { key: 'dine_in', label: trWeb('web_text.sur_place_40f4d0', 'Sur place'), color: 'bg-emerald-500' },
+                                { key: 'takeaway', label: trWeb('web_text.a_emporter_comptoir_3abfc4', 'À emporter / Comptoir'), color: 'bg-sky-500' },
+                                { key: 'delivery', label: trWeb('web_text.livraison_5755a8', 'Livraison'), color: 'bg-amber-500' },
                             ].map((ch) => {
                                 const info = restaurantStats.channel_breakdown?.[ch.key] || { count: 0, revenue: 0 };
                                 const pct = restaurantStats.today_revenue > 0 ? Math.round((info.revenue / restaurantStats.today_revenue) * 100) : 0;
@@ -618,7 +619,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                                 ))}
                             </div>
                         ) : (
-                            <p className="text-xs text-slate-500">Aucun plat vendu sur cette période.</p>
+                            <p className="text-xs text-slate-500">{trWeb('web_text.aucun_plat_vendu_sur_cette_periode_a9df0c', 'Aucun plat vendu sur cette période.')}</p>
                         )}
                     </div>
                 </div>
@@ -780,7 +781,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                                     <div key={i} className="p-3 bg-white/5 rounded-xl border border-white/5">
                                         <p className="text-[10px] text-slate-500 font-bold uppercase truncate">{item.label}</p>
                                         <p className="text-sm font-black text-white mt-0.5">{typeof item.value === 'number' ? item.value.toLocaleString() : item.value}</p>
-                                        {item.revenue != null && <p className="text-[10px] text-slate-500">{item.revenue.toLocaleString()} CA</p>}
+                                        {item.revenue != null && <p className="text-[10px] text-slate-500">{item.revenue.toLocaleString()} {trWeb('web_text.ca_09acbb', 'CA')}</p>}
                                         {item.threshold != null && <p className="text-[10px] text-rose-400">seuil : {item.threshold}</p>}
                                         {item.status && <p className="text-[10px] text-slate-500">{item.status}</p>}
                                     </div>
@@ -788,7 +789,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                             </div>
                         )}
                         {nlResult.resolved_by === 'llm' && (
-                            <p className="text-[10px] text-slate-600 italic">Interprété par IA</p>
+                            <p className="text-[10px] text-slate-600 italic">{trWeb('web_text.interprete_par_ia_7979f1', 'Interprété par IA')}</p>
                         )}
                     </div>
                 )}
@@ -829,8 +830,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                     <div className="lg:col-span-2 glass-card p-5">
                         <h3 className="text-sm font-black text-white uppercase tracking-widest mb-4 flex items-center gap-2">
                             <TrendingUp size={16} className="text-primary" />
-                            CA par heure
-                        </h3>
+                            {trWeb('web_text.ca_par_heure_7582a8', 'CA par heure')} </h3>
                         {restaurantStats.hourly_revenue?.length > 0 ? (
                                     <SafeResponsiveContainer width="100%" height={160} minWidth={0} minHeight={140}>
                                 <AreaChart data={restaurantStats.hourly_revenue}>
@@ -949,7 +949,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                                             labelStyle={{ color: '#94A3B8', marginBottom: '4px', fontSize: '10px' }}
                                             formatter={(value: any, _: any, props: any) => {
                                                 const isPred = props?.payload?.is_predicted;
-                                                return [`${Number(value).toLocaleString('fr-FR')}`, isPred ? t('dashboard.forecast_predicted') : t('dashboard.forecast_actual')];
+                                                return [`${Number(value).toLocaleString(getWebLocale())}`, isPred ? t('dashboard.forecast_predicted') : t('dashboard.forecast_actual')];
                                             }}
                                         />
                                         <Area
@@ -986,7 +986,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                                             <div className="flex justify-end mb-4">
                                                 <button
                                                     onClick={() => {
-                                                        const header = ['Produit', 'Stock', 'Ventes moy./j', 'Prév. 7j', 'Prév. 30j', 'Tendance', 'Risque'].join(',');
+                                                        const header = [trWeb('web_text.produit_ff673d', 'Produit'), trWeb('web_text.stock_bcecf4', 'Stock'), trWeb('web_text.ventes_moy_j_d828e8', 'Ventes moy./j'), trWeb('web_text.prev_7j_3f023e', 'Prév. 7j'), trWeb('web_text.prev_30j_7109b5', 'Prév. 30j'), trWeb('web_text.tendance_add2e6', 'Tendance'), 'Risque'].join(',');
                                                         const rows = forecast.products.map((p: any) => `"${p.name.replace(/"/g, '""')}",${p.current_stock},${p.velocity.toFixed(2)},${p.predicted_sales_7d},${p.predicted_sales_30d},"${p.trend}","${p.risk_level}"`);
                                                         const csv = [header, ...rows].join('\n');
                                                         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -1095,7 +1095,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                                             contentStyle={{ backgroundColor: '#1E293B', border: '1px solid #ffffff10', borderRadius: '12px' }}
                                             itemStyle={{ color: '#fff', fontSize: '12px' }}
                                             labelStyle={{ color: '#94A3B8', marginBottom: '4px', fontSize: '10px' }}
-                                            formatter={(value: any) => [`${Number(value).toLocaleString('fr-FR')}`, t('dashboard.stock_value')]}
+                                            formatter={(value: any) => [`${Number(value).toLocaleString(getWebLocale())}`, t('dashboard.stock_value')]}
                                         />
                                         <Area type="monotone" dataKey="value" stroke="#8B5CF6" strokeWidth={2.5} fillOpacity={1} fill="url(#colorStock)" dot={false} />
                                     </AreaChart>
@@ -1349,18 +1349,16 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                     {visibleSections.stock_status && (data?.variant_summary?.variants_total || 0) > 0 && (
                         <div className="glass-card p-6">
                             <h3 className="text-lg font-black text-white mb-2 flex items-center gap-2 uppercase tracking-tighter">
-                                Variantes
-                            </h3>
+                                {trWeb('web_text.variantes_69a7f0', 'Variantes')} </h3>
                             <p className="text-xs text-slate-400 mb-5">
-                                {data.variant_summary.products_with_variants} produit(s) à variantes ·{' '}
+                                {data.variant_summary.products_with_variants} {trWeb('web_text.produit_s_a_variantes_2baf11', 'produit(s) à variantes ·')}{' '}
                                 {data.variant_summary.variants_total} variante(s) ·{' '}
                                 {data.variant_summary.variants_out_of_stock} en rupture
                             </p>
                             {(data.variant_summary.low_stock_variants || []).length > 0 && (
                                 <div className="flex flex-col gap-2 mb-5">
                                     <p className="text-[10px] font-black uppercase tracking-widest text-amber-400">
-                                        Variantes en rupture ou en stock faible
-                                    </p>
+                                        {trWeb('web_text.variantes_en_rupture_ou_en_stock_02d644', 'Variantes en rupture ou en stock faible')} </p>
                                     {data.variant_summary.low_stock_variants.map((variant: any) => (
                                         <div key={`${variant.product_id}-${variant.variant_id}`} className="flex items-center justify-between px-3 py-2 rounded-lg bg-amber-500/5 border border-amber-500/10">
                                             <div className="flex flex-col min-w-0">
@@ -1379,8 +1377,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                             {(data.variant_summary.top_variants_30d || []).length > 0 && (
                                 <div className="flex flex-col gap-2">
                                     <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                                        Variantes les plus vendues (30 jours)
-                                    </p>
+                                        {trWeb('web_text.variantes_les_plus_vendues_30_jours_cd84b2', 'Variantes les plus vendues (30 jours)')} </p>
                                     {data.variant_summary.top_variants_30d.map((variant: any) => (
                                         <div key={`${variant.product_id}-${variant.variant_id}`} className="flex items-center justify-between px-3 py-2 rounded-lg bg-white/5 border border-white/10">
                                             <span className="text-white text-sm font-semibold truncate">

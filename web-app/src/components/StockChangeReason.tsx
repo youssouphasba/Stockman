@@ -1,6 +1,8 @@
 'use client';
 
 import React from 'react';
+import { trWeb } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 export type StockChangeDirection = 'in' | 'out';
 
@@ -8,22 +10,22 @@ export type StockChangeDirection = 'in' | 'out';
 // Une vente devient une vraie vente (chiffre d'affaires) ; les autres sorties comptent dans les pertes.
 export const STOCK_CHANGE_OPTIONS: Record<StockChangeDirection, { kind: string; label: string }[]> = {
     in: [
-        { kind: 'restock', label: 'Réapprovisionnement' },
-        { kind: 'customer_return', label: 'Retour client' },
-        { kind: 'inventory_adjustment_in', label: "Ajustement d'inventaire" },
+        { kind: 'restock', get label() { return trWeb('web_text.reapprovisionnement_77e72f', 'Réapprovisionnement'); } },
+        { kind: 'customer_return', get label() { return trWeb('web_text.retour_client_89ecd2', 'Retour client'); } },
+        { kind: 'inventory_adjustment_in', get label() { return trWeb('web_text.ajustement_d_inventaire_1b8dd6', 'Ajustement d\'inventaire'); } },
     ],
     out: [
-        { kind: 'sale', label: 'Vente hors caisse' },
-        { kind: 'loss_damage', label: 'Perte ou casse' },
-        { kind: 'expired', label: 'Produit périmé' },
-        { kind: 'theft', label: 'Vol' },
-        { kind: 'internal_use', label: 'Usage interne' },
-        { kind: 'inventory_adjustment_out', label: "Ajustement d'inventaire" },
-        { kind: 'other_out', label: 'Autre' },
+        { kind: 'sale', get label() { return trWeb('web_text.vente_hors_caisse_6d8311', 'Vente hors caisse'); } },
+        { kind: 'loss_damage', get label() { return trWeb('web_text.perte_ou_casse_5bfeb2', 'Perte ou casse'); } },
+        { kind: 'expired', get label() { return trWeb('web_text.produit_perime_203f1e', 'Produit périmé'); } },
+        { kind: 'theft', get label() { return trWeb('web_text.vol_1837d1', 'Vol'); } },
+        { kind: 'internal_use', get label() { return trWeb('web_text.usage_interne_0f39fd', 'Usage interne'); } },
+        { kind: 'inventory_adjustment_out', get label() { return trWeb('web_text.ajustement_d_inventaire_1b8dd6', 'Ajustement d\'inventaire'); } },
+        { kind: 'other_out', get label() { return trWeb('web_text.autre_43dacf', 'Autre'); } },
     ],
 };
 
-export const STOCK_CHANGE_SALE_HINT = 'Une vente est enregistrée au prix de vente, payée en espèces, et apparaît dans la Compta.';
+export const STOCK_CHANGE_SALE_HINT = trWeb('web_text.une_vente_est_enregistree_au_prix_97e85e', 'Une vente est enregistrée au prix de vente, payée en espèces, et apparaît dans la Compta.');
 
 export function StockChangeReasonChips({ direction, value, onChange }: {
     direction: StockChangeDirection;
@@ -61,6 +63,7 @@ export function StockChangeReasonDialog({ open, direction, subtitle, initialKind
     onSelect: (kind: string) => void;
     onClose: () => void;
 }) {
+    useTranslation();
     const [kind, setKind] = React.useState<string | null>(initialKind ?? null);
     React.useEffect(() => { if (open) setKind(initialKind ?? null); }, [open, direction, initialKind]);
     if (!open) return null;
@@ -68,21 +71,19 @@ export function StockChangeReasonDialog({ open, direction, subtitle, initialKind
     return (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
             <div className="w-full max-w-md rounded-2xl border border-white/10 bg-surface-raised p-6 shadow-2xl" onClick={(event) => event.stopPropagation()}>
-                <h3 className="text-lg font-black text-white">Pourquoi le stock change ?</h3>
+                <h3 className="text-lg font-black text-white">{trWeb('web_text.pourquoi_le_stock_change_2e297f', 'Pourquoi le stock change ?')}</h3>
                 <p className="mt-1 mb-4 text-sm text-slate-400">{subtitle}</p>
                 <StockChangeReasonChips direction={direction} value={kind} onChange={setKind} />
                 <div className="mt-6 flex gap-3">
                     <button type="button" onClick={onClose} className="flex-1 rounded-xl border border-white/10 py-2.5 text-sm font-bold text-white hover:bg-white/5">
-                        Annuler
-                    </button>
+                        {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                     <button
                         type="button"
                         disabled={!kind}
                         onClick={() => { if (kind) onSelect(kind); }}
                         className={`flex-1 rounded-xl py-2.5 text-sm font-black text-white disabled:opacity-40 ${confirmTone}`}
                     >
-                        Valider
-                    </button>
+                        {trWeb('web_text.valider_be4220', 'Valider')} </button>
                 </div>
             </div>
         </div>

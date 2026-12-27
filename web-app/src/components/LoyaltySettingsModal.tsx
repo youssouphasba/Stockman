@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { X, Save, Shield, ShieldCheck, Zap, ToggleLeft as Toggle } from 'lucide-react';
 import Modal from './Modal';
 import { settings as settingsApi } from '../services/api';
+import { trWeb } from '../lib/webText';
 
 interface LoyaltySettingsModalProps {
     isOpen: boolean;
@@ -51,7 +52,7 @@ export default function LoyaltySettingsModal({ isOpen, onClose }: LoyaltySetting
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title="Stratégie de Fidélité"
+            title={trWeb('web_text.strategie_de_fidelite_f2ca06', 'Stratégie de Fidélité')}
             maxWidth="md"
         >
             {loading ? (
@@ -67,8 +68,8 @@ export default function LoyaltySettingsModal({ isOpen, onClose }: LoyaltySetting
                                 <Zap size={24} />
                             </div>
                             <div>
-                                <h3 className="text-white font-bold">Programme de Fidélité</h3>
-                                <p className="text-xs text-slate-500">Récompensez vos clients avec des points.</p>
+                                <h3 className="text-white font-bold">{trWeb('web_text.programme_de_fidelite_fead64', 'Programme de Fidélité')}</h3>
+                                <p className="text-xs text-slate-500">{trWeb('web_text.recompensez_vos_clients_avec_des_points_cfe107', 'Récompensez vos clients avec des points.')}</p>
                             </div>
                         </div>
                         <button
@@ -82,7 +83,7 @@ export default function LoyaltySettingsModal({ isOpen, onClose }: LoyaltySetting
                     {settings.is_active && (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in slide-in-from-top-2">
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-4">Ratio de Gain</label>
+                                <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-4">{trWeb('web_text.ratio_de_gain_dbc783', 'Ratio de Gain')}</label>
                                 <div className="relative">
                                     <input
                                         type="number"
@@ -92,11 +93,11 @@ export default function LoyaltySettingsModal({ isOpen, onClose }: LoyaltySetting
                                     />
                                     <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 text-xs font-bold">F = 1 pt</span>
                                 </div>
-                                <p className="text-[10px] text-slate-500 px-4 italic">Ex: 100 FCFA dépensé = 1 point gagné.</p>
+                                <p className="text-[10px] text-slate-500 px-4 italic">{trWeb('web_text.ex_100_fcfa_depense_1_point_b327ce', 'Ex: 100 FCFA dépensé = 1 point gagné.')}</p>
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-4">Seuil de Récompense</label>
+                                <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-4">{trWeb('web_text.seuil_de_recompense_b117ed', 'Seuil de Récompense')}</label>
                                 <div className="relative">
                                     <input
                                         type="number"
@@ -106,20 +107,20 @@ export default function LoyaltySettingsModal({ isOpen, onClose }: LoyaltySetting
                                     />
                                     <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 text-xs font-bold">pts</span>
                                 </div>
-                                <p className="text-[10px] text-slate-500 px-4 italic">Points requis pour débloquer un avantage.</p>
+                                <p className="text-[10px] text-slate-500 px-4 italic">{trWeb('web_text.points_requis_pour_debloquer_un_avantage_6353d3', 'Points requis pour débloquer un avantage.')}</p>
                             </div>
                         </div>
                     )}
 
                     {/* Tiers Preview */}
                     <div className="space-y-4">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-4">Niveaux de Fidélité (Automatique)</label>
+                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-4">{trWeb('web_text.niveaux_de_fidelite_automatique_b8a5e0', 'Niveaux de Fidélité (Automatique)')}</label>
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-4">
                             {[
-                                { color: 'text-amber-700', icon: Shield, label: 'Bronze', min: '0 F' },
-                                { color: 'text-slate-400', icon: ShieldCheck, label: 'Argent', min: '100k F' },
-                                { color: 'text-amber-400', icon: ShieldCheck, label: 'Or', min: '500k F' },
-                                { color: 'text-blue-200', icon: ShieldCheck, label: 'Platine', min: '1M F' },
+                                { color: 'text-amber-700', icon: Shield, label: trWeb('web_text.bronze_af3102', 'Bronze'), min: '0 F' },
+                                { color: 'text-slate-400', icon: ShieldCheck, label: trWeb('web_text.argent_9423f6', 'Argent'), min: '100k F' },
+                                { color: 'text-amber-400', icon: ShieldCheck, label: trWeb('web_text.or_e72184', 'Or'), min: '500k F' },
+                                { color: 'text-blue-200', icon: ShieldCheck, label: trWeb('web_text.platine_919466', 'Platine'), min: '1M F' },
                             ].map((tier, idx) => (
                                 <div key={idx} className="p-4 bg-white/5 border border-white/5 rounded-2xl flex flex-col items-center gap-2">
                                     <tier.icon size={20} className={tier.color} />
@@ -135,8 +136,7 @@ export default function LoyaltySettingsModal({ isOpen, onClose }: LoyaltySetting
                             onClick={onClose}
                             className="flex-1 px-4 py-4 rounded-2xl border border-white/10 text-slate-400 font-bold hover:bg-white/5 transition-all"
                         >
-                            Annuler
-                        </button>
+                            {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                         <button
                             onClick={handleSave}
                             disabled={saving}
@@ -147,8 +147,7 @@ export default function LoyaltySettingsModal({ isOpen, onClose }: LoyaltySetting
                             ) : (
                                 <>
                                     <Save size={20} />
-                                    Enregistrer
-                                </>
+                                    {trWeb('web_text.enregistrer_f7c8bc', 'Enregistrer')} </>
                             )}
                         </button>
                     </div>

@@ -8,12 +8,15 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Circle, Copy, Loader2, QrCode } from 'lucide-react';
 import { inputClass } from './ui/Field';
 import { isWaveConnected, wave as waveApi, type WaveStatus } from '../services/api';
+import { trWeb } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 export default function WaveConnectionSettings({ disabled = false, onStatusChange }: {
     disabled?: boolean;
     /** Prévient la carte paiement : Wave est proposé dès que la connexion est active. */
     onStatusChange?: (connected: boolean) => void;
 }) {
+    useTranslation();
     const [status, setStatus] = useState<WaveStatus | null>(null);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState(false);
@@ -71,14 +74,14 @@ export default function WaveConnectionSettings({ disabled = false, onStatusChang
             applyStatus(next);
             setFeedback({
                 tone: 'success',
-                message: 'Wave est connecté : vos clients paient par QR code ou lien, montant déjà rempli, en caisse et sur votre boutique.',
+                message: trWeb('web_text.wave_est_connecte_vos_clients_paient_0f91f7', 'Wave est connecté : vos clients paient par QR code ou lien, montant déjà rempli, en caisse et sur votre boutique.'),
             });
         } catch (error) {
             setFeedback({
                 tone: 'error',
                 message: error instanceof Error && error.message
                     ? error.message
-                    : 'Connexion Wave impossible. Vérifiez la clé API et le secret webhook, puis réessayez.',
+                    : trWeb('web_text.connexion_wave_impossible_verifiez_la_cle_170b02', 'Connexion Wave impossible. Vérifiez la clé API et le secret webhook, puis réessayez.'),
             });
         } finally {
             if (mountedRef.current) setBusy(null);
@@ -87,7 +90,7 @@ export default function WaveConnectionSettings({ disabled = false, onStatusChang
 
     async function disconnect() {
         if (disabled || busy) return;
-        if (!window.confirm('Déconnecter Wave ? Le QR code dynamique Wave ne sera plus proposé en caisse ni sur votre boutique. Votre numéro Wave reste affiché si vous l’avez renseigné.')) return;
+        if (!window.confirm(trWeb('web_text.deconnecter_wave_le_qr_code_dynamique_07f96a', 'Déconnecter Wave ? Le QR code dynamique Wave ne sera plus proposé en caisse ni sur votre boutique. Votre numéro Wave reste affiché si vous l’avez renseigné.'))) return;
         setBusy('disconnect');
         setFeedback(null);
         try {
@@ -95,11 +98,11 @@ export default function WaveConnectionSettings({ disabled = false, onStatusChang
             setApiKey('');
             setWebhookSecret('');
             applyStatus(next);
-            setFeedback({ tone: 'success', message: 'Wave est déconnecté.' });
+            setFeedback({ tone: 'success', message: trWeb('web_text.wave_est_deconnecte_aa5c18', 'Wave est déconnecté.') });
         } catch (error) {
             setFeedback({
                 tone: 'error',
-                message: error instanceof Error && error.message ? error.message : 'Déconnexion Wave impossible pour le moment.',
+                message: error instanceof Error && error.message ? error.message : trWeb('web_text.deconnexion_wave_impossible_pour_le_moment_b85339', 'Déconnexion Wave impossible pour le moment.'),
             });
         } finally {
             if (mountedRef.current) setBusy(null);
@@ -143,7 +146,7 @@ export default function WaveConnectionSettings({ disabled = false, onStatusChang
                 autoCorrect="off"
                 spellCheck={false}
                 value={value}
-                placeholder={configured ? 'Déjà enregistré — collez-en un nouveau pour le remplacer' : placeholder}
+                placeholder={configured ? trWeb('web_text.deja_enregistre_collez_en_un_nouveau_c45d16', 'Déjà enregistré — collez-en un nouveau pour le remplacer') : placeholder}
                 disabled={disabled || Boolean(busy)}
                 onChange={(event) => onChange(event.target.value)}
                 className={inputClass}
@@ -154,26 +157,24 @@ export default function WaveConnectionSettings({ disabled = false, onStatusChang
     return (
         <div className="flex flex-col gap-3 border-t border-white/10 pt-4 md:col-span-2">
             <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-black text-white">QR dynamique Wave (caisse et boutique)</p>
+                <p className="text-sm font-black text-white">{trWeb('web_text.qr_dynamique_wave_caisse_et_boutique_c2496d', 'QR dynamique Wave (caisse et boutique)')}</p>
                 {loading ? (
                     <Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-hidden="true" />
                 ) : (
                     <span className={`inline-flex items-center gap-1.5 text-xs font-bold ${connected ? 'text-emerald-300' : 'text-slate-500'}`}>
                         {connected ? <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> : <Circle className="h-4 w-4" aria-hidden="true" />}
-                        {connected ? 'Connecté' : 'Non connecté'}
+                        {connected ? trWeb('web_text.connecte_ce0995', 'Connecté') : trWeb('web_text.non_connecte_35a655', 'Non connecté')}
                     </span>
                 )}
             </div>
             <p className="text-xs leading-5 text-slate-500">
-                Connectez votre compte Wave Business : le client scanne un QR code ou ouvre un lien avec le montant déjà rempli, et la vente se valide toute seule dès le paiement confirmé. L’argent arrive directement sur votre compte Wave.
-            </p>
+                {trWeb('web_text.connectez_votre_compte_wave_business_le_263ab0', 'Connectez votre compte Wave Business : le client scanne un QR code ou ouvre un lien avec le montant déjà rempli, et la vente se valide toute seule dès le paiement confirmé. L’argent arrive directement sur votre compte Wave.')} </p>
 
             {loadError && !loading ? (
                 <div className="flex flex-col gap-2">
-                    <p className="text-xs leading-5 text-slate-500">L’état de la connexion Wave n’a pas pu être chargé. Réessayez dans un instant.</p>
+                    <p className="text-xs leading-5 text-slate-500">{trWeb('web_text.l_etat_de_la_connexion_wave_85a9ea', 'L’état de la connexion Wave n’a pas pu être chargé. Réessayez dans un instant.')}</p>
                     <button type="button" onClick={() => void load()} className="self-start rounded-xl border border-white/15 px-4 py-2 text-sm font-bold text-slate-200 hover:bg-white/5">
-                        Réessayer
-                    </button>
+                        {trWeb('web_text.reessayer_895d41', 'Réessayer')} </button>
                 </div>
             ) : (
                 <>
@@ -186,7 +187,7 @@ export default function WaveConnectionSettings({ disabled = false, onStatusChang
                             <code className="break-all rounded-lg bg-white/5 px-3 py-2 text-xs font-semibold text-slate-200">{status.webhook_url}</code>
                             <button type="button" onClick={() => void copyWebhookUrl()} className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-2 text-xs font-bold text-slate-200 hover:bg-white/5">
                                 <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span aria-live="polite">{copied ? 'Adresse copiée' : 'Copier l’adresse'}</span>
+                                <span aria-live="polite">{copied ? trWeb('web_text.adresse_copiee_a402ef', 'Adresse copiée') : 'Copier l’adresse'}</span>
                             </button>
                         </div>
                     )}
@@ -211,7 +212,7 @@ export default function WaveConnectionSettings({ disabled = false, onStatusChang
                             className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#1DC3FF] px-5 py-2.5 text-sm font-black text-[#06202E] transition hover:opacity-90 disabled:opacity-50"
                         >
                             {busy === 'connect' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <QrCode className="h-4 w-4" aria-hidden="true" />}
-                            {connected ? 'Remplacer la connexion Wave' : 'Connecter Wave'}
+                            {connected ? trWeb('web_text.remplacer_la_connexion_wave_d72f56', 'Remplacer la connexion Wave') : 'Connecter Wave'}
                         </button>
                         {connected && (
                             <button
@@ -220,7 +221,7 @@ export default function WaveConnectionSettings({ disabled = false, onStatusChang
                                 disabled={disabled || Boolean(busy)}
                                 className="text-sm font-bold text-rose-300 hover:text-rose-200 disabled:opacity-50"
                             >
-                                {busy === 'disconnect' ? 'Déconnexion…' : 'Déconnecter Wave'}
+                                {busy === 'disconnect' ? trWeb('web_text.deconnexion_f7ef90', 'Déconnexion…') : trWeb('web_text.deconnecter_wave_1077e3', 'Déconnecter Wave')}
                             </button>
                         )}
                     </div>

@@ -2,6 +2,7 @@
 // blocs et réglages autorisés ; le serveur revalide tout document enregistré.
 import contract from './ecommerceThemeContract.json';
 import type { ThemeDocument, ThemeField, ThemePageDocument, ThemeSectionDocument } from './ecommerceAppearance';
+import { trWeb } from './webText';
 
 type Spec = { type: string; label?: string; hint?: string; max_length?: number; multiline?: boolean; nullable?: boolean; media_kind?: 'logo' | 'image'; values?: string[]; labels?: Record<string, string>; min?: number; max?: number; source?: string; group?: string };
 type SectionSpec = { type_version: number; label?: string; settings: Record<string, Spec>; blocks: Record<string, { type_version: number; label?: string; settings: Record<string, Spec> }> };
@@ -17,14 +18,14 @@ const REGISTRY = contract as unknown as {
     models: Record<string, { structure_editable?: boolean; custom_pages?: boolean; pages: Array<{ id: string; kind: string; template?: string; sections: Array<{ id: string; type: string; required?: boolean; settings?: Record<string, unknown>; blocks?: Array<{ id: string; type: string; settings?: Record<string, unknown> }> }> }> }>;
 };
 
-export const PAGE_LABELS: Record<string, string> = { home: 'Accueil', catalog: 'Catalogue', contact: 'Contact', product: 'Produit', collection: 'Collection' };
+export const PAGE_LABELS: Record<string, string> = { get home() { return trWeb('web_text.accueil_a8ff8f', 'Accueil'); }, get catalog() { return trWeb('web_text.catalogue_5a2410', 'Catalogue'); }, get contact() { return trWeb('web_text.contact_b37456', 'Contact'); }, get product() { return trWeb('web_text.produit_ff673d', 'Produit'); }, collection: 'Collection' };
 // Gabarits nommés des fiches produit et des collections : chaque gabarit est une page
 // du document (kind + template), composée des sections existantes du registre.
 export const TEMPLATE_PAGE_KINDS = ['product', 'collection'] as const;
 export type TemplatePageKind = (typeof TEMPLATE_PAGE_KINDS)[number];
 export type PageTemplateName = 'default' | 'alternate';
 export const PAGE_TEMPLATES: PageTemplateName[] = ['default', 'alternate'];
-export const PAGE_TEMPLATE_LABELS: Record<PageTemplateName, string> = { default: 'par défaut', alternate: 'alternatif' };
+export const PAGE_TEMPLATE_LABELS: Record<PageTemplateName, string> = { get default() { return trWeb('web_text.par_defaut_feee76', 'par défaut'); }, alternate: 'alternatif' };
 
 export function pageTemplateName(page: ThemePageDocument): PageTemplateName | null {
     if (!(TEMPLATE_PAGE_KINDS as readonly string[]).includes(page.kind)) return null;
@@ -37,32 +38,32 @@ export const MAX_HEADER_PAGES = REGISTRY.limits.max_header_pages;
 
 export type PageMenu = 'header' | 'footer' | 'hidden';
 export const PAGE_MENUS: Array<{ value: PageMenu; label: string }> = [
-    { value: 'header', label: 'Menu principal et pied de page' },
-    { value: 'footer', label: 'Pied de page uniquement' },
+    { value: 'header', get label() { return trWeb('web_text.menu_principal_et_pied_de_page_ab47ba', 'Menu principal et pied de page'); } },
+    { value: 'footer', get label() { return trWeb('web_text.pied_de_page_uniquement_5fae9f', 'Pied de page uniquement'); } },
     { value: 'hidden', label: 'Lien direct uniquement' },
 ];
 const PATH_SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 // Description courte de chaque section, affichée dans la liste « Ajouter une section ».
 export const SECTION_DESCRIPTIONS: Record<string, string> = {
-    hero: "Grand titre d'accueil, avec ou sans photo, et un bouton.",
-    'category-list': 'Vos catégories en vignettes illustrées ou en pastilles.',
-    'product-grid': 'Une sélection de vos produits, triée comme vous le souhaitez.',
-    'featured-collection': "Les produits d'une catégorie choisie, avec un lien vers elle.",
-    'image-banner': 'Une grande image avec un message et un bouton.',
-    'image-with-text': 'Une image à côté de votre texte : histoire, savoir-faire, service.',
-    'rich-text': 'Un texte libre : présentation, engagement, informations.',
-    features: 'Vos points forts en quelques cartes avec icônes.',
-    faq: 'Les réponses aux questions que vos clients posent souvent.',
-    marquee: 'Un bandeau de messages courts qui défile.',
-    'image-gallery': 'Plusieurs photos en grille ou en mosaïque.',
-    testimonials: "Les avis réels de vos clients, avec leur accord.",
-    'trust-bar': "Barre de réassurance : livraison, paiement sécurisé et service client.",
-    'featured-product': "Mise en avant d'un produit phare avec ajout direct au panier.",
-    'restaurant-menu': 'La carte du restaurant : plats réels, catégories, prix, disponibilité et ruptures selon le stock.',
-    'clothing-rack': 'Le portant : pièces réelles sur cintres, défilement au doigt, fiche produit au toucher.',
-    contact: 'Vos coordonnées et un formulaire de contact.',
-    catalog: 'Le catalogue complet avec recherche et filtres.',
+    get hero() { return trWeb('web_text.grand_titre_d_accueil_avec_ou_927df2', 'Grand titre d\'accueil, avec ou sans photo, et un bouton.'); },
+    get 'category-list'() { return trWeb('web_text.vos_categories_en_vignettes_illustrees_ou_2369e1', 'Vos catégories en vignettes illustrées ou en pastilles.'); },
+    get 'product-grid'() { return trWeb('web_text.une_selection_de_vos_produits_triee_baea4e', 'Une sélection de vos produits, triée comme vous le souhaitez.'); },
+    get 'featured-collection'() { return trWeb('web_text.les_produits_d_une_categorie_choisie_13949b', 'Les produits d\'une catégorie choisie, avec un lien vers elle.'); },
+    get 'image-banner'() { return trWeb('web_text.une_grande_image_avec_un_message_0046ce', 'Une grande image avec un message et un bouton.'); },
+    get 'image-with-text'() { return trWeb('web_text.une_image_a_cote_de_votre_a632a6', 'Une image à côté de votre texte : histoire, savoir-faire, service.'); },
+    get 'rich-text'() { return trWeb('web_text.un_texte_libre_presentation_engagement_informati_ec2688', 'Un texte libre : présentation, engagement, informations.'); },
+    get features() { return trWeb('web_text.vos_points_forts_en_quelques_cartes_419271', 'Vos points forts en quelques cartes avec icônes.'); },
+    get faq() { return trWeb('web_text.les_reponses_aux_questions_que_vos_85c736', 'Les réponses aux questions que vos clients posent souvent.'); },
+    get marquee() { return trWeb('web_text.un_bandeau_de_messages_courts_qui_8e93f5', 'Un bandeau de messages courts qui défile.'); },
+    get 'image-gallery'() { return trWeb('web_text.plusieurs_photos_en_grille_ou_en_178011', 'Plusieurs photos en grille ou en mosaïque.'); },
+    get testimonials() { return trWeb('web_text.les_avis_reels_de_vos_clients_a93857', 'Les avis réels de vos clients, avec leur accord.'); },
+    get 'trust-bar'() { return trWeb('web_text.barre_de_reassurance_livraison_paiement_securise_76a197', 'Barre de réassurance : livraison, paiement sécurisé et service client.'); },
+    get 'featured-product'() { return trWeb('web_text.mise_en_avant_d_un_produit_7b52c3', 'Mise en avant d\'un produit phare avec ajout direct au panier.'); },
+    get 'restaurant-menu'() { return trWeb('web_text.la_carte_du_restaurant_plats_reels_08f477', 'La carte du restaurant : plats réels, catégories, prix, disponibilité et ruptures selon le stock.'); },
+    get 'clothing-rack'() { return trWeb('web_text.le_portant_pieces_reelles_sur_cintres_03d0b4', 'Le portant : pièces réelles sur cintres, défilement au doigt, fiche produit au toucher.'); },
+    get contact() { return trWeb('web_text.vos_coordonnees_et_un_formulaire_de_06ac36', 'Vos coordonnées et un formulaire de contact.'); },
+    get catalog() { return trWeb('web_text.le_catalogue_complet_avec_recherche_et_3e70c4', 'Le catalogue complet avec recherche et filtres.'); },
 };
 
 function clone<T>(value: T): T {
@@ -119,7 +120,7 @@ function findPage(document: ThemeDocument, pageId: string): ThemePageDocument {
 export function pageLabel(page: ThemePageDocument) {
     const template = pageTemplateName(page);
     if (template) return `${PAGE_LABELS[page.kind]} · gabarit ${PAGE_TEMPLATE_LABELS[template]}`;
-    return PAGE_LABELS[page.kind] || page.title?.trim() || 'Page sans titre';
+    return PAGE_LABELS[page.kind] || page.title?.trim() || trWeb('web_text.page_sans_titre_21a1fd', 'Page sans titre');
 }
 
 // Gabarits produit/collection absents du document : un site publié avant les gabarits
@@ -149,7 +150,7 @@ export function ensureTemplatePage(document: ThemeDocument, kind: TemplatePageKi
     const modelPage = REGISTRY.models[document.model_id]?.pages.find(
         (page) => page.kind === kind && (page.template || 'default') === template,
     );
-    if (!modelPage) throw new Error(`Gabarit inconnu pour ce modèle : ${kind}/${template}`);
+    if (!modelPage) throw new Error(trWeb('web_text.gabarit_inconnu_pour_ce_modele_5845ff', 'Gabarit inconnu pour ce modèle : {{v0}}/{{v1}}', { v0: (kind), v1: (template) }));
     const next = clone(document);
     const page: ThemePageDocument = { id: uniqueId(next, modelPage.id), kind, template, sections: [] };
     // Insérée avant les pages personnalisées, avec les autres pages du modèle.
@@ -197,12 +198,12 @@ export function slugifyPath(text: string, strict = true): string {
 
 // Mêmes règles que le serveur ; le message explique comment corriger l'adresse.
 export function pathProblem(document: ThemeDocument, pageId: string, path: string): string | null {
-    if (!path) return 'Indiquez une adresse pour la page.';
-    if (path.length > MAX_PATH_LENGTH) return `L'adresse est limitée à ${MAX_PATH_LENGTH} caractères.`;
+    if (!path) return trWeb('web_text.indiquez_une_adresse_pour_la_page_b6884f', 'Indiquez une adresse pour la page.');
+    if (path.length > MAX_PATH_LENGTH) return trWeb('web_text.l_adresse_est_limitee_a_caracteres_5b9387', 'L\'adresse est limitée à {{v0}} caractères.', { v0: (MAX_PATH_LENGTH) });
     const segments = path.split('/');
-    if (!segments.every((segment) => PATH_SEGMENT.test(segment))) return 'Utilisez des lettres minuscules sans accent, des chiffres et des tirets.';
-    if (REGISTRY.reserved_paths.includes(segments[0])) return 'Cette adresse est réservée par Stockman. Choisissez-en une autre.';
-    if (document.pages.some((item) => item.id !== pageId && item.kind === 'custom' && item.path === path)) return 'Une autre page utilise déjà cette adresse.';
+    if (!segments.every((segment) => PATH_SEGMENT.test(segment))) return trWeb('web_text.utilisez_des_lettres_minuscules_sans_accent_3afe9c', 'Utilisez des lettres minuscules sans accent, des chiffres et des tirets.');
+    if (REGISTRY.reserved_paths.includes(segments[0])) return trWeb('web_text.cette_adresse_est_reservee_par_stockman_18b073', 'Cette adresse est réservée par Stockman. Choisissez-en une autre.');
+    if (document.pages.some((item) => item.id !== pageId && item.kind === 'custom' && item.path === path)) return trWeb('web_text.une_autre_page_utilise_deja_cette_1e3502', 'Une autre page utilise déjà cette adresse.');
     return null;
 }
 
@@ -210,12 +211,12 @@ export function pathProblem(document: ThemeDocument, pageId: string, path: strin
 export function customPageProblem(document: ThemeDocument): { pageId: string; message: string } | null {
     const custom = document.pages.filter((page) => page.kind === 'custom');
     for (const page of custom) {
-        if (!page.title?.trim()) return { pageId: page.id, message: 'Donnez un titre à chaque page personnalisée.' };
+        if (!page.title?.trim()) return { pageId: page.id, message: trWeb('web_text.donnez_un_titre_a_chaque_page_0a3e5e', 'Donnez un titre à chaque page personnalisée.') };
         const problem = pathProblem(document, page.id, page.path || '');
         if (problem) return { pageId: page.id, message: `${page.title.trim()} : ${problem}` };
     }
     const header = custom.filter((page) => page.menu === 'header');
-    if (header.length > MAX_HEADER_PAGES) return { pageId: header[MAX_HEADER_PAGES].id, message: `Le menu principal accueille au plus ${MAX_HEADER_PAGES} pages personnalisées.` };
+    if (header.length > MAX_HEADER_PAGES) return { pageId: header[MAX_HEADER_PAGES].id, message: trWeb('web_text.le_menu_principal_accueille_au_plus_ce23d2', 'Le menu principal accueille au plus {{v0}} pages personnalisées.', { v0: (MAX_HEADER_PAGES) }) };
     return null;
 }
 
@@ -244,8 +245,8 @@ function freePath(document: ThemeDocument, wanted: string) {
 // Nouvelle page : son adresse vient du titre et un bloc de texte reprend ce titre, rien d'autre.
 export function addCustomPage(document: ThemeDocument, title: string): { document: ThemeDocument; id: string } {
     const clean = title.replace(/\s+/g, ' ').trim().slice(0, PAGE_TITLE_MAX_LENGTH);
-    if (!clean) throw new Error('Donnez un titre à la page.');
-    if (!canAddCustomPage(document)) throw new Error('Le site compte déjà le nombre maximal de pages.');
+    if (!clean) throw new Error(trWeb('web_text.donnez_un_titre_a_la_page_e2da25', 'Donnez un titre à la page.'));
+    if (!canAddCustomPage(document)) throw new Error(trWeb('web_text.le_site_compte_deja_le_nombre_972d56', 'Le site compte déjà le nombre maximal de pages.'));
     const next = clone(document);
     const id = uniqueId(next, 'page');
     const page: ThemePageDocument = { id, kind: 'custom', path: proposedPath(next, clean), title: clean, menu: 'footer', sections: [] };
@@ -308,10 +309,10 @@ export function canAddSection(document: ThemeDocument, pageId: string) {
 
 export function addSection(document: ThemeDocument, pageId: string, type: string, index?: number): { document: ThemeDocument; id: string } {
     const spec = REGISTRY.sections[type];
-    if (!spec || type === 'legacy-storefront') throw new Error(`Section non autorisée : ${type}`);
+    if (!spec || type === 'legacy-storefront') throw new Error(trWeb('web_text.section_non_autorisee_c2a3bd', 'Section non autorisée : {{v0}}', { v0: (type) }));
     const next = clone(document);
     const page = findPage(next, pageId);
-    if (!canAddSection(next, pageId)) throw new Error('Nombre maximal de sections atteint');
+    if (!canAddSection(next, pageId)) throw new Error(trWeb('web_text.nombre_maximal_de_sections_atteint_e8bdf5', 'Nombre maximal de sections atteint'));
     const id = uniqueId(next, type);
     const section: ThemeSectionDocument = { id, type, type_version: spec.type_version, settings: {}, blocks: [] };
     page.sections.splice(index === undefined ? page.sections.length : index, 0, section);
@@ -379,7 +380,7 @@ export function moveBlockTo(document: ThemeDocument, pageId: string, sectionId: 
 // Nom d'un bloc dans la liste de l'éditeur : son type et son rang, suivis de son premier texte s'il en a un.
 export function blockSummary(sectionType: string, block: { type: string; settings: Record<string, unknown> }, index: number) {
     const spec = REGISTRY.sections[sectionType]?.blocks[block.type];
-    const label = `${spec?.label || 'Élément'} ${index + 1}`;
+    const label = `${spec?.label || trWeb('web_text.element_e54a02', 'Élément')} ${index + 1}`;
     const text = Object.entries(spec?.settings || {})
         .filter(([, setting]) => setting.type === 'text')
         .map(([key]) => block.settings[key])

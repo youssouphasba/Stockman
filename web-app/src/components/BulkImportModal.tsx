@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Upload, X, CheckCircle, AlertCircle, ArrowRight } from 'lucide-react';
 import { products as productsApi } from '../services/api';
 import Modal from './Modal';
+import { trWeb } from '../lib/webText';
 
 interface BulkImportModalProps {
     isOpen: boolean;
@@ -76,7 +77,7 @@ export default function BulkImportModal({ isOpen, onClose, onSuccess, onOpenData
                     const candidates = field === 'location'
                         ? ['location', 'emplacement']
                         : field === 'category_name'
-                            ? ['category_name', 'category', 'categorie', 'catégorie']
+                            ? ['category_name', 'category', 'categorie', trWeb('web_text.categorie_6aba0a', 'catégorie')]
                             : [field];
                     const match = columns.find((col: string) => {
                         const normalized = col.toLowerCase();
@@ -89,7 +90,7 @@ export default function BulkImportModal({ isOpen, onClose, onSuccess, onOpenData
             setMapping(newMapping);
             setStep('map');
         } catch (err: any) {
-            setError(err.message || "Erreur lors de l'analyse du fichier");
+            setError(err.message || trWeb('web_text.erreur_lors_de_l_analyse_du_5b9778', 'Erreur lors de l\'analyse du fichier'));
         } finally {
             setLoading(false);
         }
@@ -97,7 +98,7 @@ export default function BulkImportModal({ isOpen, onClose, onSuccess, onOpenData
 
     const handleConfirmImport = async () => {
         if (!mapping['name']) {
-            setError("Le champ 'Nom' est obligatoire.");
+            setError(trWeb('web_text.le_champ_nom_est_obligatoire_fc4757', 'Le champ \'Nom\' est obligatoire.'));
             return;
         }
 
@@ -108,7 +109,7 @@ export default function BulkImportModal({ isOpen, onClose, onSuccess, onOpenData
             setImportSummary(res);
             setStep('confirm');
         } catch (err: any) {
-            setError(err.message || "Erreur lors de l'importation");
+            setError(err.message || trWeb('web_text.erreur_lors_de_l_importation_c1e139', 'Erreur lors de l\'importation'));
         } finally {
             setLoading(false);
         }
@@ -128,7 +129,7 @@ export default function BulkImportModal({ isOpen, onClose, onSuccess, onOpenData
         <Modal
             isOpen={isOpen}
             onClose={() => { reset(); onClose(); }}
-            title="Importation en masse (CSV)"
+            title={trWeb('web_text.importation_en_masse_csv_9f7719', 'Importation en masse (CSV)')}
             maxWidth="2xl"
         >
             <div className="py-4">
@@ -136,14 +137,13 @@ export default function BulkImportModal({ isOpen, onClose, onSuccess, onOpenData
                     <div className="space-y-4">
                         {onOpenDataMigration && (
                             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs text-slate-200">
-                                <span>Excel (.xlsx, .xlsb, .xls, .ods), PDF, photo de cahier ou export d’un ancien logiciel ?</span>
+                                <span>{trWeb('web_text.excel_xlsx_xlsb_xls_ods_pdf_39a89c', 'Excel (.xlsx, .xlsb, .xls, .ods), PDF, photo de cahier ou export d’un ancien logiciel ?')}</span>
                                 <button
                                     type="button"
                                     onClick={() => { reset(); onClose(); onOpenDataMigration(); }}
                                     className="font-bold text-primary hover:underline"
                                 >
-                                    Reprendre mes données
-                                </button>
+                                    {trWeb('web_text.reprendre_mes_donnees_570fac', 'Reprendre mes données')} </button>
                             </div>
                         )}
                         <div className="flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-2xl p-12 hover:border-primary/50 transition-all group">
@@ -158,10 +158,10 @@ export default function BulkImportModal({ isOpen, onClose, onSuccess, onOpenData
                                 <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary mb-4 group-hover:scale-110 transition-transform">
                                     <Upload size={32} />
                                 </div>
-                                <span className="text-xl font-bold text-white mb-2">Choisir un fichier CSV ou Excel</span>
-                                <span className="text-slate-400 text-sm">Les fichiers Excel, ODS et PDF basculent automatiquement vers l’assistant complet.</span>
+                                <span className="text-xl font-bold text-white mb-2">{trWeb('web_text.choisir_un_fichier_csv_ou_excel_d54293', 'Choisir un fichier CSV ou Excel')}</span>
+                                <span className="text-slate-400 text-sm">{trWeb('web_text.les_fichiers_excel_ods_et_pdf_028d8a', 'Les fichiers Excel, ODS et PDF basculent automatiquement vers l’assistant complet.')}</span>
                             </label>
-                            {loading && <div className="mt-4 flex items-center gap-2 text-primary font-bold"><div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin"></div> Analyse en cours...</div>}
+                            {loading && <div className="mt-4 flex items-center gap-2 text-primary font-bold"><div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin"></div> {trWeb('web_text.analyse_en_cours_39b1a3', 'Analyse en cours...')}</div>}
                         </div>
                     </div>
                 )}
@@ -171,12 +171,11 @@ export default function BulkImportModal({ isOpen, onClose, onSuccess, onOpenData
                         <div className="bg-white/5 p-4 rounded-xl border border-white/10">
                             <h3 className="font-bold text-white mb-2 flex items-center gap-2">
                                 <CheckCircle size={18} className="text-emerald-400" />
-                                {parseResult.data.length} produits détectés
-                            </h3>
+                                {parseResult.data.length} {trWeb('web_text.produits_detectes_3566cc', 'produits détectés')} </h3>
                             <p className="text-xs text-slate-400">
                                 {importProfile?.auto_mapping
-                                    ? `Source détectée : ${importProfile.label}. Les colonnes ont été associées automatiquement.`
-                                    : 'Associez les colonnes de votre fichier aux champs Stockman.'}
+                                    ? trWeb('web_text.source_detectee_les_colonnes_ont_ete_4f55e5', 'Source détectée : {{v0}}. Les colonnes ont été associées automatiquement.', { v0: (importProfile.label) })
+                                    : trWeb('web_text.associez_les_colonnes_de_votre_fichier_e0c89c', 'Associez les colonnes de votre fichier aux champs Stockman.')}
                             </p>
                         </div>
 
@@ -201,7 +200,7 @@ export default function BulkImportModal({ isOpen, onClose, onSuccess, onOpenData
                                             onChange={(e) => setMapping({ ...mapping, [field]: e.target.value })}
                                             className="bg-black/20 border border-white/10 rounded-lg p-2 text-white text-sm outline-none focus:border-primary w-48"
                                         >
-                                            <option value="">Sélectionner...</option>
+                                            <option value="">{trWeb('web_text.selectionner_01ea04', 'Sélectionner...')}</option>
                                             {parseResult.columns?.map((col: string) => (
                                                 <option key={col} value={col}>{col}</option>
                                             ))}
@@ -228,7 +227,7 @@ export default function BulkImportModal({ isOpen, onClose, onSuccess, onOpenData
                                             onChange={(e) => setMapping({ ...mapping, [field]: e.target.value })}
                                             className="bg-black/20 border border-white/10 rounded-lg p-2 text-white text-sm outline-none focus:border-primary w-48"
                                         >
-                                            <option value="">Ignorer</option>
+                                            <option value="">{trWeb('web_text.ignorer_b0d64e', 'Ignorer')}</option>
                                             {parseResult.columns?.map((col: string) => (
                                                 <option key={col} value={col}>{col}</option>
                                             ))}
@@ -239,13 +238,13 @@ export default function BulkImportModal({ isOpen, onClose, onSuccess, onOpenData
                         )}
 
                         <div className="flex gap-3">
-                            <button onClick={reset} className="flex-1 py-3 rounded-xl border border-white/10 text-white font-bold hover:bg-white/5 transition-all">Retour</button>
+                            <button onClick={reset} className="flex-1 py-3 rounded-xl border border-white/10 text-white font-bold hover:bg-white/5 transition-all">{trWeb('web_text.retour_e5befb', 'Retour')}</button>
                             <button
                                 onClick={handleConfirmImport}
                                 disabled={loading || !mapping['name']}
                                 className="flex-[2] btn-primary py-3 rounded-xl font-black shadow-xl shadow-primary/20 flex items-center justify-center gap-2 disabled:opacity-50"
                             >
-                                {loading ? <div className="w-5 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div> : 'Lancer l\'importation'}
+                                {loading ? <div className="w-5 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div> : trWeb('web_text.lancer_l_importation_35b84d', 'Lancer l\'importation')}
                             </button>
                         </div>
                     </div>
@@ -256,22 +255,19 @@ export default function BulkImportModal({ isOpen, onClose, onSuccess, onOpenData
                         <div className="w-20 h-20 rounded-full bg-emerald-500/20 text-emerald-500 flex items-center justify-center mb-6 animate-bounce">
                             <CheckCircle size={48} />
                         </div>
-                        <h3 className="text-2xl font-black text-white mb-2">Importation Terminée !</h3>
+                        <h3 className="text-2xl font-black text-white mb-2">{trWeb('web_text.importation_terminee_fb69c1', 'Importation Terminée !')}</h3>
                         <p className="text-slate-400 mb-2 max-w-sm">
-                            {importSummary?.count || 0} produits ont été ajoutés avec succès.
-                        </p>
+                            {importSummary?.count || 0} {trWeb('web_text.produits_ont_ete_ajoutes_avec_succes_cc52ea', 'produits ont été ajoutés avec succès.')} </p>
                         {importSummary?.errors?.length > 0 && (
                             <p className="text-rose-400 text-xs mb-8 italic">
-                                ({importSummary.errors.length} erreurs ignorées)
-                            </p>
+                                ({importSummary.errors.length} {trWeb('web_text.erreurs_ignorees_372342', 'erreurs ignorées)')} </p>
                         )}
                         <div className="mb-8" />
                         <button
                             onClick={() => { onSuccess(); onClose(); reset(); }}
                             className="btn-primary px-12 py-3 rounded-xl font-black shadow-xl shadow-primary/20"
                         >
-                            Terminer
-                        </button>
+                            {trWeb('web_text.terminer_6bf1bd', 'Terminer')} </button>
                     </div>
                 )}
 
