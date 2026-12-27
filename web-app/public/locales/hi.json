@@ -448,7 +448,14 @@
       "errorPasswordLength": "पासवर्ड कम से कम 6 अक्षरों का होना चाहिए",
       "errorPasswordsMismatch": "पासवर्ड मेल नहीं खाते",
       "errorTerms": "कृपया नियम और शर्तें और गोपनीयता नीति स्वीकार करें",
-      "errorRegister": "पंजीकरण के दौरान त्रुटि"
+      "errorRegister": "पंजीकरण के दौरान त्रुटि",
+      "hasWebsiteQuestion": "क्या आपके पास पहले से ही एक वेबसाइट है?",
+      "websiteUrlLabel": "आपकी वेबसाइट URL",
+      "websiteUrlPlaceholder": "https://myshop.com",
+      "websitePrepHint": "स्टॉकमैन अपने उत्पादों, श्रेणियों, वेरिएंट्स, फोटो और संग्रह को जल्द ही साइन अप करने के लिए तैयार करना शुरू कर देता है। जब तक आप पुष्टि नहीं करते तब तक कुछ भी बचाया नहीं जाता है।",
+      "freeSiteTitle": "स्टॉकमैन आपको यह मुफ्त वेबसाइट देता है!",
+      "freeSiteBody": "अपने स्टॉक के साथ स्वचालित रूप से सिंक और कुछ क्लिकों में अनुकूलन योग्य जैसे ही आपका खाता बनाया जाता है।",
+      "errorWebsiteUrl": "अपनी वेबसाइट URL दर्ज करें या \"No\" चुनें।"
     },
     "verifyPhone": {
       "title": "सत्यापन",
@@ -2767,7 +2774,29 @@
       "email": "ईमेल",
       "debt": "बकाया",
       "debt_date": "बकाया की तारीख",
-      "notes": "नोट्स"
+      "notes": "नोट्स",
+      "barcode": "बारकोड (EAN)",
+      "image_url": "छवि (URL)",
+      "tax_rate": "जीएसटी (%)",
+      "plu_code": "PLU कोड",
+      "variant_name": "वैराइटी",
+      "option1_name": "विकल्प 1 (नाम)",
+      "option1_value": "विकल्प 1 (मूल्य)",
+      "option2_name": "विकल्प 2 (नाम)",
+      "option2_value": "विकल्प 2 (मूल्य)",
+      "loyalty_points": "लॉयल्टी पॉइंट",
+      "credit_balance": "स्टोर क्रेडिट",
+      "address": "पता",
+      "contact_name": "संपर्क",
+      "products_supplied": "उत्पाद की आपूर्ति",
+      "payment_conditions": "भुगतान की शर्तें",
+      "delivery_delay": "डिलीवरी समय",
+      "balance_due": "देय राशि",
+      "compare_at_price": "तुलना मूल्य पर",
+      "subcategory": "उप-श्रेणी",
+      "weight_kg": "वजन (किलोग्राम)",
+      "option3_name": "विकल्प 3 (नाम)",
+      "option3_value": "विकल्प 3 (मूल्य)"
     },
     "kind_expenses": "खर्च",
     "expenses_ready": "लाए जाने वाले खर्च: {{count}}",
@@ -2796,7 +2825,27 @@
     "website_analyze_button": "मेरी वेबसाइट का विश्लेषण",
     "website_card_title": "एक वेबसाइट से आयात करें",
     "website_card_hint": "Shopify, WooCommerce या संरचित वेबसाइट: उत्पाद, श्रेणियां, वेरिएंट, फोटो और संग्रह।",
-    "website_analyzing_title": "अपनी वेबसाइट का विश्लेषण..."
+    "website_analyzing_title": "अपनी वेबसाइट का विश्लेषण...",
+    "kind_suppliers": "आपूर्तिकर्ता",
+    "suppliers_ready": "{{count}} आपूर्तिकर्ता (s) तैयार",
+    "suppliers_skipped": "{{count}} डुप्लिकेट (s) छोड़ दिया",
+    "suppliers_balance": "देय शेष राशि: {{amount}}",
+    "products_to_update": "{{count}} उत्पाद अद्यतन करने के लिए",
+    "customers_to_update": "{{count}} ग्राहक अद्यतन करने के लिए",
+    "variants_count": "{{count}} वेरिएंट (s) समूहित",
+    "credit_total": "ग्राहक स्टोर क्रेडिट आयातित: {{amount}}",
+    "done_suppliers": "{{count}} आपूर्तिकर्ता(s) जोड़ा गया",
+    "done_products_updated": "{{count}} उत्पाद अद्यतन",
+    "done_customers_updated": "{{count}} ग्राहक अद्यतन",
+    "undo_suppliers_kept": "{{count}} आपूर्तिकर्ता(s) आयात के बाद से इस्तेमाल किया गया था।",
+    "undo_restored": "{{products}} उत्पाद (s) और {{customers}} ग्राहक (s) को बहाल किया गया।",
+    "done_categories": "{{count}}",
+    "done_collections": "ई-कॉमर्स संग्रह बनाया गया: {{count}}",
+    "done_images": "अपने स्टोर में आयातित तस्वीरें: {{count}}",
+    "signup_prep_running": "अपनी सूची को पृष्ठभूमि में तैयार करना ...",
+    "signup_prep_ready": "आपकी सूची तैयार है!",
+    "signup_prep_action": "समीक्षा और आयात",
+    "signup_prep_fix": "यूआरएल / CSV को ठीक करें"
   },
   "order_payment": {
     "declared": "ग्राहक कहता है कि उसने भुगतान किया",
@@ -3739,15 +3788,35 @@
     "business_groups": {
       "restauration": {
         "title": "खाद्य सेवा",
-        "description": "रेस्टोरेंट, बेकरी, केटरर और सर्विस या हल्के उत्पादन वाले खाद्य व्यवसाय।"
+        "description": "रेस्टोरेंट, बेकरी, केटरर और सर्विस या हल्के उत्पादन वाले खाद्य व्यवसाय।",
+        "tags": [
+          "रेस्टोरेंट",
+          "बेकरी",
+          "कैटरर",
+          "पेय"
+        ]
       },
       "production": {
         "title": "उत्पादन",
-        "description": "सिलाई, साबुन निर्माण, बढ़ईगीरी, प्रिंटिंग, शिल्प और कार्यशालाएं।"
+        "description": "सिलाई, साबुन निर्माण, बढ़ईगीरी, प्रिंटिंग, शिल्प और कार्यशालाएं।",
+        "tags": [
+          "सिलाई",
+          "साबुन निर्माण",
+          "बढ़ईगीरी",
+          "प्रिंटिंग",
+          "शिल्प"
+        ]
       },
       "commerce": {
         "title": "रिटेल",
-        "description": "किराना, सुपरमार्केट, फ़ार्मेसी, हार्डवेयर स्टोर, फ़ैशन, इलेक्ट्रॉनिक्स और थोक।"
+        "description": "किराना, सुपरमार्केट, फ़ार्मेसी, हार्डवेयर स्टोर, फ़ैशन, इलेक्ट्रॉनिक्स और थोक।",
+        "tags": [
+          "किराना",
+          "सुपरमार्केट",
+          "फार्मेसी",
+          "हार्डवेयर",
+          "थोक विक्रेता"
+        ]
       }
     },
     "modules": {

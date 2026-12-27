@@ -448,7 +448,14 @@
       "errorPasswordLength": "La password deve contenere almeno 6 caratteri",
       "errorPasswordsMismatch": "Le password non coincidono",
       "errorTerms": "Si prega di accettare le CGU e l'Informativa sulla Privacy",
-      "errorRegister": "Errore durante la registrazione"
+      "errorRegister": "Errore durante la registrazione",
+      "hasWebsiteQuestion": "Hai già un sito web?",
+      "websiteUrlLabel": "URL del tuo sito web",
+      "websiteUrlPlaceholder": "https://myshop.com",
+      "websitePrepHint": "Stockman inizia a preparare i vostri prodotti, categorie, varianti, foto e collezioni sullo sfondo non appena vi iscrivete.",
+      "freeSiteTitle": "Stockman ti dà questo sito gratuito!",
+      "freeSiteBody": "Sincronizza automaticamente il tuo stock e personalizzabile in pochi clic non appena il tuo account viene creato.",
+      "errorWebsiteUrl": "Inserisci il tuo URL del sito web o seleziona \"No\"."
     },
     "verifyPhone": {
       "title": "Verifica",
@@ -2753,7 +2760,29 @@
       "email": "E-mail",
       "debt": "Debito",
       "debt_date": "Data del debito",
-      "notes": "Note"
+      "notes": "Note",
+      "barcode": "Codice a barre (EAN)",
+      "image_url": "Immagine (URL)",
+      "tax_rate": "IVA (%)",
+      "plu_code": "Codice PLU",
+      "variant_name": "Variante",
+      "option1_name": "Opzione 1 (nome)",
+      "option1_value": "Opzione 1 (valore)",
+      "option2_name": "Opzione 2 (nome)",
+      "option2_value": "Opzione 2 (valore)",
+      "loyalty_points": "Punti fedeltà",
+      "credit_balance": "Credito di deposito",
+      "address": "Indirizzo",
+      "contact_name": "Contatto",
+      "products_supplied": "Prodotti forniti",
+      "payment_conditions": "Condizioni di pagamento",
+      "delivery_delay": "Tempi di consegna",
+      "balance_due": "Bilancia dovuta",
+      "compare_at_price": "Confronta al prezzo",
+      "subcategory": "Sottocategoria",
+      "weight_kg": "Peso (kg)",
+      "option3_name": "Opzione 3 (nome)",
+      "option3_value": "Opzione 3 (valore)"
     },
     "kind_expenses": "Spese",
     "expenses_ready": "Spese da recuperare: {{count}}",
@@ -2782,7 +2811,27 @@
     "website_analyze_button": "Analizzare il mio sito web",
     "website_card_title": "Importa da un sito web",
     "website_card_hint": "Shopify, WooCommerce o sito strutturato: prodotti, categorie, varianti, foto e collezioni.",
-    "website_analyzing_title": "Analizzare il tuo sito web..."
+    "website_analyzing_title": "Analizzare il tuo sito web...",
+    "kind_suppliers": "Fornitori",
+    "suppliers_ready": "{{count}} fornitore(i) pronto",
+    "suppliers_skipped": "{{count}} duplicato(i) saltato",
+    "suppliers_balance": "Bilancio di apertura: {{amount}}",
+    "products_to_update": "Prodotti {{count}} per l'aggiornamento",
+    "customers_to_update": "Clienti {{count}} per aggiornare",
+    "variants_count": "{{count}} variante(i) raggruppata",
+    "credit_total": "Crediti del negozio del cliente importati: {{amount}}",
+    "done_suppliers": "{{count}} fornitore(i) aggiunto",
+    "done_products_updated": "{{count}} prodotto(i) aggiornato",
+    "done_customers_updated": "Aggiornato il cliente(i) {{count}}",
+    "undo_suppliers_kept": "{{count}} fornitore(i) utilizzato da quando l'importazione è stata mantenuta.",
+    "undo_restored": "{{products}} prodotto(i) e {{customers}} cliente(i) ripristinato.",
+    "done_categories": "Categorie create: {{count}}",
+    "done_collections": "Collezioni di e-commerce create: {{count}}",
+    "done_images": "Foto importate nel vostro negozio: {{count}}",
+    "signup_prep_running": "Preparare il catalogo in background...",
+    "signup_prep_ready": "Il tuo catalogo è pronto!",
+    "signup_prep_action": "Revisione e importazione",
+    "signup_prep_fix": "Fissare l'URL / CSV"
   },
   "order_payment": {
     "declared": "Il cliente dice di aver pagato",
@@ -3725,15 +3774,35 @@
     "business_groups": {
       "restauration": {
         "title": "Ristorazione",
-        "description": "Ristorante, panetteria, catering e attività alimentari con servizio o piccola produzione."
+        "description": "Ristorante, panetteria, catering e attività alimentari con servizio o piccola produzione.",
+        "tags": [
+          "Ristorante",
+          "Panetteria",
+          "Gastronomia",
+          "Bevande"
+        ]
       },
       "production": {
         "title": "Produzione",
-        "description": "Sartoria, saponificio, falegnameria, tipografia, artigianato e laboratori."
+        "description": "Sartoria, saponificio, falegnameria, tipografia, artigianato e laboratori.",
+        "tags": [
+          "Sartoria",
+          "Saponificio",
+          "Falegnameria",
+          "Tipografia",
+          "Artigianato"
+        ]
       },
       "commerce": {
         "title": "Commercio al dettaglio",
-        "description": "Alimentari, supermercato, farmacia, ferramenta, moda, elettronica e ingrosso."
+        "description": "Alimentari, supermercato, farmacia, ferramenta, moda, elettronica e ingrosso.",
+        "tags": [
+          "Grocery",
+          "Supermercato",
+          "Farmacia",
+          "Hardware",
+          "Grossista"
+        ]
       }
     },
     "modules": {

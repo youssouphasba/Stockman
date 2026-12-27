@@ -448,7 +448,14 @@
       "errorPasswordLength": "Password must be at least 6 characters long",
       "errorPasswordsMismatch": "Passwords do not match",
       "errorTerms": "Please accept the TOS and Privacy Policy",
-      "errorRegister": "Registration error"
+      "errorRegister": "Registration error",
+      "hasWebsiteQuestion": "Masz już stronę internetową ?",
+      "websiteUrlLabel": "Adres strony internetowej",
+      "websiteUrlPlaceholder": "httpsdependingmyshop.com",
+      "websitePrepHint": "Stockman zaczyna przygotowywać swoje produkty, produkty, odmiany, zdjęcia i kolekcje w tle, jak tylko się zarejestrujesz. Nic nie jest zapisywane, dopóki nie potwierdzisz.",
+      "freeSiteTitle": "Stockman daje ci darmową stronę internetową!",
+      "freeSiteBody": "Automatycznie synchronizowane z akcjami i dostosowywane w kilka kliknięć, jak tylko konto zostanie utworzone.",
+      "errorWebsiteUrl": "Wprowadź adres URL strony lub wybierz parametr Nomination."
     },
     "verifyPhone": {
       "title": "Verification",
@@ -2711,7 +2718,29 @@
       "email": "E-mail",
       "debt": "Dług",
       "debt_date": "Data długu",
-      "notes": "Notatki"
+      "notes": "Notatki",
+      "barcode": "Kod kreskowy SIGEON )",
+      "image_url": "Image OSTATECZNY )",
+      "tax_rate": "VAT )",
+      "plu_code": "Kod PLU",
+      "variant_name": "Wariant",
+      "option1_name": "Wariant 1 Nazwa ( -y )",
+      "option1_value": "Wariant 1 - wartość szacunkowa )",
+      "option2_name": "Wariant 2 Nazwa )",
+      "option2_value": "Wariant 2 : wartość zadowalająca )",
+      "loyalty_points": "Punkty lojalnościowe",
+      "credit_balance": "Kredyt na sprzedaż",
+      "address": "Adres",
+      "contact_name": "Kontakt",
+      "products_supplied": "Produkty dostarczane",
+      "payment_conditions": "Warunki płatności",
+      "delivery_delay": "Czas dostawy",
+      "balance_due": "Saldo należne",
+      "compare_at_price": "Kompare- w cenie",
+      "subcategory": "Podkategoria",
+      "weight_kg": "Masa ciała",
+      "option3_name": "Wariant 3 - nazwa )",
+      "option3_value": "Wariant 3 : wartość zadowalająca )"
     },
     "kind_expenses": "Wydatki",
     "expenses_ready": "Wydatki do przeniesienia: {{count}}",
@@ -2740,7 +2769,27 @@
     "website_analyze_button": "Analiza mojej strony internetowej",
     "website_card_title": "Import ze strony internetowej",
     "website_card_hint": "Shopify, WooCommerce lub zorganizowana strona internetowa: produkty, produkty, odmiany, zdjęcia i kolekcje.",
-    "website_analyzing_title": "Analizując swoją stronę internetową"
+    "website_analyzing_title": "Analizując swoją stronę internetową",
+    "kind_suppliers": "Dostawcy",
+    "suppliers_ready": "{{count}} sumlierhafts ) gotowy",
+    "suppliers_skipped": "{{count}} duplikatements) pominięty",
+    "suppliers_balance": "Pojedynczy bilans otwarcia : {{amount}}",
+    "products_to_update": "Produkty {{count}} ) do aktualizacji",
+    "customers_to_update": "{{count}} customerdoss) do aktualizacji",
+    "variants_count": "{{count}} variants ) zgrupowany",
+    "credit_total": "Przyznane kredyty ze sklepu klienta : {{amount}}",
+    "done_suppliers": "{{count}} sumlierhafts ) dodany",
+    "done_products_updated": "{{count}} productproviders ) zaktualizowany",
+    "done_customers_updated": "{{count}} customerpropris) zaktualizowany",
+    "undo_suppliers_kept": "{{count}} sumplierhagen ) stosowany od czasu przywozu były kept .",
+    "undo_restored": "{{products}} productdoss) i {{customers}} customerdoss) restored.",
+    "done_categories": "Kategorie : {{count}}",
+    "done_collections": "Kolekcje e @-@ commerce created: {{count}}",
+    "done_images": "Zdjęcia importowane do sklepu : {{count}}",
+    "signup_prep_running": "Przygotowanie katalogu w tle",
+    "signup_prep_ready": "Twój katalog jest gotowy !",
+    "signup_prep_action": "Przegląd i przywóz",
+    "signup_prep_fix": "Napraw URL / CSV"
   },
   "order_payment": {
     "declared": "Klient twierdzi, że zapłacił",
@@ -3683,15 +3732,35 @@
     "business_groups": {
       "restauration": {
         "title": "Gastronomia",
-        "description": "Restauracje, piekarnie, catering i firmy gastronomiczne z obsługą sali lub lekką produkcją."
+        "description": "Restauracje, piekarnie, catering i firmy gastronomiczne z obsługą sali lub lekką produkcją.",
+        "tags": [
+          "Restauracja",
+          "Piekarnia",
+          "Catering",
+          "Napoje"
+        ]
       },
       "production": {
         "title": "Produkcja",
-        "description": "Krawiectwo, produkcja mydła, stolarstwo, poligrafia, rzemiosło i warsztaty."
+        "description": "Krawiectwo, produkcja mydła, stolarstwo, poligrafia, rzemiosło i warsztaty.",
+        "tags": [
+          "Krawiectwo",
+          "Mydlarnia",
+          "Stolarnia",
+          "Drukarnia",
+          "Rzemiosła"
+        ]
       },
       "commerce": {
         "title": "Handel detaliczny",
-        "description": "Sklepy spożywcze, supermarkety, apteki, sklepy z narzędziami, odzież, elektronika i hurtownie."
+        "description": "Sklepy spożywcze, supermarkety, apteki, sklepy z narzędziami, odzież, elektronika i hurtownie.",
+        "tags": [
+          "Żywność",
+          "Supermarket",
+          "Apteka",
+          "Sprzęt",
+          "Hurtownia"
+        ]
       }
     },
     "modules": {

@@ -448,7 +448,14 @@
       "errorPasswordLength": "Şifre en az 6 karakter olmalıdır",
       "errorPasswordsMismatch": "Şifreler eşleşmiyor",
       "errorTerms": "Lütfen Kullanım Koşullarını ve Gizlilik Politikasını kabul edin",
-      "errorRegister": "Kayıt sırasında hata oluştu"
+      "errorRegister": "Kayıt sırasında hata oluştu",
+      "hasWebsiteQuestion": "Zaten bir web siteniz var mı?",
+      "websiteUrlLabel": "Web siteniz URL URL",
+      "websiteUrlPlaceholder": "https://myshop.com",
+      "websitePrepHint": "Stockman ürünlerinizi, kategorilerinizi, varyantlarınızı, fotoğraflarınızı ve koleksiyonlarınızı en kısa sürede imzaladığınız gibi hazırlamaya başlar. onaylayana kadar hiçbir şey kurtarılamaz.",
+      "freeSiteTitle": "Stockman size bu ücretsiz web sitesi veriyor!",
+      "freeSiteBody": "Hesabınızız oluşturulduktan kısa sürede birkaç tıklamada stoklarınızla ve özelleştirilebilirsiniz.",
+      "errorWebsiteUrl": "Web sitenizi URL'ye girin veya \"Hayır\" seçeneğini seçin."
     },
     "verifyPhone": {
       "title": "Doğrulama",
@@ -2748,7 +2755,29 @@
       "email": "E-posta",
       "debt": "Borç",
       "debt_date": "Borç tarihi",
-      "notes": "Notlar"
+      "notes": "Notlar",
+      "barcode": "Barko (EAN)",
+      "image_url": "Görüntü (URL)",
+      "tax_rate": "KDV (%)",
+      "plu_code": "PLU kodu",
+      "variant_name": "Variant",
+      "option1_name": "Seçenek 1 (isim)",
+      "option1_value": "Seçenek 1 (değer)",
+      "option2_name": "Seçenek 2 (isim)",
+      "option2_value": "Seçenek 2 (değer)",
+      "loyalty_points": "Loyalty points",
+      "credit_balance": "Store kredi",
+      "address": "Adres",
+      "contact_name": "İletişim",
+      "products_supplied": "Ürünler tedarik edilen ürünler",
+      "payment_conditions": "Ödeme koşulları",
+      "delivery_delay": "Teslimat süresi",
+      "balance_due": "Denge nedeniyle",
+      "compare_at_price": "Karşılaştırma fiyatı",
+      "subcategory": "Alt kategori",
+      "weight_kg": "Ağırlık (kg)",
+      "option3_name": "Seçenek 3 (isim)",
+      "option3_value": "Seçenek 3 (değer)"
     },
     "kind_expenses": "Giderler",
     "expenses_ready": "Aktarılacak giderler: {{count}}",
@@ -2777,7 +2806,27 @@
     "website_analyze_button": "Web sitemi analiz et",
     "website_card_title": "Bir web sitesinden ithal edin",
     "website_card_hint": "Shopify, WooCommerce veya yapılandırılmış web sitesi: ürünler, kategoriler, varyantlar, fotoğraflar ve koleksiyonlar.",
-    "website_analyzing_title": "Web sitenizi analiz edin..."
+    "website_analyzing_title": "Web sitenizi analiz edin...",
+    "kind_suppliers": "Tedarikçiler",
+    "suppliers_ready": "{{count}} tedarikçisi (s) hazır",
+    "suppliers_skipped": "{{count}} tekrarladı (s) atladı",
+    "suppliers_balance": "Açılış dengesi nedeniyle: {{amount}}",
+    "products_to_update": "{{count}} ürünü güncellemek için",
+    "customers_to_update": "{{count}} müşteri güncellemek için",
+    "variants_count": "{{count}} varyant (s) gruped",
+    "credit_total": "Müşteri mağazası kredileri ithal edildi: {{amount}}",
+    "done_suppliers": "{{count}} tedarikçi (s) eklendi",
+    "done_products_updated": "{{count}} ürünü (s) güncellendi",
+    "done_customers_updated": "{{count}} müşteri (s) güncellendi",
+    "undo_suppliers_kept": "{{count}} tedarikçisi (s) ithalattan beri kullanıldı.",
+    "undo_restored": "{{products}} ürünü (s) ve {{customers}} müşteri (s) restore edilmiştir.",
+    "done_categories": "Oluşturulan Kategoriler: {{count}}",
+    "done_collections": "E-ticaret koleksiyonları oluşturuldu: {{count}}",
+    "done_images": "Mağazanıza ithal fotoğraflar: {{count}}",
+    "signup_prep_running": "katalogunuzu arka planda hazırlamak...",
+    "signup_prep_ready": "Katalogunuz hazır!",
+    "signup_prep_action": "İnceleme ve ithalat",
+    "signup_prep_fix": "Fix URL / CSV"
   },
   "order_payment": {
     "declared": "Müşteri ödediğini söylüyor",
@@ -3720,15 +3769,35 @@
     "business_groups": {
       "restauration": {
         "title": "Yeme-içme",
-        "description": "Servis veya hafif üretim yapan restoran, fırın, catering ve gıda işletmeleri."
+        "description": "Servis veya hafif üretim yapan restoran, fırın, catering ve gıda işletmeleri.",
+        "tags": [
+          "Restoran",
+          "Fırın",
+          "Catering",
+          "İçecek"
+        ]
       },
       "production": {
         "title": "Üretim",
-        "description": "Terzilik, sabun yapımı, marangozluk, matbaacılık, el sanatları ve atölyeler."
+        "description": "Terzilik, sabun yapımı, marangozluk, matbaacılık, el sanatları ve atölyeler.",
+        "tags": [
+          "Terzilik",
+          "Sabunhane",
+          "Marangozluk",
+          "Matbaa",
+          "zanaatkarlar"
+        ]
       },
       "commerce": {
         "title": "Perakende",
-        "description": "Bakkal, süpermarket, eczane, hırdavatçı, moda, elektronik ve toptan satış."
+        "description": "Bakkal, süpermarket, eczane, hırdavatçı, moda, elektronik ve toptan satış.",
+        "tags": [
+          "<unk>y",
+          "Süpermarket",
+          "Eczane Eczane Eczanesi",
+          "Donanım Donanım Donanımı",
+          "Toptancı"
+        ]
       }
     },
     "modules": {

@@ -448,7 +448,14 @@
       "errorPasswordLength": "Password must be at least 6 characters long",
       "errorPasswordsMismatch": "Passwords do not match",
       "errorTerms": "Please accept the TOS and Privacy Policy",
-      "errorRegister": "Registration error"
+      "errorRegister": "Registration error",
+      "hasWebsiteQuestion": "Ai deja un site?",
+      "websiteUrlLabel": "URL- ul site-ului dumneavoastră",
+      "websiteUrlPlaceholder": "https://myshop.com",
+      "websitePrepHint": "Stockman începe pregătirea produselor, categoriilor, variantelor, fotografiilor și colecțiilor în fundal imediat ce vă înscrieți. Nimic nu este salvat până nu confirmați.",
+      "freeSiteTitle": "Stockman vă oferă acest site gratuit!",
+      "freeSiteBody": "Sincronizat automat cu stocul și personalizabil în câteva clicuri de îndată ce contul dumneavoastră este creat.",
+      "errorWebsiteUrl": "Introduceți URL-ul site-ului sau selectați \"Nu.\""
     },
     "verifyPhone": {
       "title": "Verification",
@@ -2711,7 +2718,29 @@
       "email": "E-mail",
       "debt": "Datorie",
       "debt_date": "Data datoriei",
-      "notes": "Note"
+      "notes": "Note",
+      "barcode": "Codul de bare (EAN)",
+      "image_url": "Imagine (URL)",
+      "tax_rate": "TVA (%)",
+      "plu_code": "Codul PLU",
+      "variant_name": "Variantă",
+      "option1_name": "Opțiunea 1 (nume)",
+      "option1_value": "Opțiunea 1 (valoare)",
+      "option2_name": "Opțiunea 2 (nume)",
+      "option2_value": "Opțiunea 2 (valoare)",
+      "loyalty_points": "Puncte de loialitate",
+      "credit_balance": "Stochează creditul",
+      "address": "Adresă",
+      "contact_name": "Nume de contact",
+      "products_supplied": "Produse furnizate",
+      "payment_conditions": "Condiții de plată",
+      "delivery_delay": "Termen de livrare",
+      "balance_due": "Echilibrul datorat",
+      "compare_at_price": "Comparație la preț",
+      "subcategory": "Subcategorie",
+      "weight_kg": "Greutate (kg)",
+      "option3_name": "Opțiunea 3 (nume)",
+      "option3_value": "Opțiunea 3 (valoare)"
     },
     "kind_expenses": "Cheltuieli",
     "expenses_ready": "Cheltuieli de preluat: {{count}}",
@@ -2740,7 +2769,27 @@
     "website_analyze_button": "Analizați site-ul meu",
     "website_card_title": "Import dintr-un site web",
     "website_card_hint": "Cumpără, WooCommerce sau site-ul web structurat: produse, categorii, variante, fotografii și colecții.",
-    "website_analyzing_title": "Analizarea site-ul dvs...."
+    "website_analyzing_title": "Analizarea site-ul dvs....",
+    "kind_suppliers": "Furnizori",
+    "suppliers_ready": "Furnizor {{count}} (s) gata",
+    "suppliers_skipped": "{{count}} duplicat (s) omis",
+    "suppliers_balance": "Soldul de deschidere datorat: {{amount}}",
+    "products_to_update": "{{count}} produs (s) pentru a actualiza",
+    "customers_to_update": "{{count}} client (s) pentru a actualiza",
+    "variants_count": "Varianta {{count}} (s) grupate",
+    "credit_total": "Credite pentru magazinul clienţilor importate: {{amount}}",
+    "done_suppliers": "Furnizor {{count}} (s) adăugat",
+    "done_products_updated": "{{count}} produs (s) actualizat",
+    "done_customers_updated": "{{count}} client (s) actualizat",
+    "undo_suppliers_kept": "{{count}} furnizor (s) utilizat de la import au fost păstrate.",
+    "undo_restored": "{{products}} produs (s) și {{customers}} client (s) restaurat.",
+    "done_categories": "Categorii create: {{count}}",
+    "done_collections": "Colecții de comerț electronic create: {{count}}",
+    "done_images": "Fotografii importate în magazinul dumneavoastră: {{count}}",
+    "signup_prep_running": "Pregătirea catalogului în fundal...",
+    "signup_prep_ready": "Catalogul tău e gata!",
+    "signup_prep_action": "Revizuire și import",
+    "signup_prep_fix": "Fixează URL / CSV"
   },
   "order_payment": {
     "declared": "Clientul spune că a plătit",
@@ -3683,15 +3732,35 @@
     "business_groups": {
       "restauration": {
         "title": "Alimentație publică",
-        "description": "Restaurant, brutărie, catering și afaceri alimentare cu servire sau producție ușoară."
+        "description": "Restaurant, brutărie, catering și afaceri alimentare cu servire sau producție ușoară.",
+        "tags": [
+          "Restaurant",
+          "Brutărie",
+          "Catering",
+          "Băuturi"
+        ]
       },
       "production": {
         "title": "Producție",
-        "description": "Croitorie, fabricare de săpun, tâmplărie, tipografie, meșteșuguri și ateliere."
+        "description": "Croitorie, fabricare de săpun, tâmplărie, tipografie, meșteșuguri și ateliere.",
+        "tags": [
+          "Croitorie",
+          "Săpunărie",
+          "Tâmplărie",
+          "Tipografie",
+          "Ambarcaţiuni"
+        ]
       },
       "commerce": {
         "title": "Comerț cu amănuntul",
-        "description": "Băcănie, supermarket, farmacie, bricolaj, modă, electronice și comerț en-gros."
+        "description": "Băcănie, supermarket, farmacie, bricolaj, modă, electronice și comerț en-gros.",
+        "tags": [
+          "Produse alimentare",
+          "Supermarket",
+          "Farmacie",
+          "hardware-ul",
+          "Angrosist"
+        ]
       }
     },
     "modules": {
@@ -4249,7 +4318,8 @@
     "events_error": "Nu pot încărca jurnalul evenimentului.",
     "popup_blocked": "Permite deschiderea ferestrei să afișeze atestatul.",
     "attestation_error": "Nu pot genera certificatul de impozitare.",
-    "cumulative_debt": "Datorii cumulate decontate"
+    "cumulative_debt": "Datorii cumulate decontate",
+    "returns_count": "Returns : {{count}}"
   },
   "supplier_debt": {
     "paid": "Plătit",
