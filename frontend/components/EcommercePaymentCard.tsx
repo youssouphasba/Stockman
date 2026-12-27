@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Switch, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../contexts/ThemeContext';
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
 import { useTranslation } from 'react-i18next';
+import WaveConnectionCard from './WaveConnectionCard';
 
 export type PaymentDraft = {
   wave_phone?: string | null;
@@ -35,7 +36,8 @@ type Props = {
 export default function EcommercePaymentCard({ draft, canEdit, styles, onChange, mobileMoneyAvailable, wavePlatformEnabled, orangeMoneyPlatformEnabled }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const wave = Boolean((draft.wave_phone || '').trim());
+  const [waveConnected, setWaveConnected] = useState(false);
+  const wave = Boolean((draft.wave_phone || '').trim()) || waveConnected;
   const orange = Boolean((draft.orange_money_phone || '').trim() || (draft.orange_money_merchant_code || '').trim());
   const showWave = mobileMoneyAvailable !== false && wavePlatformEnabled !== false;
   const showOrange = mobileMoneyAvailable !== false && orangeMoneyPlatformEnabled !== false;
@@ -96,6 +98,7 @@ export default function EcommercePaymentCard({ draft, canEdit, styles, onChange,
           accessibilityLabel={t('ecommerce_payment.lien_de_paiement_wave_facultatif_2')}
         />
         {hint(t('ecommerce_payment.le_client_verifie_le_nom_avant'))}
+        <WaveConnectionCard canEdit={canEdit} styles={styles} onStatusChange={setWaveConnected} />
       </>)}
 
       {showOrange && wallet('Orange Money', orange, <>

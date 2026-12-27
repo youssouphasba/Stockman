@@ -61,9 +61,13 @@ import {
     RestaurantServiceMode,
     settings as settingsApi,
     orangeMoney as orangeMoneyApi,
+    wave as waveApi,
+    isWaveConnected,
     uploads,
     OrangeMoneyIntent,
     OrangeMoneyStatus,
+    WaveIntent,
+    WaveStatus,
     Product,
     Sale,
     Customer,
@@ -91,6 +95,7 @@ import ChangeCalculatorModal from '../../components/ChangeCalculatorModal';
 import LineDiscountModal from '../../components/LineDiscountModal';
 import DishCustomizationModal, { DishCustomizationResult, SelectedComboChoice, SelectedModifierChoice } from '../../components/DishCustomizationModal';
 import SplitBillModal, { SplitPaymentEntry } from '../../components/SplitBillModal';
+import QRCode from 'react-native-qrcode-svg';
 import StaffPinSwitchModal from '../../components/StaffPinSwitchModal';
 import { useDrawer } from '../../contexts/DrawerContext';
 import { useAudioRecorder, requestRecordingPermissionsAsync, setAudioModeAsync, RecordingPresets } from 'expo-audio';
@@ -279,11 +284,18 @@ function POSWorkspace() {
     const [showMobileMoneyOptions, setShowMobileMoneyOptions] = useState(false);
     const [omSimulating, setOmSimulating] = useState(false);
     const omCompletedRef = useRef<string | null>(null);
+    const [waveStatus, setWaveStatus] = useState<WaveStatus | null>(null);
+    const [waveIntent, setWaveIntent] = useState<WaveIntent | null>(null);
+    const [waveLoading, setWaveLoading] = useState(false);
+    const waveCompletedRef = useRef<string | null>(null);
     // Wave/Orange Money : décision serveur (Sénégal + configurés), sinon aucun bouton.
     const [paymentOptions, setPaymentOptions] = useState<RestaurantPaymentOptions>(NO_MOBILE_MONEY_OPTIONS);
     // Déjà encaissé en règlements partiels sur la commande ouverte affichée.
     const [paidAmount, setPaidAmount] = useState(0);
     const omPendingPartialRef = useRef<SplitPaymentEntry[] | null>(null);
+    const wavePendingPartialRef = useRef<SplitPaymentEntry[] | null>(null);
+    // QR Wave seulement si Sénégal + interrupteur admin ouvert + clé connectée.
+    const waveQrAllowed = isWaveConnected(waveStatus) && waveStatus?.wave_platform_enabled !== false && waveStatus?.mobile_money_available !== false;
 
     // Terminal selection (enterprise)
     const [selectedTerminal, setSelectedTerminal] = useState<string | null>(null);
@@ -542,6 +554,7 @@ function POSWorkspace() {
         void loadStore();
         void loadTaxSettings(reconnected);
         void orangeMoneyApi.status().then(setOmStatus).catch(() => null);
+        void waveApi.status().then(setWaveStatus).catch(() => setWaveStatus(null));
         void restaurantOrders.paymentOptions().then(setPaymentOptions).catch(() => setPaymentOptions(NO_MOBILE_MONEY_OPTIONS));
     }, [isConnected, loadCustomers, loadProducts, loadStore, loadTaxSettings, user?.user_id]));
 
@@ -1686,6 +1699,62 @@ function POSWorkspace() {
         };
     }, [omIntent?.payment_ref, omIntent?.status]);
 
+    const handleOpenWaveQr = async (amountOverride?: number) => {
+        if (!checkoutConfigReady || cart.length === 0 || waveLoading || checkoutLoading) return;
+        const amount = Math.round(
+            amountOverride ??
+            (restaurantMode
+                ? Math.max(0, calculateGrandTotal() - paidAmount)
+                : (taxMode === 'ht' && effectiveTaxEnabled ? total + calculateTaxAmount() : total))
+        );
+        if (amount <= 0) return;
+        setWaveLoading(true);
+        waveCompletedRef.current = null;
+        try {
+            const intent = await waveApi.createPosQr({
+                amount,
+                store_name: currentStore?.name || 'Caisse Stockman',
+            });
+            setWaveIntent(intent);
+        } catch (err: any) {
+            wavePendingPartialRef.current = null;
+            const msg = err?.message || 'Impossible de générer le QR code Wave.';
+            if (Platform.OS === 'web') window.alert(msg);
+            else Alert.alert('Wave', msg);
+        } finally {
+            setWaveLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        if (!waveIntent || waveIntent.status !== 'pending') return undefined;
+        let cancelled = false;
+        const timer = setInterval(async () => {
+            try {
+                const updated = await waveApi.getPaymentStatus(waveIntent.payment_ref);
+                if (cancelled) return;
+                setWaveIntent(updated);
+                if (updated.status === 'paid' && waveCompletedRef.current !== updated.payment_ref) {
+                    waveCompletedRef.current = updated.payment_ref;
+                    setWaveIntent(null);
+                    if (wavePendingPartialRef.current) {
+                        const pending = wavePendingPartialRef.current;
+                        wavePendingPartialRef.current = null;
+                        await handlePartialPayments(pending);
+                    } else {
+                        await handleCheckout('wave');
+                    }
+                }
+            } catch {
+                // Retry next interval
+            }
+        }, 3000);
+        return () => {
+            cancelled = true;
+            clearInterval(timer);
+        };
+    }, [waveIntent?.payment_ref, waveIntent?.status]);
+
     const handleCheckout = async (method: string) => {
         if (!checkoutConfigReady || cart.length === 0) return;
 
@@ -2642,34 +2711,46 @@ function POSWorkspace() {
             {/* Wave / Orange Money : uniquement Sénégal + configurés par le
                 propriétaire (décision serveur, double garde paymentOptions
                 et mobileMoneyButtons). Sinon aucun bouton. */}
-            {showMobileMoneyOptions && hasMobileMoneyButton(paymentOptions) && (() => {
+            {showMobileMoneyOptions && (hasMobileMoneyButton(paymentOptions) || waveQrAllowed) && (() => {
                 const mmFlags = mobileMoneyButtons({
                     countryCode: (user as any)?.country_code,
                     currency: (user as any)?.currency,
                     serverConfig: mobileMoneyConfig,
                     waveConfigured: omStatus?.wave_configured,
+                    waveQrConfigured: waveQrAllowed,
                     orangeMoneyConfigured: omStatus?.orange_money_configured,
                     orangeQrConfigured: omStatus?.merchant_code_configured,
                 });
                 if (!mmFlags.any) return null;
-                const showWave = paymentOptions.wave.available && mmFlags.wave;
+                // QR Wave : décision serveur (Sénégal + admin + clé connectée) ;
+                // repli sur le statut Wave tant que payment-options ne le dit pas.
+                const useWaveQr = (paymentOptions.wave.qr_available ?? waveQrAllowed) && mmFlags.waveQr;
+                const showWave = (paymentOptions.wave.available && mmFlags.wave) || useWaveQr;
                 const useOrangeQr = paymentOptions.orange_money.qr_available && mmFlags.orangeQr;
                 const showOrange = useOrangeQr || (paymentOptions.orange_money.available && mmFlags.orangeMoney);
                 return (
                     <View style={{ marginBottom: 8, flexDirection: 'row', gap: 8 }}>
                         {showWave && (
                             <TouchableOpacity
-                                style={[styles.payButton, { backgroundColor: '#1DC3FF', flex: 1 }, paymentDisabled && { opacity: 0.5 }]}
+                                style={[styles.payButton, { backgroundColor: '#1DC3FF', flex: 1 }, (paymentDisabled || (useWaveQr && waveLoading)) && { opacity: 0.5 }]}
                                 onPress={() => {
                                     setShowMobileMoneyOptions(false);
-                                    if (paymentOptions.wave.link) void Linking.openURL(paymentOptions.wave.link);
-                                    handleCheckout('wave');
+                                    if (useWaveQr) {
+                                        void handleOpenWaveQr();
+                                    } else {
+                                        if (paymentOptions.wave.link) void Linking.openURL(paymentOptions.wave.link);
+                                        handleCheckout('wave');
+                                    }
                                 }}
-                                disabled={paymentDisabled}
+                                disabled={paymentDisabled || (useWaveQr && waveLoading)}
                             >
-                                <Ionicons name="wallet-outline" size={18} color="#06202E" />
+                                {useWaveQr && waveLoading ? (
+                                    <ActivityIndicator size="small" color="#06202E" />
+                                ) : (
+                                    <Ionicons name={useWaveQr ? 'qr-code-outline' : 'wallet-outline'} size={18} color="#06202E" />
+                                )}
                                 <Text style={[styles.payButtonText, { color: '#06202E' }]} numberOfLines={1}>
-                                    Wave
+                                    {useWaveQr ? 'Wave (QR)' : 'Wave'}
                                 </Text>
                             </TouchableOpacity>
                         )}
@@ -2753,7 +2834,7 @@ function POSWorkspace() {
                 </TouchableOpacity>
                 )}
 
-                {hasMobileMoneyButton(paymentOptions) && mobileMoneyButtons({ countryCode: (user as any)?.country_code, currency: (user as any)?.currency, serverConfig: mobileMoneyConfig, waveConfigured: omStatus?.wave_configured, orangeMoneyConfigured: omStatus?.orange_money_configured, orangeQrConfigured: omStatus?.merchant_code_configured }).any && (
+                {(hasMobileMoneyButton(paymentOptions) || waveQrAllowed) && mobileMoneyButtons({ countryCode: (user as any)?.country_code, currency: (user as any)?.currency, serverConfig: mobileMoneyConfig, waveConfigured: omStatus?.wave_configured, waveQrConfigured: waveQrAllowed, orangeMoneyConfigured: omStatus?.orange_money_configured, orangeQrConfigured: omStatus?.merchant_code_configured }).any && (
                 <TouchableOpacity
                     style={[styles.payButton, { backgroundColor: colors.primary }, paymentDisabled && { opacity: 0.5 }]}
                     onPress={() => setShowMobileMoneyOptions(prev => !prev)}
@@ -3473,6 +3554,61 @@ function POSWorkspace() {
                 </View>
             </Modal>
 
+            <Modal
+                visible={!!waveIntent}
+                transparent
+                animationType="fade"
+                onRequestClose={() => { wavePendingPartialRef.current = null; setWaveIntent(null); }}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={[styles.modalContent, { paddingBottom: insets.bottom + 16, gap: 14 }]}>
+                        <View style={styles.modalHeader}>
+                            <Text style={styles.modalTitle}>
+                                Wave · {waveIntent ? `${waveIntent.amount.toLocaleString()} ${waveIntent.currency}` : ''}
+                            </Text>
+                            <TouchableOpacity onPress={() => { wavePendingPartialRef.current = null; setWaveIntent(null); }}>
+                                <Ionicons name="close" size={24} color={colors.text} />
+                            </TouchableOpacity>
+                        </View>
+
+                        <View style={{ backgroundColor: '#fff', borderRadius: 16, padding: 16, alignItems: 'center', gap: 8 }}>
+                            {waveIntent?.qr_code || waveIntent?.deep_link ? (
+                                <QRCode value={(waveIntent.qr_code || waveIntent.deep_link) as string} size={210} />
+                            ) : (
+                                <Text style={{ color: '#64748b' }}>QR Code indisponible</Text>
+                            )}
+                            <Text style={{ color: '#334155', fontSize: 12, fontWeight: '600' }}>
+                                Montant déjà rempli dans Wave
+                            </Text>
+                        </View>
+
+                        <Text style={{ color: colors.textMuted, fontSize: 12, textAlign: 'center' }}>
+                            {waveIntent?.status === 'pending'
+                                ? 'Faites scanner ce QR code par le client. La vente sera validée automatiquement.'
+                                : waveIntent?.status === 'expired'
+                                    ? 'Ce QR code a expiré. Fermez puis relancez le paiement Wave.'
+                                    : `Statut : ${waveIntent?.status || ''}`}
+                            {waveIntent?.expires_at && waveIntent.status === 'pending'
+                                ? ` Expire à ${new Date(waveIntent.expires_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`
+                                : ''}
+                        </Text>
+
+                        {(waveIntent?.deep_link || waveIntent?.qr_code) && waveIntent?.status === 'pending' && (
+                            <TouchableOpacity
+                                style={[styles.payButton, { backgroundColor: '#1DC3FF', flex: undefined }]}
+                                onPress={() => {
+                                    const url = waveIntent.deep_link || waveIntent.qr_code;
+                                    if (url) void Linking.openURL(url);
+                                }}
+                            >
+                                <Ionicons name="open-outline" size={18} color="#06202E" />
+                                <Text style={[styles.payButtonText, { color: '#06202E' }]}>Ouvrir Wave</Text>
+                            </TouchableOpacity>
+                        )}
+                    </View>
+                </View>
+            </Modal>
+
             <BarcodeScanner
                 visible={isScannerVisible}
                 onClose={() => setIsScannerVisible(false)}
@@ -3859,7 +3995,7 @@ function POSWorkspace() {
                 covers={covers}
                 cart={cart}
                 loading={checkoutLoading}
-                paymentOptions={paymentOptions}
+                paymentOptions={{ ...paymentOptions, wave: { ...paymentOptions.wave, qr_available: paymentOptions.wave.qr_available ?? waveQrAllowed } }}
                 onClose={() => setShowSplitBillModal(false)}
                 onConfirm={(payments) => {
                     if (restaurantMode) void handlePartialPayments(payments);
@@ -3869,6 +4005,11 @@ function POSWorkspace() {
                     omPendingPartialRef.current = payments;
                     setShowSplitBillModal(false);
                     void handleOpenOrangeMoneyQr(payments.reduce((sum, payment) => sum + payment.amount, 0));
+                }}
+                onWaveQr={(payments) => {
+                    wavePendingPartialRef.current = payments;
+                    setShowSplitBillModal(false);
+                    void handleOpenWaveQr(payments.reduce((sum, payment) => sum + payment.amount, 0));
                 }}
             />
 

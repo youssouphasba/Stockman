@@ -52,12 +52,13 @@ def payment_options(account: Mapping[str, Any], *, mobile_money_offered: bool, w
     """
     wave_phone = _clean(account.get("ecommerce_wave_phone"))
     wave_link = _clean(account.get("ecommerce_wave_link"))
+    wave_qr = bool(account.get("ecommerce_wave_api_key_encrypted"))
     om_phone = _clean(account.get("ecommerce_orange_money_phone"))
     om_merchant_code = _clean(account.get("ecommerce_orange_money_merchant_code"))
     if not mobile_money_offered:
         return {
             "mobile_money_available": False,
-            "wave": {"available": False, "phone": None, "link": None},
+            "wave": {"available": False, "phone": None, "link": None, "qr_available": False},
             "orange_money": {
                 "available": False,
                 "phone": None,
@@ -65,7 +66,7 @@ def payment_options(account: Mapping[str, Any], *, mobile_money_offered: bool, w
                 "qr_available": False,
             },
         }
-    wave_available = bool(wave_platform_enabled and (wave_phone or wave_link))
+    wave_available = bool(wave_platform_enabled and (wave_phone or wave_link or wave_qr))
     om_available = bool(orange_money_platform_enabled and (om_phone or om_merchant_code))
     return {
         "mobile_money_available": wave_available or om_available,
@@ -73,6 +74,7 @@ def payment_options(account: Mapping[str, Any], *, mobile_money_offered: bool, w
             "available": wave_available,
             "phone": wave_phone if wave_available else None,
             "link": wave_link if wave_available else None,
+            "qr_available": bool(wave_available and wave_qr),
         },
         "orange_money": {
             "available": om_available,

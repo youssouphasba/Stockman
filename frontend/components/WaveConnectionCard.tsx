@@ -1,0 +1,240 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '../contexts/ThemeContext';
+import { BorderRadius, FontSize, Spacing } from '../constants/theme';
+import { isWaveConnected, wave as waveApi, type WaveStatus } from '../services/api';
+
+type Props = {
+  canEdit: boolean;
+  styles: Record<string, any>;
+  /** Prévient la carte paiement : Wave est proposé dès que la connexion est active. */
+  onStatusChange?: (connected: boolean) => void;
+};
+
+// Connexion Wave Business du commerçant (QR dynamique en caisse et en boutique).
+// La clé API et le secret webhook sont saisis une fois, envoyés au serveur, puis
+// effacés de l'écran : ils ne sont jamais réaffichés, seul l'état « configuré »
+// est visible. L'argent va directement sur le compte Wave du commerçant.
+export default function WaveConnectionCard({ canEdit, styles, onStatusChange }: Props) {
+  const { colors } = useTheme();
+  const [status, setStatus] = useState<WaveStatus | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [busy, setBusy] = useState<'connect' | 'disconnect' | null>(null);
+  const [apiKey, setApiKey] = useState('');
+  const [webhookSecret, setWebhookSecret] = useState('');
+  const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  const applyStatus = useCallback((next: WaveStatus | null) => {
+    if (!mountedRef.current) return;
+    setStatus(next);
+    onStatusChange?.(isWaveConnected(next));
+  }, [onStatusChange]);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const next = await waveApi.status();
+      if (!mountedRef.current) return;
+      setLoadError(false);
+      applyStatus(next);
+    } catch {
+      if (!mountedRef.current) return;
+      setLoadError(true);
+      applyStatus(null);
+    } finally {
+      if (mountedRef.current) setLoading(false);
+    }
+  }, [applyStatus]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const connected = isWaveConnected(status);
+  const canSubmit = canEdit && !busy && apiKey.trim().length > 0 && webhookSecret.trim().length > 0;
+
+  async function connect() {
+    if (!canSubmit) return;
+    setBusy('connect');
+    setFeedback(null);
+    try {
+      const next = await waveApi.updateConnection({
+        api_key: apiKey.trim(),
+        webhook_secret: webhookSecret.trim(),
+      });
+      // Les secrets ne restent jamais dans l'écran après l'enregistrement.
+      setApiKey('');
+      setWebhookSecret('');
+      applyStatus(next);
+      setFeedback({
+        tone: 'success',
+        message: 'Wave est connecté : vos clients paient par QR code ou lien, montant déjà rempli, en caisse et sur votre boutique.',
+      });
+    } catch (error: any) {
+      setFeedback({ tone: 'error', message: error?.message || 'Connexion Wave impossible. Vérifiez la clé API et le secret webhook, puis réessayez.' });
+    } finally {
+      if (mountedRef.current) setBusy(null);
+    }
+  }
+
+  function confirmDisconnect() {
+    Alert.alert(
+      'Déconnecter Wave ?',
+      'Le QR code dynamique Wave ne sera plus proposé en caisse ni sur votre boutique. Votre numéro Wave reste affiché si vous l’avez renseigné.',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Déconnecter',
+          style: 'destructive',
+          onPress: async () => {
+            setBusy('disconnect');
+            setFeedback(null);
+            try {
+              const next = await waveApi.disconnect();
+              setApiKey('');
+              setWebhookSecret('');
+              applyStatus(next);
+              setFeedback({ tone: 'success', message: 'Wave est déconnecté.' });
+            } catch (error: any) {
+              setFeedback({ tone: 'error', message: error?.message || 'Déconnexion Wave impossible pour le moment.' });
+            } finally {
+              if (mountedRef.current) setBusy(null);
+            }
+          },
+        },
+      ],
+    );
+  }
+
+  const hint = (text: string) => (
+    <Text style={{ color: colors.textMuted, fontSize: FontSize.xs, lineHeight: 18 }}>{text}</Text>
+  );
+  const step = (number: string, title: string, description: string) => (
+    <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
+      <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#1DC3FF', alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: '#06202E', fontSize: FontSize.xs, fontWeight: '800' }}>{number}</Text>
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[styles.settingLabel, { fontWeight: '700' }]}>{title}</Text>
+        {hint(description)}
+      </View>
+    </View>
+  );
+  const secretField = (
+    label: string,
+    value: string,
+    onChange: (value: string) => void,
+    placeholder: string,
+    configured: boolean | undefined,
+  ) => (
+    <View style={{ gap: 4 }}>
+      <Text style={[styles.settingLabel, { fontWeight: '600' }]}>{label}</Text>
+      <TextInput
+        style={styles.input}
+        value={value}
+        onChangeText={onChange}
+        placeholder={configured ? 'Déjà enregistré — collez-en un nouveau pour le remplacer' : placeholder}
+        placeholderTextColor={colors.textMuted}
+        secureTextEntry
+        autoCapitalize="none"
+        autoCorrect={false}
+        editable={canEdit && !busy}
+        accessibilityLabel={label}
+      />
+    </View>
+  );
+
+  return (
+    <View style={{ borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: Spacing.md, gap: Spacing.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm }}>
+        <Text style={[styles.settingLabel, { fontWeight: '700' }]}>QR dynamique Wave (caisse et boutique)</Text>
+        {loading ? (
+          <ActivityIndicator size="small" color={colors.primary} />
+        ) : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Ionicons name={connected ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={connected ? colors.success : colors.textMuted} />
+            <Text style={{ color: connected ? colors.success : colors.textMuted, fontSize: FontSize.xs, fontWeight: '600' }}>
+              {connected ? 'Connecté' : 'Non connecté'}
+            </Text>
+          </View>
+        )}
+      </View>
+      {hint('Connectez votre compte Wave Business : le client scanne un QR code ou ouvre un lien avec le montant déjà rempli, et la vente se valide toute seule dès le paiement confirmé. L’argent arrive directement sur votre compte Wave.')}
+
+      {loadError && !loading ? (
+        <View style={{ gap: Spacing.sm }}>
+          {hint('L’état de la connexion Wave n’a pas pu être chargé. Réessayez dans un instant.')}
+          <TouchableOpacity
+            onPress={() => void load()}
+            accessibilityRole="button"
+            style={{ minHeight: 44, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.divider, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Text style={{ color: colors.primary, fontWeight: '700', fontSize: FontSize.sm }}>Réessayer</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <>
+          {step('1', 'Récupérez votre clé API Wave Business', 'Dans votre espace Wave Business, section API / développeur, créez ou copiez la clé API de votre compte marchand.')}
+          {step('2', 'Créez le webhook de paiement', status?.webhook_url
+            ? 'Toujours dans Wave Business, créez un webhook de notification de paiement avec l’adresse ci-dessous, puis copiez son secret de signature.'
+            : 'Toujours dans Wave Business, créez un webhook de notification de paiement, puis copiez son secret de signature : il permet à Stockman de confirmer chaque paiement automatiquement.')}
+          {status?.webhook_url ? (
+            <Text selectable style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '600', lineHeight: 18 }}>
+              {status.webhook_url}
+            </Text>
+          ) : null}
+          {step('3', 'Collez les deux secrets ici', 'Ils sont enregistrés côté serveur et ne seront plus jamais affichés. Pour les changer, collez simplement les nouveaux.')}
+
+          {secretField('Clé API Wave Business', apiKey, setApiKey, 'Collez votre clé API Wave', status?.api_key_configured)}
+          {secretField('Secret webhook Wave', webhookSecret, setWebhookSecret, 'Collez le secret de signature du webhook', status?.webhook_secret_configured)}
+
+          {feedback ? (
+            <Text style={{ color: feedback.tone === 'success' ? colors.success : colors.danger, fontSize: FontSize.xs, lineHeight: 18, fontWeight: '600' }}>
+              {feedback.message}
+            </Text>
+          ) : null}
+
+          <TouchableOpacity
+            onPress={() => void connect()}
+            disabled={!canSubmit}
+            accessibilityRole="button"
+            style={{
+              minHeight: 48,
+              borderRadius: BorderRadius.md,
+              backgroundColor: '#1DC3FF',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexDirection: 'row',
+              gap: Spacing.sm,
+              opacity: canSubmit ? 1 : 0.5,
+            }}
+          >
+            {busy === 'connect' ? <ActivityIndicator size="small" color="#06202E" /> : <Ionicons name="qr-code-outline" size={18} color="#06202E" />}
+            <Text style={{ color: '#06202E', fontWeight: '800', fontSize: FontSize.sm }}>
+              {connected ? 'Remplacer la connexion Wave' : 'Connecter Wave'}
+            </Text>
+          </TouchableOpacity>
+
+          {connected ? (
+            <TouchableOpacity
+              onPress={confirmDisconnect}
+              disabled={!canEdit || Boolean(busy)}
+              accessibilityRole="button"
+              style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: canEdit && !busy ? 1 : 0.5 }}
+            >
+              <Text style={{ color: colors.danger, fontWeight: '700', fontSize: FontSize.sm }}>
+                {busy === 'disconnect' ? 'Déconnexion…' : 'Déconnecter Wave'}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </>
+      )}
+    </View>
+  );
+}

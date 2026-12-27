@@ -1430,6 +1430,8 @@ async def create_indexes_and_init():
                 try:
                     await ecommerce_theme_service.ensure_indexes()
                     await orange_money_service.ensure_orange_money_indexes(db)
+                    from services import wave_service as _wave_service
+                    await _wave_service.ensure_indexes(db)
                     from services.stripe_connect_service import ensure_stripe_connect_indexes
                     await ensure_stripe_connect_indexes(db)
                 except Exception as exc:
@@ -22862,6 +22864,7 @@ async def _mobile_money_config(owner_id: str) -> Dict[str, bool]:
         "wave": bool(wave_offered and (account.get("ecommerce_wave_phone") or account.get("ecommerce_wave_link"))),
         "orange_money": bool(orange_offered and (account.get("ecommerce_orange_money_phone") or account.get("ecommerce_orange_money_merchant_code"))),
         "orange_qr": bool(orange_offered and account.get("ecommerce_orange_money_merchant_code")),
+        "wave_qr": bool(ecommerce_payment.mobile_money_offered(account, "wave") and account.get("ecommerce_wave_api_key_encrypted")),
     }
 
 
@@ -49706,6 +49709,11 @@ _om_router, _admin_om_router = _create_orange_money_routers(
     confirm_ecommerce_order_cb=_om_confirm_ecommerce_order_cb,
 )
 app.include_router(_om_router)
+from routes.wave import create_wave_router as _create_wave_router
+async def _wave_confirm_cb(payment_doc):
+    # Réutilise confirmation Orange (même commande, acteur remplacé par wave dans log via payment_doc provider)
+    await _om_confirm_ecommerce_order_cb(payment_doc)
+app.include_router(_create_wave_router(db=db, require_auth=require_auth, get_current_user=get_current_user, get_owner_id=get_owner_id, ecommerce_payment_service=ecommerce_payment_service, confirm_ecommerce_order_cb=_wave_confirm_cb))
 app.include_router(
     _admin_om_router,
     dependencies=[Depends(require_admin_access), Depends(audit_admin_request)],
