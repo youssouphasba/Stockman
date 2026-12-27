@@ -10,6 +10,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, CreditCard, ExternalLink, Loader2, QrCode, RefreshCw } from 'lucide-react';
 import { DenkmaCustomerTracking, type DenkmaCustomerDelivery } from './DenkmaCustomerTracking';
+import { QRCodeSVG } from 'qrcode.react';
 
 export type PaymentWallet = {
     id: string;
@@ -498,7 +499,9 @@ export function PaymentChoice({ options, value, onChange, variant }: {
             wallet: wallet.label as string | null,
             label: `Payer avec ${wallet.label}`,
             text: wallet.has_qr_api
-                ? 'Un QR code dynamique et un lien Max It seront générés juste après la commande.'
+                ? wallet.id === 'wave'
+                    ? 'Un QR code Wave et un lien de paiement, montant déjà rempli, seront générés juste après la commande.'
+                    : 'Un QR code dynamique et un lien Max It seront générés juste après la commande.'
                 : 'Vous payez la boutique juste après la commande : le numéro et le montant exact s’affichent.',
         })),
         ...(options.on_delivery ? [{ id: 'on_delivery', wallet: null as string | null, label: 'Payer à la livraison', text: 'Vous payez la boutique à la réception de votre commande.' }] : []),
@@ -714,6 +717,156 @@ function OrangeMoneyQrSection({
     );
 }
 
+function WaveQrSection({
+    slug,
+    placed,
+    amount,
+    variant,
+    onRefreshOrder,
+}: {
+    slug: string;
+    placed: PlacedOrder;
+    amount: string;
+    variant: Variant;
+    onRefreshOrder: () => Promise<void>;
+}) {
+    const s = STYLES[variant];
+    const [loading, setLoading] = useState(false);
+    const [qrError, setQrError] = useState<string | null>(null);
+    const [intent, setIntent] = useState<{
+        payment_ref: string;
+        amount?: number;
+        currency?: string;
+        status: string;
+        // Contenu du QR code : le lien de paiement Wave (montant pré-rempli), pas une image.
+        qr_code?: string | null;
+        deep_link?: string | null;
+        expires_at?: string | null;
+        provider?: string;
+    } | null>(null);
+
+    const generateQr = useCallback(async () => {
+        if (!slug || !placed.orderId || !placed.token) return;
+        setLoading(true);
+        setQrError(null);
+        try {
+            const response = await fetch(
+                `/api/public/shop/${encodeURIComponent(slug)}/orders/${encodeURIComponent(placed.orderId)}/wave-qr`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ token: placed.token }),
+                }
+            );
+            const data = await response.json().catch(() => null);
+            if (!response.ok) {
+                throw new Error(typeof data?.detail === 'string' ? data.detail : 'Impossible de générer le QR Wave.');
+            }
+            setIntent(data);
+        } catch (err) {
+            setQrError(err instanceof Error && err.message ? err.message : 'Impossible de générer le QR Wave.');
+        } finally {
+            setLoading(false);
+        }
+    }, [placed.orderId, placed.token, slug]);
+
+    useEffect(() => {
+        void generateQr();
+    }, [generateQr]);
+
+    useEffect(() => {
+        if (!intent || intent.status !== 'pending') return undefined;
+        let stopped = false;
+        const timer = window.setInterval(async () => {
+            try {
+                const res = await fetch(
+                    `/api/wave/payments/${encodeURIComponent(intent.payment_ref)}`,
+                    { headers: { 'X-Order-Token': placed.token } }
+                );
+                if (!res.ok || stopped) return;
+                const data = await res.json();
+                setIntent(data);
+                if (data.status === 'paid') {
+                    await onRefreshOrder();
+                }
+            } catch {
+                // Retry next interval
+            }
+        }, 3000);
+        return () => {
+            stopped = true;
+            window.clearInterval(timer);
+        };
+    }, [intent?.payment_ref, intent?.status, onRefreshOrder, placed.token]);
+
+    const payLink = intent?.deep_link || intent?.qr_code || null;
+
+    return (
+        <div className={s.box}>
+            <div className="flex items-center justify-between gap-2">
+                <p className="flex items-center gap-2 font-semibold">
+                    <WalletMark id="wave" label="Wave" size={32} />
+                    Payer {amount} par QR Wave
+                </p>
+                <button type="button" onClick={() => void generateQr()} disabled={loading} className={s.ghost}>
+                    <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                    Actualiser
+                </button>
+            </div>
+
+            {loading && !intent && (
+                <div className="mt-4 flex items-center gap-2 text-sm">
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    <span>Génération du QR code Wave...</span>
+                </div>
+            )}
+
+            {qrError && <p className={`mt-3 ${s.error}`}>{qrError}</p>}
+
+            {intent && (
+                <div className="mt-4 space-y-3">
+                    {payLink && (
+                        <div className="flex flex-col items-center gap-2 rounded-xl bg-white p-4">
+                            <QRCodeSVG value={payLink} size={192} />
+                            <p className="text-xs text-slate-600">Montant déjà rempli dans Wave</p>
+                        </div>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                        {payLink && intent.status === 'pending' && (
+                            <a
+                                href={payLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={s.button}
+                            >
+                                <QrCode className="h-4 w-4" aria-hidden="true" />
+                                Ouvrir Wave et payer {amount}
+                            </a>
+                        )}
+                        {(intent.status === 'expired' || intent.status === 'failed' || intent.status === 'cancelled') && (
+                            <button type="button" onClick={() => void generateQr()} className={s.ghost}>
+                                Générer un nouveau QR
+                            </button>
+                        )}
+                    </div>
+                    <p className={`text-xs ${s.muted}`}>
+                        {intent.status === 'pending'
+                            ? 'En attente de confirmation automatique dès validation dans votre application Wave.'
+                            : intent.status === 'paid'
+                                ? 'Paiement Wave confirmé.'
+                                : intent.status === 'expired'
+                                    ? 'Ce QR code a expiré : générez-en un nouveau, rien n’a été débité.'
+                                    : `Statut : ${intent.status}`}
+                        {intent.expires_at && intent.status === 'pending'
+                            ? ` Expire à ${new Date(intent.expires_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.`
+                            : ''}
+                    </p>
+                </div>
+            )}
+        </div>
+    );
+}
+
 function WalletDetails({ wallet, amount, variant }: { wallet: PaymentWallet; amount: string; variant: Variant }) {
     const s = STYLES[variant];
     const [copied, setCopied] = useState(false);
@@ -869,12 +1022,21 @@ export function OrderPaymentPanel({ state, options, variant, format, preview, on
                             <span className={s.step} aria-hidden="true">1</span>
                             <div className="min-w-0 flex-1 space-y-3">
                                 <p className="font-semibold">
-                                    {chosen.id === 'orange_money' && chosen.has_qr_api
-                                        ? `Payez ${amount} avec Orange Money`
+                                    {(chosen.id === 'orange_money' || chosen.id === 'wave') && chosen.has_qr_api
+                                        ? `Payez ${amount} avec ${chosen.label}`
                                         : `Envoyez ${amount} avec ${chosen.label}`}
                                 </p>
                                 {chosen.id === 'orange_money' && chosen.has_qr_api && (
                                     <OrangeMoneyQrSection
+                                        slug={state.slug}
+                                        placed={placed}
+                                        amount={amount}
+                                        variant={variant}
+                                        onRefreshOrder={state.refresh}
+                                    />
+                                )}
+                                {chosen.id === 'wave' && chosen.has_qr_api && (
+                                    <WaveQrSection
                                         slug={state.slug}
                                         placed={placed}
                                         amount={amount}

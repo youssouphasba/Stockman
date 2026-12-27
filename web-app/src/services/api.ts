@@ -33,6 +33,8 @@ const NON_CACHEABLE_GET_PREFIXES = [
     '/ecommerce/site/domain',
     '/ecommerce/denkma',
     '/orange-money',
+    '/wave',
+    '/pos/wave',
     '/ecommerce/marketing',
     '/admin/marketing',
     '/ai-connector',
@@ -170,6 +172,8 @@ const ONLINE_ONLY_MUTATION_PREFIXES = [
     '/ecommerce/site/domain',
     '/ecommerce/denkma',
     '/orange-money',
+    '/wave',
+    '/pos/wave',
     '/ecommerce/marketing',
     '/admin/marketing',
     '/ai-connector',
@@ -524,7 +528,7 @@ export type UserFeatures = {
     staff_limit?: number;
     effective_plan?: string;
     web_consultation_only?: boolean;
-    mobile_money?: { available: boolean; wave: boolean; orange_money: boolean; orange_qr: boolean };
+    mobile_money?: { available: boolean; wave: boolean; wave_qr?: boolean; orange_money: boolean; orange_qr: boolean };
 };
 
 export type PermissionLevel = 'none' | 'read' | 'write';
@@ -5005,3 +5009,66 @@ export const orangeMoney = {
         ),
 };
 
+// Wave dynamique (miroir Orange Money) : le commerçant connecte sa propre clé API
+// Wave Business ; Stockman ne tient jamais les fonds. La clé et le secret webhook
+// ne sont jamais réaffichés : le statut ne dit que s'ils sont configurés.
+export type WaveStatus = {
+  connected?: boolean;
+  configured?: boolean;
+  api_key_configured?: boolean;
+  webhook_secret_configured?: boolean;
+  environment?: 'sandbox' | 'production' | string;
+  mobile_money_available?: boolean;
+  wave_platform_enabled?: boolean;
+  orange_money_platform_enabled?: boolean;
+  wave_configured?: boolean;
+  orange_money_configured?: boolean;
+  /** Adresse à coller dans Wave Business pour les notifications de paiement. */
+  webhook_url?: string | null;
+};
+
+/** Connecté = clé API + secret webhook enregistrés (champs tolérants selon la réponse serveur). */
+export function isWaveConnected(status: WaveStatus | null | undefined): boolean {
+  if (!status) return false;
+  if (typeof status.connected === 'boolean') return status.connected;
+  if (typeof status.configured === 'boolean') return status.configured;
+  return Boolean(status.api_key_configured && status.webhook_secret_configured);
+}
+
+export type WaveIntent = {
+  payment_ref: string;
+  amount: number;
+  currency: string;
+  status: 'pending' | 'paid' | 'failed' | 'cancelled' | 'expired' | string;
+  /** Contenu du QR code : le lien de paiement Wave (montant pré-rempli), pas une image. */
+  qr_code?: string | null;
+  deep_link?: string | null;
+  expires_at?: string | null;
+  provider?: string;
+  environment?: string;
+  reference_id?: string;
+  transaction_id?: string | null;
+};
+
+export const wave = {
+  status: () => request<WaveStatus>('/wave/status'),
+  updateConnection: (data: { api_key: string; webhook_secret: string }) =>
+    request<WaveStatus>('/wave/connection', {
+      method: 'PUT',
+      body: data,
+    }),
+  disconnect: () =>
+    request<WaveStatus>('/wave/connection', {
+      method: 'DELETE',
+    }),
+  createPosQr: (data: { amount: number; reference_id?: string; store_name?: string }) =>
+    request<WaveIntent>('/pos/wave/qr', {
+      method: 'POST',
+      body: data,
+    }),
+  getPaymentStatus: (paymentRef: string, token?: string) =>
+    request<WaveIntent>(
+      `/wave/payments/${encodeURIComponent(paymentRef)}`,
+      token ? { headers: { 'X-Order-Token': token } } : {}
+    ),
+};

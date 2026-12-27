@@ -4,8 +4,9 @@
 // directement, sur son compte Wave ou Orange Money : Stockman affiche le numéro et le montant,
 // puis le commerçant confirme « Paiement reçu ». Stockman ne reçoit jamais cet argent.
 import { inputClass } from './ui/Field';
-import React from 'react';
+import React, { useState } from 'react';
 import { CheckCircle2, Circle } from 'lucide-react';
+import WaveConnectionSettings from './WaveConnectionSettings';
 
 export type PaymentDraft = {
     wave_phone?: string | null;
@@ -63,7 +64,8 @@ export default function EcommercePaymentSettings({ draft, onChange, disabled = f
     onChange: (patch: Partial<PaymentDraft>) => void;
     disabled?: boolean;
 }) {
-    const wave = Boolean((draft.wave_phone || '').trim());
+    const [waveConnected, setWaveConnected] = useState(false);
+    const wave = Boolean((draft.wave_phone || '').trim()) || waveConnected;
     const orange = Boolean((draft.orange_money_phone || '').trim() || (draft.orange_money_merchant_code || '').trim());
     const showWave = mobileMoneyAvailable !== false && wavePlatformEnabled !== false;
     const showOrange = mobileMoneyAvailable !== false && orangeMoneyPlatformEnabled !== false;
@@ -85,6 +87,7 @@ export default function EcommercePaymentSettings({ draft, onChange, disabled = f
                 <div className="md:col-span-2">
                     <Input label="Lien de paiement Wave (facultatif)" hint="Si Wave Business vous a donné un lien de paiement, collez-le : le client l'ouvrira d'un geste." placeholder="https://…wave.com/…" value={draft.wave_link || ''} onChange={(value) => onChange({ wave_link: value })} disabled={disabled} />
                 </div>
+                <WaveConnectionSettings disabled={disabled} onStatusChange={setWaveConnected} />
             </Wallet>}
 
             {showOrange && <Wallet title="Orange Money" active={orange}>

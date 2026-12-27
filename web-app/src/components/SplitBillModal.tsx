@@ -32,6 +32,7 @@ type Props = {
     onClose: () => void;
     onConfirm: (payments: WebSplitPaymentEntry[]) => void;
     onOrangeMoneyQr?: (payments: WebSplitPaymentEntry[]) => void;
+    onWaveQr?: (payments: WebSplitPaymentEntry[]) => void;
 };
 
 export default function SplitBillModal({
@@ -45,6 +46,7 @@ export default function SplitBillModal({
     onClose,
     onConfirm,
     onOrangeMoneyQr,
+    onWaveQr,
 }: Props) {
     const methods = splitMethodChoices(paymentOptions);
     const remainingTotal = Math.max(0, Math.round((total - paidAmount) * 100) / 100);
@@ -106,6 +108,8 @@ export default function SplitBillModal({
     const canConfirm = isBalanced && selectedShares.length > 0 && selectedSum <= remainingTotal + 0.01;
     const selectedHasWave = selectedShares.some(({ idx }) => shareMethods[idx] === 'wave');
     const selectedHasOrangeMoney = selectedShares.some(({ idx }) => shareMethods[idx] === 'orange_money');
+    // Le QR Wave encaisse exactement les parts cochées : elles doivent toutes être Wave.
+    const selectedAllWave = selectedShares.length > 0 && selectedShares.every(({ idx }) => shareMethods[idx] === 'wave');
 
     if (!isOpen) return null;
 
@@ -273,6 +277,11 @@ export default function SplitBillModal({
 
                 {(selectedHasWave || selectedHasOrangeMoney) && (
                     <div className="space-y-2">
+                        {selectedHasWave && paymentOptions?.wave?.qr_available && !selectedAllWave && (
+                            <p className="text-xs text-slate-400">
+                                QR Wave : cochez uniquement des parts Wave pour générer le QR code du montant exact.
+                            </p>
+                        )}
                         {selectedHasWave && paymentOptions?.wave?.available && (
                             <p className="text-xs text-slate-400">
                                 Wave{paymentOptions.wave.phone ? ` · ${paymentOptions.wave.phone}` : ''}
@@ -319,6 +328,16 @@ export default function SplitBillModal({
                     >
                         Annuler
                     </button>
+                    {selectedAllWave && paymentOptions?.wave?.qr_available && onWaveQr ? (
+                        <button
+                            type="button"
+                            disabled={!canConfirm}
+                            onClick={() => onWaveQr(buildPayments())}
+                            className="flex-1 rounded-xl bg-[#1DC3FF] py-3 text-sm font-bold text-[#06202E] hover:opacity-90 disabled:opacity-40"
+                        >
+                            QR Wave · {formatCurrency(selectedSum)}
+                        </button>
+                    ) : null}
                     {selectedHasOrangeMoney && paymentOptions?.orange_money?.qr_available && onOrangeMoneyQr ? (
                         <button
                             type="button"

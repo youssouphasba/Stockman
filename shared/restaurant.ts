@@ -552,7 +552,13 @@ export type RestaurantPaymentMethod = 'cash' | 'card' | 'wave' | 'orange_money' 
 
 export type RestaurantPaymentOptions = {
   mobile_money_available: boolean;
-  wave: { available: boolean; phone?: string | null; link?: string | null };
+  wave: {
+    available: boolean;
+    phone?: string | null;
+    link?: string | null;
+    /** QR dynamique Wave (clé API Wave Business connectée) : montant pré-rempli. */
+    qr_available?: boolean;
+  };
   orange_money: {
     available: boolean;
     phone?: string | null;
@@ -563,7 +569,7 @@ export type RestaurantPaymentOptions = {
 
 export const NO_MOBILE_MONEY_OPTIONS: RestaurantPaymentOptions = {
   mobile_money_available: false,
-  wave: { available: false, phone: null, link: null },
+  wave: { available: false, phone: null, link: null, qr_available: false },
   orange_money: { available: false, phone: null, merchant_code: null, qr_available: false },
 };
 
@@ -578,14 +584,14 @@ export function splitMethodChoices(
     { key: 'cash', label: 'Espèces' },
     { key: 'card', label: 'Carte' },
   ];
-  if (options?.wave?.available) choices.push({ key: 'wave', label: 'Wave' });
+  if (options?.wave?.available || options?.wave?.qr_available) choices.push({ key: 'wave', label: 'Wave' });
   if (options?.orange_money?.available) choices.push({ key: 'orange_money', label: 'Orange Money' });
   choices.push({ key: 'credit', label: 'Ardoise' });
   return choices;
 }
 
 export function hasMobileMoneyButton(options?: RestaurantPaymentOptions | null): boolean {
-  return Boolean(options?.wave?.available || options?.orange_money?.available);
+  return Boolean(options?.wave?.available || options?.wave?.qr_available || options?.orange_money?.available);
 }
 
 export type PartialPaymentEntry = {
@@ -755,6 +761,7 @@ export type MobileMoneyConfig = {
   /** Compte au Sénégal en XOF (décidé côté serveur). */
   available?: boolean | null;
   wave?: boolean | null;
+  wave_qr?: boolean | null;
   orange_money?: boolean | null;
   orange_qr?: boolean | null;
 };
@@ -770,17 +777,19 @@ export function mobileMoneyButtons(input: {
   currency?: string | null;
   serverConfig?: MobileMoneyConfig | null;
   waveConfigured?: boolean | null;
+  waveQrConfigured?: boolean | null;
   orangeMoneyConfigured?: boolean | null;
   orangeQrConfigured?: boolean | null;
-}): { wave: boolean; orangeMoney: boolean; orangeQr: boolean; any: boolean } {
+}): { wave: boolean; waveQr: boolean; orangeMoney: boolean; orangeQr: boolean; any: boolean } {
   const countryOk = !input.countryCode || input.countryCode.toUpperCase() === 'SN';
   const currencyOk = !input.currency || input.currency.toUpperCase() === 'XOF';
   const server = input.serverConfig || null;
   const offered = countryOk && currencyOk && (server ? server.available !== false : true);
   const wave = Boolean(offered && (input.waveConfigured ?? server?.wave));
+  const waveQr = Boolean(offered && (input.waveQrConfigured ?? server?.wave_qr));
   const orangeMoney = Boolean(offered && (input.orangeMoneyConfigured ?? server?.orange_money));
   const orangeQr = Boolean(offered && (input.orangeQrConfigured ?? server?.orange_qr));
-  return { wave, orangeMoney, orangeQr, any: wave || orangeMoney || orangeQr };
+  return { wave, waveQr, orangeMoney, orangeQr, any: wave || waveQr || orangeMoney || orangeQr };
 }
 
 /** Le web Starter/Pro est en consultation ; le serveur reste l'autorité (403). */

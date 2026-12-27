@@ -319,11 +319,11 @@ def public_options(account: Mapping[str, Any], *, denkma_delivery: bool = False,
                 "phone": account.get(f"ecommerce_{wallet}_phone"),
                 "name": account.get(f"ecommerce_{wallet}_name"),
                 "link": account.get("ecommerce_wave_link") if wallet == WAVE else None,
-                **({"has_qr_api": True} if wallet == ORANGE_MONEY and account.get("ecommerce_orange_money_merchant_code") else {}),
+                **({"has_qr_api": True} if (wallet == ORANGE_MONEY and account.get("ecommerce_orange_money_merchant_code")) or (wallet == WAVE and account.get("ecommerce_wave_api_key_encrypted")) else {}),
             }
             for wallet, label in WALLETS.items()
             if wallet_platform_enabled(wallet)
-            and (account.get(f"ecommerce_{wallet}_phone") or (wallet == ORANGE_MONEY and account.get("ecommerce_orange_money_merchant_code")))
+            and (account.get(f"ecommerce_{wallet}_phone") or (wallet == ORANGE_MONEY and account.get("ecommerce_orange_money_merchant_code")) or (wallet == WAVE and account.get("ecommerce_wave_api_key_encrypted")))
         ]
     on_delivery = account.get("ecommerce_pay_on_delivery") is True and not denkma_delivery and not relay_delivery
     if not wallets and not stripe_available and not on_delivery:

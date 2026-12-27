@@ -63,9 +63,14 @@ import { syncService } from '../services/syncService';
 import { WifiOff, HelpCircle, QrCode, ExternalLink, RefreshCw } from 'lucide-react';
 import {
     orangeMoney as orangeMoneyApi,
+    wave as waveApi,
+    isWaveConnected,
     type OrangeMoneyIntent,
     type OrangeMoneyStatus,
+    type WaveIntent,
+    type WaveStatus,
 } from '../services/api';
+import { QRCodeSVG } from 'qrcode.react';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
 import {
     buildSaleMeasurementPayload,
@@ -142,12 +147,18 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
     const [showMobileMoneyOptions, setShowMobileMoneyOptions] = useState(false);
     const [omSimulating, setOmSimulating] = useState(false);
     const omCompletedRef = useRef<string | null>(null);
+    const [waveStatus, setWaveStatus] = useState<WaveStatus | null>(null);
+    const [waveIntent, setWaveIntent] = useState<WaveIntent | null>(null);
+    const [waveLoading, setWaveLoading] = useState(false);
+    const waveCompletedRef = useRef<string | null>(null);
     const [paymentOptions, setPaymentOptions] = useState<RestaurantPaymentOptions>(NO_MOBILE_MONEY_OPTIONS);
     const [paidAmount, setPaidAmount] = useState(0);
     const omPendingPartialRef = useRef<any[] | null>(null);
+    const wavePendingPartialRef = useRef<any[] | null>(null);
 
     useEffect(() => {
         void orangeMoneyApi.status().then(setOmStatus).catch(() => null);
+        void waveApi.status().then(setWaveStatus).catch(() => setWaveStatus(null));
         void restaurantOrders.paymentOptions().then(setPaymentOptions).catch(() => setPaymentOptions(NO_MOBILE_MONEY_OPTIONS));
     }, []);
 
@@ -236,7 +247,11 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
 
     const stockoutWarnMode = restaurantMode && restaurantSettings?.stockout_behavior === 'warn';
     const requiresFinishedStock = (product: any) => (product?.production_mode || 'prepped') !== 'on_demand' && !stockoutWarnMode;
-    const mmButtons = mobileMoneyButtons({ countryCode: currentUser?.country_code, currency: currentUser?.currency, serverConfig: mobileMoneyConfig, waveConfigured: omStatus?.wave_configured, orangeMoneyConfigured: omStatus?.orange_money_configured, orangeQrConfigured: omStatus?.merchant_code_configured });
+    const waveQrAllowed = isWaveConnected(waveStatus) && waveStatus?.wave_platform_enabled !== false && waveStatus?.mobile_money_available !== false;
+    const mmButtons = mobileMoneyButtons({ countryCode: currentUser?.country_code, currency: currentUser?.currency, serverConfig: mobileMoneyConfig, waveConfigured: omStatus?.wave_configured, waveQrConfigured: waveQrAllowed, orangeMoneyConfigured: omStatus?.orange_money_configured, orangeQrConfigured: omStatus?.merchant_code_configured });
+    // QR Wave : décision serveur (Sénégal + admin + clé connectée) ; repli sur le
+    // statut Wave tant que payment-options ne le dit pas encore.
+    const useWaveQr = (paymentOptions.wave.qr_available ?? waveQrAllowed) && mmButtons.waveQr;
 
     const loadInitialData = async () => {
         try {
@@ -773,6 +788,59 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
             window.clearInterval(timer);
         };
     }, [omIntent?.payment_ref, omIntent?.status]);
+
+    const openWaveQr = async (amountOverride?: number) => {
+        if (cart.length === 0 || submitting || waveLoading) return;
+        const amount = Math.round(amountOverride ?? Math.max(0, calculateGrandTotal() - paidAmount));
+        if (amount <= 0) {
+            setError('Montant invalide pour Wave.');
+            return;
+        }
+        setWaveLoading(true);
+        setError(null);
+        waveCompletedRef.current = null;
+        try {
+            const intent = await waveApi.createPosQr({
+                amount,
+                store_name: storeSettings?.receipt_business_name || 'Caisse Stockman',
+            });
+            setWaveIntent(intent);
+        } catch (err: any) {
+            wavePendingPartialRef.current = null;
+            setError(err?.message || 'Impossible de générer le QR code Wave.');
+        } finally {
+            setWaveLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        if (!waveIntent || waveIntent.status !== 'pending') return undefined;
+        let cancelled = false;
+        const timer = window.setInterval(async () => {
+            try {
+                const updated = await waveApi.getPaymentStatus(waveIntent.payment_ref);
+                if (cancelled) return;
+                setWaveIntent(updated);
+                if (updated.status === 'paid' && waveCompletedRef.current !== updated.payment_ref) {
+                    waveCompletedRef.current = updated.payment_ref;
+                    setWaveIntent(null);
+                    if (wavePendingPartialRef.current) {
+                        const pending = wavePendingPartialRef.current;
+                        wavePendingPartialRef.current = null;
+                        await handlePartialPayments(pending);
+                    } else {
+                        await handleCheckout('wave');
+                    }
+                }
+            } catch {
+                // Retry on next tick
+            }
+        }, 3000);
+        return () => {
+            cancelled = true;
+            window.clearInterval(timer);
+        };
+    }, [waveIntent?.payment_ref, waveIntent?.status]);
 
     const handleCheckout = async (method: string, payments?: { method: string; amount: number }[]) => {
         if (cart.length === 0 || submitting) return;
@@ -2133,7 +2201,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                             className="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-white text-xs font-bold outline-none flex-1"
                                         >
                                             {splitMethodChoices(paymentOptions)
-                                                .filter((m) => (m.key !== 'wave' || mmButtons.wave) && (m.key !== 'orange_money' || mmButtons.orangeMoney))
+                                                .filter((m) => (m.key !== 'wave' || mmButtons.wave || useWaveQr) && (m.key !== 'orange_money' || mmButtons.orangeMoney))
                                                 .map((m) => (
                                                 <option key={m.key} value={m.key} className="bg-slate-900">{m.label}</option>
                                             ))}
@@ -2177,7 +2245,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                             {/* Wave / Orange Money : uniquement Sénégal + configurés
                                 par le propriétaire (décision serveur, double garde
                                 paymentOptions et mmButtons). Sinon aucun bouton. */}
-                            {showMobileMoneyOptions && hasMobileMoneyButton(paymentOptions) && mmButtons.any && (
+                            {showMobileMoneyOptions && (hasMobileMoneyButton(paymentOptions) || useWaveQr) && mmButtons.any && (
                                 <div className="space-y-2">
                                     {paymentOptions.orange_money.qr_available && mmButtons.orangeQr && (
                                         <button
@@ -2190,19 +2258,23 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                             QR Orange Money ({paymentOptions.orange_money.merchant_code})
                                         </button>
                                     )}
-                                    {paymentOptions.wave.available && mmButtons.wave && (
+                                    {((paymentOptions.wave.available && mmButtons.wave) || useWaveQr) && (
                                         <button
                                             type="button"
                                             onClick={() => {
                                                 setShowMobileMoneyOptions(false);
-                                                if (paymentOptions.wave.link) window.open(paymentOptions.wave.link, '_blank');
-                                                handleCheckout('wave');
+                                                if (useWaveQr) {
+                                                    void openWaveQr();
+                                                } else {
+                                                    if (paymentOptions.wave.link) window.open(paymentOptions.wave.link, '_blank');
+                                                    handleCheckout('wave');
+                                                }
                                             }}
-                                            disabled={cart.length === 0 || submitting}
+                                            disabled={cart.length === 0 || submitting || (useWaveQr && waveLoading)}
                                             className="w-full py-3 rounded-2xl bg-[#1DC3FF] text-[#06202E] font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 transition-all disabled:opacity-50"
                                         >
-                                            <Smartphone size={16} />
-                                            Wave{paymentOptions.wave.phone ? ` · ${paymentOptions.wave.phone}` : ''}
+                                            {useWaveQr && waveLoading ? <RefreshCw size={16} className="animate-spin" /> : useWaveQr ? <QrCode size={16} /> : <Smartphone size={16} />}
+                                            {useWaveQr ? 'QR Wave' : `Wave${paymentOptions.wave.phone ? ` · ${paymentOptions.wave.phone}` : ''}`}
                                         </button>
                                     )}
                                     {paymentOptions.orange_money.available && mmButtons.orangeMoney && (
@@ -2232,7 +2304,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                     <Wallet size={24} className="group-hover:scale-110 transition-transform" />
                                     <span className="text-[10px] font-black uppercase tracking-widest">Espèces</span>
                                 </button>
-                                {hasMobileMoneyButton(paymentOptions) && mmButtons.any && (
+                                {(hasMobileMoneyButton(paymentOptions) || useWaveQr) && mmButtons.any && (
                                 <button
                                     onClick={() => setShowMobileMoneyOptions(prev => !prev)}
                                     disabled={cart.length === 0 || submitting}
@@ -2490,6 +2562,64 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                 </div>
             )}
 
+            {waveIntent && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+                    <div className="w-full max-w-sm rounded-3xl border border-white/10 bg-[#0F172A] p-6 text-white shadow-2xl space-y-4">
+                        <div className="flex items-start justify-between gap-3">
+                            <div>
+                                <p className="text-[11px] font-black uppercase tracking-widest text-[#1DC3FF]">Caisse Wave</p>
+                                <h3 className="text-lg font-black mt-1">
+                                    {waveIntent.amount.toLocaleString('fr-FR')} {waveIntent.currency}
+                                </h3>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => { wavePendingPartialRef.current = null; setWaveIntent(null); }}
+                                className="rounded-xl border border-white/10 p-2 text-slate-400 hover:text-white"
+                                aria-label="Fermer"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <div className="flex flex-col items-center gap-2 rounded-2xl bg-white p-4 text-slate-900">
+                            {waveIntent.qr_code || waveIntent.deep_link ? (
+                                <QRCodeSVG value={(waveIntent.qr_code || waveIntent.deep_link) as string} size={208} />
+                            ) : (
+                                <p className="text-sm text-slate-500">QR Code indisponible</p>
+                            )}
+                            <p className="text-xs font-semibold text-slate-600">Montant déjà rempli dans Wave</p>
+                        </div>
+
+                        <div className="flex items-center justify-center gap-2 text-center text-xs text-slate-400">
+                            <RefreshCw size={14} className={waveIntent.status === 'pending' ? 'animate-spin text-[#1DC3FF]' : ''} />
+                            <span>
+                                {waveIntent.status === 'pending'
+                                    ? 'Faites scanner par le client. La vente sera encaissée automatiquement.'
+                                    : waveIntent.status === 'expired'
+                                        ? 'Ce QR code a expiré. Fermez puis relancez le paiement Wave.'
+                                        : `Statut : ${waveIntent.status}`}
+                                {waveIntent.expires_at && waveIntent.status === 'pending'
+                                    ? ` Expire à ${new Date(waveIntent.expires_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.`
+                                    : ''}
+                            </span>
+                        </div>
+
+                        {(waveIntent.deep_link || waveIntent.qr_code) && waveIntent.status === 'pending' && (
+                            <a
+                                href={waveIntent.deep_link || waveIntent.qr_code || '#'}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="w-full rounded-xl bg-[#1DC3FF] py-2.5 text-center text-xs font-bold text-[#06202E] flex items-center justify-center gap-2"
+                            >
+                                <ExternalLink size={15} />
+                                Ouvrir Wave
+                            </a>
+                        )}
+                    </div>
+                </div>
+            )}
+
             <ChangeCalculatorModal
                 isOpen={showChangeCalc}
                 onClose={() => setShowChangeCalc(false)}
@@ -2566,7 +2696,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                 covers={covers}
                 items={cart}
                 formatCurrency={formatCurrency}
-                paymentOptions={paymentOptions}
+                paymentOptions={{ ...paymentOptions, wave: { ...paymentOptions.wave, qr_available: paymentOptions.wave.qr_available ?? waveQrAllowed } }}
                 onClose={() => setShowSplitBillModal(false)}
                 onConfirm={async (payments) => {
                     if (restaurantMode) {
@@ -2580,6 +2710,11 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                     omPendingPartialRef.current = payments;
                     setShowSplitBillModal(false);
                     void openOrangeMoneyQr(payments.reduce((sum, payment) => sum + payment.amount, 0));
+                }}
+                onWaveQr={(payments) => {
+                    wavePendingPartialRef.current = payments;
+                    setShowSplitBillModal(false);
+                    void openWaveQr(payments.reduce((sum, payment) => sum + payment.amount, 0));
                 }}
             />
 

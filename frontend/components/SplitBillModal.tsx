@@ -46,6 +46,8 @@ type Props = {
   onConfirm: (payments: SplitPaymentEntry[]) => void;
   /** QR Orange Money pour le montant exact d'une part (code marchand configuré). */
   onOrangeMoneyQr?: (payments: SplitPaymentEntry[]) => void;
+  /** QR Wave pour le montant exact des parts Wave cochées (clé Wave Business connectée). */
+  onWaveQr?: (payments: SplitPaymentEntry[]) => void;
 };
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
@@ -61,6 +63,7 @@ export default function SplitBillModal({
   onClose,
   onConfirm,
   onOrangeMoneyQr,
+  onWaveQr,
 }: Props) {
   const { colors } = useTheme();
   const { user } = useAuth();
@@ -188,6 +191,8 @@ export default function SplitBillModal({
   const orangeMoney = paymentOptions?.orange_money;
   const selectedHasOrangeMoney = selected.some((share) => share.method === 'orange_money');
   const selectedHasWave = selected.some((share) => share.method === 'wave');
+  // Le QR Wave encaisse exactement les parts cochées : elles doivent toutes être Wave.
+  const selectedAllWave = selected.length > 0 && selected.every((share) => share.method === 'wave');
 
   if (!visible) return null;
 
@@ -436,7 +441,12 @@ export default function SplitBillModal({
                     {wave.link ? ' · lien de paiement configuré' : ''}
                   </Text>
                 )}
-                {selectedHasWave && wave?.link ? (
+                {selectedHasWave && wave?.qr_available && !selectedAllWave ? (
+                  <Text style={{ color: colors.textSecondary, fontSize: FontSize.xs }}>
+                    QR Wave : cochez uniquement des parts Wave pour générer le QR code du montant exact.
+                  </Text>
+                ) : null}
+                {selectedHasWave && wave?.link && !wave?.qr_available ? (
                   <TouchableOpacity onPress={() => void Linking.openURL(wave.link as string)} style={[styles.addBtn, { borderColor: colors.glassBorder }]}>
                     <Text style={{ color: colors.primary, fontWeight: '700', fontSize: FontSize.xs }}>Ouvrir le lien Wave</Text>
                   </TouchableOpacity>
@@ -457,6 +467,19 @@ export default function SplitBillModal({
               </View>
             )}
           </ScrollView>
+
+          {selectedAllWave && wave?.qr_available && onWaveQr ? (
+            <TouchableOpacity
+              onPress={() => canConfirm && onWaveQr(buildPayments())}
+              disabled={!canConfirm}
+              style={[styles.confirmBtn, { backgroundColor: '#1DC3FF', opacity: canConfirm ? 1 : 0.45 }]}
+            >
+              <Ionicons name="qr-code-outline" size={20} color="#06202E" />
+              <Text style={[styles.confirmBtnText, { color: '#06202E' }]}>
+                QR Wave · {formatUserCurrency(selectedSum, user)}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
 
           {selectedHasOrangeMoney && orangeMoney?.qr_available && onOrangeMoneyQr ? (
             <TouchableOpacity
