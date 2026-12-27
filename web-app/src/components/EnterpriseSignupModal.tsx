@@ -147,6 +147,15 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
   const howRef = useRef<HTMLDivElement>(null);
 
   const selectedCountry = COUNTRIES.find((c) => c.code === selectedCountryCode) || COUNTRIES[0];
+  const freeSiteSlug = useMemo(() => {
+    const cleaned = (storeName || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    return cleaned || 'votre-boutique';
+  }, [storeName]);
   const selectedSector = SECTORS.find((s) => s.key === businessType);
   const selectedHow = HOW_OPTIONS.find((o) => o.key === howDidYouHear);
   const passwordStrength = getPasswordStrength(password);
@@ -642,12 +651,16 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
                   {hasExistingWebsite === false && (
                     <div className="flex items-start gap-2.5 rounded-xl border border-emerald-400/35 bg-emerald-500/10 p-3">
                       <Sparkles size={16} className="mt-0.5 shrink-0 text-emerald-300" />
-                      <div className="space-y-0.5">
+                      <div className="min-w-0 flex-1 space-y-1.5">
                         <p className="text-xs font-bold text-white">
-                          Vous pouvez créer votre propre site gratuitement avec Stockman !
+                          Stockman vous offre ce site gratuit !
                         </p>
+                        <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-500/20 px-2.5 py-1 text-xs font-bold text-emerald-200">
+                          <Globe size={13} className="shrink-0" />
+                          <span className="truncate">{freeSiteSlug}.stockman.pro</span>
+                        </div>
                         <p className="text-[11px] leading-4 text-slate-300">
-                          Une boutique en ligne gratuite est déjà incluse avec votre compte (adresse <span className="font-semibold text-emerald-200">.stockman.pro</span> offerte, synchronisée automatiquement avec votre stock et personnalisable en quelques clics).
+                          Synchronisé automatiquement avec votre stock et personnalisable en quelques clics dès la création de votre compte.
                         </p>
                       </div>
                     </div>

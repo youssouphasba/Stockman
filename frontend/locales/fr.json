@@ -764,8 +764,8 @@
       "websiteUrlLabel": "Adresse de votre site web",
       "websiteUrlPlaceholder": "https://maboutique.com",
       "websitePrepHint": "Stockman commence à préparer automatiquement vos produits, catégories, variantes, photos et collections en arrière-plan dès votre inscription. Rien ne sera enregistré sans votre validation.",
-      "freeSiteTitle": "Vous pouvez créer votre propre site gratuitement avec Stockman !",
-      "freeSiteBody": "Une boutique en ligne gratuite est déjà incluse avec votre compte (adresse .stockman.pro offerte, synchronisée automatiquement avec votre stock et personnalisable en quelques clics).",
+      "freeSiteTitle": "Stockman vous offre ce site gratuit !",
+      "freeSiteBody": "Synchronisé automatiquement avec votre stock et personnalisable en quelques clics dès la création de votre compte.",
       "errorWebsiteUrl": "Saisissez l’adresse de votre site web ou sélectionnez « Non »."
     },
     "completeSocialProfile": {

@@ -36,6 +36,15 @@ export default function CompleteSocialProfilePanel({ user, onCompleted, onLogout
   const [existingWebsiteUrl, setExistingWebsiteUrl] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const isFoodBusiness = ['restaurant', 'fast_food', 'boulangerie', 'traiteur'].includes(businessType);
+  const freeSiteSlug = useMemo(() => {
+    const cleaned = (name || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    return cleaned || 'votre-boutique';
+  }, [name]);
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
@@ -251,12 +260,16 @@ export default function CompleteSocialProfilePanel({ user, onCompleted, onLogout
               {hasExistingWebsite === false && (
                 <div className="flex items-start gap-3 rounded-xl border border-emerald-400/35 bg-emerald-500/10 p-3.5">
                   <Sparkles size={18} className="mt-0.5 shrink-0 text-emerald-300" />
-                  <div className="space-y-0.5">
+                  <div className="min-w-0 flex-1 space-y-1.5">
                     <p className="text-sm font-bold text-white">
-                      Vous pouvez créer votre propre site gratuitement avec Stockman !
+                      Stockman vous offre ce site gratuit !
                     </p>
+                    <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-200">
+                      <Globe2 size={13} className="shrink-0" />
+                      <span className="truncate">{freeSiteSlug}.stockman.pro</span>
+                    </div>
                     <p className="text-xs leading-5 text-slate-300">
-                      Une boutique en ligne gratuite est déjà incluse avec votre compte (adresse <span className="font-semibold text-emerald-200">.stockman.pro</span> offerte, synchronisée automatiquement avec votre stock et personnalisable en quelques clics).
+                      Synchronisé automatiquement avec votre stock et personnalisable en quelques clics dès la création de votre compte.
                     </p>
                   </div>
                 </div>

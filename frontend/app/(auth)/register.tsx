@@ -204,6 +204,15 @@ export default function RegisterScreen() {
   }, [sectorSearch, activeSectors]);
 
   const selectedSector = ALL_SECTORS.find((sector) => sector.key === businessType);
+  const freeSiteSlug = useMemo(() => {
+    const cleaned = (storeName || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    return cleaned || 'votre-boutique';
+  }, [storeName]);
   const phonePlaceholder = `${t('auth.register.phonePlaceholder')} (${getCountryName(selectedCountry, i18n.language)})`;
 
   async function handleRegister() {
@@ -663,14 +672,36 @@ export default function RegisterScreen() {
                           }}
                         >
                           <Ionicons name="sparkles-outline" size={20} color={colors.success} style={{ marginTop: 2 }} />
-                          <View style={{ flex: 1, gap: 2 }}>
+                          <View style={{ flex: 1, gap: 6 }}>
                             <Text style={{ fontSize: FontSize.sm, fontWeight: '700', color: colors.text }}>
-                              {t('auth.register.freeSiteTitle', 'Vous pouvez créer votre propre site gratuitement avec Stockman !')}
+                              {t('auth.register.freeSiteTitle', 'Stockman vous offre ce site gratuit !')}
                             </Text>
+                            <View
+                              style={{
+                                alignSelf: 'flex-start',
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 6,
+                                paddingHorizontal: 10,
+                                paddingVertical: 5,
+                                borderRadius: BorderRadius.full,
+                                borderWidth: 1,
+                                borderColor: `${colors.success}55`,
+                                backgroundColor: `${colors.success}22`,
+                              }}
+                            >
+                              <Ionicons name="globe-outline" size={14} color={colors.success} />
+                              <Text
+                                selectable
+                                style={{ fontSize: FontSize.xs, fontWeight: '700', color: colors.text }}
+                              >
+                                {freeSiteSlug}.stockman.pro
+                              </Text>
+                            </View>
                             <Text style={{ fontSize: FontSize.xs, color: colors.textSecondary, lineHeight: 18 }}>
                               {t(
                                 'auth.register.freeSiteBody',
-                                'Une boutique en ligne gratuite est déjà incluse avec votre compte (adresse .stockman.pro offerte, synchronisée automatiquement avec votre stock et personnalisable en quelques clics).',
+                                'Synchronisé automatiquement avec votre stock et personnalisable en quelques clics dès la création de votre compte.',
                               )}
                             </Text>
                           </View>

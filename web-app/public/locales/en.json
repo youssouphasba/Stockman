@@ -583,8 +583,8 @@
       "websiteUrlLabel": "Your website URL",
       "websiteUrlPlaceholder": "https://myshop.com",
       "websitePrepHint": "Stockman starts preparing your products, categories, variants, photos and collections in the background as soon as you sign up. Nothing is saved until you confirm.",
-      "freeSiteTitle": "You can create your own website for free with Stockman!",
-      "freeSiteBody": "A free online store is already included with your account (complimentary .stockman.pro address, automatically synced with your stock and customisable in a few clicks).",
+      "freeSiteTitle": "Stockman gives you this free website!",
+      "freeSiteBody": "Automatically synced with your stock and customisable in a few clicks as soon as your account is created.",
       "errorWebsiteUrl": "Enter your website URL or select \"No\"."
     },
     "verifyPhone": {
