@@ -7890,5 +7890,152 @@
     "invoices_title": "Rechnungen",
     "settings_title": "Einstellungen",
     "edit_supplier": "Lieferantendatensatz bearbeiten"
+  },
+  "shared": {
+    "restaurant": {
+      "kitchen_stations": {
+        "dishes": "Gerichte",
+        "starters": "Vorspeisen",
+        "grill": "Grill",
+        "desserts": "Desserts",
+        "drinks": "Getränke"
+      },
+      "table_zones": {
+        "dining_room": "Speisesaal",
+        "terrace": "Terrasse",
+        "vip": "VIP",
+        "bar": "Bar",
+        "counter": "Theke"
+      },
+      "table_shapes": {
+        "square": "Quadratisch",
+        "round": "Rund",
+        "rect": "Rechteckig"
+      },
+      "table_status": {
+        "free": "Frei",
+        "occupied": "Besetzt",
+        "bill_requested": "Rechnung verlangt",
+        "reserved": "Reserviert",
+        "cleaning": "Reinigung"
+      },
+      "food_profiles": {
+        "restaurant": "Speisesaal, Tischplan, Reservierungen, Küche (15 Min.), geteilte Rechnung und Rezeptblätter",
+        "fast_food": "Schnelle Theke, Ticket #01, Menüs/Saucen, Küche 7 Min., Bestandsalarme und E-Commerce",
+        "boulangerie": "Backchargen & Produktion, Zutatenbestand und Abläufe, schneller Thekenverkauf und Kunden/Kredit",
+        "traiteur": "Bestellungen & Lieferungen, Kunden/Rechnungen, Rezeptblätter, Bestand, Alarme und Werkstatt (30 Min.)"
+      },
+      "staff_roles": {
+        "waiter": {
+          "label": "Kellner",
+          "description": "Bestellaufnahme, Tische, Küchenverfolgung und Reservierungen"
+        },
+        "cashier": {
+          "label": "Kassierer",
+          "description": "Kassieren, geteilte Rechnung, Kunden und Rabatte"
+        },
+        "kitchen": {
+          "label": "Koch",
+          "description": "Küchenbildschirm (KDS), Zubereitung und Bestandsverfolgung"
+        },
+        "manager": {
+          "label": "Manager",
+          "description": "Voller Zugang zu Kasse, Küche, Bestand und Buchhaltung"
+        }
+      },
+      "payment_methods": {
+        "cash": "Bar",
+        "card": "Karte",
+        "wave": "Wave",
+        "orange_money": "Orange Money",
+        "credit": "Anschreiben"
+      },
+      "expense_categories": {
+        "ingredients": {
+          "label": "Markt & Zutaten",
+          "example": "Gemüse, Fleisch, Fisch, Gewürze"
+        },
+        "gas": {
+          "label": "Gas & Brennstoff",
+          "example": "Gasflaschen, Holzkohle"
+        },
+        "electricity": {
+          "label": "Elektrizität",
+          "example": "Senelec- / Stromrechnung"
+        },
+        "water": {
+          "label": "Wasser",
+          "example": "Wasserrechnung"
+        },
+        "rent": {
+          "label": "Miete",
+          "example": "Miete des Restaurantlokals"
+        },
+        "salaries": {
+          "label": "Gehälter & Extras",
+          "example": "Team, Kellner, Tagelöhner"
+        },
+        "delivery_commissions": {
+          "label": "Lieferprovisionen",
+          "example": "Kosten für Zusteller oder Plattformen"
+        },
+        "payment_fees": {
+          "label": "Wave- / Orange-Money-Gebühren",
+          "example": "Provisionen für mobile Zahlungen"
+        },
+        "waste": {
+          "label": "Lebensmittelverluste & Bruch",
+          "example": "Abgelaufene Produkte, misslungene Gerichte"
+        },
+        "maintenance": {
+          "label": "Wartung & Material",
+          "example": "Reinigung, Küchenreparaturen"
+        },
+        "transport": {
+          "label": "Transport & Besorgungen",
+          "example": "Markteinkäufe, Kraftstoff"
+        },
+        "other": {
+          "label": "Andere Kosten",
+          "example": "Verschiedenes des Betriebs"
+        }
+      },
+      "subscription": {
+        "starter": {
+          "stores_label": "1 Standort",
+          "users_label": "Inhaber + bis zu 3 PIN-Bediener",
+          "features": {
+            "0": "Vollständige Restaurant-App (1 Standort)",
+            "1": "Team inklusive: bis zu 3 Vorname/Rolle/PIN-Bediener ohne E-Mail, PIN-Wechsel",
+            "2": "Speisesaal, Tische, Reservierungen und Küche (KDS) mobil",
+            "3": "Speisekarte, Menüs, Extras, Rezeptblätter und 86-Ausverkauf",
+            "4": "Bar-Kassieren, Wave/Orange Money falls konfiguriert (Senegal), WhatsApp-Beleg und Z-Abschluss",
+            "5": "Webzugriff nur zum Ansehen"
+          }
+        },
+        "pro": {
+          "stores_label": "2 Standorte",
+          "users_label": "Bis zu 5 Mitarbeiter + Inhaber",
+          "features": {
+            "0": "Alles Starter + 2 Standorte",
+            "1": "Bis zu 5 Teamkonten (Kellner, Kassierer, Koch, Manager)",
+            "2": "Schneller PIN-Code (Speisesaal, Küche, Reservierungen, Kasse) und Berechtigungen nach Wahl",
+            "3": "Zutatenalarme, Kunden & Anschreiben und Food-Cost-%-Verfolgung",
+            "4": "Webzugriff nur zum Ansehen (mobil vollständig)"
+          }
+        },
+        "enterprise": {
+          "stores_label": "Unbegrenzte Standorte",
+          "users_label": "Unbegrenztes Team",
+          "features": {
+            "0": "Unbegrenzte Standorte und Team",
+            "1": "Vollständiger Web-Service & Verwaltung mit Schreibzugriff (Kasse, KDS, Saalplan)",
+            "2": "Geteilte Rechnung, verkettete Z-Abschlüsse, Buchhaltung und vollständige Berichte",
+            "3": "Zutatenlieferanten, Online-Bestellung und Kunden/Anschreiben",
+            "4": "Dedizierter Prioritäts-Support"
+          }
+        }
+      }
+    }
   }
 }

@@ -7969,5 +7969,152 @@
   },
   "staff": {
     "module_kitchen": "👨‍🍳 Kitchen / KDS"
+  },
+  "shared": {
+    "restaurant": {
+      "kitchen_stations": {
+        "dishes": "Dishes",
+        "starters": "Starters",
+        "grill": "Grill",
+        "desserts": "Desserts",
+        "drinks": "Drinks"
+      },
+      "table_zones": {
+        "dining_room": "Dining room",
+        "terrace": "Terrace",
+        "vip": "VIP",
+        "bar": "Bar",
+        "counter": "Counter"
+      },
+      "table_shapes": {
+        "square": "Square",
+        "round": "Round",
+        "rect": "Rectangular"
+      },
+      "table_status": {
+        "free": "Free",
+        "occupied": "Occupied",
+        "bill_requested": "Bill requested",
+        "reserved": "Reserved",
+        "cleaning": "Cleaning"
+      },
+      "food_profiles": {
+        "restaurant": "Dining room, table plan, reservations, kitchen (15 min), split bill and recipe sheets",
+        "fast_food": "Fast counter, ticket #01, meal deals/sauces, 7 min kitchen, stock alerts and e-commerce",
+        "boulangerie": "Batches & production, ingredient stock and expiries, fast counter sales and customers/credit",
+        "traiteur": "Orders & deliveries, customers/invoices, recipe sheets, stock, alerts and workshop (30 min)"
+      },
+      "staff_roles": {
+        "waiter": {
+          "label": "Waiter",
+          "description": "Order taking, tables, kitchen tracking and reservations"
+        },
+        "cashier": {
+          "label": "Cashier",
+          "description": "Checkout, split bill, customers and discounts"
+        },
+        "kitchen": {
+          "label": "Cook",
+          "description": "Kitchen screen (KDS), preparation and stock tracking"
+        },
+        "manager": {
+          "label": "Manager",
+          "description": "Full access to point of sale, kitchen, stock and accounting"
+        }
+      },
+      "payment_methods": {
+        "cash": "Cash",
+        "card": "Card",
+        "wave": "Wave",
+        "orange_money": "Orange Money",
+        "credit": "Tab"
+      },
+      "expense_categories": {
+        "ingredients": {
+          "label": "Market & Ingredients",
+          "example": "Vegetables, meat, fish, spices"
+        },
+        "gas": {
+          "label": "Gas & Fuel",
+          "example": "Gas bottles, charcoal"
+        },
+        "electricity": {
+          "label": "Electricity",
+          "example": "Senelec / electricity bill"
+        },
+        "water": {
+          "label": "Water",
+          "example": "Water bill"
+        },
+        "rent": {
+          "label": "Rent",
+          "example": "Restaurant premises rent"
+        },
+        "salaries": {
+          "label": "Salaries & Extras",
+          "example": "Team, waiters, day workers"
+        },
+        "delivery_commissions": {
+          "label": "Delivery commissions",
+          "example": "Courier or platform fees"
+        },
+        "payment_fees": {
+          "label": "Wave / Orange Money fees",
+          "example": "Mobile payment commissions"
+        },
+        "waste": {
+          "label": "Food losses & breakage",
+          "example": "Expired products, failed dishes"
+        },
+        "maintenance": {
+          "label": "Maintenance & Equipment",
+          "example": "Cleaning, kitchen repairs"
+        },
+        "transport": {
+          "label": "Transport & Errands",
+          "example": "Market shopping, fuel"
+        },
+        "other": {
+          "label": "Other costs",
+          "example": "Various establishment costs"
+        }
+      },
+      "subscription": {
+        "starter": {
+          "stores_label": "1 location",
+          "users_label": "Owner + up to 3 PIN operators",
+          "features": {
+            "0": "Full restaurant mobile app (1 location)",
+            "1": "Team included: up to 3 first-name/role/PIN operators without email, PIN switching",
+            "2": "Dining room, tables, reservations and kitchen (KDS) on mobile",
+            "3": "Menu, meal deals, extras, recipe sheets and 86 stockouts",
+            "4": "Cash checkout, Wave/Orange Money if configured (Senegal), WhatsApp receipt and Z closing",
+            "5": "Web access in view-only mode"
+          }
+        },
+        "pro": {
+          "stores_label": "2 locations",
+          "users_label": "Up to 5 employees + owner",
+          "features": {
+            "0": "All Starter + 2 locations",
+            "1": "Up to 5 team accounts (Waiter, Cashier, Cook, Manager)",
+            "2": "Fast PIN code (Dining room, Kitchen, Reservations, Checkout) and custom permissions",
+            "3": "Ingredient alerts, customers & tabs and Food Cost % tracking",
+            "4": "Web access in view-only mode (full mobile)"
+          }
+        },
+        "enterprise": {
+          "stores_label": "Unlimited locations",
+          "users_label": "Unlimited team",
+          "features": {
+            "0": "Unlimited locations and team",
+            "1": "Full web Service & Management with write access (Checkout, KDS, Floor plan)",
+            "2": "Split bill, chained Z closings, accounting and full reports",
+            "3": "Ingredient suppliers, online ordering and customers/tabs",
+            "4": "Dedicated priority support"
+          }
+        }
+      }
+    }
   }
 }
