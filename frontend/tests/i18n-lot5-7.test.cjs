@@ -43,10 +43,15 @@ test('storefront/academy/shared parity across 15 web languages, src and public i
       assert.deepEqual(vars(value), vars(frSrc[key]), `${lang} ${key} interpolation must match fr`);
     }
   }
-  // wo/ff are French copies for now: counted, not silently claimed translated.
+  // wo/ff are translated (MT + glossary, native review pending): they must
+  // no longer mirror fr, apart from brands/codes kept identical.
   for (const lang of ['wo', 'ff']) {
     const copy = namespaceKeys('web-app/src/locales', lang, ['storefront', 'academy', 'shared']);
-    assert.deepEqual(copy, frSrc, `${lang} currently mirrors fr for lot 5-7 namespaces`);
+    const identical = Object.keys(frSrc).filter((key) => copy[key] === frSrc[key]);
+    assert.ok(
+      identical.length < Object.keys(frSrc).length * 0.05,
+      `${lang} still mirrors fr for ${identical.length} lot 5-7 keys`,
+    );
   }
 });
 
