@@ -151,7 +151,8 @@
     "cancel_sale_error": "暂时无法取消这笔销售。",
     "cancelling_sale": "正在取消...",
     "sale_status_completed": "已完成",
-    "cancelled_on": "已于 {{date}} 取消"
+    "cancelled_on": "已于 {{date}} 取消",
+    "new_category_placeholder": "新类别..."
   },
   "activity": {
     "no_activity": "未记录任何活动",
@@ -609,7 +610,24 @@
     "search_placeholder": "搜索...",
     "unsaved_changes_message": "您有未保存的更改，确定不保存直接离开吗？",
     "leave_without_saving": "不保存并离开",
-    "stay": "留下"
+    "stay": "留下",
+    "retry": "重试",
+    "refresh": "刷新",
+    "hide": "隐藏",
+    "uncategorized": "未分类",
+    "saving": "正在保存…",
+    "category": "类别",
+    "purchase_price": "采购价格",
+    "selling_price": "销售价格",
+    "date": "日期",
+    "unit_price": "单价",
+    "notes": "备注",
+    "share": "分享",
+    "confirm_sale": "确认销售",
+    "apply": "应用",
+    "auth_error": "认证错误",
+    "qty_short": "齐哥",
+    "print": "打印"
   },
   "crm": {
     "active_30d": "活跃 (30天)",
@@ -901,7 +919,34 @@
     "restaurant_no_dishes": "今日暂未售出菜品。",
     "restaurant_reservations": "今日预订",
     "restaurant_no_reservations": "今日暂无预订安排。",
-    "restaurant_covers": "{{count}} 位客人"
+    "restaurant_covers": "{{count}} 位客人",
+    "health_margin": "利润",
+    "health_rotation": "周转",
+    "estimated_end_month": "月末预估",
+    "current": "当前",
+    "tips_title": "当前建议",
+    "col_product": "产品",
+    "col_stock": "库存",
+    "col_forecast_7d": "7天",
+    "col_forecast_30d": "30天",
+    "partial_load_error": "一些二级仪表板数据暂时无法获得。",
+    "load_error": "目前无法装入仪表板 。",
+    "load_error_title": "装入失败",
+    "partial_load_title": "无法装入一些数据",
+    "health_score": "商业健康",
+    "health_debt": "收藏",
+    "health_trend": "收入趋势",
+    "monthly_prediction": "每月预测",
+    "vs_last_month": "上个月的vs",
+    "confidence_high": "高度信心",
+    "confidence_medium": "中度信任度",
+    "confidence_low": "信心不足",
+    "nl_search_placeholder": "问个问题... 例如:本月的顶级产品,低股票,客户债务",
+    "forecast_details": "按产品分列的预测",
+    "export_csv": "导出 CSV",
+    "col_velocity": "销售额/日",
+    "col_trend": "趋势",
+    "export_csv_for_more": "以 CSV 格式导出以查看所有产品"
   },
   "delivery": {
     "ai_analysis": "AI Analysis of products...",
@@ -1361,7 +1406,11 @@
     "note_optional": "备注 (可选)",
     "note_placeholder": "发票说明...",
     "price_placeholder": "价格",
-    "total": "总计"
+    "total": "总计",
+    "business_name_not_configured": "待配置的门店名称",
+    "payment_terms": "付款条件",
+    "reference": "参考",
+    "subtotal_ht": "不包括税款小计"
   },
   "legal": {
     "error_loading_cgu": "无法加载使用条款。",
@@ -1629,7 +1678,9 @@
     "stripe_refund_reason_fraudulent": "欺诈交易",
     "stripe_refund_submit_total": "全额退款（{{amount}}）",
     "stripe_refund_submit": "退款 {{amount}}",
-    "stripe_refund_submit_total_plain": "全额退款"
+    "stripe_refund_submit_total_plain": "全额退款",
+    "actual_unit_price_label": "实际开票价格",
+    "actual_unit_price_hint": "如与订货价不同，请填写"
   },
   "pin": {
     "confirm_title": "确认您的 PIN 码",
@@ -1737,7 +1788,13 @@
     "anonymous_client": "匿名客户",
     "no_table": "无桌台",
     "terminal_label": "收银台",
-    "ai_suggest": "AI 建议"
+    "ai_suggest": "AI 建议",
+    "send_pending_items_before_payment": "请先将新菜品发送到厨房，再结束此订单。",
+    "total_to_pay": "应付合计",
+    "received_amount": "实收金额",
+    "change_to_render": "应找零",
+    "change_calculator": "更改计算器",
+    "apply_discount": "产品折扣"
   },
   "premium": {
     "features": {
@@ -2055,7 +2112,11 @@
     "tax_mode": "价格模式",
     "tax_mode_desc": "您的价格是如何录入的？",
     "tax_mode_ttc": "含税价",
-    "tax_mode_ht": "不含税价"
+    "tax_mode_ht": "不含税价",
+    "whatsapp_consent_load_error": "目前没有什么App状态 。",
+    "whatsapp_consent_save_error": "改变现在不可能。",
+    "whatsapp_consent_title": "Stockman WhatsApp 信件 存档副本",
+    "whatsapp_consent_desc": "获取 Stockman Pro 有关我的账户的信息和启动帮助。 我可以随时回答停止 。"
   },
   "sidebar": {
     "abc_analysis": "ABC Analysis",
@@ -2076,7 +2137,13 @@
     "recipes": "配方",
     "reports": "报表",
     "notifications": "通知",
-    "support": "支持"
+    "support": "支持",
+    "store_switcher": {
+      "title": "当前门店",
+      "empty": "无当前门店",
+      "loading": "正在装入商店...",
+      "single": "只有一个商店被指定给你。"
+    }
   },
   "stock": {
     "reasons": {
@@ -2399,7 +2466,41 @@
     "invite_to_stockman": "邀请加入 Stockman",
     "link_copied": "链接已复制！",
     "send_by_email": "通过邮件发送",
-    "send_error": "发送时出错"
+    "send_error": "发送时出错",
+    "ai_rating": "AI 评分",
+    "order_modal": {
+      "supplier": "供应商",
+      "catalog_count": "目录",
+      "rating": "评分",
+      "add_product": "添加产品",
+      "select_product": "添加产品...",
+      "col_product": "产品",
+      "col_qty": "数量",
+      "col_total": "总计",
+      "title": "创建定单",
+      "products": "产品",
+      "select": "选择...",
+      "expected_delivery": "预期交付额",
+      "col_price": "单位价格",
+      "empty": "未添加产品",
+      "create": "创建凭单"
+    },
+    "ai_score_title": "供应商 AI 评分",
+    "score_delivery": "准时率",
+    "score_quantity": "数量",
+    "score_price": "价格",
+    "avg_delivery": "Avg Delay",
+    "draft_orders_count": "Orders",
+    "auto_orders": "自动订购",
+    "score_based_on": "依据",
+    "score_orders": "命令",
+    "optimal_day": "最好的一天点菜",
+    "auto_orders_title": "建议的自动订单",
+    "auto_orders_desc": "根据你的平均销售额和目前的股票情况,这里是14天的订单建议。",
+    "no_orders_needed": "您的库存已经足够: 不需要订单 。",
+    "draft_total_cost": "估计费用",
+    "unknown_supplier": "未知供应商",
+    "create_order": "创建此定购单"
   },
   "tabs": {
     "accounting": "会计",
@@ -2627,7 +2728,19 @@
     "done_sales_linked": "已关联客户的销售：{{count}}",
     "undo_customers_kept": "因此后有购买或还款而保留的客户：{{count}}。",
     "undo_hint_web": "您可以在 30 天内通过“商品 > 创建 / 导入 > 迁移我的数据”撤销此次导入。",
-    "importing_body_web": "请不要关闭此页面。"
+    "importing_body_web": "请不要关闭此页面。",
+    "website_menu_label": "从我的网站上添加",
+    "website_menu_hint": "导入产品,类别,变体,照片和收藏品.",
+    "undo_collections_restored": "恢复电子商务藏品.",
+    "website_title": "从我的网站导入",
+    "website_intro": "与 Shopify, WooCommerce 和大多数结构化网站(Schema.org)合作,产品,类别,变体,照片(最多10个)和藏品直接进入你的库存.",
+    "website_url_label": "网站 URL 网络",
+    "website_default_qty": "库存量",
+    "website_owner_confirm": "我确认我拥有这个网站 或者授权进口它的目录",
+    "website_analyze_button": "分析我的网站",
+    "website_card_title": "从网站导入",
+    "website_card_hint": "Shopify,WooCommerce或结构化网站:产品,类别,变体,照片和收藏.",
+    "website_analyzing_title": "分析您的网站..."
   },
   "order_payment": {
     "declared": "客户称已付款",
@@ -2793,7 +2906,14 @@
     "input_space": "域名不能包含空格。",
     "input_incomplete": "域名不完整，例如 senlab.com。",
     "checked_today": "上次检查：{{time}}",
-    "checked_on": "上次检查：{{date}} {{time}}"
+    "checked_on": "上次检查：{{date}} {{time}}",
+    "tip_ionos": "域名 & SSL > 您的域名 > DNS > 添加一个记录。 编辑在@ 或 www 上已有的条目而不是创建第二个条目 。",
+    "tip_hostinger": "域 > 您的域 > DNS / Name Servers > 管理 DNS 记录。 在添加旧条目之前, 删除其中的旧条目。",
+    "tip_gandi": "域名 >您的域名 > DNS注册 > 添加。替换现有的 A (@) 和 CNAME (www) 条目。",
+    "tip_lws": "LWS客户区 > 域 > DNS区域. 更改 A on @, CNAME 在www.",
+    "tip_netim": "Netim Direct >域名 > 您的域名 > DNS管理 > DNS区域. 添加或替换条目A(@)和CNAME(www).",
+    "tip_infomaniak": "管理器 Infomaniak > domains > Your domain > DNS Area > 添加条目.",
+    "tip_o2switch": "客户端区域 / cpanel > 编辑区域 > 管理您的域名。 更改 A (@) 和 CNAME (www) 条目 。"
   },
   "ecommerce_setup": {
     "title": "欢迎来到您的网店！",
@@ -2969,21 +3089,21 @@
     "open_link_error": "Impossible d’ouvrir ce lien pour le moment."
   },
   "boxtal_shipping": {
-    "relay_point": "Point relais : {{name}}",
-    "relay_point_address": "Point relais : {{name}} ({{address}})",
-    "relay_chosen": "choisi par le client",
-    "home_address": "À domicile : {{address}}",
-    "home_delivery": "À domicile",
-    "cancel_pending": "Annulation de l’expédition en cours chez Boxtal",
-    "cancel_refused": "Boxtal n’a pas pu annuler cette expédition",
-    "state_pending": "À expédier : créez l’étiquette Boxtal",
-    "state_label_created": "Étiquette créée : déposez le colis",
-    "state_in_transit": "En transit",
-    "state_available_pickup": "Disponible au point relais",
-    "state_delivered": "Livré",
-    "state_cancelled": "Expédition annulée",
-    "state_exception": "Incident de livraison : vérifiez le suivi",
-    "state_returned": "Colis retourné"
+    "relay_point": "自提点：{{name}}",
+    "relay_chosen": "由客户选择",
+    "state_in_transit": "运输中",
+    "state_available_pickup": "可在自提点领取",
+    "state_delivered": "已送达",
+    "home_delivery": "家产",
+    "cancel_pending": "与 Boxtal 的货运取消",
+    "cancel_refused": "Boxtal 无法取消这批货物",
+    "state_pending": "向飞船: 创建 Boxtal 标签",
+    "state_creating_label": "创建 Boxtal 标签",
+    "state_label_uncertain": "Boxtal 标签不确定: 请检查您的 Boxtal 账户, 不创建其它标签",
+    "state_label_created": "创建标签: 卸下包裹",
+    "state_cancelled": "货运已取消",
+    "state_exception": "交付事件:检查跟踪",
+    "state_returned": "Parcel 已返回 。"
   },
   "settings_workspace": {
     "languages": {
@@ -3389,7 +3509,51 @@
     "trash_restore": "恢复",
     "trash_restore_error": "无法恢复此产品。",
     "trash_subtitle": "从网页端或移动端库存中删除的产品。",
-    "trash_title": "库存回收站"
+    "trash_title": "库存回收站",
+    "wac_updated_toast": "WAC 已更新：{{old}} → {{new}}",
+    "wac_locked_hint": "无法直接编辑采购成本。请改为以新价格创建一条入库记录。",
+    "quick_stock_editor_load_error": "无法加载用于快速编辑库存的所有产品。",
+    "quick_stock_editor_invalid": "{{name}} 的库存无效。",
+    "quick_stock_editor_no_changes": "未修改任何库存。",
+    "quick_stock_editor_reason": "网页端快速修正库存",
+    "quick_stock_editor_partial": "已更新 {{updated}} 项库存，{{failed}} 项失败。首个失败项：{{name}} - {{error}}",
+    "quick_stock_editor_success": "已更新 {{count}} 项库存。",
+    "quick_stock_editor_error": "暂时无法保存库存。",
+    "quick_stock_editor": "快速编辑库存",
+    "bulk_delete_running_title": "正在后台删除",
+    "deadstock_title": "Dormant Product",
+    "purchase_price_short": "进价",
+    "quick_price_editor_loading_all": "正在加载所有产品...",
+    "quick_price_editor_empty": "没有产品符合当前筛选条件。",
+    "quick_stock_editor_title": "快速编辑库存",
+    "quick_stock_editor_subtitle": "当前筛选共有 {{count}} 个产品。请输入实际库存：Stockman 仅记录差异部分。",
+    "quick_stock_editor_changes": "已修改 {{count}} 项库存",
+    "quick_stock_editor_save": "保存库存",
+    "quick_stock_editor_product": "产品",
+    "quick_stock_editor_sku": "参考编号",
+    "quick_stock_editor_current": "当前库存",
+    "quick_stock_editor_next": "实际库存",
+    "quick_stock_editor_delta": "差异",
+    "quick_stock_editor_loading_all": "正在加载所有产品...",
+    "quick_stock_editor_empty": "没有产品符合当前筛选条件。",
+    "purchase_price_unit_label": "进货单价",
+    "purchase_price_unit_hint": "如在平台外重新议价可修改",
+    "wac_label": "加权平均成本 (WAC)",
+    "wac_go_to_stock_in": "创建入库",
+    "wac_view_history": "查看价格历史",
+    "partial_load_error": "关于库存的一些补充数据暂时没有。",
+    "load_error": "目前无法装入产品 。",
+    "quick_price_editor_load_error": "无法装入全部产品进行快速编辑 。",
+    "load_error_title": "装入失败",
+    "products": "产品",
+    "show_deadstock": "见休眠产品",
+    "duplicates_title": "检测到复制件",
+    "pairs": "双对",
+    "duplicates_desc": "已经找到类似名称的产品。 请检查这些是否是要合并的重复 。",
+    "show_duplicates": "查看复制件",
+    "forecast_7d": "预测7d",
+    "season_peak": "峰顶",
+    "wac_help": "入股时(通过将库存上方或通过+增加),购买成本自动重新计算."
   },
   "admin_app_updates": {
     "eyebrow": "移动应用",
@@ -3507,7 +3671,8 @@
       "continue_google": "Google",
       "social_error": "第三方社交登录失败。",
       "create_account": "需要企业版网页端账户？",
-      "compare_plans": "对比方案"
+      "compare_plans": "对比方案",
+      "demoEnterprise": "Web 演示( 企业)"
     },
     "business_groups": {
       "restauration": {
@@ -3710,7 +3875,8 @@
       "f_locations": "库存库位（网页端）",
       "unlimited": "无限制",
       "limited": "有限"
-    }
+    },
+    "current_tab_guide": "本标签页使用指南"
   },
   "demo_lead": {
     "contact_placeholder": "you@company.com",
@@ -3751,13 +3917,52 @@
     "remoteDesc": "附带您的账户、套餐和当前界面信息创建一条支持请求。",
     "remoteSubject": "远程协助请求",
     "remoteMessage": "远程协助请求。\n姓名：{{name}}\n邮箱：{{email}}\n用户 ID：{{id}}\n套餐：{{plan}}\n界面：{{surface}}\n需求：配置协助或故障诊断。",
-    "remoteSuccess": "请求已发送。技术支持将回复您接下来的处理步骤。"
+    "remoteSuccess": "请求已发送。技术支持将回复您接下来的处理步骤。",
+    "disputesBtn": "支持",
+    "channelsTitle": "专业支助渠道",
+    "whatsappMessage": "哈罗",
+    "whatsappBtn": "什么App业务",
+    "whatsappSub": "即时回复",
+    "disputesSub": "正式报告(行政接口)"
   },
   "production": {
     "status_cancelled": "已取消",
     "status_completed": "已完成",
     "status_planned": "已计划",
-    "status_in_progress": "进行中"
+    "status_in_progress": "进行中",
+    "tab_recipes": "配方",
+    "tab_orders": "订单",
+    "tab_materials": "配料",
+    "title": "制作",
+    "add_dish": "添加菜品",
+    "today": "今天",
+    "month": "本月",
+    "waste": "损失",
+    "no_recipes": "没有配方",
+    "produce": "生产",
+    "no_orders": "没有生产订单",
+    "no_orders_desc": "从“配方”标签开始生产。",
+    "category": "类别",
+    "output_qty": "产量",
+    "output_unit": "单位",
+    "prep_time": "准备时间（分钟）",
+    "instructions": "制作说明（可选）",
+    "notes": "备注 (可选)",
+    "create_order": "开始生产",
+    "complete": "完成",
+    "actual_output": "实际产量",
+    "mark_complete": "标记为完成",
+    "tab_shop": "菜单",
+    "new_recipe": "新建光谱工作表",
+    "add_ingredient": "添加一个成分",
+    "cost": "每月费用",
+    "no_recipes_desc": "创建你的第一张食谱。",
+    "shop_desc": "菜单盘和产品",
+    "no_shop": "菜单上没有菜",
+    "materials_desc": "原料和原料",
+    "no_materials": "没有保存成分",
+    "recipe_name": "光谱工作表名称",
+    "multiplier": "批次乘数"
   },
   "inventory_counting": {
     "pending": "待处理",
@@ -3770,7 +3975,16 @@
     "restart_cycle": "重新开始盘点周期",
     "expected_qty": "账面数量",
     "submit_count": "输入实盘数量",
-    "enter_count": "请输入实际盘点数量（账面：{{expected}}）："
+    "enter_count": "请输入实际盘点数量（账面：{{expected}}）：",
+    "losses": "损失",
+    "analyzing_shrinkage": "收缩分析正在进行中...",
+    "shrinkage_title": "缩水分析",
+    "items_with_gap": "差额",
+    "surplus": "盈余",
+    "shrinkage_rate": "收缩率",
+    "theoretical": "理论",
+    "counted": "已计数",
+    "suspects": "可疑产品( > 10%差异)"
   },
   "projects": {
     "corps_autre": "其他",
@@ -3987,13 +4201,6 @@
     "stock_quantity": "库存数量",
     "manage_withdrawal": "管理下架"
   },
-  "guide": {
-    "orders": {
-      "online_refund": "通过 Stripe 退款",
-      "online_cancel_desc": "释放该订单预留的库存。已在线支付的订单需先通过 Stripe 全额退款后才能取消。",
-      "online_refund_desc": "对于在线支付的订单，您可以全额或部分退款：资金将原路退回客户的支付方式。在线支付的到账确认完全来自 Stripe，绝不通过手动操作确认。"
-    }
-  },
   "restaurant": {
     "recipe_linked": "已关联配方",
     "station_label": "工位",
@@ -4032,6 +4239,51 @@
     "tax": "增值税",
     "download": "归档",
     "download_error": "无法下载归档文件。",
-    "load_error": "无法加载台账。"
+    "load_error": "无法加载台账。",
+    "events_error": "无法装入事件日志 。",
+    "popup_blocked": "允许窗口打开显示证明 。",
+    "attestation_error": "无法生成税务证书 。",
+    "cumulative_debt": "累计清偿债务"
+  },
+  "supplier_debt": {
+    "paid": "已支付",
+    "cancelled": "已取消",
+    "unpaid": "未付款",
+    "title": "双方共享欠款",
+    "invoice": "发票",
+    "paid_amount": "已付款",
+    "mark_paid": "标记为已付款",
+    "amount": "金额",
+    "reject_price": "拒绝",
+    "price_refused": "已拒绝",
+    "partial": "部分缴付",
+    "error": "行动暂时不可能",
+    "no_invoice": "尚未开具发票",
+    "due": "应提交日期",
+    "total": "应付款共计",
+    "credit_applied": "使用的信用证",
+    "remaining": "还剩钱",
+    "merchant_code": "商机代码",
+    "pay_link": "付款链接",
+    "amount_placeholder": "实际支付额(《财务和预算法》)",
+    "amount_required": "输入实际支付的金额。",
+    "payment_recorded": "已记录的付款,其余的应付款项在双方相同。",
+    "record_payment": "保存付款",
+    "marked_paid": "订货已支付。",
+    "credit_notes": "可用信用票据",
+    "credit_available": "可用信贷",
+    "credit_applied_done": "此订单使用的功劳.",
+    "use_credit": "使用",
+    "price_proposal": "拟议价格",
+    "price_accepted": "接受并追踪新价格。",
+    "accept_price": "接受价钱",
+    "price_rejected": "价格建议被拒绝。",
+    "waiting_agreement": "等待对方的协议。",
+    "price_agreed": "跟踪协议",
+    "change_price": "改变单价( 另一边的协议)",
+    "new_unit_price": "新的商定单价(FCFA)",
+    "price_required": "选择线条并指示新的单价.",
+    "price_proposed": "提出的提案:另一方必须接受。",
+    "propose_price": "提议这一价格"
   }
 }
