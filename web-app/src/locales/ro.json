@@ -3246,15 +3246,35 @@
     "business_groups": {
       "restauration": {
         "title": "Alimentație publică",
-        "description": "Restaurant, brutărie, catering și afaceri alimentare cu servire sau producție ușoară."
+        "description": "Restaurant, brutărie, catering și afaceri alimentare cu servire sau producție ușoară.",
+        "tags": [
+          "Restaurant",
+          "Brutărie",
+          "Catering",
+          "Băuturi"
+        ]
       },
       "production": {
         "title": "Producție",
-        "description": "Croitorie, fabricare de săpun, tâmplărie, tipografie, meșteșuguri și ateliere."
+        "description": "Croitorie, fabricare de săpun, tâmplărie, tipografie, meșteșuguri și ateliere.",
+        "tags": [
+          "Croitorie",
+          "Săpunărie",
+          "Tâmplărie",
+          "Tipografie",
+          "Ambarcaţiuni"
+        ]
       },
       "commerce": {
         "title": "Comerț cu amănuntul",
-        "description": "Băcănie, supermarket, farmacie, bricolaj, modă, electronice și comerț en-gros."
+        "description": "Băcănie, supermarket, farmacie, bricolaj, modă, electronice și comerț en-gros.",
+        "tags": [
+          "Produse alimentare",
+          "Supermarket",
+          "Farmacie",
+          "hardware-ul",
+          "Angrosist"
+        ]
       }
     },
     "web_read_only": {
