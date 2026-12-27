@@ -7890,5 +7890,152 @@
     "invoices_title": "发票",
     "settings_title": "设置",
     "edit_supplier": "编辑供应商档案"
+  },
+  "shared": {
+    "restaurant": {
+      "kitchen_stations": {
+        "dishes": "菜品",
+        "starters": "前菜",
+        "grill": "烧烤",
+        "desserts": "甜点",
+        "drinks": "饮料"
+      },
+      "table_zones": {
+        "dining_room": "大厅",
+        "terrace": "露台",
+        "vip": "VIP",
+        "bar": "酒吧",
+        "counter": "柜台"
+      },
+      "table_shapes": {
+        "square": "方形",
+        "round": "圆形",
+        "rect": "长方形"
+      },
+      "table_status": {
+        "free": "空闲",
+        "occupied": "已占用",
+        "bill_requested": "已要求结账",
+        "reserved": "已预订",
+        "cleaning": "清洁中"
+      },
+      "food_profiles": {
+        "restaurant": "大厅、桌位图、预订、厨房（15 分钟）、分账和配方卡",
+        "fast_food": "快速柜台、票号 #01、套餐/酱料、7 分钟厨房、库存警报和电商",
+        "boulangerie": "烘焙批次与生产、原料库存和过期、快速柜台销售和客户/信贷",
+        "traiteur": "订单与配送、客户/发票、配方卡、库存、警报和工坊（30 分钟）"
+      },
+      "staff_roles": {
+        "waiter": {
+          "label": "服务员",
+          "description": "接单、桌位、厨房跟踪和预订"
+        },
+        "cashier": {
+          "label": "收银员",
+          "description": "收款、分账、客户和折扣"
+        },
+        "kitchen": {
+          "label": "厨师",
+          "description": "厨房屏幕 (KDS)、备餐和库存跟踪"
+        },
+        "manager": {
+          "label": "经理",
+          "description": "完全访问销售点、厨房、库存和会计"
+        }
+      },
+      "payment_methods": {
+        "cash": "现金",
+        "card": "银行卡",
+        "wave": "Wave",
+        "orange_money": "Orange Money",
+        "credit": "赊账"
+      },
+      "expense_categories": {
+        "ingredients": {
+          "label": "市场与食材",
+          "example": "蔬菜、肉、鱼、香料"
+        },
+        "gas": {
+          "label": "燃气与燃料",
+          "example": "燃气瓶、木炭"
+        },
+        "electricity": {
+          "label": "电力",
+          "example": "Senelec / 电费账单"
+        },
+        "water": {
+          "label": "水",
+          "example": "水费账单"
+        },
+        "rent": {
+          "label": "租金",
+          "example": "餐厅场所租金"
+        },
+        "salaries": {
+          "label": "工资与额外支出",
+          "example": "团队、服务员、日工"
+        },
+        "delivery_commissions": {
+          "label": "配送佣金",
+          "example": "快递员或平台费用"
+        },
+        "payment_fees": {
+          "label": "Wave / Orange Money 费用",
+          "example": "移动支付佣金"
+        },
+        "waste": {
+          "label": "食品损失与破损",
+          "example": "过期产品、失败菜品"
+        },
+        "maintenance": {
+          "label": "维护与设备",
+          "example": "清洁、厨房维修"
+        },
+        "transport": {
+          "label": "运输与采购",
+          "example": "市场采购、燃料"
+        },
+        "other": {
+          "label": "其他费用",
+          "example": "场所杂项"
+        }
+      },
+      "subscription": {
+        "starter": {
+          "stores_label": "1 家店",
+          "users_label": "店主 + 最多 3 名 PIN 操作员",
+          "features": {
+            "0": "完整餐厅移动应用（1 家店）",
+            "1": "包含团队：最多 3 名姓名/角色/PIN 操作员，无需电子邮件，PIN 切换",
+            "2": "移动端大厅、桌位、预订和厨房 (KDS)",
+            "3": "菜单、套餐、加料、配方卡和 86 售罄",
+            "4": "现金收款、如已配置 Wave/Orange Money（塞内加尔）、WhatsApp 收据和 Z 结账",
+            "5": "网页访问仅查看"
+          }
+        },
+        "pro": {
+          "stores_label": "2 家店",
+          "users_label": "最多 5 名员工 + 店主",
+          "features": {
+            "0": "全部 Starter + 2 家店",
+            "1": "最多 5 个团队账户（服务员、收银员、厨师、经理）",
+            "2": "快速 PIN 码（大厅、厨房、预订、收银）和自定义权限",
+            "3": "食材警报、客户与赊账以及 Food Cost % 跟踪",
+            "4": "网页访问仅查看（移动端完整）"
+          }
+        },
+        "enterprise": {
+          "stores_label": "不限店铺数量",
+          "users_label": "不限团队人数",
+          "features": {
+            "0": "不限店铺和团队",
+            "1": "完整网页服务与管理可写（收银、KDS、大厅图）",
+            "2": "分账、链式 Z 结账、会计和完整报告",
+            "3": "食材供应商、在线订购和客户/赊账",
+            "4": "专属优先支持"
+          }
+        }
+      }
+    }
   }
 }
