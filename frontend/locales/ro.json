@@ -608,7 +608,8 @@
       "socialError": "Conectarea socială nu este disponibilă momentan.",
       "socialMissingToken": "Lipsește tokenul de conectare.",
       "tryDemo": "Încercați demonstrația gratuită",
-      "continueApple": "Continuă cu Apple"
+      "continueApple": "Continuă cu Apple",
+      "forgotPassword": "Ați uitat parola?"
     },
     "logout_btn": "Log out",
     "logout_confirm": "Are you sure you want to log out?",
@@ -667,7 +668,13 @@
       "restaurantOnboardingSubtitle": "Spațiul dumneavoastră de lucru va fi organizat în jurul meniului, meselor, rezervărilor, bucătăriei și casei.",
       "restaurantOnboardingItem1": "- Construiți meniul și asociați rețetele de servire",
       "restaurantOnboardingItem2": "- Utilizați fluxul complet masă -> bucătărie -> servire -> plată",
-      "restaurantOnboardingItem3": "- Obțineți ghiduri și întrebări frecvente specifice restaurantelor"
+      "restaurantOnboardingItem3": "- Obțineți ghiduri și întrebări frecvente specifice restaurantelor",
+      "restaurant": "Restaurant",
+      "restaurantAccount": "Cont de restaurant",
+      "restaurantDesc": "Restaurant, fast food, brutărie, catering: sală, bucătărie și fișe tehnice.",
+      "whatsappNote": "Creându-vă contul, veți primi pe WhatsApp mesajele Stockman Pro despre cont și ajutorul de început. Răspundeți STOP oricând pentru a nu le mai primi.",
+      "restaurantComingSoon": "Înscrierea restaurantelor va fi disponibilă în curând.",
+      "restaurantAvailabilityUnavailable": "Verificare indisponibilă momentan."
     },
     "verifyPhone": {
       "title": "Verification",
@@ -749,7 +756,8 @@
       "forge": "Fierărie",
       "artisanat": "Artizanat",
       "autre": "Altul",
-      "bambinerie": "Bebeluși și copii"
+      "bambinerie": "Bebeluși și copii",
+      "fast_food": "Fast food / Snack"
     }
   },
   "batch_scan": {
@@ -1003,7 +1011,8 @@
     "unsaved_changes_message": "Aveți modificări nesalvate. Ieșiți fără a salva?",
     "unsaved_changes_title": "Modificări nesalvate",
     "other": "Altele",
-    "new": "Nou"
+    "new": "Nou",
+    "saving": "Se salvează..."
   },
   "crm": {
     "active_30d": "Active (30d)",
@@ -1291,7 +1300,10 @@
     "info_stock_value": "Valoarea totală a stocului după prețurile de achiziție ale tuturor produselor.",
     "info_today_revenue": "Totalul vânzărilor încasate azi, toate metodele de plată.",
     "info_today_sales": "Numărul de tranzacții efectuate azi la casă.",
-    "products_count": "Număr de produse"
+    "products_count": "Număr de produse",
+    "variants_title": "Variante",
+    "variants_summary": "{{products}} produs(e) cu variante · {{total}} variantă(e) · {{out}} epuizate",
+    "top_variants_30d": "Variantele cele mai vândute (30 de zile)"
   },
   "delivery": {
     "ai_analysis": "AI Analysis of products...",
@@ -2061,7 +2073,11 @@
     "price_placeholder": "Preț unitar",
     "total": "TOTAL",
     "payment_terms": "Condiții de plată",
-    "tva_percentage": "TVA (%)"
+    "tva_percentage": "TVA (%)",
+    "offline_pending": "Factură în așteptarea sincronizării: numărul definitiv și mențiunile vor fi aplicate la sincronizare.",
+    "client_address": "Adresa clientului",
+    "client_legal_id": "SIREN (Franța), NINEA (Senegal) sau TVA intracomunitar al clientului profesionist",
+    "client_professional": "Client profesionist"
   },
   "legal": {
     "error_loading_cgu": "Unable to load TOS.",
@@ -2524,7 +2540,11 @@
     "terminal_label": "Casă",
     "ai_suggest": "Sugestie IA",
     "add_product": "Adaugă produs",
-    "scan_cta": "Scanare"
+    "scan_cta": "Scanare",
+    "variants_count": "{{count}} variante",
+    "choose_variant": "Alegeți varianta vândută.",
+    "variant_out_of_stock": "Stoc epuizat",
+    "variant_stock": "{{count}} în stoc"
   },
   "premium": {
     "features": {
@@ -2966,7 +2986,30 @@
     "unit_carton": "Carton",
     "unit_palette": "Palet",
     "unit_lot": "Lot",
-    "success_deleted": "Produs șters."
+    "success_deleted": "Produs șters.",
+    "gallery_title": "Fotografii ale produsului",
+    "gallery_primary": "Principală",
+    "gallery_make_primary": "Setează ca fotografie principală",
+    "gallery_help": "Prima fotografie este cea principală. Celelalte formează galeria vizibilă în magazinul online.",
+    "add_option": "Adaugă o opțiune (mărime, culoare…)",
+    "options_help": "Declarați până la 3 opțiuni, de exemplu Mărime: S, M, L și Culoare: Roșu, Albastru. Fiecare combinație devine o variantă cu preț, stoc, SKU și fotografie proprii. Fără opțiuni, adăugați variante simple cu nume liber.",
+    "option_name": "Opțiune",
+    "option_values": "Valori, separate prin virgule",
+    "remove_option": "Elimină această opțiune",
+    "generate_variants": "Generează cele {{count}} variante",
+    "too_many_variants": "{{count}} combinații depășesc maximul de {{max}} variante: reduceți valorile.",
+    "generate_variants_help": "Prețurile, stocurile și codurile deja introduse sunt păstrate pentru fiecare combinație cunoscută.",
+    "variants_total_stock": "Stoc total al variantelor: {{count}}. Un preț gol preia prețul produsului.",
+    "variant": "Variantă",
+    "variant_name": "Nume (ex.: XL, Roșu)",
+    "remove_variant": "Elimină această variantă",
+    "barcode": "Cod de bare",
+    "variant_photo_primary": "Fotografie: principală",
+    "variant_photo_n": "Fotografie: {{n}}",
+    "variant_on_sale": "În vânzare",
+    "field_lot_purchase_price": "Preț de achiziție al acestui lot",
+    "field_wac_locked": "Cost de achiziție (CMP)",
+    "wac_auto_hint": "CMP se recalculează automat la intrarea în stoc: măriți cantitatea de mai sus sau folosiți butonul +."
   },
   "reminders": {
     "birthdays_desc": "Notification for upcoming customer birthdays",
@@ -3238,7 +3281,11 @@
     "tax_mode_ttc": "Cu TVA inclus",
     "tax_mode_ht": "Fără TVA",
     "simple_mode": "Mod Simplu",
-    "simple_mode_desc": "Interfață simplificată pentru începători"
+    "simple_mode_desc": "Interfață simplificată pentru începători",
+    "whatsapp_consent_load_error": "Stare WhatsApp indisponibilă momentan.",
+    "whatsapp_consent_save_error": "Modificare imposibilă momentan.",
+    "whatsapp_consent_title": "Mesaje WhatsApp Stockman",
+    "whatsapp_consent_desc": "Primiți pe WhatsApp mesajele Stockman Pro despre contul meu și ajutorul de început. Pot răspunde STOP oricând."
   },
   "stock": {
     "reasons": {
@@ -3728,7 +3775,8 @@
     "link_requests_desc": "Acești comercianți v-au adăugat ca furnizor. Acceptați pentru a le primi comenzile în contul dumneavoastră.",
     "link_request_accept": "Acceptă asocierea",
     "link_request_decline": "Refuză",
-    "no_supplier_linked": "Acest produs nu are un furnizor asociat. Adăugați mai întâi un furnizor produsului."
+    "no_supplier_linked": "Acest produs nu are un furnizor asociat. Adăugați mai întâi un furnizor produsului.",
+    "invitation_state": "Invitație Stockman"
   },
   "tabs": {
     "accounting": "Accounting",
@@ -4199,7 +4247,11 @@
     "verify_ok": "Registru intact: {{count}} înregistrări verificate, nicio problemă.",
     "verify_problems": "Probleme detectate: {{count}}",
     "last_entry": "Ultima înregistrare",
-    "verifying": "Se verifică…"
+    "verifying": "Se verifică…",
+    "events_error": "Nu se poate încărca jurnalul de evenimente.",
+    "attestation_error": "Nu se poate genera certificatul fiscal.",
+    "cumulative_debt": "Datorii achitate",
+    "returns_count": "Retururi: {{count}}"
   },
   "planner": {
     "active_items": "Elemente active",
@@ -4927,7 +4979,8 @@
     "livrer_avec_denkma": "Livrează cu Denkma",
     "photo_du_colis": "Fotografia coletului",
     "prendre_la_photo": "Faceți fotografia",
-    "stockman_reserve_le_transport_declare_le": "Stockman rezervă transportul, declară coletul gata și solicită ridicarea. Urmărirea apare apoi în comandă."
+    "stockman_reserve_le_transport_declare_le": "Stockman rezervă transportul, declară coletul gata și solicită ridicarea. Urmărirea apare apoi în comandă.",
+    "paiement_deja_confirme": "Plată deja confirmată în comandă."
   },
   "settings_screen": {
     "a_completer": "De completat",
@@ -5387,7 +5440,9 @@
     "saisissez_l_adresse_e_mail_et": "Introduceți e-mailul și parola contului de adăugat.",
     "saisissez_l_adresse_e_mail_et_2": "Introduceți e-mailul și parola contului de furnizor, comerciant sau angajat de memorat pe acest telefon.",
     "votre_mot_de_passe": "Parola dvs.",
-    "remove_failed": "{{name}} nu a putut fi eliminat de pe acest dispozitiv."
+    "remove_failed": "{{name}} nu a putut fi eliminat de pe acest dispozitiv.",
+    "account_missing": "Acest cont nu mai este memorat pe acest dispozitiv.",
+    "session_closed": "Sesiunea acestui cont a fost închisă. Adăugați-l din nou cu adresa de e-mail și parola."
   },
   "auth_welcome": {
     "annuler": "Anulează",
@@ -5971,7 +6026,14 @@
     "input_space": "Un nume de domeniu nu conține spații.",
     "input_incomplete": "Acest nume de domeniu este incomplet, de exemplu senlab.com.",
     "checked_today": "Ultima verificare la {{time}}",
-    "checked_on": "Ultima verificare pe {{date}} la {{time}}"
+    "checked_on": "Ultima verificare pe {{date}} la {{time}}",
+    "tip_ionos": "Domenii și SSL > domeniul dvs. > DNS > Adăugați o înregistrare. Modificați o intrare existentă pe @ sau www în loc să creați una a doua.",
+    "tip_hostinger": "Domenii > domeniul dvs. > DNS / Servere de nume > Gestionați înregistrările DNS. Ștergeți intrările vechi pe @ și www înainte de a le adăuga pe acestea.",
+    "tip_gandi": "Nume de domeniu > domeniul dvs. > Înregistrări DNS > Adăugați. Înlocuiți intrările A (@) și CNAME (www) existente.",
+    "tip_lws": "Spațiu client LWS > Domenii > Zonă DNS. Modificați înregistrarea A pe @ și CNAME pe www.",
+    "tip_netim": "Netim Direct > Nume de domeniu > domeniul dvs. > Gestionare DNS > Zonă DNS. Adăugați sau înlocuiți intrările A (@) și CNAME (www).",
+    "tip_infomaniak": "Manager Infomaniak > Domenii > domeniul dvs. > Zonă DNS > Adăugați o intrare.",
+    "tip_o2switch": "Spațiu client / cPanel > Zone Editor > Gestionați pe domeniul dvs. Modificați intrările A (@) și CNAME (www)."
   },
   "ecommerce_setup": {
     "title": "Bun venit în magazinul dvs. online!",
@@ -7890,5 +7952,57 @@
     "invoices_title": "Facturi",
     "settings_title": "Setări",
     "edit_supplier": "Editează fișa furnizorului"
+  },
+  "supplier_debt": {
+    "paid": "Plătită",
+    "partial": "Plătită parțial",
+    "cancelled": "Anulată",
+    "unpaid": "Neplătită",
+    "error": "Acțiune imposibilă momentan.",
+    "amount_required": "Indicați suma plătită efectiv.",
+    "payment_recorded": "Plată înregistrată. Restul datorat este același de ambele părți.",
+    "mark_paid": "Marchează ca plătită",
+    "mark_paid_confirm": "Confirmați plata restului exact: {{amount}} FCFA prin {{method}}?",
+    "marked_paid": "Comandă marcată ca plătită.",
+    "title": "Datorie partajată",
+    "invoice": "Factură",
+    "due": "Scadență",
+    "no_invoice": "Încă fără factură",
+    "total": "Total datorat",
+    "paid_amount": "Plătit",
+    "credit_applied": "Note de credit utilizate",
+    "remaining": "Rest de plată",
+    "merchant_code": "Cod comerciant",
+    "pay_link": "Link de plată",
+    "amount_placeholder": "Sumă plătită efectiv (FCFA)",
+    "record_payment": "Înregistrează plata",
+    "credit_notes": "Note de credit utilizabile",
+    "credit_available": "Credit disponibil",
+    "amount": "Sumă",
+    "credit_applied_done": "Notă de credit utilizată la această comandă.",
+    "use_credit": "Utilizează",
+    "price_proposal": "Preț propus",
+    "price_accepted": "Preț nou acceptat și înregistrat.",
+    "accept_price": "Acceptă prețul",
+    "price_rejected": "Propunere de preț refuzată.",
+    "reject_price": "Refuză",
+    "waiting_agreement": "În așteptarea acordului celeilalte părți.",
+    "price_agreed": "acord înregistrat",
+    "price_refused": "refuzat",
+    "change_price": "Modifică un preț unitar (cu acordul celeilalte părți)",
+    "new_unit_price": "Preț unitar nou convenit (FCFA)",
+    "price_required": "Alegeți linia și indicați noul preț unitar.",
+    "price_proposed": "Propunere trimisă: cealaltă parte trebuie să o accepte.",
+    "propose_price": "Propune acest preț",
+    "manual_invoice": "Factură fără comandă asociată: nicio plată partajată nu poate fi înregistrată pe ea.",
+    "payment_accounts": "Conturi de plată (Senegal)",
+    "payment_accounts_hint": "Wave și Orange Money vor fi propuse comercianților numai dacă vă configurați conturile aici.",
+    "wave_phone": "Număr Wave",
+    "wave_name": "Numele contului Wave",
+    "wave_link": "Link de plată Wave (opțional)",
+    "orange_phone": "Număr Orange Money",
+    "orange_name": "Numele contului Orange Money",
+    "orange_code": "Cod comerciant Orange Money (6 cifre, opțional)",
+    "invoice_unpaid_hint": "Factura se naște neplătită: înregistrați apoi plata din comandă, cu suma și metoda ei."
   }
 }

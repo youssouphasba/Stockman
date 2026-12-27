@@ -608,7 +608,8 @@
       "socialError": "Вход через соцсети сейчас недоступен.",
       "socialMissingToken": "Отсутствует токен входа.",
       "tryDemo": "Попробовать бесплатное демо",
-      "continueApple": "Продолжить с Apple"
+      "continueApple": "Продолжить с Apple",
+      "forgotPassword": "Забыли пароль?"
     },
     "logout_btn": "Log out",
     "logout_confirm": "Are you sure you want to log out?",
@@ -667,7 +668,13 @@
       "restaurantOnboardingSubtitle": "Ваше рабочее пространство будет организовано вокруг меню, столов, бронирований, кухни и кассы.",
       "restaurantOnboardingItem1": "- Соберите меню и привяжите рецепты для обслуживания",
       "restaurantOnboardingItem2": "- Используйте полный цикл: стол -> кухня -> подача -> оплата",
-      "restaurantOnboardingItem3": "- Получайте профильные руководства и ответы для ресторана"
+      "restaurantOnboardingItem3": "- Получайте профильные руководства и ответы для ресторана",
+      "restaurant": "Ресторан",
+      "restaurantAccount": "Аккаунт ресторана",
+      "restaurantDesc": "Ресторан, фастфуд, пекарня, кейтеринг: зал, кухня и технологические карты.",
+      "whatsappNote": "Создавая аккаунт, вы будете получать в WhatsApp сообщения Stockman Pro о вашем аккаунте и помощи на старте. Ответьте STOP в любое время, чтобы прекратить.",
+      "restaurantComingSoon": "Регистрация ресторанов скоро будет доступна.",
+      "restaurantAvailabilityUnavailable": "Проверка сейчас недоступна."
     },
     "verifyPhone": {
       "title": "Верификация",
@@ -749,7 +756,8 @@
       "forge": "Кузница",
       "artisanat": "Ремёсла",
       "autre": "Другое",
-      "bambinerie": "Товары для детей"
+      "bambinerie": "Товары для детей",
+      "fast_food": "Фастфуд / Снек"
     }
   },
   "batch_scan": {
@@ -1003,7 +1011,8 @@
     "unsaved_changes_message": "Есть несохранённые изменения. Выйти без сохранения?",
     "unsaved_changes_title": "Несохранённые изменения",
     "other": "Другое",
-    "new": "Новое"
+    "new": "Новое",
+    "saving": "Сохранение..."
   },
   "crm": {
     "active_30d": "Активны (30д)",
@@ -1291,7 +1300,10 @@
     "info_stock_value": "Общая стоимость запасов по закупочным ценам всех товаров.",
     "info_today_revenue": "Сумма продаж за сегодня, все способы оплаты.",
     "info_today_sales": "Число операций на кассе за сегодня.",
-    "products_count": "Количество товаров"
+    "products_count": "Количество товаров",
+    "variants_title": "Варианты",
+    "variants_summary": "{{products}} товар(а) с вариантами · {{total}} вариант(а) · {{out}} нет в наличии",
+    "top_variants_30d": "Самые продаваемые варианты (30 дней)"
   },
   "delivery": {
     "ai_analysis": "AI Analysis of products...",
@@ -2061,7 +2073,11 @@
     "price_placeholder": "Цена за единицу",
     "total": "ИТОГО",
     "payment_terms": "Условия оплаты",
-    "tva_percentage": "НДС (%)"
+    "tva_percentage": "НДС (%)",
+    "offline_pending": "Счёт ожидает синхронизации: окончательный номер и реквизиты применятся при синхронизации.",
+    "client_address": "Адрес клиента",
+    "client_legal_id": "SIREN (Франция), NINEA (Сенегал) или внутрисоюзный НДС профессионального клиента",
+    "client_professional": "Профессиональный клиент"
   },
   "legal": {
     "error_loading_cgu": "Не удалось загрузить условия использования.",
@@ -2524,7 +2540,11 @@
     "terminal_label": "Касса",
     "ai_suggest": "Подсказка ИИ",
     "add_product": "Добавить товар",
-    "scan_cta": "Сканировать"
+    "scan_cta": "Сканировать",
+    "variants_count": "{{count}} вариантов",
+    "choose_variant": "Выберите проданный вариант.",
+    "variant_out_of_stock": "Нет в наличии",
+    "variant_stock": "{{count}} в наличии"
   },
   "premium": {
     "features": {
@@ -2966,7 +2986,30 @@
     "unit_carton": "Короб",
     "unit_palette": "Паллета",
     "unit_lot": "Партия",
-    "success_deleted": "Товар удален."
+    "success_deleted": "Товар удален.",
+    "gallery_title": "Фотографии товара",
+    "gallery_primary": "Главная",
+    "gallery_make_primary": "Сделать главным фото",
+    "gallery_help": "Первое фото — главное. Остальные образуют галерею в интернет-магазине.",
+    "add_option": "Добавить опцию (размер, цвет…)",
+    "options_help": "Укажите до 3 опций, например Размер: S, M, L и Цвет: Красный, Синий. Каждая комбинация становится вариантом со своей ценой, запасом, SKU и фото. Без опций добавляйте простые варианты со свободным названием.",
+    "option_name": "Опция",
+    "option_values": "Значения через запятую",
+    "remove_option": "Убрать эту опцию",
+    "generate_variants": "Создать {{count}} вариантов",
+    "too_many_variants": "{{count}} комбинаций превышают максимум {{max}} вариантов: уменьшите значения.",
+    "generate_variants_help": "Уже введённые цены, запасы и коды сохраняются для каждой известной комбинации.",
+    "variants_total_stock": "Общий запас вариантов: {{count}}. Пустая цена берёт цену товара.",
+    "variant": "Вариант",
+    "variant_name": "Название (напр. XL, Красный)",
+    "remove_variant": "Убрать этот вариант",
+    "barcode": "Штрихкод",
+    "variant_photo_primary": "Фото: главное",
+    "variant_photo_n": "Фото: {{n}}",
+    "variant_on_sale": "В продаже",
+    "field_lot_purchase_price": "Цена покупки этой партии",
+    "field_wac_locked": "Закупочная стоимость (CMP)",
+    "wac_auto_hint": "CMP пересчитывается автоматически при поступлении товара: увеличьте количество выше или используйте кнопку +."
   },
   "reminders": {
     "birthdays_desc": "Notification for upcoming customer birthdays",
@@ -3238,7 +3281,11 @@
     "emails_account_error": "Не удалось обновить email для уведомлений.",
     "emails_store_saved": "Email для уведомлений магазина сохранены.",
     "emails_store_error": "Не удалось обновить email магазина.",
-    "store_update_error": "Не удалось обновить активный магазин."
+    "store_update_error": "Не удалось обновить активный магазин.",
+    "whatsapp_consent_load_error": "Статус WhatsApp сейчас недоступен.",
+    "whatsapp_consent_save_error": "Изменение сейчас невозможно.",
+    "whatsapp_consent_title": "Сообщения WhatsApp Stockman",
+    "whatsapp_consent_desc": "Получать в WhatsApp сообщения Stockman Pro о моём аккаунте и помощи на старте. Я могу ответить STOP в любое время."
   },
   "stock": {
     "reasons": {
@@ -3728,7 +3775,8 @@
     "link_requests_desc": "Эти продавцы добавили вас как поставщика. Примите запрос, чтобы получать их заказы в вашем аккаунте.",
     "link_request_accept": "Принять привязку",
     "link_request_decline": "Отклонить",
-    "no_supplier_linked": "У этого товара нет привязанного поставщика. Сначала добавьте поставщика к товару."
+    "no_supplier_linked": "У этого товара нет привязанного поставщика. Сначала добавьте поставщика к товару.",
+    "invitation_state": "Приглашение Stockman"
   },
   "tabs": {
     "accounting": "Бухг.",
@@ -4199,7 +4247,11 @@
     "verify_ok": "Журнал цел: проверено записей — {{count}}, проблем нет.",
     "verify_problems": "Найдено проблем: {{count}}",
     "last_entry": "Последняя запись",
-    "verifying": "Проверка…"
+    "verifying": "Проверка…",
+    "events_error": "Не удалось загрузить журнал событий.",
+    "attestation_error": "Не удалось сформировать налоговую справку.",
+    "cumulative_debt": "Погашенные долги",
+    "returns_count": "Возвраты: {{count}}"
   },
   "planner": {
     "active_items": "Активные элементы",
@@ -4927,7 +4979,8 @@
     "livrer_avec_denkma": "Доставить через Denkma",
     "photo_du_colis": "Фото посылки",
     "prendre_la_photo": "Сделать фото",
-    "stockman_reserve_le_transport_declare_le": "Stockman бронирует перевозку, отмечает посылку готовой и заказывает забор. Затем отслеживание появится в заказе."
+    "stockman_reserve_le_transport_declare_le": "Stockman бронирует перевозку, отмечает посылку готовой и заказывает забор. Затем отслеживание появится в заказе.",
+    "paiement_deja_confirme": "Платёж уже подтверждён в заказе."
   },
   "settings_screen": {
     "a_completer": "Нужно заполнить",
@@ -5387,7 +5440,9 @@
     "saisissez_l_adresse_e_mail_et": "Введите почту и пароль добавляемого аккаунта.",
     "saisissez_l_adresse_e_mail_et_2": "Введите почту и пароль аккаунта поставщика, продавца или сотрудника, чтобы сохранить его на телефоне.",
     "votre_mot_de_passe": "Ваш пароль",
-    "remove_failed": "Не удалось убрать {{name}} с этого устройства."
+    "remove_failed": "Не удалось убрать {{name}} с этого устройства.",
+    "account_missing": "Этот аккаунт больше не сохранён на этом устройстве.",
+    "session_closed": "Сессия этого аккаунта закрыта. Добавьте его снова по адресу эл. почты и паролю."
   },
   "auth_welcome": {
     "annuler": "Отмена",
@@ -5971,7 +6026,14 @@
     "input_space": "Доменное имя не содержит пробелов.",
     "input_incomplete": "Доменное имя неполное, например senlab.com.",
     "checked_today": "Последняя проверка в {{time}}",
-    "checked_on": "Последняя проверка {{date}} в {{time}}"
+    "checked_on": "Последняя проверка {{date}} в {{time}}",
+    "tip_ionos": "Домены и SSL > ваш домен > DNS > Добавить запись. Измените существующую запись на @ или www, а не создавайте вторую.",
+    "tip_hostinger": "Домены > ваш домен > DNS / Серверы имён > Управление DNS-записями. Удалите старые записи на @ и www перед добавлением этих.",
+    "tip_gandi": "Имена доменов > ваш домен > DNS-записи > Добавить. Замените существующие записи A (@) и CNAME (www).",
+    "tip_lws": "Личный кабинет LWS > Домены > DNS-зона. Измените запись A на @ и CNAME на www.",
+    "tip_netim": "Netim Direct > Имена доменов > ваш домен > Управление DNS > DNS-зона. Добавьте или замените записи A (@) и CNAME (www).",
+    "tip_infomaniak": "Manager Infomaniak > Домены > ваш домен > DNS-зона > Добавить запись.",
+    "tip_o2switch": "Личный кабинет / cPanel > Zone Editor > Управление на вашем домене. Измените записи A (@) и CNAME (www)."
   },
   "ecommerce_setup": {
     "title": "Добро пожаловать в ваш интернет-магазин!",
@@ -7890,5 +7952,57 @@
     "invoices_title": "Счета",
     "settings_title": "Настройки",
     "edit_supplier": "Редактировать карточку поставщика"
+  },
+  "supplier_debt": {
+    "paid": "Оплачена",
+    "partial": "Частично оплачена",
+    "cancelled": "Отменена",
+    "unpaid": "Не оплачена",
+    "error": "Действие сейчас невозможно.",
+    "amount_required": "Укажите фактически оплаченную сумму.",
+    "payment_recorded": "Платёж записан. Остаток долга одинаков с обеих сторон.",
+    "mark_paid": "Отметить оплаченной",
+    "mark_paid_confirm": "Подтвердить оплату точного остатка: {{amount}} FCFA через {{method}}?",
+    "marked_paid": "Заказ отмечен оплаченным.",
+    "title": "Общий долг",
+    "invoice": "Счёт",
+    "due": "Срок оплаты",
+    "no_invoice": "Счёта пока нет",
+    "total": "Итого к оплате",
+    "paid_amount": "Оплачено",
+    "credit_applied": "Использованные кредит-ноты",
+    "remaining": "Осталось оплатить",
+    "merchant_code": "Код продавца",
+    "pay_link": "Ссылка на оплату",
+    "amount_placeholder": "Фактически оплаченная сумма (FCFA)",
+    "record_payment": "Записать платёж",
+    "credit_notes": "Доступные кредит-ноты",
+    "credit_available": "Доступный кредит",
+    "amount": "Сумма",
+    "credit_applied_done": "Кредит-нота использована в этом заказе.",
+    "use_credit": "Использовать",
+    "price_proposal": "Предложенная цена",
+    "price_accepted": "Новая цена принята и записана.",
+    "accept_price": "Принять цену",
+    "price_rejected": "Предложение цены отклонено.",
+    "reject_price": "Отклонить",
+    "waiting_agreement": "Ожидается согласие другой стороны.",
+    "price_agreed": "согласие записано",
+    "price_refused": "отклонено",
+    "change_price": "Изменить цену за единицу (с согласия другой стороны)",
+    "new_unit_price": "Согласованная новая цена за единицу (FCFA)",
+    "price_required": "Выберите строку и укажите новую цену за единицу.",
+    "price_proposed": "Предложение отправлено: другая сторона должна его принять.",
+    "propose_price": "Предложить эту цену",
+    "manual_invoice": "Счёт без связанного заказа: общий платёж по нему записать нельзя.",
+    "payment_accounts": "Платёжные аккаунты (Сенегал)",
+    "payment_accounts_hint": "Wave и Orange Money будут предлагаться продавцам, только если вы настроите свои аккаунты здесь.",
+    "wave_phone": "Номер Wave",
+    "wave_name": "Название аккаунта Wave",
+    "wave_link": "Ссылка на оплату Wave (необязательно)",
+    "orange_phone": "Номер Orange Money",
+    "orange_name": "Название аккаунта Orange Money",
+    "orange_code": "Код продавца Orange Money (6 цифр, необязательно)",
+    "invoice_unpaid_hint": "Счёт создаётся неоплаченным: затем запишите платёж из заказа с суммой и способом."
   }
 }

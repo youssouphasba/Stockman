@@ -608,7 +608,8 @@
       "socialError": "सोशल लॉगिन अभी उपलब्ध नहीं है।",
       "socialMissingToken": "लॉगिन टोकन मौजूद नहीं है।",
       "tryDemo": "मुफ़्त डेमो आज़माएँ",
-      "continueApple": "Apple के साथ जारी रखें"
+      "continueApple": "Apple के साथ जारी रखें",
+      "forgotPassword": "पासवर्ड भूल गए?"
     },
     "logout_btn": "Log out",
     "logout_confirm": "Are you sure you want to log out?",
@@ -667,7 +668,13 @@
       "restaurantOnboardingSubtitle": "आपका कार्यक्षेत्र मेनू, टेबल, रिज़र्वेशन, रसोई और चेकआउट के इर्द-गिर्द व्यवस्थित किया जाएगा।",
       "restaurantOnboardingItem1": "- मेनू बनाएं और सर्विस रेसिपी लिंक करें",
       "restaurantOnboardingItem2": "- पूर्ण टेबल -> रसोई -> सर्विस -> भुगतान प्रवाह का उपयोग करें",
-      "restaurantOnboardingItem3": "- रेस्टोरेंट-विशिष्ट मार्गदर्शिकाएं और FAQ प्राप्त करें"
+      "restaurantOnboardingItem3": "- रेस्टोरेंट-विशिष्ट मार्गदर्शिकाएं और FAQ प्राप्त करें",
+      "restaurant": "रेस्तरां",
+      "restaurantAccount": "रेस्तरां खाता",
+      "restaurantDesc": "रेस्तरां, फास्ट फूड, बेकरी, कैटरिंग: हॉल, रसोई और तकनीकी शीट।",
+      "whatsappNote": "खाता बनाकर, आपको अपने खाते और शुरुआत की मदद से जुड़े Stockman Pro WhatsApp संदेश मिलेंगे। रोकने के लिए कभी भी STOP उत्तर दें।",
+      "restaurantComingSoon": "रेस्तरां पंजीकरण जल्द उपलब्ध होगा।",
+      "restaurantAvailabilityUnavailable": "जाँच अभी उपलब्ध नहीं है।"
     },
     "verifyPhone": {
       "title": "सत्यापन",
@@ -749,7 +756,8 @@
       "forge": "लोहार",
       "artisanat": "हस्तशिल्प",
       "autre": "अन्य",
-      "bambinerie": "शिशु और बच्चे"
+      "bambinerie": "शिशु और बच्चे",
+      "fast_food": "फास्ट फूड / स्नैक"
     }
   },
   "batch_scan": {
@@ -1003,7 +1011,8 @@
     "unsaved_changes_message": "आपके बदलाव सहेजे नहीं गए। बिना सहेजे बाहर जाएँ?",
     "unsaved_changes_title": "बिना सहेजे बदलाव",
     "other": "अन्य",
-    "new": "नया"
+    "new": "नया",
+    "saving": "सहेजा जा रहा है..."
   },
   "crm": {
     "active_30d": "सक्रिय (30दि)",
@@ -1291,7 +1300,10 @@
     "info_stock_value": "सभी उत्पादों के ख़रीद मूल्य पर आपके स्टॉक का कुल मूल्य।",
     "info_today_revenue": "आज मिली कुल बिक्री, सभी भुगतान तरीके।",
     "info_today_sales": "आज काउंटर पर हुए लेन-देन।",
-    "products_count": "उत्पादों की संख्या"
+    "products_count": "उत्पादों की संख्या",
+    "variants_title": "वेरिएंट",
+    "variants_summary": "{{products}} वेरिएंट वाले उत्पाद · {{total}} वेरिएंट · {{out}} स्टॉक समाप्त",
+    "top_variants_30d": "सबसे अधिक बिकने वाले वेरिएंट (30 दिन)"
   },
   "delivery": {
     "ai_analysis": "AI Analysis of products...",
@@ -2061,7 +2073,11 @@
     "price_placeholder": "इकाई मूल्य",
     "total": "कुल",
     "payment_terms": "भुगतान की शर्तें",
-    "tva_percentage": "जीएसटी (%)"
+    "tva_percentage": "जीएसटी (%)",
+    "offline_pending": "चालान सिंक की प्रतीक्षा में है: अंतिम नंबर और उल्लेख सिंक पर लागू होंगे।",
+    "client_address": "ग्राहक का पता",
+    "client_legal_id": "SIREN (फ्रांस), NINEA (सेनेगल) या पेशेवर ग्राहक का अंतर-समुदाय VAT",
+    "client_professional": "पेशेवर ग्राहक"
   },
   "legal": {
     "error_loading_cgu": "नियम और शर्तें लोड करने में असमर्थ।",
@@ -2524,7 +2540,11 @@
     "terminal_label": "रजिस्टर",
     "ai_suggest": "AI सुझाव",
     "add_product": "उत्पाद जोड़ें",
-    "scan_cta": "स्कैन"
+    "scan_cta": "स्कैन",
+    "variants_count": "{{count}} वेरिएंट",
+    "choose_variant": "बेचा गया वेरिएंट चुनें।",
+    "variant_out_of_stock": "स्टॉक समाप्त",
+    "variant_stock": "{{count}} स्टॉक में"
   },
   "premium": {
     "features": {
@@ -2966,7 +2986,30 @@
     "unit_carton": "कार्टन",
     "unit_palette": "पैलेट",
     "unit_lot": "बैच",
-    "success_deleted": "उत्पाद हटाया गया।"
+    "success_deleted": "उत्पाद हटाया गया।",
+    "gallery_title": "उत्पाद की तस्वीरें",
+    "gallery_primary": "मुख्य",
+    "gallery_make_primary": "मुख्य तस्वीर बनाएँ",
+    "gallery_help": "पहली तस्वीर मुख्य है। बाकी ऑनलाइन दुकान में दिखने वाली गैलरी बनाती हैं।",
+    "add_option": "विकल्प जोड़ें (आकार, रंग…)",
+    "options_help": "अधिकतम 3 विकल्प घोषित करें, उदाहरण आकार: S, M, L और रंग: लाल, नीला। हर संयोजन अपनी कीमत, स्टॉक, SKU और तस्वीर वाला वेरिएंट बनता है। विकल्पों के बिना, स्वतंत्र नाम वाले सरल वेरिएंट जोड़ें।",
+    "option_name": "विकल्प",
+    "option_values": "मान, अल्पविराम से अलग",
+    "remove_option": "यह विकल्प हटाएँ",
+    "generate_variants": "{{count}} वेरिएंट बनाएँ",
+    "too_many_variants": "{{count}} संयोजन अधिकतम {{max}} वेरिएंट से अधिक हैं: मान घटाएँ।",
+    "generate_variants_help": "पहले से दर्ज कीमतें, स्टॉक और कोड हर ज्ञात संयोजन के लिए रखे जाते हैं।",
+    "variants_total_stock": "वेरिएंट का कुल स्टॉक: {{count}}। खाली कीमत उत्पाद की कीमत लेती है।",
+    "variant": "वेरिएंट",
+    "variant_name": "नाम (उदा. XL, लाल)",
+    "remove_variant": "यह वेरिएंट हटाएँ",
+    "barcode": "बारकोड",
+    "variant_photo_primary": "तस्वीर: मुख्य",
+    "variant_photo_n": "तस्वीर: {{n}}",
+    "variant_on_sale": "बिक्री पर",
+    "field_lot_purchase_price": "इस लॉट की खरीद कीमत",
+    "field_wac_locked": "खरीद लागत (CMP)",
+    "wac_auto_hint": "स्टॉक आने पर CMP स्वतः पुनः गणना होता है: ऊपर मात्रा बढ़ाएँ या + बटन उपयोग करें।"
   },
   "reminders": {
     "birthdays_desc": "Notification for upcoming customer birthdays",
@@ -3238,7 +3281,11 @@
     "tax_mode_ttc": "कर सहित",
     "tax_mode_ht": "कर रहित",
     "simple_mode": "सरल मोड",
-    "simple_mode_desc": "नए उपयोगकर्ताओं के लिए सरल इंटरफ़ेस"
+    "simple_mode_desc": "नए उपयोगकर्ताओं के लिए सरल इंटरफ़ेस",
+    "whatsapp_consent_load_error": "WhatsApp स्थिति अभी उपलब्ध नहीं है।",
+    "whatsapp_consent_save_error": "बदलाव अभी संभव नहीं है।",
+    "whatsapp_consent_title": "Stockman WhatsApp संदेश",
+    "whatsapp_consent_desc": "मेरे खाते और शुरुआत की मदद से जुड़े Stockman Pro WhatsApp संदेश प्राप्त करें। मैं कभी भी STOP उत्तर दे सकता हूँ।"
   },
   "stock": {
     "reasons": {
@@ -3728,7 +3775,8 @@
     "link_requests_desc": "इन दुकानदारों ने आपको आपूर्तिकर्ता के रूप में जोड़ा है। अपने खाते में उनके ऑर्डर प्राप्त करने के लिए स्वीकार करें।",
     "link_request_accept": "लिंक स्वीकार करें",
     "link_request_decline": "अस्वीकार करें",
-    "no_supplier_linked": "इस उत्पाद से कोई आपूर्तिकर्ता जुड़ा नहीं है। पहले उत्पाद में एक आपूर्तिकर्ता जोड़ें।"
+    "no_supplier_linked": "इस उत्पाद से कोई आपूर्तिकर्ता जुड़ा नहीं है। पहले उत्पाद में एक आपूर्तिकर्ता जोड़ें।",
+    "invitation_state": "Stockman निमंत्रण"
   },
   "tabs": {
     "accounting": "लेखांकन",
@@ -4199,7 +4247,11 @@
     "verify_ok": "रजिस्टर सुरक्षित: {{count}} प्रविष्टियाँ जाँचीं, कोई समस्या नहीं।",
     "verify_problems": "मिली समस्याएँ: {{count}}",
     "last_entry": "अंतिम प्रविष्टि",
-    "verifying": "जांच जारी…"
+    "verifying": "जांच जारी…",
+    "events_error": "इवेंट लॉग लोड नहीं हो सका।",
+    "attestation_error": "कर प्रमाणपत्र नहीं बन सका।",
+    "cumulative_debt": "चुकाए गए ऋण",
+    "returns_count": "वापसी: {{count}}"
   },
   "planner": {
     "active_items": "सक्रिय आइटम",
@@ -4927,7 +4979,8 @@
     "livrer_avec_denkma": "Denkma से डिलीवर करें",
     "photo_du_colis": "पार्सल की फ़ोटो",
     "prendre_la_photo": "फ़ोटो लें",
-    "stockman_reserve_le_transport_declare_le": "Stockman परिवहन बुक करता है, पार्सल तैयार घोषित करता है और पिकअप माँगता है। फिर ट्रैकिंग ऑर्डर में दिखती है।"
+    "stockman_reserve_le_transport_declare_le": "Stockman परिवहन बुक करता है, पार्सल तैयार घोषित करता है और पिकअप माँगता है। फिर ट्रैकिंग ऑर्डर में दिखती है।",
+    "paiement_deja_confirme": "ऑर्डर में भुगतान पहले ही पुष्ट हो चुका है।"
   },
   "settings_screen": {
     "a_completer": "पूरा करना है",
@@ -5387,7 +5440,9 @@
     "saisissez_l_adresse_e_mail_et": "जोड़े जाने वाले खाते का ईमेल और पासवर्ड दर्ज करें।",
     "saisissez_l_adresse_e_mail_et_2": "इस फ़ोन पर सहेजने के लिए आपूर्तिकर्ता, व्यापारी या कर्मचारी खाते का ईमेल और पासवर्ड दर्ज करें।",
     "votre_mot_de_passe": "आपका पासवर्ड",
-    "remove_failed": "{{name}} को इस डिवाइस से हटाया नहीं जा सका।"
+    "remove_failed": "{{name}} को इस डिवाइस से हटाया नहीं जा सका।",
+    "account_missing": "यह खाता अब इस डिवाइस पर सहेजा नहीं है।",
+    "session_closed": "इस खाते का सत्र बंद हो गया। इसे ईमेल और पासवर्ड से फिर जोड़ें।"
   },
   "auth_welcome": {
     "annuler": "रद्द करें",
@@ -5971,7 +6026,14 @@
     "input_space": "डोमेन नाम में खाली जगह नहीं होती।",
     "input_incomplete": "यह डोमेन नाम अधूरा है, जैसे senlab.com।",
     "checked_today": "पिछली जाँच {{time}} बजे",
-    "checked_on": "पिछली जाँच {{date}} को {{time}} बजे"
+    "checked_on": "पिछली जाँच {{date}} को {{time}} बजे",
+    "tip_ionos": "डोमेन और SSL > आपका डोमेन > DNS > रिकॉर्ड जोड़ें। दूसरा बनाने के बजाय @ या www पर मौजूद प्रविष्टि बदलें।",
+    "tip_hostinger": "डोमेन > आपका डोमेन > DNS / नेमसर्वर > DNS रिकॉर्ड प्रबंधित करें। इन्हें जोड़ने से पहले @ और www पर पुरानी प्रविष्टियाँ हटाएँ।",
+    "tip_gandi": "डोमेन नाम > आपका डोमेन > DNS रिकॉर्ड > जोड़ें। मौजूद A (@) और CNAME (www) प्रविष्टियाँ बदलें।",
+    "tip_lws": "LWS ग्राहक क्षेत्र > डोमेन > DNS ज़ोन। @ पर A रिकॉर्ड और www पर CNAME बदलें।",
+    "tip_netim": "Netim Direct > डोमेन नाम > आपका डोमेन > DNS प्रबंधन > DNS ज़ोन। A (@) और CNAME (www) प्रविष्टियाँ जोड़ें या बदलें।",
+    "tip_infomaniak": "Infomaniak Manager > डोमेन > आपका डोमेन > DNS ज़ोन > प्रविष्टि जोड़ें।",
+    "tip_o2switch": "ग्राहक क्षेत्र / cPanel > Zone Editor > अपने डोमेन पर प्रबंधित करें। A (@) और CNAME (www) प्रविष्टियाँ बदलें।"
   },
   "ecommerce_setup": {
     "title": "आपकी ऑनलाइन दुकान में स्वागत है!",
@@ -7890,5 +7952,57 @@
     "invoices_title": "इनवॉइस",
     "settings_title": "सेटिंग्स",
     "edit_supplier": "आपूर्तिकर्ता रिकॉर्ड संपादित करें"
+  },
+  "supplier_debt": {
+    "paid": "भुगतान हुआ",
+    "partial": "आंशिक भुगतान",
+    "cancelled": "रद्द",
+    "unpaid": "अभुगतानित",
+    "error": "कार्रवाई अभी संभव नहीं है।",
+    "amount_required": "वास्तव में भुगतान की गई राशि बताएँ।",
+    "payment_recorded": "भुगतान दर्ज हुआ। शेष देय दोनों ओर समान है।",
+    "mark_paid": "भुगतानित चिह्नित करें",
+    "mark_paid_confirm": "सटीक शेष का भुगतान पुष्ट करें: {{method}} द्वारा {{amount}} FCFA?",
+    "marked_paid": "ऑर्डर भुगतानित चिह्नित हुआ।",
+    "title": "साझा ऋण",
+    "invoice": "चालान",
+    "due": "देय तिथि",
+    "no_invoice": "अभी कोई चालान नहीं",
+    "total": "कुल देय",
+    "paid_amount": "भुगतान हुआ",
+    "credit_applied": "उपयोग किए गए क्रेडिट नोट",
+    "remaining": "भुगतान शेष",
+    "merchant_code": "व्यापारी कोड",
+    "pay_link": "भुगतान लिंक",
+    "amount_placeholder": "वास्तव में भुगतान की गई राशि (FCFA)",
+    "record_payment": "भुगतान दर्ज करें",
+    "credit_notes": "उपयोग योग्य क्रेडिट नोट",
+    "credit_available": "उपलब्ध क्रेडिट",
+    "amount": "राशि",
+    "credit_applied_done": "इस ऑर्डर पर क्रेडिट नोट उपयोग हुआ।",
+    "use_credit": "उपयोग करें",
+    "price_proposal": "प्रस्तावित कीमत",
+    "price_accepted": "नई कीमत स्वीकृत और दर्ज हुई।",
+    "accept_price": "कीमत स्वीकारें",
+    "price_rejected": "कीमत प्रस्ताव अस्वीकृत।",
+    "reject_price": "अस्वीकार करें",
+    "waiting_agreement": "दूसरे पक्ष की सहमति की प्रतीक्षा है।",
+    "price_agreed": "सहमति दर्ज",
+    "price_refused": "अस्वीकृत",
+    "change_price": "इकाई कीमत बदलें (दूसरे पक्ष की सहमति से)",
+    "new_unit_price": "सहमत नई इकाई कीमत (FCFA)",
+    "price_required": "पंक्ति चुनें और नई इकाई कीमत बताएँ।",
+    "price_proposed": "प्रस्ताव भेजा गया: दूसरे पक्ष को स्वीकार करना होगा।",
+    "propose_price": "यह कीमत प्रस्तावित करें",
+    "manual_invoice": "बिना जुड़े ऑर्डर का चालान: इस पर कोई साझा भुगतान दर्ज नहीं हो सकता।",
+    "payment_accounts": "भुगतान खाते (सेनेगल)",
+    "payment_accounts_hint": "Wave और Orange Money व्यापारियों को तभी प्रस्तावित होंगे जब आप अपने खाते यहाँ सेट करें।",
+    "wave_phone": "Wave नंबर",
+    "wave_name": "Wave खाता नाम",
+    "wave_link": "Wave भुगतान लिंक (वैकल्पिक)",
+    "orange_phone": "Orange Money नंबर",
+    "orange_name": "Orange Money खाता नाम",
+    "orange_code": "Orange Money व्यापारी कोड (6 अंक, वैकल्पिक)",
+    "invoice_unpaid_hint": "चालान अभुगतानित बनता है: फिर ऑर्डर से राशि और विधि सहित भुगतान दर्ज करें।"
   }
 }
