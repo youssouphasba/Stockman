@@ -1223,6 +1223,53 @@ async def run_startup_migrations():
             except Exception as account_err:
                 logger.warning(f"Business account migration skipped for {owner_doc.get('user_id')}: {account_err}")
         logger.info("Background Migration: store_id + is_active backfill completed")
+        # Marquer définitivement toute installation liée à un compte (même après déconnexion)
+        try:
+            direct_res = await db.push_installations.update_many(
+                {
+                    "ever_had_account": {"$ne": True},
+                    "$or": [
+                        {"$and": [{"last_user_id": {"$exists": True}}, {"last_user_id": {"$nin": [None, ""]}}]},
+                        {"user_ids.0": {"$exists": True}},
+                        {"ever_user_ids.0": {"$exists": True}},
+                    ],
+                },
+                {"$set": {"ever_had_account": True}},
+            )
+            known_tokens: Set[str] = set()
+            user_token_docs = await db.users.find(
+                {"push_tokens.0": {"$exists": True}},
+                {"_id": 0, "push_tokens": 1},
+            ).to_list(None)
+            for doc in user_token_docs:
+                for tok in (doc.get("push_tokens") or []):
+                    t = str(tok or "").strip()
+                    if t:
+                        known_tokens.add(t)
+            inst_token_docs = await db.push_installations.find(
+                {"ever_had_account": True, "expo_push_token": {"$exists": True, "$ne": ""}},
+                {"_id": 0, "expo_push_token": 1},
+            ).to_list(None)
+            for doc in inst_token_docs:
+                t = str(doc.get("expo_push_token") or "").strip()
+                if t:
+                    known_tokens.add(t)
+            sibling_modified = 0
+            token_list = sorted(known_tokens)
+            for start in range(0, len(token_list), 1000):
+                chunk = token_list[start:start + 1000]
+                res = await db.push_installations.update_many(
+                    {"expo_push_token": {"$in": chunk}, "ever_had_account": {"$ne": True}},
+                    {"$set": {"ever_had_account": True}},
+                )
+                sibling_modified += getattr(res, "modified_count", 0)
+            logger.info(
+                "Push installations account history backfill completed (direct=%s, siblings=%s)",
+                getattr(direct_res, "modified_count", 0),
+                sibling_modified,
+            )
+        except Exception as push_bf_err:
+            logger.warning(f"Push installations account history backfill skipped: {push_bf_err}")
         # Supervised tasks
         asyncio.create_task(supervised_loop("alerts", check_alerts_loop, 300))
         asyncio.create_task(supervised_loop("planner_reminders", check_planner_reminders_loop, 120))
@@ -1517,6 +1564,7 @@ async def create_indexes_and_init():
                 await db.push_installations.create_index([("language", 1), ("is_active", 1), ("updated_at", -1)])
                 await db.push_installations.create_index([("country_code", 1), ("language", 1), ("is_active", 1)])
                 await db.push_installations.create_index([("platform", 1), ("is_active", 1)])
+                await db.push_installations.create_index([("ever_had_account", 1), ("is_active", 1)])
                 await db.idempotency_keys.create_index("key", unique=True)
                 for _ttl_coll, _ttl_sec in (
                     (db.idempotency_keys, 86400 * 7),
@@ -5315,6 +5363,7 @@ class PushInstallationRegistration(BaseModel):
     country_code: Optional[str] = None
     timezone: Optional[str] = None
     app_version: Optional[str] = None
+    has_account_history: Optional[bool] = None
 
 class PushToken(BaseModel):
     user_id: str
@@ -9049,15 +9098,81 @@ async def send_anonymous_installation_system_push(installation: dict, target: Di
         )
 
 
+async def _find_anonymous_push_installations(
+    *,
+    extra_query: Optional[Dict[str, Any]] = None,
+    projection: Optional[Dict[str, Any]] = None,
+    limit: int = 500,
+) -> List[dict]:
+    """Retourne uniquement les installations actives n'ayant JAMAIS été liées à un compte Stockman."""
+    query: Dict[str, Any] = {
+        "is_active": True,
+        "expo_push_token": {"$exists": True, "$ne": ""},
+        "ever_had_account": {"$ne": True},
+        "$and": [
+            {"$or": [{"last_user_id": {"$exists": False}}, {"last_user_id": None}, {"last_user_id": ""}]},
+            {"$or": [{"user_ids": {"$exists": False}}, {"user_ids": None}, {"user_ids": []}]},
+            {"$or": [{"ever_user_ids": {"$exists": False}}, {"ever_user_ids": None}, {"ever_user_ids": []}]},
+        ],
+    }
+    if extra_query:
+        query.update(extra_query)
+    proj = dict(projection) if projection is not None else {"_id": 0}
+    if projection is not None and "expo_push_token" not in proj:
+        proj["expo_push_token"] = 1
+    docs = await db.push_installations.find(query, proj).sort("updated_at", -1).limit(limit).to_list(limit)
+    if not docs:
+        return []
+
+    tokens = list({str(d.get("expo_push_token") or "").strip() for d in docs if str(d.get("expo_push_token") or "").strip()})
+    excluded_tokens: Set[str] = set()
+    if tokens:
+        user_docs = await db.users.find(
+            {"push_tokens": {"$in": tokens}},
+            {"_id": 0, "push_tokens": 1},
+        ).to_list(None)
+        token_set = set(tokens)
+        for udoc in user_docs:
+            for tok in (udoc.get("push_tokens") or []):
+                t = str(tok or "").strip()
+                if t in token_set:
+                    excluded_tokens.add(t)
+        sibling_docs = await db.push_installations.find(
+            {
+                "expo_push_token": {"$in": tokens},
+                "$or": [
+                    {"ever_had_account": True},
+                    {"$and": [{"last_user_id": {"$exists": True}}, {"last_user_id": {"$nin": [None, ""]}}]},
+                    {"user_ids.0": {"$exists": True}},
+                    {"ever_user_ids.0": {"$exists": True}},
+                ],
+            },
+            {"_id": 0, "expo_push_token": 1},
+        ).to_list(None)
+        for sdoc in sibling_docs:
+            t = str(sdoc.get("expo_push_token") or "").strip()
+            if t:
+                excluded_tokens.add(t)
+
+    if excluded_tokens:
+        await db.push_installations.update_many(
+            {"expo_push_token": {"$in": sorted(excluded_tokens)}},
+            {"$set": {"ever_had_account": True}},
+        )
+
+    result: List[dict] = []
+    seen_tokens: Set[str] = set()
+    for doc in docs:
+        tok = str(doc.get("expo_push_token") or "").strip()
+        if not tok or tok in excluded_tokens or tok in seen_tokens:
+            continue
+        seen_tokens.add(tok)
+        result.append(doc)
+    return result
+
+
 async def send_anonymous_installation_system_notifications(now: datetime) -> None:
-    installations = await db.push_installations.find(
-        {
-            "is_active": True,
-            "expo_push_token": {"$exists": True, "$ne": ""},
-            "$or": [{"last_user_id": {"$exists": False}}, {"last_user_id": None}],
-        },
-        {"_id": 0},
-    ).sort("updated_at", -1).limit(500).to_list(500)
+    installations = await _find_anonymous_push_installations(limit=500)
     for installation in installations:
         target = choose_anonymous_installation_system_notification(installation, now)
         if target:
@@ -12804,9 +12919,14 @@ def normalize_push_country_code(country_code: Optional[str], locale: Optional[st
         return locale_value.split("_")[-1].upper()[:2]
     return None
 
-def build_push_installation_update(data: PushInstallationRegistration, user_id: Optional[str] = None) -> Dict[str, Any]:
+def build_push_installation_update(
+    data: PushInstallationRegistration,
+    user_id: Optional[str] = None,
+    *,
+    ever_had_account: bool = False,
+) -> Dict[str, Any]:
     now = datetime.now(timezone.utc)
-    set_data = {
+    set_data: Dict[str, Any] = {
         "installation_id": data.installation_id.strip(),
         "expo_push_token": data.token.strip(),
         "platform": (data.platform or "unknown").strip().lower() or "unknown",
@@ -12818,6 +12938,8 @@ def build_push_installation_update(data: PushInstallationRegistration, user_id: 
         "is_active": True,
         "updated_at": now,
     }
+    if user_id or ever_had_account or data.has_account_history is True:
+        set_data["ever_had_account"] = True
     if user_id:
         set_data["last_user_id"] = user_id
     update: Dict[str, Any] = {
@@ -12825,7 +12947,7 @@ def build_push_installation_update(data: PushInstallationRegistration, user_id: 
         "$setOnInsert": {"created_at": now},
     }
     if user_id:
-        update["$addToSet"] = {"user_ids": user_id}
+        update["$addToSet"] = {"user_ids": user_id, "ever_user_ids": user_id}
     return update
 
 async def upsert_push_installation(data: PushInstallationRegistration, user_id: Optional[str] = None):
@@ -12835,11 +12957,32 @@ async def upsert_push_installation(data: PushInstallationRegistration, user_id: 
         raise HTTPException(status_code=400, detail="Identifiant d'installation requis")
     if not (token.startswith("ExponentPushToken") or token.startswith("ExpoPushToken")):
         raise HTTPException(status_code=400, detail="Format de jeton invalide")
+    known_account = bool(user_id or data.has_account_history is True)
+    if not known_account:
+        has_user = await db.users.find_one({"push_tokens": token}, {"_id": 1})
+        has_sibling = await db.push_installations.find_one(
+            {
+                "expo_push_token": token,
+                "$or": [
+                    {"ever_had_account": True},
+                    {"$and": [{"last_user_id": {"$exists": True}}, {"last_user_id": {"$nin": [None, ""]}}]},
+                    {"user_ids.0": {"$exists": True}},
+                    {"ever_user_ids.0": {"$exists": True}},
+                ],
+            },
+            {"_id": 1},
+        )
+        known_account = bool(has_user or has_sibling)
     await db.push_installations.update_one(
         {"installation_id": installation_id},
-        build_push_installation_update(data, user_id),
+        build_push_installation_update(data, user_id, ever_had_account=known_account),
         upsert=True,
     )
+    if known_account:
+        sibling_update: Dict[str, Any] = {"$set": {"ever_had_account": True}}
+        if user_id:
+            sibling_update["$addToSet"] = {"ever_user_ids": user_id}
+        await db.push_installations.update_many({"expo_push_token": token}, sibling_update)
     # Historique des versions lancées par les clients (l'équipe teste avant la mise en ligne).
     platform = (data.platform or "").strip().lower()
     if data.app_version and platform in ("ios", "android"):
@@ -12892,7 +13035,14 @@ async def unregister_push_device(data: PushDeviceToken, user: User = Depends(req
     """Retire cet appareil des notifications du compte (déconnexion ou compte retiré de l'appareil)."""
     token = data.token.strip()
     await db.users.update_one({"user_id": user.user_id}, {"$pull": {"push_tokens": token}})
-    await db.push_installations.update_many({"expo_push_token": token}, {"$pull": {"user_ids": user.user_id}})
+    await db.push_installations.update_many(
+        {"expo_push_token": token},
+        {
+            "$pull": {"user_ids": user.user_id},
+            "$set": {"ever_had_account": True},
+            "$addToSet": {"ever_user_ids": user.user_id},
+        },
+    )
     await db.push_installations.update_many(
         {"expo_push_token": token, "last_user_id": user.user_id},
         {"$unset": {"last_user_id": ""}},
@@ -12912,7 +13062,11 @@ async def prune_push_device(data: PushDevicePrune, user: User = Depends(require_
     )
     await db.push_installations.update_many(
         {"expo_push_token": token},
-        {"$pull": {"user_ids": {"$nin": sorted(keep)}}},
+        {
+            "$pull": {"user_ids": {"$nin": sorted(keep)}},
+            "$set": {"ever_had_account": True},
+            "$addToSet": {"ever_user_ids": user.user_id},
+        },
     )
     return {"removed_accounts": result.modified_count}
 
@@ -17861,24 +18015,21 @@ async def _resolve_admin_push_installations(
 ) -> List[dict]:
     if not is_anonymous_installation_target(target):
         return []
-    query: Dict[str, Any] = {
-        "is_active": True,
-        "expo_push_token": {"$exists": True, "$ne": ""},
-        "$or": [{"last_user_id": {"$exists": False}}, {"last_user_id": None}],
-    }
+    extra_query: Dict[str, Any] = {}
     normalized_language = normalize_push_language(language, None) if language else None
     normalized_country = normalize_push_country_code(country_code, None) if country_code else None
     normalized_platform = (platform or "").strip().lower()
     if normalized_language:
-        query["language"] = normalized_language
+        extra_query["language"] = normalized_language
     if normalized_country:
-        query["country_code"] = normalized_country
+        extra_query["country_code"] = normalized_country
     if normalized_platform and normalized_platform != "all":
-        query["platform"] = normalized_platform
-    return await db.push_installations.find(
-        query,
-        {"_id": 0, "installation_id": 1, "expo_push_token": 1, "language": 1, "country_code": 1, "platform": 1}
-    ).to_list(length=10000)
+        extra_query["platform"] = normalized_platform
+    return await _find_anonymous_push_installations(
+        extra_query=extra_query,
+        projection={"_id": 0, "installation_id": 1, "expo_push_token": 1, "language": 1, "country_code": 1, "platform": 1},
+        limit=10000,
+    )
 
 
 def build_admin_message_action_url(deeplink: Optional[Dict[str, Any]]) -> Optional[str]:

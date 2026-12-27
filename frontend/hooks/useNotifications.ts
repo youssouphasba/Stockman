@@ -12,6 +12,15 @@ import { notifications as notificationsApi, PushInstallationPayload } from '../s
 import i18n from '../services/i18n';
 
 const PUSH_INSTALLATION_ID_KEY = 'push-installation-id';
+const DEVICE_HAS_ACCOUNT_KEY = 'stockman-device-has-account';
+
+export async function markDeviceHasAccount(): Promise<void> {
+    try {
+        await AsyncStorage.setItem(DEVICE_HAS_ACCOUNT_KEY, '1');
+    } catch {
+        // Ignore storage failures
+    }
+}
 
 Notifications.setNotificationHandler({
     handleNotification: async () => ({
@@ -236,6 +245,10 @@ async function buildPushInstallationPayload(token: string, languageOverride?: st
     try {
         timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     } catch { }
+    let hasAccountHistory = false;
+    try {
+        hasAccountHistory = (await AsyncStorage.getItem(DEVICE_HAS_ACCOUNT_KEY)) === '1';
+    } catch { }
     return {
         installation_id: await getPushInstallationId(),
         token,
@@ -245,6 +258,7 @@ async function buildPushInstallationPayload(token: string, languageOverride?: st
         country_code: locales[0]?.regionCode?.toUpperCase(),
         timezone,
         app_version: Constants.expoConfig?.version,
+        ...(hasAccountHistory ? { has_account_history: true } : {}),
     };
 }
 

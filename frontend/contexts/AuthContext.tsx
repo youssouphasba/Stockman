@@ -9,6 +9,7 @@ import { initPurchases } from '../services/purchases';
 import { cache } from '../services/cache';
 import { isRestaurantBusiness } from '../utils/business';
 import { getAccessContext, hasModulePermission } from '../utils/access';
+import { markDeviceHasAccount } from '../hooks/useNotifications';
 import { useTranslation } from 'react-i18next';
 import {
   clearExplicitLogout,
@@ -140,6 +141,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const hydrateAndPersistUser = useCallback(async (userData: User) => {
+    if (userData && !userData.is_demo) {
+      void markDeviceHasAccount();
+    }
     await hydrateAuthenticatedUser(userData);
     await persistCurrentSession(userData);
   }, [hydrateAuthenticatedUser, persistCurrentSession]);
@@ -458,6 +462,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   async function logout() {
     const loggedOutUserId = user?.user_id;
+    if (user && !user.is_demo) {
+      void markDeviceHasAccount();
+    }
     // L'appareil cesse de recevoir les notifications de ce compte, puis le compte quitte la liste
     // des comptes mémorisés : sa session est fermée, il ne pourrait plus être rouvert sans mot de passe.
     await unregisterDeviceForAccount(await getToken(), await getRefreshToken());

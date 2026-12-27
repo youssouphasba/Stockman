@@ -661,9 +661,8 @@ Sur mobile, les réglages de la boutique en ligne se chargent indépendamment de
 - L'aide IA doit rester factuelle : elle ne doit pas promettre une remise, un appel ou un résultat qui n'a pas été confirmé.
 
 ### Quelles notifications système reçoivent les installations sans compte ?
-- Tant qu'aucun compte n'a été créé, l'installation reçoit un rappel quotidien pour créer son compte et commencer à gérer le stock, les ventes et les alertes.
-- Le rappel s'arrête dès que l'installation passe à l'étape suivante, c'est-à-dire dès qu'un compte est rattaché à l'appareil.
-- Les notifications sont envoyées uniquement si l'installation n'est pas encore rattachée à un compte.
+- Tant qu'aucun compte n'a jamais été créé ou connecté sur l'appareil, l'installation reçoit un rappel quotidien pour créer son compte et commencer à gérer le stock, les ventes et les alertes.
+- Le rappel s'arrête **définitivement** dès qu'un compte est rattaché à l'appareil (même si l'utilisateur se déconnecte ensuite) et les jetons push déjà connus sur un compte ou sur une autre installation du même appareil sont exclus et dédoublonnés.
 - Le texte est choisi selon la langue enregistrée ; à défaut, les pays francophones reçoivent le français et les autres pays reçoivent l'anglais.
 
 ### Que reçoit un compte créé sans produit, sans plat ou sans article en vitrine ?

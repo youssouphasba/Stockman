@@ -2214,6 +2214,7 @@ export type PushInstallationPayload = {
   country_code?: string;
   timezone?: string;
   app_version?: string;
+  has_account_history?: boolean;
 };
 
 // Notifications
