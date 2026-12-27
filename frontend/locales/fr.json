@@ -2357,7 +2357,8 @@
       "remoteDesc": "Créer une demande de prise en charge avec votre compte, votre plan et votre surface actuelle.",
       "remoteSubject": "Demande d'assistance à distance",
       "remoteMessage": "Demande d'assistance à distance.\nNom : {{name}}\nE-mail : {{email}}\nID utilisateur : {{id}}\nPlan : {{plan}}\nSurface : {{surface}}\nBesoin : accompagnement pour configuration ou diagnostic.",
-      "remoteSuccess": "Demande envoyée. Vous recevrez aussi une confirmation par e-mail."
+      "remoteSuccess": "Demande envoyée. Vous recevrez aussi une confirmation par e-mail.",
+      "successMessage": "Yónne nañu sa bataaxal. Dina ñu tontu ci kanam."
     },
     "deleteAccount": {
       "dangerZone": "Zone de Danger ⚠️",
@@ -3231,6 +3232,10 @@
     "supply_section_title": "Approvisionnement",
     "tap_for_details": "Touchez pour voir le détail",
     "trash": "Corbeille",
+    "too_many_variants": "{{count}} combinaisons dépassent le maximum de {{max}} variantes : réduisez les valeurs.",
+    "field_lot_purchase_price": "Prix d'achat de ce lot",
+    "field_wac_locked": "Coût d'achat (CMP)",
+    "wac_auto_hint": "Le CMP se recalcule automatiquement lors d'une entrée de stock : augmentez la quantité ci-dessus ou utilisez le bouton +.",
     "gallery_title": "Photos du produit",
     "gallery_primary": "Principale",
     "gallery_make_primary": "Mettre en photo principale",
@@ -3241,7 +3246,6 @@
     "option_values": "Valeurs, séparées par des virgules",
     "remove_option": "Retirer cette option",
     "generate_variants": "Générer les {{count}} variantes",
-    "too_many_variants": "{{count}} combinaisons dépassent le maximum de {{max}} variantes : réduisez les valeurs.",
     "generate_variants_help": "Les prix, stocks et codes déjà saisis sont conservés pour chaque combinaison connue.",
     "variants_total_stock": "Stock total des variantes : {{count}}. Un prix laissé vide reprend le prix du produit.",
     "variant": "Variante",
@@ -3251,9 +3255,11 @@
     "variant_photo_primary": "Photo : principale",
     "variant_photo_n": "Photo : {{n}}",
     "variant_on_sale": "En vente",
-    "field_lot_purchase_price": "Prix d'achat de ce lot",
-    "field_wac_locked": "Coût d'achat (CMP)",
-    "wac_auto_hint": "Le CMP se recalcule automatiquement lors d'une entrée de stock : augmentez la quantité ci-dessus ou utilisez le bouton +."
+    "print_label_rfid": "Imprimé Étiquette RFID",
+    "rfid_hardware_info": "La lecture RFID nécessite un matériel compatible.",
+    "rfid_info_msg": "RFID reading requires connected compatible hardware. You can enter the ID manually.",
+    "rfid_info_title": "RFID",
+    "rfid_reading_not_supported": "La lecture RFID nécessite un matériel compatible connecté. Vous pouvez saisir l'ID manuellement."
   },
   "reminders": {
     "birthdays_desc": "Notification pour les anniversaires",
@@ -8065,6 +8071,19 @@
     "product_template_help": "Page produit de la boutique en ligne : gabarit par défaut ou alternatif, composés dans l'éditeur visuel du site."
   },
   "supplier_debt": {
+    "remaining": "Reste à payer",
+    "due": "Échéance",
+    "manual_invoice": "Facture sans commande rattachée : aucun paiement partagé ne peut y être enregistré.",
+    "payment_accounts": "Comptes de paiement (Sénégal)",
+    "payment_accounts_hint": "Wave et Orange Money ne seront proposés aux commerçants que si vous configurez vos comptes ici.",
+    "wave_phone": "Numéro Wave",
+    "wave_name": "Nom du compte Wave",
+    "wave_link": "Lien de paiement Wave (optionnel)",
+    "orange_phone": "Numéro Orange Money",
+    "orange_name": "Nom du compte Orange Money",
+    "orange_code": "Code marchand Orange Money (6 chiffres, optionnel)",
+    "invoice_unpaid_hint": "La facture naît impayée : enregistrez ensuite le paiement depuis la commande, avec son montant et son moyen.",
+    "paid_amount": "Payé",
     "paid": "Payée",
     "partial": "Partiellement payée",
     "cancelled": "Annulée",
@@ -8077,12 +8096,9 @@
     "marked_paid": "Commande marquée payée.",
     "title": "Dette partagée",
     "invoice": "Facture",
-    "due": "Échéance",
     "no_invoice": "Pas encore de facture",
     "total": "Total dû",
-    "paid_amount": "Payé",
     "credit_applied": "Avoirs utilisés",
-    "remaining": "Reste à payer",
     "merchant_code": "Code marchand",
     "pay_link": "Lien de paiement",
     "amount_placeholder": "Montant réellement payé (FCFA)",
@@ -8104,17 +8120,7 @@
     "new_unit_price": "Nouveau prix unitaire convenu (FCFA)",
     "price_required": "Choisissez la ligne et indiquez le nouveau prix unitaire.",
     "price_proposed": "Proposition envoyée : l'autre côté doit l'accepter.",
-    "propose_price": "Proposer ce prix",
-    "manual_invoice": "Facture sans commande rattachée : aucun paiement partagé ne peut y être enregistré.",
-    "payment_accounts": "Comptes de paiement (Sénégal)",
-    "payment_accounts_hint": "Wave et Orange Money ne seront proposés aux commerçants que si vous configurez vos comptes ici.",
-    "wave_phone": "Numéro Wave",
-    "wave_name": "Nom du compte Wave",
-    "wave_link": "Lien de paiement Wave (optionnel)",
-    "orange_phone": "Numéro Orange Money",
-    "orange_name": "Nom du compte Orange Money",
-    "orange_code": "Code marchand Orange Money (6 chiffres, optionnel)",
-    "invoice_unpaid_hint": "La facture naît impayée : enregistrez ensuite le paiement depuis la commande, avec son montant et son moyen."
+    "propose_price": "Proposer ce prix"
   },
   "restaurant_service_settings": {
     "reglages_du_service": "Réglages du service",
@@ -8525,5 +8531,152 @@
     "synchro_il_y_a_minutes": "Synchro il y a {{count}}min",
     "synchro_il_y_a_heures": "Synchro il y a {{count}}h",
     "synchro_il_y_a_jours": "Synchro il y a {{count}}j"
+  },
+  "shared": {
+    "restaurant": {
+      "kitchen_stations": {
+        "dishes": "Plats",
+        "starters": "Entrées",
+        "grill": "Grillade",
+        "desserts": "Desserts",
+        "drinks": "Boissons"
+      },
+      "table_zones": {
+        "dining_room": "Salle",
+        "terrace": "Terrasse",
+        "vip": "VIP",
+        "bar": "Bar",
+        "counter": "Comptoir"
+      },
+      "table_shapes": {
+        "square": "Carrée",
+        "round": "Ronde",
+        "rect": "Rectangulaire"
+      },
+      "table_status": {
+        "free": "Libre",
+        "occupied": "Occupée",
+        "bill_requested": "Addition demandée",
+        "reserved": "Réservée",
+        "cleaning": "Nettoyage"
+      },
+      "food_profiles": {
+        "restaurant": "Salle, plan de tables, réservations, cuisine (15 min), addition partagée et fiches techniques",
+        "fast_food": "Comptoir rapide, ticket #01, formules/sauces, cuisine 7 min, alertes stock et E-com",
+        "boulangerie": "Fournées & production, stock matières et péremptions, vente comptoir rapide et clients/crédits",
+        "traiteur": "Commandes & livraisons, clients/factures, fiches techniques, stock, alertes et atelier (30 min)"
+      },
+      "staff_roles": {
+        "waiter": {
+          "label": "Serveur",
+          "description": "Prise de commande, tables, suivi cuisine et réservations"
+        },
+        "cashier": {
+          "label": "Caissier",
+          "description": "Encaissement, addition partagée, clients et remises"
+        },
+        "kitchen": {
+          "label": "Cuisinier",
+          "description": "Écran cuisine (KDS), préparation et suivi du stock"
+        },
+        "manager": {
+          "label": "Gérant",
+          "description": "Accès complet au point de vente, cuisine, stock et comptabilité"
+        }
+      },
+      "payment_methods": {
+        "cash": "Espèces",
+        "card": "Carte",
+        "wave": "Wave",
+        "orange_money": "Orange Money",
+        "credit": "Ardoise"
+      },
+      "expense_categories": {
+        "ingredients": {
+          "label": "Marché & Ingrédients",
+          "example": "Légumes, viande, poisson, épices"
+        },
+        "gas": {
+          "label": "Gaz & Combustible",
+          "example": "Bouteilles de gaz, charbon"
+        },
+        "electricity": {
+          "label": "Électricité",
+          "example": "Facture Senelec / électricité"
+        },
+        "water": {
+          "label": "Eau",
+          "example": "Facture eau"
+        },
+        "rent": {
+          "label": "Loyer",
+          "example": "Loyer du local restaurant"
+        },
+        "salaries": {
+          "label": "Salaires & Extras",
+          "example": "Équipe, serveurs, journaliers"
+        },
+        "delivery_commissions": {
+          "label": "Commissions livraison",
+          "example": "Frais livreurs ou plateformes"
+        },
+        "payment_fees": {
+          "label": "Frais Wave / Orange Money",
+          "example": "Commissions paiements mobiles"
+        },
+        "waste": {
+          "label": "Pertes & Casse alimentaire",
+          "example": "Produits périmés, plats ratés"
+        },
+        "maintenance": {
+          "label": "Entretien & Matériel",
+          "example": "Nettoyage, réparations cuisine"
+        },
+        "transport": {
+          "label": "Transport & Courses",
+          "example": "Courses marché, carburant"
+        },
+        "other": {
+          "label": "Autres charges",
+          "example": "Divers établissement"
+        }
+      },
+      "subscription": {
+        "starter": {
+          "stores_label": "1 établissement",
+          "users_label": "Propriétaire + jusqu’à 3 opérateurs PIN",
+          "features": {
+            "0": "Application mobile restauration complète (1 établissement)",
+            "1": "Équipe incluse : jusqu’à 3 opérateurs prénom/rôle/PIN sans e-mail, bascule PIN",
+            "2": "Salle, tables, réservations et cuisine (KDS) sur mobile",
+            "3": "Carte, formules, suppléments, fiches techniques et rupture 86",
+            "4": "Encaissement espèces, Wave/Orange Money si configurés (Sénégal), reçu WhatsApp et clôture Z",
+            "5": "Accès web en consultation uniquement"
+          }
+        },
+        "pro": {
+          "stores_label": "2 établissements",
+          "users_label": "Jusqu’à 5 employés + propriétaire",
+          "features": {
+            "0": "Tout Starter + 2 établissements",
+            "1": "Jusqu’à 5 comptes équipe (Serveur, Caissier, Cuisinier, Gérant)",
+            "2": "Code PIN rapide (Salle, Cuisine, Réservations, Caisse) et permissions à la carte",
+            "3": "Alertes ingrédients, clients & ardoises et suivi Food Cost %",
+            "4": "Accès web en consultation uniquement (mobile complet)"
+          }
+        },
+        "enterprise": {
+          "stores_label": "Établissements illimités",
+          "users_label": "Équipe illimitée",
+          "features": {
+            "0": "Établissements et équipe illimités",
+            "1": "Service & Gestion web complets en écriture (Caisse, KDS, Plan de salle)",
+            "2": "Partage d’addition, clôtures Z chaînées, comptabilité et rapports complets",
+            "3": "Fournisseurs d’ingrédients, commande en ligne et clients/ardoises",
+            "4": "Support prioritaire dédié"
+          }
+        }
+      }
+    }
   }
 }

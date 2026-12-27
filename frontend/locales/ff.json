@@ -992,7 +992,7 @@
     "description": "Cifol",
     "edit": "Waylu",
     "error": "Boofol",
-    "export": "Export",
+    "export": "Neldu yaasi",
     "filter": "Suudo",
     "gallery": "Galeri",
     "generate": "Winndannde yeeso",
@@ -1128,7 +1128,7 @@
     "birthday_label": "Ñalawma Jibine",
     "birthday_placeholder": "Misaalu: 03-15 (15 mars)",
     "campaign_message_label": "Bataaxal neldete",
-    "campaign_placeholder": "Naim sa jamm {Last Name}, a amii {points} points...",
+    "campaign_placeholder": "Naim sa jamm {nom}, a amii {points} points...",
     "campaign_sent": "Campagne neldawaama",
     "campaign_sent_desc": "Campagne neldawaama e {{count}} kilyanji",
     "campaign_variables_hint": "Variables: {Last Name}, {points}",
@@ -1310,7 +1310,7 @@
     "expiry_alerts": "Jaɓgol (balɗe 30)",
     "generate_tasks": "Hokka golle kese",
     "greeting": "Dalal jamm, {{name}}",
-    "history": "History",
+    "history": "Taariika",
     "history_btn": "Jaar-jaar",
     "low_stock": "Njulaaku famɗuɗo",
     "month_revenue": "Njeeg leebbi",
@@ -3232,6 +3232,10 @@
     "supply_section_title": "Soodgol",
     "tap_for_details": "Ɗaɓɓo ngam yi'ugo ko haani",
     "trash": "Mbuubri",
+    "too_many_variants": "{{count}} combinations ɓeyda ko ɓuri heewde to {{max}} variants: lowreeki ko'e maɓɓe.",
+    "field_lot_purchase_price": "Fedde jaaynde ndee",
+    "field_wac_locked": "Maajugol (CMP)",
+    "wac_auto_hint": "CMP ɓeydaama to a ƴetti: ɓeydi ɗuuɗal ngal dow maa huutoree +.",
     "gallery_title": "Fotooji kuuje",
     "gallery_primary": "Kuuɗe mawɗe",
     "gallery_make_primary": "Firo foto mawɗo",
@@ -3242,7 +3246,6 @@
     "option_values": "Ɗee ko'e maɓɓe",
     "remove_option": "Jaɓɓorgo Banndiraaɗo",
     "generate_variants": "Winndannde caggalHinndooje {{count}}",
-    "too_many_variants": "{{count}} combinations ɓeyda ko ɓuri heewde to {{max}} variants: lowreeki ko'e maɓɓe.",
     "generate_variants_help": "Firooje, kuuje e koode ɗe ɓe nganndi ɗon keewi ngam kooɗume fuu.",
     "variants_total_stock": "Fedde fuɗɗam: {{count}}. Fedde fuɗɗam jaɓɓaama ko e fannu ngal.",
     "variant": "Waylo",
@@ -3252,14 +3255,11 @@
     "variant_photo_primary": "Foto: mawɗo",
     "variant_photo_n": "Foto: {{n}}",
     "variant_on_sale": "Hande nden ɗon feere",
-    "field_lot_purchase_price": "Fedde jaaynde ndee",
-    "field_wac_locked": "Maajugol (CMP)",
-    "wac_auto_hint": "CMP ɓeydaama to a ƴetti: ɓeydi ɗuuɗal ngal dow maa huutoree +.",
     "print_label_rfid": "Print RFID Label",
-    "rfid_hardware_info": "La lecture RFID nécessite un matériel compatible.",
-    "rfid_info_msg": "RFID reading requires connected compatible hardware. You can enter the ID manually.",
+    "rfid_hardware_info": "Wondugo RFID ina ɗaɓɓi hardware jaɓɓorgo.",
+    "rfid_info_msg": "RFID jaɓɓorgo ina yiɗi hardware hawtuɗo. Aɗa waawi addugo ID'en e juuɗe.",
     "rfid_info_title": "RFID",
-    "rfid_reading_not_supported": "La lecture RFID nécessite un matériel compatible connecté. Vous pouvez saisir l'ID manuellement."
+    "rfid_reading_not_supported": "RFID jaɓɓorgo ina ɗaɓɓi hardware hawtuɗo. Aɗa waawi hoɗde ID'en e juuɗe ma."
   },
   "reminders": {
     "birthdays_desc": "Jeertinaale ñalɗi mawnugol jibinannde balloowo",
@@ -7536,7 +7536,7 @@
     "guide_open_chatgpt": "Kopto adres oo, udditaa ChatGPT",
     "copied_open": "Adres Stockman koptaama: takku ɗum e hello ngo uddittata.",
     "advanced_address": "Adres jokkondirirde (kuutorooɓe karallooɓe)",
-    "api_note": "API potɗo e ballooɓe ɓe kaalataa MCP: GET /api/ai-connector/tools e POST /api/ai-connector/tools/{tool}, e konte Stockman jaɓaaɗe ɗee.",
+    "api_note": "API potɗo e ballooɓe ɓe kaalataa MCP: GET /api/ai-connector/tools e POST /api/ai-connector/tools/{outil}, e konte Stockman jaɓaaɗe ɗee.",
     "refresh_after": "Gasii, ƴeew jokkondiral ngal",
     "revoked_list": "Jokkondire taƴaaɗe",
     "title": "Jokkondire AI",
@@ -8071,6 +8071,19 @@
     "product_template_help": "Hello huunde bitik enternet: misuuru gila e fuɗɗoode walla goɗɗo, baɗaaɗo e bayloowo lowre jiyotooɗo oo."
   },
   "supplier_debt": {
+    "remaining": "Ko heddii yoɓeede",
+    "due": "Sahaa nde waɗetee",
+    "manual_invoice": "Billi walaa ko haɗi: fay gooto waawataa jaɓɓude ɗum.",
+    "payment_accounts": "Konte ceede (Senegaal)",
+    "payment_accounts_hint": "Wave e Orange Money ɓe keɓata jaayndiyanko'en tan to a waɗii ko'e mon ɗo.",
+    "wave_phone": "Wave number",
+    "wave_name": "Innde jaaynde Wave",
+    "wave_link": "Wave payment link (optional)",
+    "orange_phone": "Numero Orange Money",
+    "orange_name": "Innde jaaynde Orange Money",
+    "orange_code": "Koode jaaynde Orange Money (6 cifrol, optional)",
+    "invoice_unpaid_hint": "Fedde ndee ina keewi ɓaggeede: so tawii ko ƴeewaama, mbinndiima e ceede.",
+    "paid_amount": "Yoɓaama",
     "paid": "Yoɓaama",
     "partial": "Yoɓaama geɗal",
     "cancelled": "Woppaama",
@@ -8083,12 +8096,9 @@
     "marked_paid": "Wondiral ngal fuɗɗii.",
     "title": "Ñamaande renndaande",
     "invoice": "Faktiru",
-    "due": "Sahaa nde waɗetee",
     "no_invoice": "Haa jooni hay daartol",
     "total": "Total due",
-    "paid_amount": "Yoɓaama",
     "credit_applied": "Kuutoreeji ɗi naftiraama",
-    "remaining": "Ko heddii yoɓeede",
     "merchant_code": "Koode jaaynde",
     "pay_link": "Lankol jaɓɓorgo",
     "amount_placeholder": "Fedde nde feewi (FCFA)",
@@ -8110,17 +8120,7 @@
     "new_unit_price": "New agreed unit price (FCFA)",
     "price_required": "Taƴe ko'e ton, nden firti ceede kesum.",
     "price_proposed": "Jaɓɓorgo Kewuuji pinal: goomu go'o jaɓa ɗum.",
-    "propose_price": "Hokkaade ceede nden",
-    "manual_invoice": "Billi walaa ko haɗi: fay gooto waawataa jaɓɓude ɗum.",
-    "payment_accounts": "Konte ceede (Senegaal)",
-    "payment_accounts_hint": "Wave e Orange Money ɓe keɓata jaayndiyanko'en tan to a waɗii ko'e mon ɗo.",
-    "wave_phone": "Wave number",
-    "wave_name": "Innde jaaynde Wave",
-    "wave_link": "Wave payment link (optional)",
-    "orange_phone": "Numero Orange Money",
-    "orange_name": "Innde jaaynde Orange Money",
-    "orange_code": "Koode jaaynde Orange Money (6 cifrol, optional)",
-    "invoice_unpaid_hint": "Fedde ndee ina keewi ɓaggeede: so tawii ko ƴeewaama, mbinndiima e ceede."
+    "propose_price": "Hokkaade ceede nden"
   },
   "restaurant_service_settings": {
     "reglages_du_service": "Sifaaji kuugal",
@@ -8531,5 +8531,152 @@
     "synchro_il_y_a_minutes": "Synchro ko e duuɓi 10 {{count}}",
     "synchro_il_y_a_heures": "Synchro ko e hitaande 2009 {{count}}",
     "synchro_il_y_a_jours": "Synchro ko e hitaande 2009 {{count}}"
+  },
+  "shared": {
+    "restaurant": {
+      "kitchen_stations": {
+        "dishes": "Ñaamduuji",
+        "starters": "Naatgol",
+        "grill": "Grillade",
+        "desserts": "Deseerji",
+        "drinks": "Njaramji"
+      },
+      "table_zones": {
+        "dining_room": "Room",
+        "terrace": "Daande",
+        "vip": "VIP",
+        "bar": "Bar",
+        "counter": "Maɓɓorgo"
+      },
+      "table_shapes": {
+        "square": "Firooji",
+        "round": "Fedde ndee",
+        "rect": "Rectangular"
+      },
+      "table_status": {
+        "free": "Alaa bor",
+        "occupied": "Ina jogaa",
+        "bill_requested": "Faktiir ɗaɓɓaama",
+        "reserved": "Reserwaama",
+        "cleaning": "Laɓɓingol"
+      },
+      "food_profiles": {
+        "restaurant": "Ɗuum suudu, dabareeji, kuutorɗe, jikke (15 min), darnde e defte",
+        "fast_food": "Jaɓɓorgo Ganndal, ticket #01, formule/ sauces, cuisine 7 min, stock alerts e E-com",
+        "boulangerie": "Fooli & warugo, kuuje e kareeji, jaaynde jaaynde e jaaynde/credits",
+        "traiteur": "Orde & jaɓɓorgo, maccuɓe/biɗitol, defte tekniiki, kuugal, anndal e golle (30 min)"
+      },
+      "staff_roles": {
+        "waiter": {
+          "label": "Jaɓɓorgo Goomu",
+          "description": "Jaɓɓorgo Kewuuji pinal"
+        },
+        "cashier": {
+          "label": "Jaɓɓorgo Ganndal",
+          "description": "Kuɗol, ɓeydaade, jaayndeeji e ceede"
+        },
+        "kitchen": {
+          "label": "Koofɗo",
+          "description": "KDS (kitch screen), jaɓɓorgo e jaɓɓorgo jawdi"
+        },
+        "manager": {
+          "label": "Hooreejo",
+          "description": "Fulfulde jaɓɓorgo to nokkuure jaayndeere, cooyre, jawdi e jaŋde"
+        }
+      },
+      "payment_methods": {
+        "cash": "Kaalis",
+        "card": "Kàrt",
+        "wave": "Wave",
+        "orange_money": "Orange Money",
+        "credit": "Fuuɗal"
+      },
+      "expense_categories": {
+        "ingredients": {
+          "label": "Market & Ingredients",
+          "example": "Lemmbe, leɗɗe, liƴƴi, njamndi"
+        },
+        "gas": {
+          "label": "Gas & Fuel",
+          "example": "Bottle gas, charcoal"
+        },
+        "electricity": {
+          "label": "Kuuraa",
+          "example": "Firo Senelec / semmbe"
+        },
+        "water": {
+          "label": "ndiyam",
+          "example": "Jaɓɓorgo Ganndal"
+        },
+        "rent": {
+          "label": "Luwaas",
+          "example": "Jaɓɓorgo Kewuuji pinal"
+        },
+        "salaries": {
+          "label": "Hakkiilo & Ɓeydi",
+          "example": "Yimɓe, jaajotooɓe, go'o"
+        },
+        "delivery_commissions": {
+          "label": "Cedeeji jaɓɓorgo",
+          "example": "Ɗuum ko feeñde jaayndiyankooɓe"
+        },
+        "payment_fees": {
+          "label": "Fresh Wave / Orange Money",
+          "example": "Komiseeji mooliiɗi"
+        },
+        "waste": {
+          "label": "Ɓamtaare & Kuulaaji nyaamdu",
+          "example": "Ceeɓaaɗe, nyaamdu njamndi"
+        },
+        "maintenance": {
+          "label": "Kuɓol & Ceyɗal",
+          "example": "Lollingo, jaɓɓorgo suudu"
+        },
+        "transport": {
+          "label": "Transport & Nelgol",
+          "example": "Ɗuɓɓudi jaŋde, naftoraade"
+        },
+        "other": {
+          "label": "Ɗe caɗeele goɗɗe",
+          "example": "Ɗiɗal jaŋde"
+        }
+      },
+      "subscription": {
+        "starter": {
+          "stores_label": "1 suudu",
+          "users_label": "Owner + to 3 PIN operators",
+          "features": {
+            "0": "Application mobile fulɓe nyaamdu (1 suudu)",
+            "1": "Yimɓe hawti: haa 3 kollitiiɓe innde/ruulde/PIN walaa e-mail, pin switching",
+            "2": "Ɗereeji, ɗereeji, karallaaji e jikke (KDS) to mobile",
+            "3": "Karal, formule, ɓesnguɗe, karallaagal e jaɓɓorgo 86",
+            "4": "Cash cashing, Wave/Orange Money if configured (Senegal), received WhatsApp and close Z",
+            "5": "Wondude e internet tan"
+          }
+        },
+        "pro": {
+          "stores_label": "2 cuuɗi",
+          "users_label": "Fuu to 5 neɗɗo + joomum",
+          "features": {
+            "0": "Fedde fuɗɗorɗe + 2",
+            "1": "Fuu 5 jaayndiyankooɓe (Jolɓoowo, Jaɓɓorgo Ganndal, Kuwoowo, Hoolaaɗo)",
+            "2": "PIN ɓooyi (Salle, Cuisine, Reservations, Caisse) e hakkillaaji dow kardi",
+            "3": "Firooji ko'e kuutorɗe, jaayndiyankooɓe & cukalel e toppitaade Food Cost %",
+            "4": "Web access for consultation only (mobile full)"
+          }
+        },
+        "enterprise": {
+          "stores_label": "Jaɓɓorgo Kewuuji pinal",
+          "users_label": "Yimɓe ɓe ngalaa keerol",
+          "features": {
+            "0": "Firooji e golluɓe goɗɗi",
+            "1": "Service & Gestion web complete in writing (Caisse, KDS, Room Plan)",
+            "2": "Addition division, Z chain fences, accounting and complete reports",
+            "3": "Wellitooɓe kuuje, jaɓɓorgo onlinen e jaayndiyankooɓe",
+            "4": "Jaɓɓorgo Kewuuji pinal"
+          }
+        }
+      }
+    }
   }
 }
