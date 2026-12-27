@@ -674,7 +674,14 @@
       "restaurantDesc": "Restaurant, fast food, brutărie, catering: sală, bucătărie și fișe tehnice.",
       "whatsappNote": "Creându-vă contul, veți primi pe WhatsApp mesajele Stockman Pro despre cont și ajutorul de început. Răspundeți STOP oricând pentru a nu le mai primi.",
       "restaurantComingSoon": "Înscrierea restaurantelor va fi disponibilă în curând.",
-      "restaurantAvailabilityUnavailable": "Verificare indisponibilă momentan."
+      "restaurantAvailabilityUnavailable": "Verificare indisponibilă momentan.",
+      "hasWebsiteQuestion": "Ai deja un site?",
+      "websiteUrlLabel": "URL- ul site-ului dumneavoastră",
+      "websiteUrlPlaceholder": "https://myshop.com",
+      "websitePrepHint": "Stockman începe pregătirea produselor, categoriilor, variantelor, fotografiilor și colecțiilor în fundal imediat ce vă înscrieți. Nimic nu este salvat până nu confirmați.",
+      "freeSiteTitle": "Stockman vă oferă acest site gratuit!",
+      "freeSiteBody": "Sincronizat automat cu stocul și personalizabil în câteva clicuri de îndată ce contul dumneavoastră este creat.",
+      "errorWebsiteUrl": "Introduceți URL-ul site-ului sau selectați \"Nu.\""
     },
     "verifyPhone": {
       "title": "Verification",
@@ -4871,7 +4878,8 @@
     "chargement_des_statistiques_e_com": "Se încarcă statisticile magazinului online",
     "en_attente": "În așteptare",
     "reessayer": "Reîncercați",
-    "statistiques_indisponibles": "Statistici indisponibile."
+    "statistiques_indisponibles": "Statistici indisponibile.",
+    "panier_moyen": "Coș mediu"
   },
   "denkma_signup": {
     "1_votre_commerce": "1. Afacerea dvs.",
@@ -6135,7 +6143,29 @@
       "email": "E-mail",
       "debt": "Datorie",
       "debt_date": "Data datoriei",
-      "notes": "Note"
+      "notes": "Note",
+      "barcode": "Codul de bare (EAN)",
+      "image_url": "Imagine (URL)",
+      "tax_rate": "TVA (%)",
+      "plu_code": "Codul PLU",
+      "variant_name": "Variantă",
+      "option1_name": "Opțiunea 1 (nume)",
+      "option1_value": "Opțiunea 1 (valoare)",
+      "option2_name": "Opțiunea 2 (nume)",
+      "option2_value": "Opțiunea 2 (valoare)",
+      "loyalty_points": "Puncte de loialitate",
+      "credit_balance": "Stochează creditul",
+      "address": "Adresă",
+      "contact_name": "Nume de contact",
+      "products_supplied": "Produse furnizate",
+      "payment_conditions": "Condiții de plată",
+      "delivery_delay": "Termen de livrare",
+      "balance_due": "Echilibrul datorat",
+      "compare_at_price": "Comparație la preț",
+      "subcategory": "Subcategorie",
+      "weight_kg": "Greutate (kg)",
+      "option3_name": "Opțiunea 3 (nume)",
+      "option3_value": "Opțiunea 3 (valoare)"
     },
     "kind_expenses": "Cheltuieli",
     "expenses_ready": "Cheltuieli de preluat: {{count}}",
@@ -6150,7 +6180,39 @@
     "customers_rules": "Fiecare datorie preluată apare în contul clientului („Datorie preluată”) și în creanțele din contabilitate. Vânzările preluate sunt legate de clienții cu același nume.",
     "done_customers": "Clienți creați: {{count}}, dintre care {{debtors}} cu datorie ({{amount}} în total)",
     "done_sales_linked": "Vânzări legate de un client: {{count}}",
-    "undo_customers_kept": "Clienți păstrați, deoarece au cumpărat sau au plătit între timp: {{count}}."
+    "undo_customers_kept": "Clienți păstrați, deoarece au cumpărat sau au plătit între timp: {{count}}.",
+    "kind_suppliers": "Furnizori",
+    "suppliers_ready": "Furnizor {{count}} (s) gata",
+    "suppliers_skipped": "{{count}} duplicat (s) omis",
+    "suppliers_balance": "Soldul de deschidere datorat: {{amount}}",
+    "products_to_update": "{{count}} produs (s) pentru a actualiza",
+    "customers_to_update": "{{count}} client (s) pentru a actualiza",
+    "variants_count": "Varianta {{count}} (s) grupate",
+    "credit_total": "Credite pentru magazinul clienţilor importate: {{amount}}",
+    "done_suppliers": "Furnizor {{count}} (s) adăugat",
+    "done_products_updated": "{{count}} produs (s) actualizat",
+    "done_customers_updated": "{{count}} client (s) actualizat",
+    "undo_suppliers_kept": "{{count}} furnizor (s) utilizat de la import au fost păstrate.",
+    "undo_restored": "{{products}} produs (s) și {{customers}} client (s) restaurat.",
+    "website_menu_label": "Adaugă pe site-ul meu",
+    "website_menu_hint": "Importă produse, categorii, variante, fotografii și colecții.",
+    "website_card_title": "Import dintr-un site web",
+    "website_card_hint": "Cumpără, WooCommerce sau site-ul web structurat: produse, categorii, variante, fotografii și colecții.",
+    "website_title": "Importă de pe site-ul meu",
+    "website_intro": "Lucreaza cu Shopify, WooCommerce si cele mai structurate site-uri (Schema.org). Produse, categorii, variante, fotografii (până la 10) și colecții merge direct în stocul dumneavoastră.",
+    "website_url_label": "URL site-ul web",
+    "website_default_qty": "Cantitatea inițială (elemente în stoc)",
+    "website_owner_confirm": "Confirm că deţin acest site sau sunt autorizat să import catalogul său.",
+    "website_analyze_button": "Analizați site-ul meu",
+    "website_analyzing_title": "Analizarea site-ul dvs....",
+    "done_categories": "Categorii create: {{count}}",
+    "done_collections": "Colecții de comerț electronic create: {{count}}",
+    "done_images": "Fotografii importate în magazinul dumneavoastră: {{count}}",
+    "undo_collections_restored": "Colecţii de comerţ electronic restaurate.",
+    "signup_prep_running": "Pregătirea catalogului în fundal...",
+    "signup_prep_ready": "Catalogul tău e gata!",
+    "signup_prep_action": "Revizuire și import",
+    "signup_prep_fix": "Fixează URL / CSV"
   },
   "catalog_labels": {
     "alimentation": "Alimentație",
@@ -7261,6 +7323,14 @@
       "f3": {
         "t": "Registrul de vânzări",
         "d": "În partea de jos a ecranului (pentru magazine): fiecare vânzare și fiecare anulare sunt înscrise în mod inalterabil, numerotate și înlănțuite. Zilele, lunile și anii încheiați se închid automat; „Verifică integritatea” controlează registrul, iar „Arhivă” descarcă o perioadă închisă."
+      },
+      "f4": {
+        "t": "Exporturile contabile FEC & SYSCOHADA",
+        "d": "Descărcați jurnale strict echilibrate cu dublă intrare (Debit = Credit) ca DGFiP FEC francez (18 coloane) sau SYSCOHADA revizuite (3-folie Carte de lucru Excel sau CSV pentru Africa de Vest/Central). Biletele de formare și plățile de creanță anulate sunt excluse automat."
+      },
+      "f5": {
+        "t": "Factur-X facturare electronică hibridă (EN 16931)",
+        "d": "Descarca orice factura sincronizata sau nota de credit ca Factur-X (PDF/A-3 cu XSD-validat EN 16931 factur-x.xml încorporat). Un indicator de verificare a disponibilității recomandat câmpurile B2B pentru a completa fără a fabrica date."
       }
     },
     "alerts": {
@@ -7356,6 +7426,20 @@
       "f4": {
         "t": "Funcții AI în funcție de plan",
         "d": "Anumite funcții AI depind de planul dumneavoastră. Rezumatul zilnic rămâne limitat la o dată pe zi, în timp ce funcții precum detectarea anomaliilor, sugerarea prețurilor sau generarea descrierilor depind de planul activ."
+      }
+    },
+    "pos": {
+      "f_scale": {
+        "t": "Scalele pentru cititorul de coduri de bare și greutatea/prețul",
+        "d": "În Setări → Magazin → Checkout hardware, două cărți separate vă permit să activați USB/Bluetooth cititor implicit la checkout (fără a deschide tastatura pe ecran pe Android) și citirea automată greutate/scale de preț eticheta (preparate-la-utilizare presetări și tester live; reguli avansate prefix de 20 de 29 și EAN-13 check digit stay colapsible)."
+      },
+      "f_thermal": {
+        "t": "Imprimantă de primire & sertar de numerar",
+        "d": "Configurați imprimanta de 58 mm sau 80 mm (Standard, Bluetooth sau Wi-Fi/Network on mobile; imprimanta PC, cablul USB direct, portul serial sau rețeaua locală pe web) și sertarul de numerar sub Setări → Magazin → Setări → Setări tehnice (codare, port de rețea, tăiat hârtie, codul QR, pin RJ11) sunt ascunse sub opțiuni avansate. Fiecare deschidere manuală a sertarului este înregistrată în jurnalul de numerar."
+      },
+      "f_tap_to_pay": {
+        "t": "Plăți fără contact pe smartphone (Tap to Pay)",
+        "d": "În Franța și zona euro (EUR), acceptați carduri fără contact, Apple Pay și Google Pay chiar pe telefonul dvs. NFC Android fără terminal hardware și 0 €/luna, utilizând contul dvs. Stripe Connect (0% taxa Stockman). Activați, dezactivați sau testați cititorul în Setări → Magazin → Checkout hardware & contactless independent de plățile online. Suport iPhone activează imediat ce Apple aprobă gratuit Atingeți pentru a plăti dreptul."
       }
     }
   },
@@ -8004,5 +8088,21 @@
     "orange_name": "Numele contului Orange Money",
     "orange_code": "Cod comerciant Orange Money (6 cifre, opțional)",
     "invoice_unpaid_hint": "Factura se naște neplătită: înregistrați apoi plata din comandă, cu suma și metoda ei."
+  },
+  "restaurant_service_settings": {
+    "essentiels": "Esențiale"
+  },
+  "marketing_settings": {
+    "enregistrer_les_modifications": "Salvează modificările",
+    "senegal": "Senegal",
+    "connecter": "Conectează"
+  },
+  "customer_accounts_card": {
+    "enregistrer_les_modifications": "Salvează modificările",
+    "refuser": "Refuză"
+  },
+  "ads_campaigns": {
+    "senegal": "Senegal",
+    "jours": "{{count}} zile"
   }
 }

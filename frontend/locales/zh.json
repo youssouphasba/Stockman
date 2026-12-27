@@ -674,7 +674,14 @@
       "restaurantDesc": "餐厅、快餐、面包店、餐饮：大厅、厨房和技术表。",
       "whatsappNote": "创建账户后，您将在 WhatsApp 上收到有关您的账户和入门帮助的 Stockman Pro 消息。随时回复 STOP 即可停止接收。",
       "restaurantComingSoon": "餐厅注册即将开放。",
-      "restaurantAvailabilityUnavailable": "目前无法检查。"
+      "restaurantAvailabilityUnavailable": "目前无法检查。",
+      "hasWebsiteQuestion": "你已经有网站了吗?",
+      "websiteUrlLabel": "您的网站 URL",
+      "websiteUrlPlaceholder": "https://myshop.com (中文(简体) ).",
+      "websitePrepHint": "Stockman 注册后立即开始准备您的产品、 类别、 变体、 照片和收藏。 在确认之前, 任何东西都无法保存 。",
+      "freeSiteTitle": "斯托克曼给你这个免费网站!",
+      "freeSiteBody": "创建账户后可自动同步到您的股票和自定义。",
+      "errorWebsiteUrl": "输入您的网站 URL 或选择“ 否 ” 。"
     },
     "verifyPhone": {
       "title": "验证",
@@ -4871,7 +4878,8 @@
     "chargement_des_statistiques_e_com": "正在加载网店统计",
     "en_attente": "待处理",
     "reessayer": "重试",
-    "statistiques_indisponibles": "统计数据不可用。"
+    "statistiques_indisponibles": "统计数据不可用。",
+    "panier_moyen": "客单价"
   },
   "denkma_signup": {
     "1_votre_commerce": "1. 您的店铺",
@@ -6135,7 +6143,29 @@
       "email": "电子邮箱",
       "debt": "欠款",
       "debt_date": "欠款日期",
-      "notes": "备注"
+      "notes": "备注",
+      "barcode": "条码( 欧安)",
+      "image_url": "图像 (URL)",
+      "tax_rate": "增值税 (%)",
+      "plu_code": "PLU 代码",
+      "variant_name": "备选案文",
+      "option1_name": "备选案文1(名称)",
+      "option1_value": "备选案文1(价值)",
+      "option2_name": "备选案文2(名称)",
+      "option2_value": "备选案文2(数值)",
+      "loyalty_points": "忠诚点",
+      "credit_balance": "存储信贷",
+      "address": "地址",
+      "contact_name": "联系方式",
+      "products_supplied": "供应的产品",
+      "payment_conditions": "付款条件",
+      "delivery_delay": "交货时间",
+      "balance_due": "应交余额",
+      "compare_at_price": "价格比较",
+      "subcategory": "子类别",
+      "weight_kg": "重量(公斤)",
+      "option3_name": "备选案文3(名称)",
+      "option3_value": "备选案文3(数值)"
     },
     "kind_expenses": "支出",
     "expenses_ready": "将迁移的支出：{{count}}",
@@ -6150,7 +6180,39 @@
     "customers_rules": "每笔导入的欠款会显示在客户账户中（“导入的欠款”），并计入账务的应收款。导入的销售会关联到同名客户。",
     "done_customers": "已创建客户：{{count}}，其中 {{debtors}} 位有欠款（合计 {{amount}}）",
     "done_sales_linked": "已关联客户的销售：{{count}}",
-    "undo_customers_kept": "因此后有购买或还款而保留的客户：{{count}}。"
+    "undo_customers_kept": "因此后有购买或还款而保留的客户：{{count}}。",
+    "kind_suppliers": "供应商",
+    "suppliers_ready": "{{count}} supplier(s) ready",
+    "suppliers_skipped": "{{count}} duplicate(s) skipped",
+    "suppliers_balance": "Opening balance due: {{amount}}",
+    "products_to_update": "{{count}} product(s) to update",
+    "customers_to_update": "{{count}} customer(s) to update",
+    "variants_count": "{{count}} variant(s) grouped",
+    "credit_total": "Customer store credits imported: {{amount}}",
+    "done_suppliers": "{{count}} supplier(s) added",
+    "done_products_updated": "{{count}} product(s) updated",
+    "done_customers_updated": "{{count}} customer(s) updated",
+    "undo_suppliers_kept": "{{count}} supplier(s) used since import were kept.",
+    "undo_restored": "{{products}} product(s) and {{customers}} customer(s) restored.",
+    "website_menu_label": "从我的网站上添加",
+    "website_menu_hint": "导入产品,类别,变体,照片和收藏品.",
+    "website_card_title": "从网站导入",
+    "website_card_hint": "Shopify,WooCommerce或结构化网站:产品,类别,变体,照片和收藏.",
+    "website_title": "从我的网站导入",
+    "website_intro": "与 Shopify, WooCommerce 和大多数结构化网站(Schema.org)合作,产品,类别,变体,照片(最多10个)和藏品直接进入你的库存.",
+    "website_url_label": "网站 URL 网络",
+    "website_default_qty": "初始数量(库存物品)",
+    "website_owner_confirm": "我确认我拥有这个网站 或者授权进口它的目录",
+    "website_analyze_button": "分析我的网站",
+    "website_analyzing_title": "分析您的网站...",
+    "done_categories": "Categories created: {{count}}",
+    "done_collections": "E-commerce collections created: {{count}}",
+    "done_images": "Photos imported into your store: {{count}}",
+    "undo_collections_restored": "恢复电子商务藏品.",
+    "signup_prep_running": "准备背景目录...",
+    "signup_prep_ready": "你的目录准备好了!",
+    "signup_prep_action": "审查和进口",
+    "signup_prep_fix": "修正 URL/ CSV"
   },
   "catalog_labels": {
     "alimentation": "食品",
@@ -7261,6 +7323,14 @@
       "f3": {
         "t": "防篡改销售登记簿",
         "d": "位于页面底部（适用于零售商户）：每笔销售与作废记录均以不可篡改的方式按序编号并链式加密记录。已结束的日、月、年周期会自动关账；点击“校验完整性”可核验账簿安全性，点击“归档”可下载已关账周期的存档文件。"
+      },
+      "f4": {
+        "t": "FEC和SYSCOHADA 会计出口",
+        "d": "下载严格平衡的双条目日记(Debit = Credit)为法国的DGFiP FEC(18列)或SYSCOHADA修订版(西非/中非的3张Excel工作单或CSV),培训票和取消的债务支付自动排除在外."
+      },
+      "f5": {
+        "t": "Factur-X混合电子发票(EN 16931)",
+        "d": "将任何同步的发票或信用附注下载为 Factur-X (PDF/A-3, 并嵌入了XSD- 验证的 EN 16931 factur- x. xml) 。 一个准备状态检查标记建议 B2B 字段填写,而不伪造数据 。"
       }
     },
     "alerts": {
@@ -7356,6 +7426,20 @@
       "f4": {
         "t": "按方案划分的 AI 功能",
         "d": "部分 AI 能力与您的订阅方案挂钩：每日经营摘要限制为每天一次，而异常检测、定价建议、商品描述生成等高级功能则依据当前方案开放。"
+      }
+    },
+    "pos": {
+      "f_scale": {
+        "t": "条码读取器和重量/价格尺度",
+        "d": "在设置 → 存储 → 取出硬件中,两张单独的卡片允许您默认在取出时打开您的USB/蓝牙读取器(而不打开Android上的屏幕键盘)和自动重/价标标签读取(准备使用预设和活测试器;高级前缀 20–29规则和EAN-13检查数字保持可折叠状态)."
+      },
+      "f_thermal": {
+        "t": "收件打印机和现金抽屉",
+        "d": "设置您的58 mm或 80 mm 打印机( 标准、 蓝牙或 Wi- Fi/ Network) ; PC 打印机、 直接 USB 电缆、 串口或网络本地网络) 和 Sets → Store → checkout 硬件下的现金抽屉。 技术设置( 编码、 网络端口、 剪纸、 QR 码、 RJ11 披针) 都放在高级选项下。 每个手动抽屉的打开都记录在现金日志中 。"
+      },
+      "f_tap_to_pay": {
+        "t": "智能手机上的无联系支付(Tap to Pay)",
+        "d": "在法国和欧元区(EUR),在您的NFC Android手机上接受无接触卡,Apple Pay和Google Pay右侧,没有硬件终端和0欧元/月,使用您的Frede Connecting账户(0% Stockman付费). 启用,禁用或测试设置 → Store → 退出硬件和无接触器,独立于在线支付. iPhone支持一旦苹果批准免费Tap to Pay权限即可激活."
       }
     }
   },
@@ -8004,5 +8088,21 @@
     "orange_name": "Orange Money 账户名称",
     "orange_code": "Orange Money 商户代码（6 位数字，可选）",
     "invoice_unpaid_hint": "发票生成时未付款：随后从订单记录付款，包括金额和方式。"
+  },
+  "restaurant_service_settings": {
+    "essentiels": "核心方式"
+  },
+  "marketing_settings": {
+    "enregistrer_les_modifications": "保存更改",
+    "senegal": "塞内加尔",
+    "connecter": "连接"
+  },
+  "customer_accounts_card": {
+    "enregistrer_les_modifications": "保存更改",
+    "refuser": "拒绝"
+  },
+  "ads_campaigns": {
+    "senegal": "塞内加尔",
+    "jours": "{{count}} 天"
   }
 }
