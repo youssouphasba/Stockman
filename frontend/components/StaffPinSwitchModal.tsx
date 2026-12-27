@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { PinOperator, staffPin } from '../services/api';
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
 import { STAFF_ROLE_PRESETS } from '../../shared/restaurant';
+import i18n from '../services/i18n';
 
 type Props = {
   visible: boolean;
@@ -59,7 +60,7 @@ export default function StaffPinSwitchModal({ visible, onClose, onSwitched }: Pr
     try {
       if (mode === 'set_my_pin') {
         await staffPin.setMyPin(pin);
-        Alert.alert('PIN enregistré', 'Votre code PIN rapide est maintenant actif pour la caisse.');
+        Alert.alert(i18n.t('staff_pin.pin_enregistre', { defaultValue: "PIN enregistré" }), i18n.t('staff_pin.votre_code_pin_rapide_est_maintenant_actif_pour_la_caiss', { defaultValue: "Votre code PIN rapide est maintenant actif pour la caisse." }));
         const updated = await staffPin.operators().catch(() => operators);
         setOperators(Array.isArray(updated) ? updated : operators);
         setPin('');
@@ -84,10 +85,10 @@ export default function StaffPinSwitchModal({ visible, onClose, onSwitched }: Pr
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.title, { color: colors.text }]}>
-                {mode === 'set_my_pin' ? 'Définir mon code PIN rapide' : 'Changement rapide d’opérateur'}
+                {mode === 'set_my_pin' ? i18n.t('staff_pin.definir_mon_code_pin_rapide', { defaultValue: "Définir mon code PIN rapide" }) : i18n.t('staff_pin.changement_rapide_doperateur', { defaultValue: "Changement rapide d’opérateur" })}
               </Text>
               <Text style={{ color: colors.textMuted, fontSize: FontSize.xs }}>
-                Actif : {user?.name || 'Opérateur'}
+                Actif : {user?.name || i18n.t('staff_pin.operateur', { defaultValue: "Opérateur" })}
                 {user?.staff_role_preset && ROLE_LABELS[user.staff_role_preset]
                   ? ` · ${ROLE_LABELS[user.staff_role_preset]}`
                   : ''}
@@ -116,7 +117,7 @@ export default function StaffPinSwitchModal({ visible, onClose, onSwitched }: Pr
               </TouchableOpacity>
               {operators.map((op) => {
                 const active = selectedUserId === op.user_id;
-                const roleLabel = op.staff_role_preset ? ROLE_LABELS[op.staff_role_preset] : op.role === 'shopkeeper' ? 'Gérant' : 'Équipe';
+                const roleLabel = op.staff_role_preset ? ROLE_LABELS[op.staff_role_preset] : op.role === 'shopkeeper' ? i18n.t('staff_pin.gerant', { defaultValue: "Gérant" }) : i18n.t('users.staff_label', { defaultValue: "Équipe" });
                 return (
                   <TouchableOpacity
                     key={op.user_id}
@@ -184,7 +185,7 @@ export default function StaffPinSwitchModal({ visible, onClose, onSwitched }: Pr
               <ActivityIndicator color="#fff" />
             ) : (
               <Text style={styles.submitText}>
-                {mode === 'set_my_pin' ? 'Enregistrer mon PIN' : 'Basculer d’opérateur'}
+                {mode === 'set_my_pin' ? i18n.t('staff_pin.enregistrer_mon_pin', { defaultValue: "Enregistrer mon PIN" }) : i18n.t('staff_pin.basculer_doperateur', { defaultValue: "Basculer d’opérateur" })}
               </Text>
             )}
           </TouchableOpacity>
@@ -198,7 +199,7 @@ export default function StaffPinSwitchModal({ visible, onClose, onSwitched }: Pr
             style={styles.toggleModeBtn}
           >
             <Text style={{ color: colors.primary, fontSize: FontSize.xs, fontWeight: '700' }}>
-              {mode === 'switch' ? 'Définir ou modifier mon propre code PIN' : 'Retour au changement d’opérateur'}
+              {mode === 'switch' ? i18n.t('staff_pin.definir_ou_modifier_mon_propre_code_pin', { defaultValue: "Définir ou modifier mon propre code PIN" }) : i18n.t('staff_pin.retour_au_changement_doperateur', { defaultValue: "Retour au changement d’opérateur" })}
             </Text>
           </TouchableOpacity>
         </View>

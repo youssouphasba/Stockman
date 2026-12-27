@@ -608,7 +608,8 @@
       "socialError": "El inicio de sesión social no está disponible por ahora.",
       "socialMissingToken": "Falta el token de inicio de sesión.",
       "tryDemo": "Probar la demo gratuita",
-      "continueApple": "Continuar con Apple"
+      "continueApple": "Continuar con Apple",
+      "forgotPassword": "¿Olvidó su contraseña?"
     },
     "logout_btn": "Cerrar sesión",
     "logout_confirm": "¿Seguro que quieres cerrar sesión?",
@@ -667,7 +668,13 @@
       "restaurantOnboardingSubtitle": "Tu espacio se organizará en torno a carta, mesas, reservas, cocina y caja.",
       "restaurantOnboardingItem1": "- Crear la carta y vincular las recetas de servicio",
       "restaurantOnboardingItem2": "- Usar el flujo completo mesa -> cocina -> servicio -> pago",
-      "restaurantOnboardingItem3": "- Obtener guías y preguntas frecuentes específicas de restauración"
+      "restaurantOnboardingItem3": "- Obtener guías y preguntas frecuentes específicas de restauración",
+      "restaurant": "Restaurante",
+      "restaurantAccount": "Cuenta de restaurante",
+      "restaurantDesc": "Restaurante, comida rápida, panadería, catering: sala, cocina y fichas técnicas.",
+      "whatsappNote": "Al crear su cuenta, recibirá en WhatsApp los mensajes de Stockman Pro sobre su cuenta y la ayuda para empezar. Responda STOP en cualquier momento para dejar de recibirlos.",
+      "restaurantComingSoon": "El registro de restaurantes estará disponible pronto.",
+      "restaurantAvailabilityUnavailable": "Comprobación no disponible por el momento."
     },
     "verifyPhone": {
       "title": "Verificación",
@@ -749,7 +756,8 @@
       "forge": "Forja",
       "artisanat": "Artesanía",
       "autre": "Otro",
-      "bambinerie": "Bebés y niños"
+      "bambinerie": "Bebés y niños",
+      "fast_food": "Comida rápida / Snack"
     }
   },
   "batch_scan": {
@@ -1003,7 +1011,8 @@
     "unsaved_changes_message": "Tiene cambios sin guardar. ¿Salir sin guardar?",
     "unsaved_changes_title": "Cambios sin guardar",
     "other": "Otro",
-    "new": "Nuevo"
+    "new": "Nuevo",
+    "saving": "Guardando..."
   },
   "crm": {
     "active_30d": "Activos (30 días)",
@@ -1291,7 +1300,10 @@
     "info_stock_value": "Valor total de su stock según los precios de compra de todos los productos.",
     "info_today_revenue": "Total de ventas cobradas hoy, todos los medios de pago.",
     "info_today_sales": "Número de transacciones realizadas hoy en caja.",
-    "products_count": "Cantidad de productos"
+    "products_count": "Cantidad de productos",
+    "variants_title": "Variantes",
+    "variants_summary": "{{products}} producto(s) con variantes · {{total}} variante(s) · {{out}} agotadas",
+    "top_variants_30d": "Variantes más vendidas (30 días)"
   },
   "delivery": {
     "ai_analysis": "Análisis IA de productos...",
@@ -2061,7 +2073,11 @@
     "price_placeholder": "Precio unitario",
     "total": "TOTAL",
     "payment_terms": "Condiciones de pago",
-    "tva_percentage": "IVA (%)"
+    "tva_percentage": "IVA (%)",
+    "offline_pending": "Factura en espera de sincronización: el número definitivo y las menciones se aplicarán al sincronizar.",
+    "client_address": "Dirección del cliente",
+    "client_legal_id": "SIREN (Francia), NINEA (Senegal) o IVA intracomunitario del cliente profesional",
+    "client_professional": "Cliente profesional"
   },
   "legal": {
     "error_loading_cgu": "Imposible cargar los Términos y Condiciones.",
@@ -2524,7 +2540,11 @@
     "terminal_label": "Caja",
     "ai_suggest": "Sugerencia de IA",
     "add_product": "Añadir producto",
-    "scan_cta": "Escanear"
+    "scan_cta": "Escanear",
+    "variants_count": "{{count}} variantes",
+    "choose_variant": "Elija la variante vendida.",
+    "variant_out_of_stock": "Sin stock",
+    "variant_stock": "{{count}} en stock"
   },
   "premium": {
     "features": {
@@ -2966,7 +2986,30 @@
     "unit_carton": "Caja de cartón",
     "unit_palette": "Palé",
     "unit_lot": "Lote",
-    "success_deleted": "Producto eliminado."
+    "success_deleted": "Producto eliminado.",
+    "gallery_title": "Fotos del producto",
+    "gallery_primary": "Principal",
+    "gallery_make_primary": "Usar como foto principal",
+    "gallery_help": "La primera foto es la principal. Las demás forman la galería visible en la tienda en línea.",
+    "add_option": "Añadir una opción (talla, color…)",
+    "options_help": "Declare hasta 3 opciones, por ejemplo Talla: S, M, L y Color: Rojo, Azul. Cada combinación se convierte en una variante con su precio, stock, SKU y foto. Sin opciones, añada variantes simples con un nombre libre.",
+    "option_name": "Opción",
+    "option_values": "Valores, separados por comas",
+    "remove_option": "Quitar esta opción",
+    "generate_variants": "Generar las {{count}} variantes",
+    "too_many_variants": "{{count}} combinaciones superan el máximo de {{max}} variantes: reduzca los valores.",
+    "generate_variants_help": "Los precios, stocks y códigos ya introducidos se conservan para cada combinación conocida.",
+    "variants_total_stock": "Stock total de las variantes: {{count}}. Un precio vacío usa el precio del producto.",
+    "variant": "Variante",
+    "variant_name": "Nombre (ej.: XL, Rojo)",
+    "remove_variant": "Quitar esta variante",
+    "barcode": "Código de barras",
+    "variant_photo_primary": "Foto: principal",
+    "variant_photo_n": "Foto: {{n}}",
+    "variant_on_sale": "En venta",
+    "field_lot_purchase_price": "Precio de compra de este lote",
+    "field_wac_locked": "Coste de compra (CMP)",
+    "wac_auto_hint": "El CMP se recalcula automáticamente al entrar stock: aumente la cantidad anterior o use el botón +."
   },
   "reminders": {
     "birthdays_desc": "Cumpleaños del cliente hoy o próximamente",
@@ -3238,7 +3281,11 @@
     "tax_mode_ttc": "IVA incluido",
     "tax_mode_ht": "Sin IVA",
     "simple_mode": "Modo simple",
-    "simple_mode_desc": "Interfaz simplificada para principiantes"
+    "simple_mode_desc": "Interfaz simplificada para principiantes",
+    "whatsapp_consent_load_error": "Estado de WhatsApp no disponible por el momento.",
+    "whatsapp_consent_save_error": "Modificación imposible por el momento.",
+    "whatsapp_consent_title": "Mensajes de WhatsApp de Stockman",
+    "whatsapp_consent_desc": "Recibir en WhatsApp los mensajes de Stockman Pro sobre mi cuenta y la ayuda para empezar. Puedo responder STOP en cualquier momento."
   },
   "stock": {
     "reasons": {
@@ -3728,7 +3775,8 @@
     "link_requests_desc": "Estos comerciantes te añadieron como proveedor. Acepta para recibir sus pedidos en tu cuenta.",
     "link_request_accept": "Aceptar vínculo",
     "link_request_decline": "Rechazar",
-    "no_supplier_linked": "Este producto no tiene ningún proveedor vinculado. Añade primero un proveedor al producto."
+    "no_supplier_linked": "Este producto no tiene ningún proveedor vinculado. Añade primero un proveedor al producto.",
+    "invitation_state": "Invitación de Stockman"
   },
   "tabs": {
     "accounting": "Contab.",
@@ -4199,7 +4247,11 @@
     "verify_ok": "Registro íntegro: {{count}} registros comprobados, ningún problema.",
     "verify_problems": "Problemas detectados: {{count}}",
     "last_entry": "Último asiento",
-    "verifying": "Verificando…"
+    "verifying": "Verificando…",
+    "events_error": "No se puede cargar el registro de eventos.",
+    "attestation_error": "No se puede generar el certificado fiscal.",
+    "cumulative_debt": "Deudas saldadas",
+    "returns_count": "Devoluciones: {{count}}"
   },
   "planner": {
     "active_items": "Elementos activos",
@@ -4927,7 +4979,8 @@
     "livrer_avec_denkma": "Entregar con Denkma",
     "photo_du_colis": "Foto del paquete",
     "prendre_la_photo": "Hacer la foto",
-    "stockman_reserve_le_transport_declare_le": "Stockman reserva el transporte, declara el paquete listo y solicita la recogida. El seguimiento aparece luego en el pedido."
+    "stockman_reserve_le_transport_declare_le": "Stockman reserva el transporte, declara el paquete listo y solicita la recogida. El seguimiento aparece luego en el pedido.",
+    "paiement_deja_confirme": "Pago ya confirmado en el pedido."
   },
   "settings_screen": {
     "a_completer": "Por completar",
@@ -5387,7 +5440,9 @@
     "saisissez_l_adresse_e_mail_et": "Introduzca el correo y la contraseña de la cuenta que desea añadir.",
     "saisissez_l_adresse_e_mail_et_2": "Introduzca el correo y la contraseña de la cuenta de proveedor, comerciante o empleado que desea guardar en este teléfono.",
     "votre_mot_de_passe": "Su contraseña",
-    "remove_failed": "No se pudo quitar {{name}} de este dispositivo."
+    "remove_failed": "No se pudo quitar {{name}} de este dispositivo.",
+    "account_missing": "Esta cuenta ya no está guardada en este dispositivo.",
+    "session_closed": "La sesión de esta cuenta se cerró. Añádala de nuevo con su correo y contraseña."
   },
   "auth_welcome": {
     "annuler": "Cancelar",
@@ -5971,7 +6026,14 @@
     "input_space": "Un nombre de dominio no contiene espacios.",
     "input_incomplete": "Este nombre de dominio está incompleto, por ejemplo senlab.com.",
     "checked_today": "Última verificación a las {{time}}",
-    "checked_on": "Última verificación el {{date}} a las {{time}}"
+    "checked_on": "Última verificación el {{date}} a las {{time}}",
+    "tip_ionos": "Dominios y SSL > su dominio > DNS > Añadir un registro. Modifique una entrada existente en @ o www en lugar de crear una segunda.",
+    "tip_hostinger": "Dominios > su dominio > DNS / Servidores de nombres > Gestionar registros DNS. Elimine las entradas antiguas en @ y www antes de añadir estas.",
+    "tip_gandi": "Nombres de dominio > su dominio > Registros DNS > Añadir. Reemplace las entradas A (@) y CNAME (www) existentes.",
+    "tip_lws": "Área de cliente LWS > Dominios > Zona DNS. Modifique el registro A en @ y el CNAME en www.",
+    "tip_netim": "Netim Direct > Nombres de dominio > su dominio > Gestión DNS > Zona DNS. Añada o reemplace las entradas A (@) y CNAME (www).",
+    "tip_infomaniak": "Manager Infomaniak > Dominios > su dominio > Zona DNS > Añadir una entrada.",
+    "tip_o2switch": "Área de cliente / cPanel > Zone Editor > Gestionar en su dominio. Modifique las entradas A (@) y CNAME (www)."
   },
   "ecommerce_setup": {
     "title": "¡Bienvenido a su tienda en línea!",
@@ -7890,5 +7952,57 @@
     "invoices_title": "Facturas",
     "settings_title": "Ajustes",
     "edit_supplier": "Editar la ficha del proveedor"
+  },
+  "supplier_debt": {
+    "paid": "Pagada",
+    "partial": "Pagada parcialmente",
+    "cancelled": "Cancelada",
+    "unpaid": "Impagada",
+    "error": "Acción imposible por el momento.",
+    "amount_required": "Indique el importe realmente pagado.",
+    "payment_recorded": "Pago registrado. El importe pendiente es el mismo en ambos lados.",
+    "mark_paid": "Marcar como pagada",
+    "mark_paid_confirm": "¿Confirmar el pago del resto exacto: {{amount}} FCFA por {{method}}?",
+    "marked_paid": "Pedido marcado como pagado.",
+    "title": "Deuda compartida",
+    "invoice": "Factura",
+    "due": "Vencimiento",
+    "no_invoice": "Aún no hay factura",
+    "total": "Total debido",
+    "paid_amount": "Pagado",
+    "credit_applied": "Abonos utilizados",
+    "remaining": "Restante por pagar",
+    "merchant_code": "Código de comercio",
+    "pay_link": "Enlace de pago",
+    "amount_placeholder": "Importe realmente pagado (FCFA)",
+    "record_payment": "Registrar el pago",
+    "credit_notes": "Abonos utilizables",
+    "credit_available": "Abono disponible",
+    "amount": "Importe",
+    "credit_applied_done": "Abono utilizado en este pedido.",
+    "use_credit": "Utilizar",
+    "price_proposal": "Precio propuesto",
+    "price_accepted": "Nuevo precio aceptado y registrado.",
+    "accept_price": "Aceptar el precio",
+    "price_rejected": "Propuesta de precio rechazada.",
+    "reject_price": "Rechazar",
+    "waiting_agreement": "En espera del acuerdo de la otra parte.",
+    "price_agreed": "acuerdo registrado",
+    "price_refused": "rechazado",
+    "change_price": "Modificar un precio unitario (acuerdo de la otra parte)",
+    "new_unit_price": "Nuevo precio unitario acordado (FCFA)",
+    "price_required": "Elija la línea e indique el nuevo precio unitario.",
+    "price_proposed": "Propuesta enviada: la otra parte debe aceptarla.",
+    "propose_price": "Proponer este precio",
+    "manual_invoice": "Factura sin pedido vinculado: no se puede registrar ningún pago compartido en ella.",
+    "payment_accounts": "Cuentas de pago (Senegal)",
+    "payment_accounts_hint": "Wave y Orange Money solo se ofrecerán a los comercios si configura sus cuentas aquí.",
+    "wave_phone": "Número de Wave",
+    "wave_name": "Nombre de la cuenta Wave",
+    "wave_link": "Enlace de pago Wave (opcional)",
+    "orange_phone": "Número de Orange Money",
+    "orange_name": "Nombre de la cuenta Orange Money",
+    "orange_code": "Código de comercio Orange Money (6 dígitos, opcional)",
+    "invoice_unpaid_hint": "La factura nace impagada: registre después el pago desde el pedido, con su importe y método."
   }
 }

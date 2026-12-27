@@ -608,7 +608,8 @@
       "socialError": "تسجيل الدخول الاجتماعي غير متاح حاليًا.",
       "socialMissingToken": "رمز تسجيل الدخول مفقود.",
       "tryDemo": "جرّب العرض المجاني",
-      "continueApple": "المتابعة عبر Apple"
+      "continueApple": "المتابعة عبر Apple",
+      "forgotPassword": "هل نسيت كلمة المرور؟"
     },
     "logout_btn": "Log out",
     "logout_confirm": "Are you sure you want to log out?",
@@ -667,7 +668,13 @@
       "restaurantOnboardingSubtitle": "سيتم تنظيم مساحة عملك حول القائمة والطاولات والحجوزات والمطبخ والصندوق.",
       "restaurantOnboardingItem1": "- إعداد القائمة وربط وصفات الخدمة",
       "restaurantOnboardingItem2": "- استخدام التدفق الكامل: طاولة ← مطبخ ← خدمة ← دفع",
-      "restaurantOnboardingItem3": "- الحصول على أدلة وأسئلة شائعة خاصة بالمطاعم"
+      "restaurantOnboardingItem3": "- الحصول على أدلة وأسئلة شائعة خاصة بالمطاعم",
+      "restaurant": "مطعم",
+      "restaurantAccount": "حساب مطعم",
+      "restaurantDesc": "مطعم، وجبات سريعة، مخبز، تموين: قاعة ومطبخ وبطاقات تقنية.",
+      "whatsappNote": "بإنشاء حسابك، ستتلقى على WhatsApp رسائل Stockman Pro حول حسابك والمساعدة على البدء. رد STOP في أي وقت لإيقافها.",
+      "restaurantComingSoon": "سيتاح تسجيل المطاعم قريبًا.",
+      "restaurantAvailabilityUnavailable": "التحقق غير متاح حاليًا."
     },
     "verifyPhone": {
       "title": "التحقق",
@@ -749,7 +756,8 @@
       "forge": "حدادة",
       "artisanat": "حِرف يدوية",
       "autre": "أخرى",
-      "bambinerie": "الأطفال والرضع"
+      "bambinerie": "الأطفال والرضع",
+      "fast_food": "وجبات سريعة / سناك"
     }
   },
   "batch_scan": {
@@ -1003,7 +1011,8 @@
     "unsaved_changes_message": "لديك تغييرات غير محفوظة. الخروج دون حفظ؟",
     "unsaved_changes_title": "تغييرات غير محفوظة",
     "other": "أخرى",
-    "new": "جديد"
+    "new": "جديد",
+    "saving": "جارٍ الحفظ..."
   },
   "crm": {
     "active_30d": "نشطون (30 يوم)",
@@ -1291,7 +1300,10 @@
     "info_stock_value": "القيمة الإجمالية لمخزونك حسب أسعار شراء كل المنتجات.",
     "info_today_revenue": "إجمالي المبيعات المحصَّلة اليوم بكل طرق الدفع.",
     "info_today_sales": "عدد العمليات المنجزة اليوم على الصندوق.",
-    "products_count": "عدد المنتجات"
+    "products_count": "عدد المنتجات",
+    "variants_title": "المتغيرات",
+    "variants_summary": "{{products}} منتج بمتغيرات · {{total}} متغير · {{out}} نفد مخزونه",
+    "top_variants_30d": "المتغيرات الأكثر مبيعًا (30 يومًا)"
   },
   "delivery": {
     "ai_analysis": "AI Analysis of products...",
@@ -2061,7 +2073,11 @@
     "price_placeholder": "سعر الوحدة",
     "total": "المجموع",
     "payment_terms": "شروط الدفع",
-    "tva_percentage": "ضريبة القيمة المضافة (%)"
+    "tva_percentage": "ضريبة القيمة المضافة (%)",
+    "offline_pending": "الفاتورة بانتظار المزامنة: سيُطبق الرقم النهائي والبيانات عند المزامنة.",
+    "client_address": "عنوان العميل",
+    "client_legal_id": "SIREN (فرنسا)، NINEA (السنغال) أو ضريبة القيمة المضافة داخل الاتحاد للعميل المهني",
+    "client_professional": "عميل مهني"
   },
   "legal": {
     "error_loading_cgu": "تعذر تحميل الشروط العامة.",
@@ -2524,7 +2540,11 @@
     "terminal_label": "الصندوق",
     "ai_suggest": "اقتراح الذكاء الاصطناعي",
     "add_product": "إضافة منتج",
-    "scan_cta": "مسح"
+    "scan_cta": "مسح",
+    "variants_count": "{{count}} متغيرًا",
+    "choose_variant": "اختر المتغير المباع.",
+    "variant_out_of_stock": "نفد المخزون",
+    "variant_stock": "{{count}} في المخزون"
   },
   "premium": {
     "features": {
@@ -2966,7 +2986,30 @@
     "unit_carton": "كرتونة",
     "unit_palette": "منصة نقالة",
     "unit_lot": "دفعة",
-    "success_deleted": "تم حذف المنتج."
+    "success_deleted": "تم حذف المنتج.",
+    "gallery_title": "صور المنتج",
+    "gallery_primary": "الرئيسية",
+    "gallery_make_primary": "تعيين كصورة رئيسية",
+    "gallery_help": "الصورة الأولى هي الرئيسية. وتشكل البقية المعرض الظاهر في المتجر الإلكتروني.",
+    "add_option": "إضافة خيار (المقاس، اللون…)",
+    "options_help": "صرّح بما يصل إلى 3 خيارات، مثلًا المقاس: S, M, L واللون: أحمر، أزرق. يصبح كل تركيب متغيرًا بسعره ومخزونه ورمز SKU وصورته. بدون خيارات، أضف متغيرات بسيطة باسم حر.",
+    "option_name": "خيار",
+    "option_values": "قيم مفصولة بفواصل",
+    "remove_option": "إزالة هذا الخيار",
+    "generate_variants": "إنشاء {{count}} متغيرًا",
+    "too_many_variants": "{{count}} تركيبًا يتجاوز الحد الأقصى {{max}} متغيرًا: قلّل القيم.",
+    "generate_variants_help": "تُحفظ الأسعار والمخزونات والرموز المدخلة مسبقًا لكل تركيب معروف.",
+    "variants_total_stock": "إجمالي مخزون المتغيرات: {{count}}. السعر الفارغ يأخذ سعر المنتج.",
+    "variant": "متغير",
+    "variant_name": "الاسم (مثال: XL، أحمر)",
+    "remove_variant": "إزالة هذا المتغير",
+    "barcode": "الباركود",
+    "variant_photo_primary": "الصورة: الرئيسية",
+    "variant_photo_n": "الصورة: {{n}}",
+    "variant_on_sale": "قيد البيع",
+    "field_lot_purchase_price": "سعر شراء هذه الدفعة",
+    "field_wac_locked": "تكلفة الشراء (CMP)",
+    "wac_auto_hint": "يُعاد حساب CMP تلقائيًا عند دخول المخزون: زد الكمية أعلاه أو استخدم زر +."
   },
   "reminders": {
     "birthdays_desc": "Notification for upcoming customer birthdays",
@@ -3238,7 +3281,11 @@
     "emails_account_error": "تعذّر تحديث رسائل الإشعارات.",
     "emails_store_saved": "تم حفظ رسائل إشعارات المتجر.",
     "emails_store_error": "تعذّر تحديث رسائل المتجر.",
-    "store_update_error": "تعذّر تحديث المتجر النشط."
+    "store_update_error": "تعذّر تحديث المتجر النشط.",
+    "whatsapp_consent_load_error": "حالة WhatsApp غير متاحة حاليًا.",
+    "whatsapp_consent_save_error": "التعديل غير ممكن حاليًا.",
+    "whatsapp_consent_title": "رسائل WhatsApp من Stockman",
+    "whatsapp_consent_desc": "تلقي رسائل Stockman Pro على WhatsApp حول حسابي والمساعدة على البدء. يمكنني الرد STOP في أي وقت."
   },
   "stock": {
     "reasons": {
@@ -3728,7 +3775,8 @@
     "link_requests_desc": "أضافك هؤلاء التجار كمورّد. اقبل لاستلام طلباتهم في حسابك.",
     "link_request_accept": "قبول الربط",
     "link_request_decline": "رفض",
-    "no_supplier_linked": "لا يرتبط هذا المنتج بأي مورّد. أضف مورّداً إلى المنتج أولاً."
+    "no_supplier_linked": "لا يرتبط هذا المنتج بأي مورّد. أضف مورّداً إلى المنتج أولاً.",
+    "invitation_state": "دعوة Stockman"
   },
   "tabs": {
     "accounting": "المحاسبة",
@@ -4199,7 +4247,11 @@
     "verify_ok": "السجل سليم: تم فحص {{count}} قيد دون أي مشكلة.",
     "verify_problems": "المشكلات المكتشفة: {{count}}",
     "last_entry": "آخر قيد",
-    "verifying": "جارٍ التحقق…"
+    "verifying": "جارٍ التحقق…",
+    "events_error": "تعذر تحميل سجل الأحداث.",
+    "attestation_error": "تعذر إنشاء الشهادة الضريبية.",
+    "cumulative_debt": "ديون مسددة",
+    "returns_count": "المرتجعات: {{count}}"
   },
   "planner": {
     "active_items": "العناصر النشطة",
@@ -4927,7 +4979,8 @@
     "livrer_avec_denkma": "التوصيل عبر Denkma",
     "photo_du_colis": "صورة الطرد",
     "prendre_la_photo": "التقاط الصورة",
-    "stockman_reserve_le_transport_declare_le": "يحجز Stockman النقل ويعلن جاهزية الطرد ويطلب الاستلام. يظهر التتبع بعدها في الطلب."
+    "stockman_reserve_le_transport_declare_le": "يحجز Stockman النقل ويعلن جاهزية الطرد ويطلب الاستلام. يظهر التتبع بعدها في الطلب.",
+    "paiement_deja_confirme": "تم تأكيد الدفع في الطلب مسبقًا."
   },
   "settings_screen": {
     "a_completer": "يحتاج إكمالًا",
@@ -5387,7 +5440,9 @@
     "saisissez_l_adresse_e_mail_et": "أدخل البريد الإلكتروني وكلمة مرور الحساب المراد إضافته.",
     "saisissez_l_adresse_e_mail_et_2": "أدخل البريد الإلكتروني وكلمة مرور حساب المورد أو التاجر أو الموظف لحفظه على هذا الهاتف.",
     "votre_mot_de_passe": "كلمة المرور",
-    "remove_failed": "تعذّرت إزالة {{name}} من هذا الجهاز."
+    "remove_failed": "تعذّرت إزالة {{name}} من هذا الجهاز.",
+    "account_missing": "لم يعد هذا الحساب محفوظًا على هذا الجهاز.",
+    "session_closed": "أُغلقت جلسة هذا الحساب. أضفه من جديد ببريده الإلكتروني وكلمة مروره."
   },
   "auth_welcome": {
     "annuler": "إلغاء",
@@ -5971,7 +6026,14 @@
     "input_space": "لا يحتوي اسم النطاق على مسافات.",
     "input_incomplete": "اسم النطاق هذا غير مكتمل، مثل senlab.com.",
     "checked_today": "آخر تحقق الساعة {{time}}",
-    "checked_on": "آخر تحقق في {{date}} الساعة {{time}}"
+    "checked_on": "آخر تحقق في {{date}} الساعة {{time}}",
+    "tip_ionos": "النطاقات وSSL > نطاقك > DNS > إضافة سجل. عدّل إدخالًا موجودًا على @ أو www بدل إنشاء ثانٍ.",
+    "tip_hostinger": "النطاقات > نطاقك > DNS / خوادم الأسماء > إدارة سجلات DNS. احذف الإدخالات القديمة على @ وwww قبل إضافة هذه.",
+    "tip_gandi": "أسماء النطاقات > نطاقك > سجلات DNS > إضافة. استبدل إدخالات A (@) وCNAME (www) الموجودة.",
+    "tip_lws": "مساحة عميل LWS > النطاقات > منطقة DNS. عدّل سجل A على @ وCNAME على www.",
+    "tip_netim": "Netim Direct > أسماء النطاقات > نطاقك > إدارة DNS > منطقة DNS. أضف أو استبدل إدخالات A (@) وCNAME (www).",
+    "tip_infomaniak": "Manager Infomaniak > النطاقات > نطاقك > منطقة DNS > إضافة إدخال.",
+    "tip_o2switch": "مساحة العميل / cPanel > Zone Editor > إدارة على نطاقك. عدّل إدخالات A (@) وCNAME (www)."
   },
   "ecommerce_setup": {
     "title": "مرحبًا بك في متجرك الإلكتروني!",
@@ -7890,5 +7952,57 @@
     "invoices_title": "الفواتير",
     "settings_title": "الإعدادات",
     "edit_supplier": "تعديل بطاقة المورّد"
+  },
+  "supplier_debt": {
+    "paid": "مدفوعة",
+    "partial": "مدفوعة جزئيًا",
+    "cancelled": "ملغاة",
+    "unpaid": "غير مدفوعة",
+    "error": "الإجراء غير ممكن حاليًا.",
+    "amount_required": "حدّد المبلغ المدفوع فعليًا.",
+    "payment_recorded": "تم تسجيل الدفع. المبلغ المتبقي المستحق هو نفسه لدى الطرفين.",
+    "mark_paid": "وضع علامة مدفوعة",
+    "mark_paid_confirm": "تأكيد دفع الباقي بالضبط: {{amount}} FCFA عبر {{method}}؟",
+    "marked_paid": "تم وضع علامة مدفوع على الطلب.",
+    "title": "دين مشترك",
+    "invoice": "فاتورة",
+    "due": "تاريخ الاستحقاق",
+    "no_invoice": "لا فاتورة بعد",
+    "total": "إجمالي المستحق",
+    "paid_amount": "المدفوع",
+    "credit_applied": "إشعارات الائتمان المستخدمة",
+    "remaining": "المتبقي للدفع",
+    "merchant_code": "رمز التاجر",
+    "pay_link": "رابط الدفع",
+    "amount_placeholder": "المبلغ المدفوع فعليًا (FCFA)",
+    "record_payment": "تسجيل الدفع",
+    "credit_notes": "إشعارات ائتمان قابلة للاستخدام",
+    "credit_available": "ائتمان متاح",
+    "amount": "المبلغ",
+    "credit_applied_done": "استُخدم إشعار ائتمان في هذا الطلب.",
+    "use_credit": "استخدام",
+    "price_proposal": "السعر المقترح",
+    "price_accepted": "تم قبول السعر الجديد وتسجيله.",
+    "accept_price": "قبول السعر",
+    "price_rejected": "رُفض اقتراح السعر.",
+    "reject_price": "رفض",
+    "waiting_agreement": "بانتظار موافقة الطرف الآخر.",
+    "price_agreed": "تم تسجيل الاتفاق",
+    "price_refused": "مرفوض",
+    "change_price": "تعديل سعر وحدة (بموافقة الطرف الآخر)",
+    "new_unit_price": "سعر الوحدة الجديد المتفق عليه (FCFA)",
+    "price_required": "اختر السطر وحدّد سعر الوحدة الجديد.",
+    "price_proposed": "أُرسل الاقتراح: يجب أن يقبله الطرف الآخر.",
+    "propose_price": "اقتراح هذا السعر",
+    "manual_invoice": "فاتورة بدون طلب مرتبط: لا يمكن تسجيل أي دفع مشترك عليها.",
+    "payment_accounts": "حسابات الدفع (السنغال)",
+    "payment_accounts_hint": "لن يُقترح Wave وOrange Money على التجار إلا إذا ضبطت حساباتك هنا.",
+    "wave_phone": "رقم Wave",
+    "wave_name": "اسم حساب Wave",
+    "wave_link": "رابط دفع Wave (اختياري)",
+    "orange_phone": "رقم Orange Money",
+    "orange_name": "اسم حساب Orange Money",
+    "orange_code": "رمز تاجر Orange Money (6 أرقام، اختياري)",
+    "invoice_unpaid_hint": "تولد الفاتورة غير مدفوعة: سجّل بعدها الدفع من الطلب بمبلغه ووسيلته."
   }
 }

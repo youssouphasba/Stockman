@@ -16,6 +16,7 @@ import {
   printTestTicketMobile,
 } from '../utils/thermalPrinter';
 import type { EscPosBluetoothDevice } from '../modules/stockman-escpos';
+import i18n from '../services/i18n';
 
 export default function ThermalPrinterSettingsCard({
   initialConfig,
@@ -51,14 +52,14 @@ export default function ThermalPrinterSettingsCard({
       setDevices(found);
       if (found.length === 0) {
         Alert.alert(
-          'Aucune imprimante trouvée',
+          i18n.t('thermal_printer_settings.aucune_imprimante_trouvee', { defaultValue: "Aucune imprimante trouvée" }),
           Platform.OS === 'android'
-            ? "Associez d'abord l'imprimante dans les réglages Bluetooth du téléphone, puis relancez la recherche."
-            : "Vérifiez que l'imprimante Bluetooth est allumée à proximité et réessayez.",
+            ? i18n.t('thermal_printer_settings.associez_d_abord_l_imprimante_dans_les_reglages_bluetoot', { defaultValue: "Associez d'abord l'imprimante dans les réglages Bluetooth du téléphone, puis relancez la recherche." })
+            : i18n.t('thermal_printer_settings.verifiez_que_l_imprimante_bluetooth_est_allumee_a_proxim', { defaultValue: "Vérifiez que l'imprimante Bluetooth est allumée à proximité et réessayez." }),
         );
       }
     } catch (err: any) {
-      Alert.alert('Bluetooth', err?.message || "Impossible de rechercher les imprimantes.");
+      Alert.alert('Bluetooth', err?.message || i18n.t('thermal_printer_settings.impossible_de_rechercher_les_imprimantes', { defaultValue: "Impossible de rechercher les imprimantes." }));
     } finally {
       setScanning(false);
     }
@@ -69,12 +70,12 @@ export default function ThermalPrinterSettingsCard({
     try {
       const res = await printTestTicketMobile(storeName || 'Mon commerce', config);
       if (res.mode === 'escpos') {
-        if (onFeedback) onFeedback('Ticket de test envoyé à votre imprimante.');
-        else Alert.alert('Imprimé', 'Ticket de test envoyé à votre imprimante.');
+        if (onFeedback) onFeedback(i18n.t('thermal_printer_settings.ticket_de_test_envoye_a_votre_imprimante', { defaultValue: "Ticket de test envoyé à votre imprimante." }));
+        else Alert.alert(i18n.t('thermal_printer_settings.imprime', { defaultValue: "Imprimé" }), i18n.t('thermal_printer_settings.ticket_de_test_envoye_a_votre_imprimante', { defaultValue: "Ticket de test envoyé à votre imprimante." }));
       }
     } catch (err: any) {
-      if (onFeedback) onFeedback(err?.message || "Impossible d'imprimer le ticket de test.", 'error');
-      else Alert.alert('Erreur', err?.message || "Impossible d'imprimer le ticket de test.");
+      if (onFeedback) onFeedback(err?.message || i18n.t('thermal_printer_settings.impossible_d_imprimer_le_ticket_de_test', { defaultValue: "Impossible d'imprimer le ticket de test." }), 'error');
+      else Alert.alert(i18n.t('common.error', { defaultValue: "Erreur" }), err?.message || i18n.t('thermal_printer_settings.impossible_d_imprimer_le_ticket_de_test', { defaultValue: "Impossible d'imprimer le ticket de test." }));
     } finally {
       setTesting(null);
     }
@@ -85,11 +86,11 @@ export default function ThermalPrinterSettingsCard({
     try {
       await openCashDrawerMobile(config);
       await fiscalApi.logCashDrawerOpen('test').catch(() => {});
-      if (onFeedback) onFeedback('Ouverture du tiroir-caisse envoyée (enregistrée dans le journal de caisse).');
-      else Alert.alert('Tiroir-caisse', 'Ouverture envoyée (enregistrée dans le journal de caisse).');
+      if (onFeedback) onFeedback(i18n.t('thermal_printer_settings.ouverture_du_tiroir_caisse_envoyee_enregistree_dans_le_j', { defaultValue: "Ouverture du tiroir-caisse envoyée (enregistrée dans le journal de caisse)." }));
+      else Alert.alert(i18n.t('thermal_printer_settings.tiroir_caisse', { defaultValue: "Tiroir-caisse" }), i18n.t('thermal_printer_settings.ouverture_envoyee_enregistree_dans_le_journal_de_caisse', { defaultValue: "Ouverture envoyée (enregistrée dans le journal de caisse)." }));
     } catch (err: any) {
-      if (onFeedback) onFeedback(err?.message || "Impossible d'ouvrir le tiroir-caisse.", 'error');
-      else Alert.alert('Tiroir-caisse', err?.message || "Impossible d'ouvrir le tiroir-caisse.");
+      if (onFeedback) onFeedback(err?.message || i18n.t('thermal_printer_settings.impossible_d_ouvrir_le_tiroir_caisse', { defaultValue: "Impossible d'ouvrir le tiroir-caisse." }), 'error');
+      else Alert.alert(i18n.t('thermal_printer_settings.tiroir_caisse', { defaultValue: "Tiroir-caisse" }), err?.message || i18n.t('thermal_printer_settings.impossible_d_ouvrir_le_tiroir_caisse', { defaultValue: "Impossible d'ouvrir le tiroir-caisse." }));
     } finally {
       setTesting(null);
     }
@@ -101,11 +102,11 @@ export default function ThermalPrinterSettingsCard({
       const updated = await settingsApi.update({ thermal_printer_config: config } as any);
       setSavedSnapshot(normalizeThermalPrinterConfig(config));
       onSaved(updated);
-      if (onFeedback) onFeedback("Réglages de l'imprimante enregistrés.");
-      else Alert.alert('Enregistré', "Réglages de l'imprimante enregistrés.");
+      if (onFeedback) onFeedback(i18n.t('thermal_printer_settings.reglages_de_l_imprimante_enregistres', { defaultValue: "Réglages de l'imprimante enregistrés." }));
+      else Alert.alert(i18n.t('thermal_printer_settings.enregistre', { defaultValue: "Enregistré" }), i18n.t('thermal_printer_settings.reglages_de_l_imprimante_enregistres', { defaultValue: "Réglages de l'imprimante enregistrés." }));
     } catch (err: any) {
-      if (onFeedback) onFeedback(err?.message || "Impossible d'enregistrer ces réglages.", 'error');
-      else Alert.alert('Erreur', err?.message || "Impossible d'enregistrer ces réglages.");
+      if (onFeedback) onFeedback(err?.message || i18n.t('thermal_printer_settings.impossible_d_enregistrer_ces_reglages', { defaultValue: "Impossible d'enregistrer ces réglages." }), 'error');
+      else Alert.alert(i18n.t('common.error', { defaultValue: "Erreur" }), err?.message || i18n.t('thermal_printer_settings.impossible_d_enregistrer_ces_reglages', { defaultValue: "Impossible d'enregistrer ces réglages." }));
     } finally {
       setSaving(false);
     }
@@ -113,8 +114,8 @@ export default function ThermalPrinterSettingsCard({
 
   const connectionChoices: Array<{ id: ThermalConnectionType; label: string }> = [
     { id: 'system', label: 'Standard' },
-    { id: Platform.OS === 'ios' ? 'ble' : 'bluetooth', label: Platform.OS === 'ios' ? 'Bluetooth LE' : 'Bluetooth' },
-    { id: 'lan', label: 'Wi-Fi / Réseau' },
+    { id: Platform.OS === 'ios' ? 'ble' : 'bluetooth', label: Platform.OS === 'ios' ? i18n.t('thermal_printer_settings.bluetooth_le', { defaultValue: "Bluetooth LE" }) : 'Bluetooth' },
+    { id: 'lan', label: i18n.t('thermal_printer_settings.wi_fi_reseau', { defaultValue: "Wi-Fi / Réseau" }) },
   ];
 
   const statusColor = config.enabled ? '#10b981' : colors.textMuted;
@@ -147,7 +148,7 @@ export default function ThermalPrinterSettingsCard({
               }}
             >
               <Text style={{ color: statusColor, fontSize: 10, fontWeight: '700' }}>
-                {config.enabled ? 'Active' : 'Désactivée'}
+                {config.enabled ? 'Active' : i18n.t('shipping_promos.off', { defaultValue: "Désactivée" })}
               </Text>
             </View>
           </View>
@@ -329,7 +330,7 @@ export default function ThermalPrinterSettingsCard({
               >
                 {scanning ? <ActivityIndicator size="small" color="#0ea5e9" /> : <Ionicons name="bluetooth-outline" size={16} color="#0ea5e9" />}
                 <Text style={{ color: '#0ea5e9', fontSize: 12, fontWeight: '700' }}>
-                  {scanning ? 'Recherche…' : 'Rechercher mes imprimantes'}
+                  {scanning ? 'Recherche…' : i18n.t('thermal_printer_settings.rechercher_mes_imprimantes', { defaultValue: "Rechercher mes imprimantes" })}
                 </Text>
               </TouchableOpacity>
               {devices.map((d) => (
@@ -555,7 +556,7 @@ export default function ThermalPrinterSettingsCard({
               }}
             >
               {testing === 'print' ? <ActivityIndicator size="small" color={colors.text} /> : <Ionicons name="print-outline" size={16} color={colors.text} />}
-              <Text style={{ color: colors.text, fontSize: 11, fontWeight: '700' }}>Imprimer un ticket test</Text>
+              <Text style={{ color: colors.text, fontSize: 11, fontWeight: '700' }}>{i18n.t('thermal_printer_settings.imprimer_un_ticket_test', { defaultValue: "Imprimer un ticket test" }) }</Text>
             </TouchableOpacity>
             {config.cash_drawer_enabled && (
               <TouchableOpacity
@@ -575,7 +576,7 @@ export default function ThermalPrinterSettingsCard({
                 }}
               >
                 {testing === 'drawer' ? <ActivityIndicator size="small" color="#f59e0b" /> : <Ionicons name="file-tray-outline" size={16} color="#f59e0b" />}
-                <Text style={{ color: '#f59e0b', fontSize: 11, fontWeight: '700' }}>Tester le tiroir</Text>
+                <Text style={{ color: '#f59e0b', fontSize: 11, fontWeight: '700' }}>{i18n.t('thermal_printer_settings.tester_le_tiroir', { defaultValue: "Tester le tiroir" }) }</Text>
               </TouchableOpacity>
             )}
           </View>

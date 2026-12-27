@@ -12,6 +12,7 @@ import {
   type RestaurantPaymentMethod,
   type RestaurantPaymentOptions,
 } from '../../shared/restaurant';
+import i18n from '../services/i18n';
 
 export type SplitPaymentEntry = {
   method: RestaurantPaymentMethod;
@@ -259,14 +260,14 @@ export default function SplitBillModal({
         <View style={[styles.card, { backgroundColor: colors.bgMid, borderColor: colors.glassBorder }]}>
           <View style={styles.header}>
             <View>
-              <Text style={[styles.title, { color: colors.text }]}>Partager l'addition</Text>
+              <Text style={[styles.title, { color: colors.text }]}>{i18n.t('split_bill.partager_l_addition', { defaultValue: "Partager l'addition" }) }</Text>
               <Text style={{ color: colors.primary, fontWeight: '800', fontSize: FontSize.md, marginTop: 2 }}>
                 Reste dû : {formatUserCurrency(remaining, user)}
               </Text>
               <Text style={{ color: colors.textMuted, fontSize: FontSize.xs, marginTop: 2 }}>
                 Addition {formatUserCurrency(roundedTotal, user)}
-                {alreadyPaid > 0 ? ` · déjà encaissé ${formatUserCurrency(alreadyPaid, user)}` : ''}
-                {' · cochez les parts à encaisser maintenant, la table reste ouverte'}
+                {alreadyPaid > 0 ? i18n.t('split_bill.deja_encaisse', { amount: formatUserCurrency(alreadyPaid, user), defaultValue: " · déjà encaissé {{amount}}" }) : ''}
+                {i18n.t('split_bill.cochez_les_parts_a_encaisser_maintenant_la_table_reste_o', { defaultValue: "· cochez les parts à encaisser maintenant, la table reste ouverte" })}
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={{ padding: 4 }}>
@@ -276,9 +277,9 @@ export default function SplitBillModal({
 
           <View style={styles.tabsRow}>
             {[
-              { id: 'equal' as const, label: 'Parts égales' },
+              { id: 'equal' as const, label: i18n.t('split_bill.parts_egales', { defaultValue: "Parts égales" }) },
               { id: 'amounts' as const, label: 'Montants' },
-              { id: 'items' as const, label: 'Par plats' },
+              { id: 'items' as const, label: i18n.t('split_bill.par_plats', { defaultValue: "Par plats" }) },
             ].map((item) => {
               const active = tab === item.id;
               return (
@@ -304,7 +305,7 @@ export default function SplitBillModal({
           <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={{ gap: Spacing.md, paddingBottom: Spacing.sm }}>
             {tab !== 'amounts' && (
               <View style={styles.rowBetween}>
-                <Text style={{ color: colors.text, fontWeight: '700', fontSize: FontSize.sm }}>Nombre de convives</Text>
+                <Text style={{ color: colors.text, fontWeight: '700', fontSize: FontSize.sm }}>{i18n.t('split_bill.nombre_de_convives', { defaultValue: "Nombre de convives" }) }</Text>
                 <View style={styles.stepper}>
                   <TouchableOpacity
                     onPress={() => changeGuestCount(guestCount - 1)}
@@ -367,7 +368,7 @@ export default function SplitBillModal({
                       value={row.amount}
                       onChangeText={(val) => setManualRows((prev) => prev.map((r, i) => (i === idx ? { ...r, amount: val } : r)))}
                       keyboardType="numeric"
-                      placeholder="Montant"
+                      placeholder={i18n.t('common.amount', { defaultValue: "Montant" })}
                       placeholderTextColor={colors.textMuted}
                       style={[styles.amountInput, { color: colors.text, borderColor: colors.glassBorder, backgroundColor: colors.inputBg }]}
                     />
@@ -378,14 +379,14 @@ export default function SplitBillModal({
                   style={[styles.addBtn, { borderColor: colors.glassBorder }]}
                 >
                   <Ionicons name="add" size={16} color={colors.primary} />
-                  <Text style={{ color: colors.primary, fontWeight: '700', fontSize: FontSize.xs }}>Ajouter un règlement</Text>
+                  <Text style={{ color: colors.primary, fontWeight: '700', fontSize: FontSize.xs }}>{i18n.t('split_bill.ajouter_un_reglement', { defaultValue: "Ajouter un règlement" }) }</Text>
                 </TouchableOpacity>
                 <Text style={{ color: Math.abs(manualDiff) < 0.01 ? colors.success : colors.warning, fontWeight: '700', fontSize: FontSize.xs, textAlign: 'right' }}>
                   {Math.abs(manualDiff) < 0.01
-                    ? 'Les règlements couvrent le reste dû'
+                    ? i18n.t('split_bill.les_reglements_couvrent_le_reste_du', { defaultValue: "Les règlements couvrent le reste dû" })
                     : manualDiff > 0
-                      ? `Reste à répartir : ${formatUserCurrency(manualDiff, user)}`
-                      : `Excédent : ${formatUserCurrency(Math.abs(manualDiff), user)}`}
+                      ? i18n.t('split_bill.reste_a_repartir', { amount: formatUserCurrency(manualDiff, user), defaultValue: "Reste à répartir : {{amount}}" })
+                      : i18n.t('split_bill.excedent', { amount: formatUserCurrency(Math.abs(manualDiff), user), defaultValue: "Excédent : {{amount}}" })}
                 </Text>
               </View>
             )}
@@ -438,7 +439,7 @@ export default function SplitBillModal({
                 {selectedHasWave && wave?.available && (
                   <Text style={{ color: colors.textSecondary, fontSize: FontSize.xs }}>
                     Wave{wave.phone ? ` · ${wave.phone}` : ''}
-                    {wave.link ? ' · lien de paiement configuré' : ''}
+                    {wave.link ? i18n.t('split_bill.lien_de_paiement_configure', { defaultValue: "· lien de paiement configuré" }) : ''}
                   </Text>
                 )}
                 {selectedHasWave && wave?.qr_available && !selectedAllWave ? (
@@ -448,19 +449,19 @@ export default function SplitBillModal({
                 ) : null}
                 {selectedHasWave && wave?.link && !wave?.qr_available ? (
                   <TouchableOpacity onPress={() => void Linking.openURL(wave.link as string)} style={[styles.addBtn, { borderColor: colors.glassBorder }]}>
-                    <Text style={{ color: colors.primary, fontWeight: '700', fontSize: FontSize.xs }}>Ouvrir le lien Wave</Text>
+                    <Text style={{ color: colors.primary, fontWeight: '700', fontSize: FontSize.xs }}>{i18n.t('split_bill.ouvrir_le_lien_wave', { defaultValue: "Ouvrir le lien Wave" }) }</Text>
                   </TouchableOpacity>
                 ) : null}
                 {selectedHasOrangeMoney && orangeMoney?.available && (
                   <Text style={{ color: colors.textSecondary, fontSize: FontSize.xs }}>
                     Orange Money
-                    {orangeMoney.merchant_code ? ` · code marchand ${orangeMoney.merchant_code}` : orangeMoney.phone ? ` · ${orangeMoney.phone}` : ''}
+                    {orangeMoney.merchant_code ? i18n.t('split_bill.code_marchand', { code: orangeMoney.merchant_code, defaultValue: " · code marchand {{code}}" }) : orangeMoney.phone ? ` · ${orangeMoney.phone}` : ''}
                   </Text>
                 )}
                 <TextInput
                   value={reference}
                   onChangeText={setReference}
-                  placeholder="Référence Wave / Orange Money (optionnel)"
+                  placeholder={i18n.t('split_bill.reference_wave_orange_money_optionnel', { defaultValue: "Référence Wave / Orange Money (optionnel)" })}
                   placeholderTextColor={colors.textMuted}
                   style={[styles.amountInput, { color: colors.text, borderColor: colors.glassBorder, backgroundColor: colors.inputBg }]}
                 />
@@ -502,8 +503,8 @@ export default function SplitBillModal({
             <Ionicons name="checkmark-circle-outline" size={20} color="#fff" />
             <Text style={styles.confirmBtnText}>
               {remainingAfter > 0
-                ? `Encaisser ${formatUserCurrency(selectedSum, user)} · reste dû ${formatUserCurrency(remainingAfter, user)}`
-                : `Encaisser ${formatUserCurrency(selectedSum, user)} et clôturer`}
+                ? i18n.t('split_bill.encaisser_reste_du', { amount: formatUserCurrency(selectedSum, user), remaining: formatUserCurrency(remainingAfter, user), defaultValue: "Encaisser {{amount}} · reste dû {{remaining}}" })
+                : i18n.t('split_bill.encaisser_et_cloturer', { amount: formatUserCurrency(selectedSum, user), defaultValue: "Encaisser {{amount}} et clôturer" })}
             </Text>
           </TouchableOpacity>
         </View>
