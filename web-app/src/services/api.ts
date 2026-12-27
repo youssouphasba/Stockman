@@ -2075,6 +2075,8 @@ export const auth = {
         signup_surface?: 'mobile' | 'web';
         website?: string;
         form_started_at?: number;
+        has_existing_website?: boolean;
+        existing_website_url?: string;
     }) => {
         removeToken();
         return request<AuthResponse>('/auth/register', { method: 'POST', body: data }).then((session) => {
@@ -2098,6 +2100,8 @@ export const auth = {
         business_type: string;
         how_did_you_hear?: string;
         new_password?: string;
+        has_existing_website?: boolean;
+        existing_website_url?: string;
     }) =>
         request<{ message: string; user: User }>('/auth/complete-social-profile', { method: 'PUT', body: data }),
     verifyEmail: (otp: string) =>
@@ -2217,6 +2221,8 @@ export type WebsiteImportJob = {
     draft?: MigrationDraft | null;
     error?: string | null;
     blocked?: boolean;
+    source?: string;
+    dismissed?: boolean;
 };
 
 export type MigrationReport = {
@@ -2315,6 +2321,10 @@ export const dataMigration = {
         }),
     getWebsiteJob: (jobId: string) =>
         onlineOnlyRequest<WebsiteImportJob>(`/data-migration/website-jobs/${encodeURIComponent(jobId)}`),
+    getLatestWebsiteJob: () =>
+        onlineOnlyRequest<{ job: WebsiteImportJob | null }>('/data-migration/website-jobs/latest'),
+    dismissWebsiteJob: (jobId: string) =>
+        onlineOnlyRequest<{ ok: boolean }>(`/data-migration/website-jobs/${encodeURIComponent(jobId)}/dismiss`, { method: 'POST' }),
     append: (draftId: string, formData: FormData, adminTarget?: MigrationAdminTarget) =>
         onlineOnlyRequest<MigrationDraft>(`${migrationBase(adminTarget)}/drafts/${draftId}/append`, { method: 'POST', body: formData }),
     updateRow: (draftId: string, index: number, rowIndex: number, values: Record<string, any>, adminTarget?: MigrationAdminTarget) =>

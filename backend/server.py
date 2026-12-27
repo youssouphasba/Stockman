@@ -5090,6 +5090,9 @@ class UserCreate(BaseModel):
     # Anti-robots : champ piège invisible et heure d'ouverture du formulaire.
     website: Optional[str] = None
     form_started_at: Optional[float] = None
+    # Site web existant du commerçant (distinct du champ anti-robots `website`).
+    has_existing_website: Optional[bool] = None
+    existing_website_url: Optional[str] = Field(default=None, max_length=500)
 
     account_roles: List[str] = Field(default_factory=list)
     store_ids: List[str] = Field(default_factory=list)
@@ -5238,6 +5241,8 @@ class SocialProfileCompletionUpdate(BaseModel):
     business_type: str
     how_did_you_hear: Optional[str] = None
     new_password: Optional[str] = Field(default=None, min_length=8)
+    has_existing_website: Optional[bool] = None
+    existing_website_url: Optional[str] = Field(default=None, max_length=500)
 
 
 class BillingContactUpdate(BaseModel):
@@ -11674,6 +11679,97 @@ async def _run_website_import_job(
         )
 
 
+async def _maybe_schedule_signup_website_import(
+    owner_id: str,
+    store_id: Optional[str],
+    user_id: str,
+    raw_url: Optional[str],
+    *,
+    role: str,
+    business_type: Optional[str],
+) -> Optional[str]:
+    """Lance la préparation du catalogue en arrière-plan dès l'inscription, sans jamais bloquer celle-ci."""
+    cleaned_url = (raw_url or "").strip()
+    if not cleaned_url or role != "shopkeeper" or not store_id:
+        return None
+    if normalize_sector(business_type or "") in RESTAURANT_SECTORS:
+        return None
+
+    now = datetime.now(timezone.utc)
+    job_id = f"wimp_{uuid.uuid4().hex[:12]}"
+    try:
+        normalized_url = await asyncio.to_thread(website_catalog_importer.validate_public_url, cleaned_url)
+    except website_catalog_importer.WebsiteImportError as exc:
+        domain = (urlparse(cleaned_url).hostname or cleaned_url)[:255]
+        await db.website_import_jobs.insert_one({
+            "job_id": job_id,
+            "owner_id": owner_id,
+            "store_id": store_id,
+            "created_by": user_id,
+            "source": "signup",
+            "dismissed": False,
+            "status": "failed",
+            "stage": "Adresse de site web invalide.",
+            "source_url": cleaned_url[:500],
+            "domain": domain,
+            "platform": None,
+            "discovered": 0,
+            "extracted": 0,
+            "collections_found": 0,
+            "draft": None,
+            "error": str(exc),
+            "blocked": isinstance(exc, website_catalog_importer.WebsiteImportBlockedError),
+            "created_at": now,
+            "updated_at": now,
+            "finished_at": now,
+        })
+        return job_id
+
+    domain = (urlparse(normalized_url).hostname or "").lower()
+    await db.business_accounts.update_one(
+        {"owner_user_id": owner_id},
+        {"$set": {"last_imported_website_url": normalized_url, "updated_at": now}},
+    )
+    await db.website_import_jobs.insert_one({
+        "job_id": job_id,
+        "owner_id": owner_id,
+        "store_id": store_id,
+        "created_by": user_id,
+        "source": "signup",
+        "dismissed": False,
+        "status": "running",
+        "stage": "Préparation de votre catalogue en arrière-plan…",
+        "source_url": normalized_url,
+        "domain": domain,
+        "platform": None,
+        "discovered": 0,
+        "extracted": 0,
+        "collections_found": 0,
+        "draft": None,
+        "error": None,
+        "blocked": False,
+        "created_at": now,
+        "updated_at": now,
+        "finished_at": None,
+    })
+
+    req = MigrationWebsiteAnalyzeRequest(
+        url=normalized_url,
+        default_in_stock_qty=1.0,
+        default_out_of_stock_qty=0.0,
+        create_collections=True,
+        preserve_stock_on_update=True,
+        duplicate_mode="skip",
+        owner_confirmed=True,
+    )
+    task = asyncio.create_task(
+        _run_website_import_job(job_id, owner_id, store_id, user_id, normalized_url, req)
+    )
+    _website_import_tasks.add(task)
+    task.add_done_callback(_website_import_tasks.discard)
+    return job_id
+
+
 class MigrationConfirm(BaseModel):
     unnamed_label: Optional[str] = None
 
@@ -11846,6 +11942,8 @@ async def analyze_migration_website(
         "owner_id": owner_id,
         "store_id": store_id,
         "created_by": user.user_id,
+        "source": "manual",
+        "dismissed": False,
         "status": "running",
         "stage": "Connexion au site…",
         "source_url": normalized_url,
@@ -11873,6 +11971,45 @@ async def analyze_migration_website(
         "status": "running",
         "normalized_url": normalized_url,
     }
+
+
+@api_router.get("/data-migration/website-jobs/latest")
+async def get_latest_website_import_job(user: User = Depends(require_auth)):
+    """Retourne le dernier job d'import de site non masqué pour la boutique active."""
+    if (user.role != "superadmin" and user.parent_user_id) or not user.active_store_id:
+        return {"job": None}
+    owner_id = get_owner_id(user)
+    job = await db.website_import_jobs.find_one(
+        {"owner_id": owner_id, "store_id": user.active_store_id, "dismissed": {"$ne": True}},
+        {"_id": 0},
+        sort=[("created_at", -1)],
+    )
+    if not job:
+        return {"job": None}
+    if job.get("status") == "completed":
+        draft_id = (job.get("draft") or {}).get("draft_id")
+        if draft_id:
+            try:
+                live_draft = await data_migration.get_draft(db, draft_id, owner_id)
+                job["draft"] = await data_migration.draft_summary(db, live_draft)
+            except LookupError:
+                await db.website_import_jobs.update_one(
+                    {"job_id": job["job_id"], "owner_id": owner_id},
+                    {"$set": {"dismissed": True, "updated_at": datetime.now(timezone.utc)}},
+                )
+                return {"job": None}
+    return {"job": job}
+
+
+@api_router.post("/data-migration/website-jobs/{job_id}/dismiss")
+async def dismiss_website_import_job(job_id: str, user: User = Depends(require_auth)):
+    """Masque la bannière de préparation d'import de site pour ce compte."""
+    owner_id = get_owner_id(user)
+    await db.website_import_jobs.update_one(
+        {"job_id": job_id, "owner_id": owner_id},
+        {"$set": {"dismissed": True, "updated_at": datetime.now(timezone.utc)}},
+    )
+    return {"ok": True}
 
 
 @api_router.get("/data-migration/website-jobs/{job_id}")
@@ -25192,6 +25329,8 @@ async def register(request: Request, user_data: UserCreate, response: Response):
             "currency": user_data.currency or get_currency_from_phone(user_data.phone or ""),
             "business_type": user_data.business_type,
             "how_did_you_hear": user_data.how_did_you_hear,
+            "has_existing_website": user_data.has_existing_website,
+            "existing_website_url": (user_data.existing_website_url or "").strip()[:500] or None,
             "is_phone_verified": False,
             "is_email_verified": False,
             "required_verification": required_verification,
@@ -25260,6 +25399,15 @@ async def register(request: Request, user_data: UserCreate, response: Response):
         ]
         for rule in default_rules:
             await db.alert_rules.insert_one(rule.model_dump())
+
+        if (user_data.existing_website_url or "").strip():
+            try:
+                await _maybe_schedule_signup_website_import(
+                    user_id, store_id, user_id, user_data.existing_website_url,
+                    role=role, business_type=user_data.business_type,
+                )
+            except Exception as web_imp_err:
+                logger.warning(f"Signup website import scheduling failed for {user_id}: {web_imp_err}")
 
         # --- Supplier auto-setup ---
         if role == "supplier":
@@ -26335,6 +26483,10 @@ async def complete_social_profile(data: SocialProfileCompletionUpdate, user: Use
         "required_verification": required_verification,
         "verification_channel": required_verification,
     }
+    if data.has_existing_website is not None:
+        update_payload["has_existing_website"] = data.has_existing_website
+    if (data.existing_website_url or "").strip():
+        update_payload["existing_website_url"] = data.existing_website_url.strip()[:500]
     if data.name and data.name.strip():
         update_payload["name"] = data.name.strip()
     if data.new_password and data.new_password.strip():
@@ -26392,6 +26544,21 @@ async def complete_social_profile(data: SocialProfileCompletionUpdate, user: Use
     updated_user_doc = await db.users.find_one({"user_id": user.user_id}, {"_id": 0})
     if not updated_user_doc:
         raise HTTPException(status_code=404, detail=i18n.t("errors.user_not_found", user.language))
+
+    if (data.existing_website_url or "").strip():
+        owner_id_social = get_owner_id(user)
+        store_id_social = updated_user_doc.get("active_store_id") or (updated_user_doc.get("store_ids") or [None])[0]
+        try:
+            await ensure_ecommerce_site_for_owner(owner_id_social, store_id_social)
+        except Exception as ecommerce_err:
+            logger.warning(f"Ecommerce site init before social website import failed for {owner_id_social}: {ecommerce_err}")
+        try:
+            await _maybe_schedule_signup_website_import(
+                owner_id_social, store_id_social, user.user_id, data.existing_website_url,
+                role=updated_user_doc.get("role") or "shopkeeper", business_type=business_type,
+            )
+        except Exception as web_imp_err:
+            logger.warning(f"Social signup website import scheduling failed for {user.user_id}: {web_imp_err}")
 
     # Même bienvenue automatique que l'inscription e-mail : le téléphone
     # vient d'être fourni, sans troisième coche.

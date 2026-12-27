@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, useRef, useEffect } from 'react';
-import { CheckCircle2, Eye, EyeOff, X, ChevronDown, Search } from 'lucide-react';
+import { CheckCircle2, Eye, EyeOff, X, ChevronDown, Search, Globe, Sparkles, Store } from 'lucide-react';
 import { auth, publicSettings, type AuthResponse } from '../services/api';
 import { COUNTRIES } from '@/data/countries';
 import { FOOD_PROFILE_DESCRIPTIONS, type FoodProfileKey } from '../../../shared/restaurant';
@@ -119,6 +119,14 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [howDidYouHear, setHowDidYouHear] = useState('');
+  const [hasExistingWebsite, setHasExistingWebsite] = useState<boolean | null>(() =>
+    pendingDomainInfo?.kind === 'connect' ? true : null,
+  );
+  const [existingWebsiteUrl, setExistingWebsiteUrl] = useState(() => {
+    if (pendingDomainInfo?.kind !== 'connect') return '';
+    const d = pendingDomainInfo.domain.trim();
+    return /^https?:\/\//i.test(d) ? d : `https://${d}`;
+  });
   const [website, setWebsite] = useState('');
   const [formStartedAt] = useState(() => Date.now());
 
@@ -207,6 +215,10 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
       setError("Veuillez sélectionner votre secteur d'activité.");
       return;
     }
+    if (profileCategory === 'shopkeeper' && hasExistingWebsite === true && !existingWebsiteUrl.trim()) {
+      setError('Saisissez l’adresse de votre site web ou sélectionnez « Non ».');
+      return;
+    }
     if (password.length < 8) {
       setError('Le mot de passe doit faire au moins 8 caractères.');
       return;
@@ -241,6 +253,8 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
         signup_surface: 'web',
         website,
         form_started_at: formStartedAt,
+        has_existing_website: profileCategory === 'shopkeeper' && hasExistingWebsite !== null ? hasExistingWebsite : undefined,
+        existing_website_url: profileCategory === 'shopkeeper' && hasExistingWebsite === true ? existingWebsiteUrl.trim() : undefined,
       });
       setSuccess(true);
       onSuccess(response);
@@ -573,6 +587,73 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
                   </div>
                 )}
               </div>
+
+              {/* Existing website question (distinct from anti-bot honeypot `website`) */}
+              {profileCategory === 'shopkeeper' && (
+                <div className="space-y-2.5">
+                  <label className={labelClass}>Vous avez déjà un site web ? (optionnel)</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      aria-pressed={hasExistingWebsite === true}
+                      onClick={() => { setHasExistingWebsite(true); setError(''); }}
+                      className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition ${
+                        hasExistingWebsite === true
+                          ? 'border-primary bg-primary/20 text-white'
+                          : 'border-white/10 bg-white/5 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <Globe size={14} /> Oui
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={hasExistingWebsite === false}
+                      onClick={() => { setHasExistingWebsite(false); setExistingWebsiteUrl(''); setError(''); }}
+                      className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition ${
+                        hasExistingWebsite === false
+                          ? 'border-emerald-400 bg-emerald-500/20 text-white'
+                          : 'border-white/10 bg-white/5 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <Store size={14} /> Non
+                    </button>
+                  </div>
+
+                  {hasExistingWebsite === true && (
+                    <div className="space-y-1.5">
+                      <input
+                        type="text"
+                        inputMode="url"
+                        value={existingWebsiteUrl}
+                        onChange={(e) => setExistingWebsiteUrl(e.target.value)}
+                        placeholder="https://maboutique.com"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        className={inputClass}
+                        aria-label="Adresse de votre site web"
+                      />
+                      <p className="text-[11px] leading-4 text-slate-300">
+                        Stockman commence à préparer automatiquement vos produits, catégories, variantes, photos et collections en arrière-plan dès votre inscription. Rien ne sera enregistré sans votre validation.
+                      </p>
+                    </div>
+                  )}
+
+                  {hasExistingWebsite === false && (
+                    <div className="flex items-start gap-2.5 rounded-xl border border-emerald-400/35 bg-emerald-500/10 p-3">
+                      <Sparkles size={16} className="mt-0.5 shrink-0 text-emerald-300" />
+                      <div className="space-y-0.5">
+                        <p className="text-xs font-bold text-white">
+                          Vous pouvez créer votre propre site gratuitement avec Stockman !
+                        </p>
+                        <p className="text-[11px] leading-4 text-slate-300">
+                          Une boutique en ligne gratuite est déjà incluse avec votre compte (adresse <span className="font-semibold text-emerald-200">.stockman.pro</span> offerte, synchronisée automatiquement avec votre stock et personnalisable en quelques clics).
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* How did you hear */}
               <div ref={howRef} className="relative">

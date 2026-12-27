@@ -64,6 +64,7 @@ import { GUIDES } from '../../constants/guides';
 import { useFirstVisit } from '../../hooks/useFirstVisit';
 import { useDailyTip } from '../../hooks/useDailyTip';
 import TipCard from '../../components/TipCard';
+import WebsiteImportBanner from '../../components/WebsiteImportBanner';
 import ForecastCard from '../../components/ForecastCard';
 import SmartRemindersCard from '../../components/SmartRemindersCard';
 import AiDailySummary from '../../components/AiDailySummary';
@@ -1233,6 +1234,10 @@ function DashboardWorkspace({ dashboardScope }: { dashboardScope: string }) {
             <Ionicons name="swap-horizontal-outline" size={20} color={colors.primary} />
           </TouchableOpacity>
         </View>
+
+        {user?.role === 'shopkeeper' && !user?.parent_user_id && !isRestaurant && !user?.is_demo && (
+          <WebsiteImportBanner />
+        )}
 
         {/* Daily Tip */}
         {tip && !isDismissed && (

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { CheckCircle2, ChevronDown, Globe2, Phone, UserRound, BriefcaseBusiness, LockKeyhole } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Globe2, Phone, UserRound, BriefcaseBusiness, LockKeyhole, Sparkles, Store } from 'lucide-react';
 import { auth, type User } from '../services/api';
 import { COUNTRIES } from '../data/countries';
 import { BUSINESS_SECTORS } from '../data/businessSectors';
@@ -32,7 +32,10 @@ export default function CompleteSocialProfilePanel({ user, onCompleted, onLogout
   const [phone, setPhone] = useState('');
   const [businessType, setBusinessType] = useState(typeof user?.business_type === 'string' ? user.business_type : '');
   const [howDidYouHear, setHowDidYouHear] = useState('');
+  const [hasExistingWebsite, setHasExistingWebsite] = useState<boolean | null>(null);
+  const [existingWebsiteUrl, setExistingWebsiteUrl] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const isFoodBusiness = ['restaurant', 'fast_food', 'boulangerie', 'traiteur'].includes(businessType);
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
@@ -62,6 +65,10 @@ export default function CompleteSocialProfilePanel({ user, onCompleted, onLogout
       setError("Le secteur d'activite est obligatoire.");
       return;
     }
+    if (!isFoodBusiness && hasExistingWebsite === true && !existingWebsiteUrl.trim()) {
+      setError('Saisissez l’adresse de votre site web ou sélectionnez « Non ».');
+      return;
+    }
     if (!user?.password_set && (!newPassword || !confirmPassword)) {
       setError('Creez un mot de passe Stockman pour proteger les actions sensibles du compte.');
       return;
@@ -88,6 +95,8 @@ export default function CompleteSocialProfilePanel({ user, onCompleted, onLogout
         business_type: businessType,
         how_did_you_hear: howDidYouHear || undefined,
         new_password: newPassword || undefined,
+        has_existing_website: !isFoodBusiness && hasExistingWebsite !== null ? hasExistingWebsite : undefined,
+        existing_website_url: !isFoodBusiness && hasExistingWebsite === true ? existingWebsiteUrl.trim() : undefined,
       });
       setMessage(response.message);
       onCompleted(response.user);
@@ -188,6 +197,72 @@ export default function CompleteSocialProfilePanel({ user, onCompleted, onLogout
               <ChevronDown size={16} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-400" />
             </div>
           </label>
+
+          {!isFoodBusiness && (
+            <div className="md:col-span-2 space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+              <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-slate-300">
+                <Globe2 size={14} className="text-sky-400" />
+                Vous avez déjà un site web ? (optionnel)
+              </span>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  aria-pressed={hasExistingWebsite === true}
+                  onClick={() => { setHasExistingWebsite(true); setError(''); }}
+                  className={`flex items-center justify-center gap-2 rounded-xl border py-2.5 text-sm font-bold transition ${
+                    hasExistingWebsite === true
+                      ? 'border-primary bg-primary/20 text-white'
+                      : 'border-white/10 bg-white/5 text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <Globe2 size={16} /> Oui
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={hasExistingWebsite === false}
+                  onClick={() => { setHasExistingWebsite(false); setExistingWebsiteUrl(''); setError(''); }}
+                  className={`flex items-center justify-center gap-2 rounded-xl border py-2.5 text-sm font-bold transition ${
+                    hasExistingWebsite === false
+                      ? 'border-emerald-400 bg-emerald-500/20 text-white'
+                      : 'border-white/10 bg-white/5 text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <Store size={16} /> Non
+                </button>
+              </div>
+              {hasExistingWebsite === true && (
+                <div className="space-y-1.5">
+                  <input
+                    type="text"
+                    inputMode="url"
+                    value={existingWebsiteUrl}
+                    onChange={(event) => setExistingWebsiteUrl(event.target.value)}
+                    placeholder="https://maboutique.com"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    className="w-full rounded-xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm text-white outline-none transition-colors focus:border-primary/50"
+                  />
+                  <p className="text-xs leading-5 text-slate-300">
+                    Stockman commence à préparer automatiquement vos produits, catégories, variantes, photos et collections en arrière-plan dès la fin de votre inscription. Rien ne sera enregistré sans votre validation.
+                  </p>
+                </div>
+              )}
+              {hasExistingWebsite === false && (
+                <div className="flex items-start gap-3 rounded-xl border border-emerald-400/35 bg-emerald-500/10 p-3.5">
+                  <Sparkles size={18} className="mt-0.5 shrink-0 text-emerald-300" />
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-bold text-white">
+                      Vous pouvez créer votre propre site gratuitement avec Stockman !
+                    </p>
+                    <p className="text-xs leading-5 text-slate-300">
+                      Une boutique en ligne gratuite est déjà incluse avec votre compte (adresse <span className="font-semibold text-emerald-200">.stockman.pro</span> offerte, synchronisée automatiquement avec votre stock et personnalisable en quelques clics).
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {!user?.password_set && (
             <div className="md:col-span-2 rounded-2xl border border-primary/20 bg-primary/10 p-4">

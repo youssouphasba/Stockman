@@ -24,6 +24,15 @@ from services.import_service import ImportService  # noqa: E402
 
 
 class _DistinctFakeCollection(FakeCollection):
+    async def find_one(self, query, projection=None, sort=None):
+        if not sort:
+            return await super().find_one(query, projection)
+        cursor = self.find(query, projection)
+        for field, direction in sort:
+            cursor = cursor.sort(field, direction)
+        rows = await cursor.to_list(1)
+        return rows[0] if rows else None
+
     async def distinct(self, field, query=None):
         seen = []
         for doc in self.docs:
@@ -565,6 +574,158 @@ class EndToEndWebsiteImportTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(undo_res["collections_restored"])
         acc_restored = await db.business_accounts.find_one({"account_id": account_id}, {"_id": 0})
         self.assertEqual([c["slug"] for c in acc_restored["ecommerce_collections"]], ["selection"])
+
+
+class SignupWebsiteOnboardingTests(unittest.IsolatedAsyncioTestCase):
+    def _import_server(self):
+        import os
+
+        os.environ.setdefault("USE_MOCK_DB", "true")
+        os.environ.setdefault("JWT_SECRET", "test-secret-key-for-unit-tests-only-123456")
+        import server
+
+        return server
+
+    async def test_models_keep_honeypot_website_distinct_from_existing_website(self):
+        server = self._import_server()
+        u = server.UserCreate(
+            email="test@example.com",
+            password="Password123!",
+            name="Awa",
+            website="",
+            has_existing_website=True,
+            existing_website_url="https://maboutique.example",
+        )
+        self.assertEqual(u.website, "")
+        self.assertTrue(u.has_existing_website)
+        self.assertEqual(u.existing_website_url, "https://maboutique.example")
+
+        s = server.SocialProfileCompletionUpdate(
+            country_code="SN",
+            phone="+221770000000",
+            business_type="vetements",
+            has_existing_website=True,
+            existing_website_url="https://maboutique.example",
+        )
+        self.assertTrue(s.has_existing_website)
+        self.assertEqual(s.existing_website_url, "https://maboutique.example")
+
+    async def test_signup_schedules_background_job_handles_bad_url_and_skips_non_commerce(self):
+        server = self._import_server()
+        fake_db = _DistinctFakeDatabase()
+        await fake_db.business_accounts.insert_one({
+            "account_id": "acct_u1",
+            "owner_user_id": "u1",
+            "ecommerce_slug": "boutique-u1",
+        })
+
+        async def noop_job(*_args, **_kwargs):
+            return None
+
+        with mock.patch.object(server, "db", fake_db), \
+                mock.patch.object(server, "_run_website_import_job", side_effect=noop_job) as run_mock, \
+                mock.patch.object(server.website_catalog_importer, "validate_public_url", return_value="https://shop.example"):
+            # Fournisseur / restaurant -> ignorés
+            self.assertIsNone(await server._maybe_schedule_signup_website_import(
+                "u1", "st1", "u1", "https://shop.example", role="supplier", business_type="epicerie",
+            ))
+            self.assertIsNone(await server._maybe_schedule_signup_website_import(
+                "u1", "st1", "u1", "https://shop.example", role="shopkeeper", business_type="restaurant",
+            ))
+            self.assertIsNone(await server._maybe_schedule_signup_website_import(
+                "u1", "st1", "u1", "   ", role="shopkeeper", business_type="vetements",
+            ))
+            self.assertEqual(run_mock.call_count, 0)
+
+            # Commerce valide -> crée le job running + mémorise last_imported_website_url
+            job_id = await server._maybe_schedule_signup_website_import(
+                "u1", "st1", "u1", "https://shop.example", role="shopkeeper", business_type="vetements",
+            )
+            self.assertTrue(job_id and job_id.startswith("wimp_"))
+            await server.asyncio.sleep(0)
+            self.assertEqual(run_mock.call_count, 1)
+            job_doc = await fake_db.website_import_jobs.find_one({"job_id": job_id}, {"_id": 0})
+            self.assertEqual(job_doc["status"], "running")
+            self.assertEqual(job_doc["source"], "signup")
+            self.assertFalse(job_doc["dismissed"])
+            acc = await fake_db.business_accounts.find_one({"account_id": "acct_u1"}, {"_id": 0})
+            self.assertEqual(acc["last_imported_website_url"], "https://shop.example")
+
+        # URL privée / invalide -> ne lève jamais d'exception, crée un job failed
+        with mock.patch.object(server, "db", fake_db):
+            bad_job_id = await server._maybe_schedule_signup_website_import(
+                "u1", "st1", "u1", "http://127.0.0.1/admin", role="shopkeeper", business_type="vetements",
+            )
+            self.assertTrue(bad_job_id)
+            bad_doc = await fake_db.website_import_jobs.find_one({"job_id": bad_job_id}, {"_id": 0})
+            self.assertEqual(bad_doc["status"], "failed")
+            self.assertEqual(bad_doc["source"], "signup")
+            self.assertFalse(bad_doc["dismissed"])
+
+    async def test_latest_job_refreshes_draft_autodismisses_expired_and_dismisses(self):
+        from datetime import datetime, timezone
+
+        server = self._import_server()
+        fake_db = _DistinctFakeDatabase()
+        now = datetime.now(timezone.utc)
+        user = server.User(
+            user_id="u1",
+            email="u1@example.com",
+            name="Awa",
+            role="shopkeeper",
+            active_store_id="st1",
+            store_ids=["st1"],
+            created_at=now,
+        )
+        columns = ["name", "selling_price"]
+        summary = await mig.create_draft(
+            fake_db, "u1", "st1", "u1", "Shopify (shop.example)",
+            [{
+                "name": "Catalogue",
+                "columns": columns,
+                "rows": [{"name": "Robe", "selling_price": 15000}],
+                "preset": {"kind": "products", "mapping": {"name": "name", "selling_price": "selling_price"}, "confidence": 1.0, "method": "website"},
+            }],
+            metadata={"website_source_url": "https://shop.example", "website_platform": "shopify"},
+        )
+        await fake_db.website_import_jobs.insert_one({
+            "job_id": "wimp_ready",
+            "owner_id": "u1",
+            "store_id": "st1",
+            "source": "signup",
+            "dismissed": False,
+            "status": "completed",
+            "draft": summary,
+            "created_at": now,
+            "updated_at": now,
+        })
+
+        with mock.patch.object(server, "db", fake_db):
+            res = await server.get_latest_website_import_job(user=user)
+            self.assertIsNotNone(res["job"])
+            self.assertEqual(res["job"]["job_id"], "wimp_ready")
+            self.assertEqual(res["job"]["draft"]["draft_id"], summary["draft_id"])
+
+            # Si le brouillon est supprimé (import confirmé), /latest masque automatiquement la bannière
+            await fake_db.migration_drafts.delete_one({"draft_id": summary["draft_id"]})
+            res_after = await server.get_latest_website_import_job(user=user)
+            self.assertIsNone(res_after["job"])
+            stored = await fake_db.website_import_jobs.find_one({"job_id": "wimp_ready"}, {"_id": 0})
+            self.assertTrue(stored["dismissed"])
+
+            # Dismiss explicite
+            await fake_db.website_import_jobs.insert_one({
+                "job_id": "wimp_run",
+                "owner_id": "u1",
+                "store_id": "st1",
+                "source": "signup",
+                "dismissed": False,
+                "status": "running",
+                "created_at": now,
+                "updated_at": now,
+            })
+            await server.dismiss_website_import_job("wimp_run", user=user)
+            self.assertIsNone((await server.get_latest_website_import_job(user=user))["job"])
 
 
 if __name__ == "__main__":

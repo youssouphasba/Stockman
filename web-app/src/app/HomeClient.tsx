@@ -11,6 +11,7 @@ import Dashboard from "../components/Dashboard";
 import ExecutiveDashboard from "../components/ExecutiveDashboard";
 import TrialBanner from "../components/TrialBanner";
 import EcommerceSetupInvitation, { canOfferEcommerceSetupOnWeb } from "../components/EcommerceSetupInvitation";
+import WebsiteImportBanner from "../components/WebsiteImportBanner";
 
 // Lazy-loaded tabs: only fetched when the user opens that section.
 // Keeps the initial JS bundle small — first paint no longer ships
@@ -96,6 +97,7 @@ const sanitizeTab = (tab: string | null | undefined) => (tab && RENDERABLE_TABS.
 export default function Home() {
   const { t, ready, i18n } = useTranslation();
   const [isLogged, setIsLogged] = useState(false);
+  const [inventoryRefreshKey, setInventoryRefreshKey] = useState(0);
   const [activeTab, setActiveTabRaw] = useState(() => {
     if (typeof window !== 'undefined') {
       // Lien d'e-mail d'activation : mémoriser l'import demandé pour qu'il
@@ -1237,6 +1239,9 @@ export default function Home() {
                 {/* La caisse occupe exactement la hauteur restante : produits et panier défilent chacun de leur côté,
                     et les boutons de vente restent visibles en bas du panier. */}
                 <div className={activeTab === 'pos' ? 'flex min-h-0 min-w-0 flex-1 flex-col' : 'flex min-w-0 grow shrink-0 flex-col'}>
+                {user && user.role === 'shopkeeper' && !user.parent_user_id && !isRestaurantBusiness && !user.is_demo && user.can_access_web !== false && (activeTab === 'dashboard' || activeTab === 'inventory') && (
+                  <WebsiteImportBanner onImported={() => setInventoryRefreshKey((k) => k + 1)} />
+                )}
                 {activeTab === 'dashboard' && (
                   isRestaurantBusiness
                     ? <Dashboard onNavigate={setActiveTab} features={features} />
@@ -1261,7 +1266,7 @@ export default function Home() {
                 )}
                 {activeTab === 'multi_stores' && <MultiStoreDashboard user={user} />}
                 {activeTab === 'pos' && <POS initialTableId={pendingPosTableId} onInitialTableHandled={() => setPendingPosTableId(null)} />}
-                {activeTab === 'inventory' && <Inventory />}
+                {activeTab === 'inventory' && <Inventory key={inventoryRefreshKey} />}
                 {activeTab === 'locations' && <Locations />}
                 {(activeTab === 'orders' || activeTab === 'ecommerce') && <Orders ecommerceSetup={canOfferEcommerceSetupOnWeb(user) ? (
                   <EcommerceSetupInvitation key={`${user?.user_id}:${user?.active_store_id || ''}`} onConfigure={openEcommerceSettings} />

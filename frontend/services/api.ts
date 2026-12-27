@@ -689,7 +689,8 @@ export const auth = {
     website?: string,
     form_started_at?: number,
     store_name?: string,
-    language?: string
+    language?: string,
+    options?: { has_existing_website?: boolean; existing_website_url?: string }
   ) =>
     request<AuthResponse>('/auth/register', {
       method: 'POST',
@@ -709,6 +710,8 @@ export const auth = {
         form_started_at,
         store_name: store_name?.trim() || undefined,
         language: language?.trim() || undefined,
+        has_existing_website: options?.has_existing_website,
+        existing_website_url: options?.existing_website_url?.trim() || undefined,
       },
     }),
   verifyPhone: (firebaseIdToken: string) =>
@@ -761,7 +764,15 @@ export const auth = {
       method: 'POST',
       body: { firebase_id_token: firebaseIdToken, signup_surface: signupSurface },
     }),
-  completeSocialProfile: (data: { name?: string; country_code: string; phone: string; business_type: string; how_did_you_hear?: string }) =>
+  completeSocialProfile: (data: {
+    name?: string;
+    country_code: string;
+    phone: string;
+    business_type: string;
+    how_did_you_hear?: string;
+    has_existing_website?: boolean;
+    existing_website_url?: string;
+  }) =>
     request<{ message: string; user: User }>('/auth/complete-social-profile', {
       method: 'PUT',
       body: data,
@@ -2800,6 +2811,8 @@ export type WebsiteImportJob = {
   draft?: MigrationDraft | null;
   error?: string | null;
   blocked?: boolean;
+  source?: string;
+  dismissed?: boolean;
 };
 
 export type MigrationReport = {
@@ -2888,6 +2901,10 @@ export const dataMigration = {
     }),
   getWebsiteJob: (jobId: string) =>
     rawRequest<WebsiteImportJob>(`/data-migration/website-jobs/${encodeURIComponent(jobId)}`, { timeoutMs: 60000 }),
+  getLatestWebsiteJob: () =>
+    rawRequest<{ job: WebsiteImportJob | null }>('/data-migration/website-jobs/latest', { timeoutMs: 30000 }),
+  dismissWebsiteJob: (jobId: string) =>
+    rawRequest<{ ok: boolean }>(`/data-migration/website-jobs/${encodeURIComponent(jobId)}/dismiss`, { method: 'POST', timeoutMs: 30000 }),
   append: (draftId: string, formData: FormData) =>
     rawRequest<MigrationDraft>(`/data-migration/drafts/${draftId}/append`, { method: 'POST', body: formData, timeoutMs: 180000 }),
   updateRow: (draftId: string, index: number, rowIndex: number, values: Record<string, any>) =>

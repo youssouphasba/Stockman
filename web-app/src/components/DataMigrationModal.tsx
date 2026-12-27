@@ -46,6 +46,7 @@ type Props = {
     initialFiles?: File[];
     initialMode?: 'home' | 'website';
     initialWebsiteUrl?: string;
+    initialDraft?: MigrationDraft | null;
     adminTarget?: MigrationAdminTarget;
 };
 
@@ -128,7 +129,7 @@ const EXPORT_GUIDES = [
     },
 ];
 
-export default function DataMigrationModal({ isOpen, onClose, onImported, initialFiles, initialMode = 'home', initialWebsiteUrl = '', adminTarget }: Props) {
+export default function DataMigrationModal({ isOpen, onClose, onImported, initialFiles, initialMode = 'home', initialWebsiteUrl = '', initialDraft = null, adminTarget }: Props) {
     const { t, i18n } = useTranslation();
     const { confirm: confirmDialog, notify } = useFeedback();
     const { formatCurrency } = useDateFormatter();
@@ -259,11 +260,15 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
         setWebsiteError(null);
         setWebsiteBlocked(false);
         void loadBatches();
-        if (initialFiles && initialFiles.length > 0 && !autoAnalyzedRef.current) {
+        if (initialDraft) {
+            setDraft(initialDraft);
+            setShowWebsitePanel(false);
+            setStep('review');
+        } else if (initialFiles && initialFiles.length > 0 && !autoAnalyzedRef.current) {
             autoAnalyzedRef.current = true;
             void analyze(initialFiles);
         }
-    }, [isOpen, loadBatches, initialFiles, initialMode, initialWebsiteUrl, adminTarget, analyze, stopWebsitePolling]);
+    }, [isOpen, loadBatches, initialFiles, initialMode, initialWebsiteUrl, initialDraft, adminTarget, analyze, stopWebsitePolling]);
 
     useEffect(() => {
         return () => {

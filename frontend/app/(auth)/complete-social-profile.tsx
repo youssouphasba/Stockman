@@ -94,6 +94,8 @@ export default function CompleteSocialProfileScreen() {
   const [showSectorModal, setShowSectorModal] = useState(false);
   const [sectorSearch, setSectorSearch] = useState('');
   const [howDidYouHear, setHowDidYouHear] = useState(user?.how_did_you_hear || '');
+  const [hasExistingWebsite, setHasExistingWebsite] = useState<boolean | null>(null);
+  const [existingWebsiteUrl, setExistingWebsiteUrl] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -129,6 +131,10 @@ export default function CompleteSocialProfileScreen() {
       setError(t('auth.completeSocialProfile.errorPhoneRequired'));
       return;
     }
+    if (profileCategory === 'shopkeeper' && hasExistingWebsite === true && !existingWebsiteUrl.trim()) {
+      setError(t('auth.register.errorWebsiteUrl', 'Saisissez l’adresse de votre site web ou sélectionnez « Non ».'));
+      return;
+    }
 
     const fullPhone = phone.trim().startsWith('+')
       ? phone.trim()
@@ -143,6 +149,8 @@ export default function CompleteSocialProfileScreen() {
         phone: fullPhone,
         businessType,
         referralSource: howDidYouHear,
+        hasExistingWebsite: profileCategory === 'shopkeeper' && hasExistingWebsite !== null ? hasExistingWebsite : undefined,
+        existingWebsiteUrl: profileCategory === 'shopkeeper' && hasExistingWebsite === true ? existingWebsiteUrl.trim() : undefined,
       });
       router.replace('/(auth)/verify-phone' as any);
     } catch (e) {
@@ -296,6 +304,104 @@ export default function CompleteSocialProfileScreen() {
                 <Ionicons name="chevron-down" size={18} color={colors.textMuted} />
               </TouchableOpacity>
             </View>
+
+            {profileCategory === 'shopkeeper' && (
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>{t('auth.register.hasWebsiteQuestion', 'Vous avez déjà un site web ?')}</Text>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <TouchableOpacity
+                    onPress={() => { setHasExistingWebsite(true); setError(''); }}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: hasExistingWebsite === true }}
+                    style={[
+                      styles.selector,
+                      {
+                        flex: 1,
+                        justifyContent: 'center',
+                        borderColor: hasExistingWebsite === true ? colors.primary : colors.glassBorder,
+                        backgroundColor: hasExistingWebsite === true ? `${colors.primary}20` : colors.inputBg,
+                      },
+                    ]}
+                  >
+                    <Ionicons name="globe-outline" size={16} color={hasExistingWebsite === true ? colors.primary : colors.textSecondary} />
+                    <Text style={[styles.selectorValue, { marginLeft: 6, color: hasExistingWebsite === true ? colors.primary : colors.text }]}>
+                      {t('common.yes', 'Oui')}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => { setHasExistingWebsite(false); setExistingWebsiteUrl(''); setError(''); }}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: hasExistingWebsite === false }}
+                    style={[
+                      styles.selector,
+                      {
+                        flex: 1,
+                        justifyContent: 'center',
+                        borderColor: hasExistingWebsite === false ? colors.success : colors.glassBorder,
+                        backgroundColor: hasExistingWebsite === false ? `${colors.success}20` : colors.inputBg,
+                      },
+                    ]}
+                  >
+                    <Ionicons name="storefront-outline" size={16} color={hasExistingWebsite === false ? colors.success : colors.textSecondary} />
+                    <Text style={[styles.selectorValue, { marginLeft: 6, color: hasExistingWebsite === false ? colors.success : colors.text }]}>
+                      {t('common.no', 'Non')}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                {hasExistingWebsite === true && (
+                  <View style={{ marginTop: 10, gap: 6 }}>
+                    <View style={styles.inputWrapper}>
+                      <Ionicons name="link-outline" size={20} color={colors.textMuted} style={styles.inputIcon} />
+                      <TextInput
+                        style={styles.input}
+                        placeholder={t('auth.register.websiteUrlPlaceholder', 'https://maboutique.com')}
+                        placeholderTextColor={colors.textMuted}
+                        value={existingWebsiteUrl}
+                        onChangeText={setExistingWebsiteUrl}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        keyboardType="url"
+                      />
+                    </View>
+                    <Text style={{ fontSize: FontSize.xs, color: colors.textSecondary, lineHeight: 18 }}>
+                      {t(
+                        'auth.register.websitePrepHint',
+                        'Stockman commence à préparer automatiquement vos produits, catégories, variantes, photos et collections en arrière-plan dès votre inscription. Rien ne sera enregistré sans votre validation.',
+                      )}
+                    </Text>
+                  </View>
+                )}
+
+                {hasExistingWebsite === false && (
+                  <View
+                    style={{
+                      marginTop: 10,
+                      flexDirection: 'row',
+                      gap: 10,
+                      padding: Spacing.sm + 2,
+                      borderRadius: BorderRadius.md,
+                      borderWidth: 1,
+                      borderColor: `${colors.success}45`,
+                      backgroundColor: `${colors.success}14`,
+                    }}
+                  >
+                    <Ionicons name="sparkles-outline" size={20} color={colors.success} style={{ marginTop: 2 }} />
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={{ fontSize: FontSize.sm, fontWeight: '700', color: colors.text }}>
+                        {t('auth.register.freeSiteTitle', 'Vous pouvez créer votre propre site gratuitement avec Stockman !')}
+                      </Text>
+                      <Text style={{ fontSize: FontSize.xs, color: colors.textSecondary, lineHeight: 18 }}>
+                        {t(
+                          'auth.register.freeSiteBody',
+                          'Une boutique en ligne gratuite est déjà incluse avec votre compte (adresse .stockman.pro offerte, synchronisée automatiquement avec votre stock et personnalisable en quelques clics).',
+                        )}
+                      </Text>
+                    </View>
+                  </View>
+                )}
+              </View>
+            )}
 
             <View style={styles.inputGroup}>
               <Text style={styles.label}>{t('auth.register.howDidYouHear')}</Text>

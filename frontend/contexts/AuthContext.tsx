@@ -65,8 +65,8 @@ type AuthState = {
   hasOperationalAccess: boolean;
   login: (email: string, password: string) => Promise<User>;
   loginWithSocial: (firebaseIdToken: string, signupSurface?: 'mobile' | 'web') => Promise<User>;
-  completeSocialProfile: (data: { name?: string; countryCode: string; phone: string; businessType: string; referralSource?: string }) => Promise<User>;
-  register: (email: string, password: string, name: string, role?: string, phone?: string, currency?: string, businessType?: string, referralSource?: string, countryCode?: string, plan?: string, signupSurface?: 'mobile' | 'web', website?: string, formStartedAt?: number, storeName?: string, language?: string) => Promise<User>;
+  completeSocialProfile: (data: { name?: string; countryCode: string; phone: string; businessType: string; referralSource?: string; hasExistingWebsite?: boolean; existingWebsiteUrl?: string }) => Promise<User>;
+  register: (email: string, password: string, name: string, role?: string, phone?: string, currency?: string, businessType?: string, referralSource?: string, countryCode?: string, plan?: string, signupSurface?: 'mobile' | 'web', website?: string, formStartedAt?: number, storeName?: string, language?: string, hasExistingWebsite?: boolean, existingWebsiteUrl?: string) => Promise<User>;
   verifyPhone: (firebaseIdToken: string) => Promise<User>;
   verifyEmail: (otp: string) => Promise<User>;
   restoreSession: (allowRefreshFallback?: boolean, options?: RestoreSessionOptions) => Promise<User | null>;
@@ -364,13 +364,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return response.user;
   }
 
-  async function completeSocialProfile(data: { name?: string; countryCode: string; phone: string; businessType: string; referralSource?: string }) {
+  async function completeSocialProfile(data: { name?: string; countryCode: string; phone: string; businessType: string; referralSource?: string; hasExistingWebsite?: boolean; existingWebsiteUrl?: string }) {
     const response = await authApi.completeSocialProfile({
       name: data.name?.trim() || undefined,
       country_code: data.countryCode,
       phone: data.phone.trim(),
       business_type: data.businessType,
       how_did_you_hear: data.referralSource?.trim() || undefined,
+      has_existing_website: data.hasExistingWebsite,
+      existing_website_url: data.existingWebsiteUrl?.trim() || undefined,
     });
     await cache.clear({ preserveSyncQueue: true, preserveLastSync: true });
     await hydrateAndPersistUser(response.user);
@@ -392,9 +394,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     website: string = '',
     formStartedAt?: number,
     storeName?: string,
-    language?: string
+    language?: string,
+    hasExistingWebsite?: boolean,
+    existingWebsiteUrl?: string
   ) {
-    const response = await authApi.register(email, password, name, role, phone, currency, businessType, referralSource, countryCode, plan, signupSurface, website, formStartedAt, storeName, language);
+    const response = await authApi.register(
+      email, password, name, role, phone, currency, businessType, referralSource,
+      countryCode, plan, signupSurface, website, formStartedAt, storeName, language,
+      { has_existing_website: hasExistingWebsite, existing_website_url: existingWebsiteUrl },
+    );
     await setToken(response.access_token);
     if (response.refresh_token) await setRefreshToken(response.refresh_token);
     await cache.clear();

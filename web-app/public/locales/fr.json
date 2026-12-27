@@ -578,7 +578,14 @@
       "errorPasswordLength": "Le mot de passe doit contenir au moins 6 caractères",
       "errorPasswordsMismatch": "Les mots de passe ne correspondent pas",
       "errorTerms": "Veuillez accepter les CGU et la Politique de Confidentialité",
-      "errorRegister": "Erreur lors de l'inscription"
+      "errorRegister": "Erreur lors de l'inscription",
+      "hasWebsiteQuestion": "Vous avez déjà un site web ?",
+      "websiteUrlLabel": "Adresse de votre site web",
+      "websiteUrlPlaceholder": "https://maboutique.com",
+      "websitePrepHint": "Stockman commence à préparer automatiquement vos produits, catégories, variantes, photos et collections en arrière-plan dès votre inscription. Rien ne sera enregistré sans votre validation.",
+      "freeSiteTitle": "Vous pouvez créer votre propre site gratuitement avec Stockman !",
+      "freeSiteBody": "Une boutique en ligne gratuite est déjà incluse avec votre compte (adresse .stockman.pro offerte, synchronisée automatiquement avec votre stock et personnalisable en quelques clics).",
+      "errorWebsiteUrl": "Saisissez l’adresse de votre site web ou sélectionnez « Non »."
     },
     "verifyPhone": {
       "title": "Vérification",
@@ -3629,7 +3636,11 @@
     "done_categories": "Catégories créées : {{count}}",
     "done_collections": "Collections e-commerce créées : {{count}}",
     "done_images": "Photos rapatriées dans votre boutique : {{count}}",
-    "undo_collections_restored": "Collections e-commerce restaurées."
+    "undo_collections_restored": "Collections e-commerce restaurées.",
+    "signup_prep_running": "Préparation de votre catalogue en arrière-plan…",
+    "signup_prep_ready": "Votre catalogue est prêt !",
+    "signup_prep_action": "Vérifier et importer",
+    "signup_prep_fix": "Corriger l’adresse / CSV"
   },
   "order_payment": {
     "paid": "Payée",

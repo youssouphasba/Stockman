@@ -14,7 +14,7 @@ Profils concernes : utilisateurs ayant la permission `stock`.
 ## 3. Fonctions principales
 
 - creer un produit manuellement ;
-- importer automatiquement un catalogue existant depuis un site web (**Ajouter à partir de mon site**, Shopify, WooCommerce ou site structuré Schema.org, avec catégories, variantes, galeries photo rapatriées en WebP et collections e-commerce) ;
+- importer automatiquement un catalogue existant depuis un site web (**Ajouter à partir de mon site**, Shopify, WooCommerce ou site structuré Schema.org, avec catégories, variantes, galeries photo rapatriées en WebP et collections e-commerce) — et dès l'inscription commerçant si le commerçant répond « Oui » à « Vous avez déjà un site web ? », avec préparation en arrière-plan et bannière **Vérifier et importer** sur Accueil et Produits / Stock (ou rappel de la boutique en ligne `.stockman.pro` gratuite si « Non ») ;
 - importer des produits par CSV, texte IA ou catalogue metier selon les options disponibles ;
 - enregistrer des mouvements de stock ;
 - consulter les statistiques et l'historique des mouvements ;

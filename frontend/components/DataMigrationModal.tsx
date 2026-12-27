@@ -51,6 +51,7 @@ type Props = {
   initialFiles?: MigrationQueuedFile[];
   initialMode?: 'home' | 'website';
   initialWebsiteUrl?: string;
+  initialDraft?: MigrationDraft | null;
 };
 
 type Step = 'home' | 'analyzing' | 'review' | 'importing' | 'report';
@@ -143,7 +144,7 @@ const EXPORT_GUIDES = [
 
 const PREVIEW_INITIAL_LIMIT = 10;
 
-export default function DataMigrationModal({ visible, onClose, onImported, initialFiles, initialMode = 'home', initialWebsiteUrl = '' }: Props) {
+export default function DataMigrationModal({ visible, onClose, onImported, initialFiles, initialMode = 'home', initialWebsiteUrl = '', initialDraft = null }: Props) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const { user } = useAuth();
@@ -277,11 +278,15 @@ export default function DataMigrationModal({ visible, onClose, onImported, initi
     setWebsiteError(null);
     setWebsiteBlocked(false);
     void loadBatches();
-    if (initialFiles && initialFiles.length > 0 && !autoAnalyzedRef.current) {
+    if (initialDraft) {
+      setDraft(initialDraft);
+      setShowWebsitePanel(false);
+      setStep('review');
+    } else if (initialFiles && initialFiles.length > 0 && !autoAnalyzedRef.current) {
       autoAnalyzedRef.current = true;
       void analyzeFiles(initialFiles);
     }
-  }, [visible, loadBatches, initialFiles, initialMode, initialWebsiteUrl, analyzeFiles, stopWebsitePolling]);
+  }, [visible, loadBatches, initialFiles, initialMode, initialWebsiteUrl, initialDraft, analyzeFiles, stopWebsitePolling]);
 
   useEffect(() => () => stopWebsitePolling(), [stopWebsitePolling]);
 

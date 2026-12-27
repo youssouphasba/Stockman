@@ -578,7 +578,14 @@
       "errorPasswordLength": "Password must be at least 6 characters long",
       "errorPasswordsMismatch": "Passwords do not match",
       "errorTerms": "Please accept the TOS and Privacy Policy",
-      "errorRegister": "Registration error"
+      "errorRegister": "Registration error",
+      "hasWebsiteQuestion": "Do you already have a website?",
+      "websiteUrlLabel": "Your website URL",
+      "websiteUrlPlaceholder": "https://myshop.com",
+      "websitePrepHint": "Stockman starts preparing your products, categories, variants, photos and collections in the background as soon as you sign up. Nothing is saved until you confirm.",
+      "freeSiteTitle": "You can create your own website for free with Stockman!",
+      "freeSiteBody": "A free online store is already included with your account (complimentary .stockman.pro address, automatically synced with your stock and customisable in a few clicks).",
+      "errorWebsiteUrl": "Enter your website URL or select \"No\"."
     },
     "verifyPhone": {
       "title": "Verification",
@@ -3641,7 +3648,11 @@
     "done_categories": "Categories created: {{count}}",
     "done_collections": "E-commerce collections created: {{count}}",
     "done_images": "Photos imported into your store: {{count}}",
-    "undo_collections_restored": "E-commerce collections restored."
+    "undo_collections_restored": "E-commerce collections restored.",
+    "signup_prep_running": "Preparing your catalogue in the background…",
+    "signup_prep_ready": "Your catalogue is ready!",
+    "signup_prep_action": "Review and import",
+    "signup_prep_fix": "Fix URL / CSV"
   },
   "order_payment": {
     "declared": "The customer says they have paid",

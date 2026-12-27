@@ -99,6 +99,7 @@ import { generateAndSharePdf, generateProductLabelPdf } from '../../utils/pdfRep
 import BulkImportModal from '../../components/BulkImportModal';
 import TextImportModal from '../../components/TextImportModal';
 import DataMigrationModal, { type MigrationQueuedFile } from '../../components/DataMigrationModal';
+import WebsiteImportBanner from '../../components/WebsiteImportBanner';
 import { subscribeDataMigration } from '../../utils/dataMigrationLauncher';
 import ProductionView from '../../components/ProductionView';
 import { formatCurrency, formatUserCurrency, formatNumber, getCurrencySymbol } from '../../utils/format';
@@ -4155,6 +4156,10 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
               </TouchableOpacity>
             )}
           </View>
+        )}
+
+        {user?.role === 'shopkeeper' && !user?.parent_user_id && !isRestaurant && !user?.is_demo && (
+          <WebsiteImportBanner onImported={() => loadData()} />
         )}
 
         <View style={styles.searchWrapper}>
