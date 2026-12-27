@@ -608,7 +608,8 @@
       "socialError": "第三方登录暂不可用。",
       "socialMissingToken": "缺少登录凭证。",
       "tryDemo": "免费试用演示",
-      "continueApple": "使用 Apple 继续"
+      "continueApple": "使用 Apple 继续",
+      "forgotPassword": "忘记密码？"
     },
     "logout_btn": "Log out",
     "logout_confirm": "Are you sure you want to log out?",
@@ -667,7 +668,13 @@
       "restaurantOnboardingSubtitle": "您的工作区将围绕菜单、桌台、预订、后厨和收银结账来组织。",
       "restaurantOnboardingItem1": "- 搭建菜单并关联出品配方",
       "restaurantOnboardingItem2": "- 使用完整的 桌台 -> 后厨 -> 上菜 -> 收款 流程",
-      "restaurantOnboardingItem3": "- 获取餐饮行业专属指南与常见问题解答"
+      "restaurantOnboardingItem3": "- 获取餐饮行业专属指南与常见问题解答",
+      "restaurant": "餐厅",
+      "restaurantAccount": "餐厅账户",
+      "restaurantDesc": "餐厅、快餐、面包店、餐饮：大厅、厨房和技术表。",
+      "whatsappNote": "创建账户后，您将在 WhatsApp 上收到有关您的账户和入门帮助的 Stockman Pro 消息。随时回复 STOP 即可停止接收。",
+      "restaurantComingSoon": "餐厅注册即将开放。",
+      "restaurantAvailabilityUnavailable": "目前无法检查。"
     },
     "verifyPhone": {
       "title": "验证",
@@ -749,7 +756,8 @@
       "forge": "锻造",
       "artisanat": "手工艺",
       "autre": "其他",
-      "bambinerie": "母婴与儿童"
+      "bambinerie": "母婴与儿童",
+      "fast_food": "快餐 / 小吃"
     }
   },
   "batch_scan": {
@@ -1003,7 +1011,8 @@
     "unsaved_changes_message": "您有未保存的更改。不保存就离开吗？",
     "unsaved_changes_title": "有未保存的更改",
     "other": "其他",
-    "new": "新建"
+    "new": "新建",
+    "saving": "保存中..."
   },
   "crm": {
     "active_30d": "活跃 (30天)",
@@ -1291,7 +1300,10 @@
     "info_stock_value": "按全部商品进货价计算的库存总值。",
     "info_today_revenue": "今天收到的全部销售额（所有付款方式）。",
     "info_today_sales": "今天收银完成的交易数。",
-    "products_count": "产品数量"
+    "products_count": "产品数量",
+    "variants_title": "变体",
+    "variants_summary": "{{products}} 个带变体的产品 · {{total}} 个变体 · {{out}} 个缺货",
+    "top_variants_30d": "最畅销变体（30 天）"
   },
   "delivery": {
     "ai_analysis": "AI Analysis of products...",
@@ -2061,7 +2073,11 @@
     "price_placeholder": "ä»·æ ¼",
     "total": "总计",
     "payment_terms": "付款条件",
-    "tva_percentage": "增值税 (%)"
+    "tva_percentage": "增值税 (%)",
+    "offline_pending": "发票等待同步：最终编号和法定说明将在同步时应用。",
+    "client_address": "客户地址",
+    "client_legal_id": "SIREN（法国）、NINEA（塞内加尔）或专业客户的欧盟增值税号",
+    "client_professional": "专业客户"
   },
   "legal": {
     "error_loading_cgu": "无法加载使用条款。",
@@ -2524,7 +2540,11 @@
     "terminal_label": "收银台",
     "ai_suggest": "AI 建议",
     "add_product": "添加产品",
-    "scan_cta": "扫码"
+    "scan_cta": "扫码",
+    "variants_count": "{{count}} 个变体",
+    "choose_variant": "选择已售变体。",
+    "variant_out_of_stock": "缺货",
+    "variant_stock": "库存 {{count}}"
   },
   "premium": {
     "features": {
@@ -2966,7 +2986,30 @@
     "unit_carton": "箱",
     "unit_palette": "托盘",
     "unit_lot": "批次",
-    "success_deleted": "产品已删除。"
+    "success_deleted": "产品已删除。",
+    "gallery_title": "产品照片",
+    "gallery_primary": "主图",
+    "gallery_make_primary": "设为主图",
+    "gallery_help": "第一张照片是主图。其他照片组成网店中可见的图库。",
+    "add_option": "添加选项（尺寸、颜色…）",
+    "options_help": "最多声明 3 个选项，例如尺寸：S、M、L 和颜色：红、蓝。每个组合成为一个变体，有自己的价格、库存、SKU 和照片。没有选项时，添加名称自由的简单变体。",
+    "option_name": "选项",
+    "option_values": "值，以逗号分隔",
+    "remove_option": "删除此选项",
+    "generate_variants": "生成 {{count}} 个变体",
+    "too_many_variants": "{{count}} 个组合超过最多 {{max}} 个变体：请减少值。",
+    "generate_variants_help": "已输入的价格、库存和代码会为每个已知组合保留。",
+    "variants_total_stock": "变体总库存：{{count}}。价格留空则采用产品价格。",
+    "variant": "变体",
+    "variant_name": "名称（例：XL、红色）",
+    "remove_variant": "删除此变体",
+    "barcode": "条码",
+    "variant_photo_primary": "照片：主图",
+    "variant_photo_n": "照片：{{n}}",
+    "variant_on_sale": "在售",
+    "field_lot_purchase_price": "此批次采购价",
+    "field_wac_locked": "采购成本（CMP）",
+    "wac_auto_hint": "CMP 在库存入库时自动重新计算：增加上方数量或使用 + 按钮。"
   },
   "reminders": {
     "birthdays_desc": "Notification for upcoming customer birthdays",
@@ -3238,7 +3281,11 @@
     "emails_account_error": "无法更新通知邮箱。",
     "emails_store_saved": "门店通知邮箱已保存。",
     "emails_store_error": "无法更新门店邮箱。",
-    "store_update_error": "无法更新当前门店。"
+    "store_update_error": "无法更新当前门店。",
+    "whatsapp_consent_load_error": "WhatsApp 状态目前不可用。",
+    "whatsapp_consent_save_error": "目前无法修改。",
+    "whatsapp_consent_title": "Stockman WhatsApp 消息",
+    "whatsapp_consent_desc": "在 WhatsApp 上接收有关我的账户和入门帮助的 Stockman Pro 消息。我可以随时回复 STOP。"
   },
   "stock": {
     "reasons": {
@@ -3728,7 +3775,8 @@
     "link_requests_desc": "这些商户已将您添加为供应商。接受后即可在您的账户中接收他们的订单。",
     "link_request_accept": "接受关联",
     "link_request_decline": "拒绝",
-    "no_supplier_linked": "此产品尚未关联供应商。请先为该产品添加供应商。"
+    "no_supplier_linked": "此产品尚未关联供应商。请先为该产品添加供应商。",
+    "invitation_state": "Stockman 邀请"
   },
   "tabs": {
     "accounting": "会计",
@@ -4199,7 +4247,11 @@
     "verify_ok": "登记簿完整：已检查 {{count}} 条记录，未发现问题。",
     "verify_problems": "发现问题：{{count}}",
     "last_entry": "最新记录",
-    "verifying": "正在校验…"
+    "verifying": "正在校验…",
+    "events_error": "无法加载事件日志。",
+    "attestation_error": "无法生成税务证明。",
+    "cumulative_debt": "已结清债务",
+    "returns_count": "退货：{{count}}"
   },
   "planner": {
     "active_items": "进行中的事项",
@@ -4927,7 +4979,8 @@
     "livrer_avec_denkma": "由 Denkma 配送",
     "photo_du_colis": "包裹照片",
     "prendre_la_photo": "拍照",
-    "stockman_reserve_le_transport_declare_le": "Stockman 会预订运力、标记包裹已备好并预约取件，物流信息随后显示在订单中。"
+    "stockman_reserve_le_transport_declare_le": "Stockman 会预订运力、标记包裹已备好并预约取件，物流信息随后显示在订单中。",
+    "paiement_deja_confirme": "订单中已确认付款。"
   },
   "settings_screen": {
     "a_completer": "待完善",
@@ -5387,7 +5440,9 @@
     "saisissez_l_adresse_e_mail_et": "请输入要添加账户的邮箱和密码。",
     "saisissez_l_adresse_e_mail_et_2": "请输入要保存在本手机上的供应商、商家或员工账户的邮箱和密码。",
     "votre_mot_de_passe": "您的密码",
-    "remove_failed": "无法从本设备移除 {{name}}。"
+    "remove_failed": "无法从本设备移除 {{name}}。",
+    "account_missing": "此账户不再保存在此设备上。",
+    "session_closed": "此账户会话已关闭。请用其电子邮箱和密码重新添加。"
   },
   "auth_welcome": {
     "annuler": "取消",
@@ -5971,7 +6026,14 @@
     "input_space": "域名不能包含空格。",
     "input_incomplete": "域名不完整，例如 senlab.com。",
     "checked_today": "上次检查：{{time}}",
-    "checked_on": "上次检查：{{date}} {{time}}"
+    "checked_on": "上次检查：{{date}} {{time}}",
+    "tip_ionos": "域名和 SSL > 您的域名 > DNS > 添加记录。编辑 @ 或 www 上的现有条目，而不是创建第二个。",
+    "tip_hostinger": "域名 > 您的域名 > DNS / 名称服务器 > 管理 DNS 记录。添加这些之前，删除 @ 和 www 上的旧条目。",
+    "tip_gandi": "域名 > 您的域名 > DNS 记录 > 添加。替换现有的 A (@) 和 CNAME (www) 条目。",
+    "tip_lws": "LWS 客户区 > 域名 > DNS 区域。编辑 @ 上的 A 记录和 www 上的 CNAME。",
+    "tip_netim": "Netim Direct > 域名 > 您的域名 > DNS 管理 > DNS 区域。添加或替换 A (@) 和 CNAME (www) 条目。",
+    "tip_infomaniak": "Infomaniak Manager > 域名 > 您的域名 > DNS 区域 > 添加条目。",
+    "tip_o2switch": "客户区 / cPanel > Zone Editor > 在您的域名上管理。编辑 A (@) 和 CNAME (www) 条目。"
   },
   "ecommerce_setup": {
     "title": "欢迎来到您的网店！",
@@ -7890,5 +7952,57 @@
     "invoices_title": "发票",
     "settings_title": "设置",
     "edit_supplier": "编辑供应商档案"
+  },
+  "supplier_debt": {
+    "paid": "已付",
+    "partial": "部分已付",
+    "cancelled": "已取消",
+    "unpaid": "未付",
+    "error": "目前无法执行此操作。",
+    "amount_required": "请填写实际支付金额。",
+    "payment_recorded": "付款已记录。双方的欠款余额相同。",
+    "mark_paid": "标记为已付",
+    "mark_paid_confirm": "确认支付确切余款：通过 {{method}} 支付 {{amount}} FCFA？",
+    "marked_paid": "订单已标记为已付。",
+    "title": "共享债务",
+    "invoice": "发票",
+    "due": "到期日",
+    "no_invoice": "尚无发票",
+    "total": "欠款总额",
+    "paid_amount": "已付",
+    "credit_applied": "已用贷记单",
+    "remaining": "剩余待付",
+    "merchant_code": "商户代码",
+    "pay_link": "付款链接",
+    "amount_placeholder": "实际支付金额（FCFA）",
+    "record_payment": "记录付款",
+    "credit_notes": "可用贷记单",
+    "credit_available": "可用贷记",
+    "amount": "金额",
+    "credit_applied_done": "此订单已使用贷记单。",
+    "use_credit": "使用",
+    "price_proposal": "建议价格",
+    "price_accepted": "新价格已接受并记录。",
+    "accept_price": "接受价格",
+    "price_rejected": "价格建议已拒绝。",
+    "reject_price": "拒绝",
+    "waiting_agreement": "等待对方同意。",
+    "price_agreed": "协议已记录",
+    "price_refused": "已拒绝",
+    "change_price": "修改单价（经对方同意）",
+    "new_unit_price": "约定的新单价（FCFA）",
+    "price_required": "选择行并填写新单价。",
+    "price_proposed": "建议已发送：对方必须接受。",
+    "propose_price": "建议此价格",
+    "manual_invoice": "无关联订单的发票：无法在其上记录共享付款。",
+    "payment_accounts": "付款账户（塞内加尔）",
+    "payment_accounts_hint": "只有您在此设置账户，Wave 和 Orange Money 才会提供给商户。",
+    "wave_phone": "Wave 号码",
+    "wave_name": "Wave 账户名称",
+    "wave_link": "Wave 付款链接（可选）",
+    "orange_phone": "Orange Money 号码",
+    "orange_name": "Orange Money 账户名称",
+    "orange_code": "Orange Money 商户代码（6 位数字，可选）",
+    "invoice_unpaid_hint": "发票生成时未付款：随后从订单记录付款，包括金额和方式。"
   }
 }

@@ -608,7 +608,8 @@
       "socialError": "Sosyal giriş şu anda kullanılamıyor.",
       "socialMissingToken": "Giriş belirteci eksik.",
       "tryDemo": "Ücretsiz demoyu dene",
-      "continueApple": "Apple ile devam et"
+      "continueApple": "Apple ile devam et",
+      "forgotPassword": "Şifrenizi mi unuttunuz?"
     },
     "logout_btn": "Log out",
     "logout_confirm": "Are you sure you want to log out?",
@@ -667,7 +668,13 @@
       "restaurantOnboardingSubtitle": "Çalışma alanınız menü, masalar, rezervasyonlar, mutfak ve ödeme etrafında düzenlenecektir.",
       "restaurantOnboardingItem1": "- Menüyü oluşturun ve servis tariflerini bağlayın",
       "restaurantOnboardingItem2": "- Tam masa -> mutfak -> servis -> ödeme akışını kullanın",
-      "restaurantOnboardingItem3": "- Restorana özel rehberlere ve SSS'ye erişin"
+      "restaurantOnboardingItem3": "- Restorana özel rehberlere ve SSS'ye erişin",
+      "restaurant": "Restoran",
+      "restaurantAccount": "Restoran hesabı",
+      "restaurantDesc": "Restoran, fast food, fırın, catering: salon, mutfak ve teknik föyler.",
+      "whatsappNote": "Hesabınızı oluşturarak hesabınız ve başlangıç yardımıyla ilgili Stockman Pro WhatsApp mesajlarını alacaksınız. Almayı durdurmak için istediğiniz zaman STOP yanıtlayın.",
+      "restaurantComingSoon": "Restoran kaydı yakında kullanılabilir olacak.",
+      "restaurantAvailabilityUnavailable": "Kontrol şu anda kullanılamıyor."
     },
     "verifyPhone": {
       "title": "Doğrulama",
@@ -749,7 +756,8 @@
       "forge": "Demirci",
       "artisanat": "El sanatları",
       "autre": "Diğer",
-      "bambinerie": "Bebek ve Çocuk"
+      "bambinerie": "Bebek ve Çocuk",
+      "fast_food": "Fast food / Atıştırmalık"
     }
   },
   "batch_scan": {
@@ -1003,7 +1011,8 @@
     "unsaved_changes_message": "Kaydedilmemiş değişiklikleriniz var. Kaydetmeden çıkılsın mı?",
     "unsaved_changes_title": "Kaydedilmemiş değişiklikler",
     "other": "Diğer",
-    "new": "Yeni"
+    "new": "Yeni",
+    "saving": "Kaydediliyor..."
   },
   "crm": {
     "active_30d": "Aktif (30g)",
@@ -1291,7 +1300,10 @@
     "info_stock_value": "Tüm ürünlerin alış fiyatlarına göre stokunuzun toplam değeri.",
     "info_today_revenue": "Bugün tahsil edilen satışların toplamı, tüm ödeme yöntemleri.",
     "info_today_sales": "Bugün kasada yapılan işlem sayısı.",
-    "products_count": "Ürün Sayısı"
+    "products_count": "Ürün Sayısı",
+    "variants_title": "Varyantlar",
+    "variants_summary": "{{products}} varyantlı ürün · {{total}} varyant · {{out}} stokta yok",
+    "top_variants_30d": "En çok satan varyantlar (30 gün)"
   },
   "delivery": {
     "ai_analysis": "AI Analysis of products...",
@@ -2061,7 +2073,11 @@
     "price_placeholder": "Birim fiyat",
     "total": "TOPLAM",
     "payment_terms": "Ödeme koşulları",
-    "tva_percentage": "KDV (%)"
+    "tva_percentage": "KDV (%)",
+    "offline_pending": "Fatura senkronizasyon bekliyor: kesin numara ve ibareler senkronizasyonda uygulanacak.",
+    "client_address": "Müşteri adresi",
+    "client_legal_id": "SIREN (Fransa), NINEA (Senegal) veya profesyonel müşterinin AB içi KDV numarası",
+    "client_professional": "Profesyonel müşteri"
   },
   "legal": {
     "error_loading_cgu": "Kullanım koşulları yüklenemedi.",
@@ -2524,7 +2540,11 @@
     "terminal_label": "Kasa",
     "ai_suggest": "Yapay zeka önerisi",
     "add_product": "Ürün ekle",
-    "scan_cta": "Tara"
+    "scan_cta": "Tara",
+    "variants_count": "{{count}} varyant",
+    "choose_variant": "Satılan varyantı seçin.",
+    "variant_out_of_stock": "Stokta yok",
+    "variant_stock": "{{count}} stokta"
   },
   "premium": {
     "features": {
@@ -2966,7 +2986,30 @@
     "unit_carton": "Koli",
     "unit_palette": "Palet",
     "unit_lot": "Parti",
-    "success_deleted": "Ürün silindi."
+    "success_deleted": "Ürün silindi.",
+    "gallery_title": "Ürün fotoğrafları",
+    "gallery_primary": "Ana",
+    "gallery_make_primary": "Ana fotoğraf yap",
+    "gallery_help": "İlk fotoğraf ana fotoğraftır. Diğerleri çevrimiçi mağazada görünen galeriyi oluşturur.",
+    "add_option": "Seçenek ekle (beden, renk…)",
+    "options_help": "En fazla 3 seçenek tanımlayın, örneğin Beden: S, M, L ve Renk: Kırmızı, Mavi. Her kombinasyon kendi fiyatı, stoğu, SKU'su ve fotoğrafıyla bir varyant olur. Seçeneksiz, serbest adlı basit varyantlar ekleyin.",
+    "option_name": "Seçenek",
+    "option_values": "Virgülle ayrılmış değerler",
+    "remove_option": "Bu seçeneği kaldır",
+    "generate_variants": "{{count}} varyantı oluştur",
+    "too_many_variants": "{{count}} kombinasyon, en fazla {{max}} varyantı aşıyor: değerleri azaltın.",
+    "generate_variants_help": "Zaten girilen fiyatlar, stoklar ve kodlar bilinen her kombinasyon için korunur.",
+    "variants_total_stock": "Varyantların toplam stoğu: {{count}}. Boş fiyat ürün fiyatını alır.",
+    "variant": "Varyant",
+    "variant_name": "Ad (örn. XL, Kırmızı)",
+    "remove_variant": "Bu varyantı kaldır",
+    "barcode": "Barkod",
+    "variant_photo_primary": "Fotoğraf: ana",
+    "variant_photo_n": "Fotoğraf: {{n}}",
+    "variant_on_sale": "Satışta",
+    "field_lot_purchase_price": "Bu partinin alış fiyatı",
+    "field_wac_locked": "Alış maliyeti (CMP)",
+    "wac_auto_hint": "CMP stok girişinde otomatik yeniden hesaplanır: yukarıdaki miktarı artırın veya + düğmesini kullanın."
   },
   "reminders": {
     "birthdays_desc": "Notification for upcoming customer birthdays",
@@ -3238,7 +3281,11 @@
     "tax_mode_ttc": "Vergi dahil",
     "tax_mode_ht": "Vergi hariç",
     "simple_mode": "Basit Mod",
-    "simple_mode_desc": "Yeni başlayanlar için basitleştirilmiş arayüz"
+    "simple_mode_desc": "Yeni başlayanlar için basitleştirilmiş arayüz",
+    "whatsapp_consent_load_error": "WhatsApp durumu şu anda kullanılamıyor.",
+    "whatsapp_consent_save_error": "Değişiklik şu anda mümkün değil.",
+    "whatsapp_consent_title": "Stockman WhatsApp mesajları",
+    "whatsapp_consent_desc": "Hesabım ve başlangıç yardımıyla ilgili Stockman Pro WhatsApp mesajlarını al. İstediğim zaman STOP yanıtlayabilirim."
   },
   "stock": {
     "reasons": {
@@ -3728,7 +3775,8 @@
     "link_requests_desc": "Bu işletmeciler sizi tedarikçi olarak ekledi. Siparişlerini hesabınızda almak için kabul edin.",
     "link_request_accept": "Bağlantıyı kabul et",
     "link_request_decline": "Reddet",
-    "no_supplier_linked": "Bu ürünün bağlı tedarikçisi yok. Önce ürüne bir tedarikçi ekleyin."
+    "no_supplier_linked": "Bu ürünün bağlı tedarikçisi yok. Önce ürüne bir tedarikçi ekleyin.",
+    "invitation_state": "Stockman daveti"
   },
   "tabs": {
     "accounting": "Muhasebe",
@@ -4199,7 +4247,11 @@
     "verify_ok": "Defter sağlam: {{count}} kayıt kontrol edildi, sorun yok.",
     "verify_problems": "Bulunan sorunlar: {{count}}",
     "last_entry": "Son kayıt",
-    "verifying": "Kontrol ediliyor…"
+    "verifying": "Kontrol ediliyor…",
+    "events_error": "Olay günlüğü yüklenemiyor.",
+    "attestation_error": "Vergi belgesi oluşturulamıyor.",
+    "cumulative_debt": "Ödenmiş borçlar",
+    "returns_count": "İadeler: {{count}}"
   },
   "planner": {
     "active_items": "Etkin öğeler",
@@ -4927,7 +4979,8 @@
     "livrer_avec_denkma": "Denkma ile teslim et",
     "photo_du_colis": "Paket fotoğrafı",
     "prendre_la_photo": "Fotoğraf çek",
-    "stockman_reserve_le_transport_declare_le": "Stockman taşımayı ayırır, paketi hazır bildirir ve teslim alma ister. Takip bilgisi ardından siparişte görünür."
+    "stockman_reserve_le_transport_declare_le": "Stockman taşımayı ayırır, paketi hazır bildirir ve teslim alma ister. Takip bilgisi ardından siparişte görünür.",
+    "paiement_deja_confirme": "Ödeme siparişte zaten onaylandı."
   },
   "settings_screen": {
     "a_completer": "Tamamlanacak",
@@ -5387,7 +5440,9 @@
     "saisissez_l_adresse_e_mail_et": "Eklenecek hesabın e-posta adresini ve şifresini girin.",
     "saisissez_l_adresse_e_mail_et_2": "Bu telefona kaydedilecek tedarikçi, esnaf veya çalışan hesabının e-posta ve şifresini girin.",
     "votre_mot_de_passe": "Şifreniz",
-    "remove_failed": "{{name}} bu cihazdan kaldırılamadı."
+    "remove_failed": "{{name}} bu cihazdan kaldırılamadı.",
+    "account_missing": "Bu hesap artık bu cihazda kayıtlı değil.",
+    "session_closed": "Bu hesabın oturumu kapatıldı. E-posta adresi ve şifresiyle yeniden ekleyin."
   },
   "auth_welcome": {
     "annuler": "İptal",
@@ -5971,7 +6026,14 @@
     "input_space": "Alan adı boşluk içeremez.",
     "input_incomplete": "Bu alan adı eksik, örneğin senlab.com.",
     "checked_today": "Son kontrol: {{time}}",
-    "checked_on": "Son kontrol: {{date}} {{time}}"
+    "checked_on": "Son kontrol: {{date}} {{time}}",
+    "tip_ionos": "Alan Adları ve SSL > alan adınız > DNS > Kayıt ekle. İkinci bir kayıt oluşturmak yerine @ veya www üzerindeki mevcut kaydı düzenleyin.",
+    "tip_hostinger": "Alan Adları > alan adınız > DNS / Ad Sunucuları > DNS kayıtlarını yönet. Bunları eklemeden önce @ ve www üzerindeki eski kayıtları silin.",
+    "tip_gandi": "Alan adı > alan adınız > DNS kayıtları > Ekle. Mevcut A (@) ve CNAME (www) kayıtlarını değiştirin.",
+    "tip_lws": "LWS müşteri alanı > Alan Adları > DNS bölgesi. @ üzerindeki A kaydını ve www üzerindeki CNAME kaydını düzenleyin.",
+    "tip_netim": "Netim Direct > Alan adları > alan adınız > DNS yönetimi > DNS bölgesi. A (@) ve CNAME (www) kayıtlarını ekleyin veya değiştirin.",
+    "tip_infomaniak": "Infomaniak Manager > Alan Adları > alan adınız > DNS bölgesi > Kayıt ekle.",
+    "tip_o2switch": "Müşteri alanı / cPanel > Zone Editor > Alan adınızda yönet. A (@) ve CNAME (www) kayıtlarını düzenleyin."
   },
   "ecommerce_setup": {
     "title": "Çevrimiçi mağazanıza hoş geldiniz!",
@@ -7890,5 +7952,57 @@
     "invoices_title": "Faturalar",
     "settings_title": "Ayarlar",
     "edit_supplier": "Tedarikçi kaydını düzenle"
+  },
+  "supplier_debt": {
+    "paid": "Ödendi",
+    "partial": "Kısmen ödendi",
+    "cancelled": "İptal edildi",
+    "unpaid": "Ödenmedi",
+    "error": "İşlem şu anda mümkün değil.",
+    "amount_required": "Gerçekten ödenen tutarı belirtin.",
+    "payment_recorded": "Ödeme kaydedildi. Kalan borç iki tarafta da aynıdır.",
+    "mark_paid": "Ödendi olarak işaretle",
+    "mark_paid_confirm": "Tam kalanın ödemesini onaylayın: {{method}} ile {{amount}} FCFA?",
+    "marked_paid": "Sipariş ödendi olarak işaretlendi.",
+    "title": "Paylaşılan borç",
+    "invoice": "Fatura",
+    "due": "Vade",
+    "no_invoice": "Henüz fatura yok",
+    "total": "Toplam borç",
+    "paid_amount": "Ödenen",
+    "credit_applied": "Kullanılan alacak notları",
+    "remaining": "Ödenecek kalan",
+    "merchant_code": "Satıcı kodu",
+    "pay_link": "Ödeme bağlantısı",
+    "amount_placeholder": "Gerçekten ödenen tutar (FCFA)",
+    "record_payment": "Ödemeyi kaydet",
+    "credit_notes": "Kullanılabilir alacak notları",
+    "credit_available": "Kullanılabilir alacak",
+    "amount": "Tutar",
+    "credit_applied_done": "Bu siparişte alacak notu kullanıldı.",
+    "use_credit": "Kullan",
+    "price_proposal": "Önerilen fiyat",
+    "price_accepted": "Yeni fiyat kabul edildi ve kaydedildi.",
+    "accept_price": "Fiyatı kabul et",
+    "price_rejected": "Fiyat önerisi reddedildi.",
+    "reject_price": "Reddet",
+    "waiting_agreement": "Diğer tarafın onayı bekleniyor.",
+    "price_agreed": "anlaşma kaydedildi",
+    "price_refused": "reddedildi",
+    "change_price": "Birim fiyatı değiştir (diğer tarafın onayıyla)",
+    "new_unit_price": "Anlaşılan yeni birim fiyat (FCFA)",
+    "price_required": "Satırı seçin ve yeni birim fiyatı belirtin.",
+    "price_proposed": "Öneri gönderildi: diğer taraf kabul etmelidir.",
+    "propose_price": "Bu fiyatı öner",
+    "manual_invoice": "Bağlı siparişi olmayan fatura: üzerine paylaşılan ödeme kaydedilemez.",
+    "payment_accounts": "Ödeme hesapları (Senegal)",
+    "payment_accounts_hint": "Wave ve Orange Money, satıcılara yalnızca hesaplarınızı burada yapılandırırsanız önerilir.",
+    "wave_phone": "Wave numarası",
+    "wave_name": "Wave hesap adı",
+    "wave_link": "Wave ödeme bağlantısı (isteğe bağlı)",
+    "orange_phone": "Orange Money numarası",
+    "orange_name": "Orange Money hesap adı",
+    "orange_code": "Orange Money satıcı kodu (6 hane, isteğe bağlı)",
+    "invoice_unpaid_hint": "Fatura ödenmemiş doğar: sonra ödemeyi siparişten tutarı ve yöntemiyle kaydedin."
   }
 }

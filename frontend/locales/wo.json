@@ -608,7 +608,8 @@
       "errorDemo": "Impossible de lancer la démo",
       "biometricFallback": "Utiliser le code PIN",
       "biometricPrompt": "Authentification requise",
-      "continueApple": "Continuer avec Apple"
+      "continueApple": "Continuer avec Apple",
+      "forgotPassword": "Mot de passe oublié ?"
     },
     "logout_btn": "Log out",
     "logout_confirm": "Are you sure you want to log out?",
@@ -667,7 +668,13 @@
       "restaurantOnboardingItem3": "- Guides et FAQ dédiés au fonctionnement restaurant",
       "supplierComingSoon": "Bientôt disponible",
       "supplierAvailabilityUnavailable": "Disponibilité temporairement inconnue",
-      "continue": "Continuer"
+      "continue": "Continuer",
+      "restaurant": "Restaurant",
+      "restaurantAccount": "Compte restaurant",
+      "restaurantDesc": "Restaurant, fast-food, boulangerie, traiteur : salle, cuisine et fiches techniques.",
+      "whatsappNote": "En créant votre compte, vous recevrez sur WhatsApp les messages Stockman Pro liés à votre compte et à l’aide au démarrage. Répondez STOP à tout moment pour ne plus les recevoir.",
+      "restaurantComingSoon": "L'inscription des restaurants sera bientôt disponible.",
+      "restaurantAvailabilityUnavailable": "Vérification indisponible pour le moment."
     },
     "verifyPhone": {
       "title": "Saytu",
@@ -749,7 +756,8 @@
       "forge": "Forge",
       "artisanat": "Artisanat",
       "autre": "Autre",
-      "bambinerie": "Liir & Xale yi"
+      "bambinerie": "Liir & Xale yi",
+      "fast_food": "Fast-food / Snack"
     }
   },
   "batch_scan": {
@@ -1003,7 +1011,8 @@
     "unsaved_changes_message": "Vous avez des modifications non enregistrées. Voulez-vous quitter sans enregistrer ?",
     "leave_without_saving": "Quitter sans enregistrer",
     "stay": "Rester",
-    "new": "Nouveau"
+    "new": "Nouveau",
+    "saving": "Enregistrement..."
   },
   "crm": {
     "active_30d": "Yu dox (30b)",
@@ -1291,7 +1300,10 @@
     "info_today_sales": "Nombre de transactions validées aujourd'hui à la caisse.",
     "info_stock_value": "Valeur totale de votre stock calculée sur les prix d'achat de tous vos produits.",
     "info_month_revenue": "Chiffre d'affaires cumulé depuis le 1er du mois en cours.",
-    "products_count": "Products Count"
+    "products_count": "Products Count",
+    "variants_title": "Variantes",
+    "variants_summary": "{{products}} produit(s) à variantes · {{total}} variante(s) · {{out}} en rupture",
+    "top_variants_30d": "Variantes les plus vendues (30 jours)"
   },
   "delivery": {
     "ai_analysis": "AI Analysis of products...",
@@ -2061,7 +2073,11 @@
     "price_placeholder": "Unit Price",
     "total": "LEPP",
     "payment_terms": "Conditions de paiement",
-    "tva_percentage": "TVA (%)"
+    "tva_percentage": "TVA (%)",
+    "offline_pending": "Facture en attente de synchronisation : le numéro définitif et les mentions seront appliqués à la synchronisation.",
+    "client_address": "Adresse du client",
+    "client_legal_id": "SIREN (France), NINEA (Sénégal) ou TVA intracommunautaire du client professionnel",
+    "client_professional": "Client professionnel"
   },
   "legal": {
     "error_loading_cgu": "Unable to load TOS.",
@@ -2524,7 +2540,11 @@
     "voice_access_denied": "Cette fonction vocale n'est pas accessible pour ce compte actuellement.",
     "search_customer": "Rechercher...",
     "more_customers_hint_one": "Encore {{count}} client : tapez un nom ou un numéro pour le trouver.",
-    "more_customers_hint_other": "Encore {{count}} clients : tapez un nom ou un numéro pour les trouver."
+    "more_customers_hint_other": "Encore {{count}} clients : tapez un nom ou un numéro pour les trouver.",
+    "variants_count": "{{count}} variantes",
+    "choose_variant": "Choisissez la variante vendue.",
+    "variant_out_of_stock": "Rupture de stock",
+    "variant_stock": "{{count}} en stock"
   },
   "premium": {
     "features": {
@@ -2966,7 +2986,30 @@
     "location_label": "Emplacement",
     "location_module_description": "Organisez vos allées, zones, niveaux et étagères, puis affectez vos produits au bon emplacement.",
     "location_module_title": "Gérer les emplacements",
-    "no_location": "Sans emplacement"
+    "no_location": "Sans emplacement",
+    "gallery_title": "Photos du produit",
+    "gallery_primary": "Principale",
+    "gallery_make_primary": "Mettre en photo principale",
+    "gallery_help": "La première photo est la photo principale. Les autres forment la galerie visible dans la boutique en ligne.",
+    "add_option": "Ajouter une option (taille, couleur…)",
+    "options_help": "Déclarez jusqu'à 3 options, par exemple Taille : S, M, L et Couleur : Rouge, Bleu. Chaque combinaison devient une variante avec son prix, son stock, son SKU et sa photo. Sans option, ajoutez des variantes simples avec un nom libre.",
+    "option_name": "Option",
+    "option_values": "Valeurs, séparées par des virgules",
+    "remove_option": "Retirer cette option",
+    "generate_variants": "Générer les {{count}} variantes",
+    "too_many_variants": "{{count}} combinaisons dépassent le maximum de {{max}} variantes : réduisez les valeurs.",
+    "generate_variants_help": "Les prix, stocks et codes déjà saisis sont conservés pour chaque combinaison connue.",
+    "variants_total_stock": "Stock total des variantes : {{count}}. Un prix laissé vide reprend le prix du produit.",
+    "variant": "Variante",
+    "variant_name": "Nom (ex : XL, Rouge)",
+    "remove_variant": "Retirer cette variante",
+    "barcode": "Code-barres",
+    "variant_photo_primary": "Photo : principale",
+    "variant_photo_n": "Photo : {{n}}",
+    "variant_on_sale": "En vente",
+    "field_lot_purchase_price": "Prix d'achat de ce lot",
+    "field_wac_locked": "Coût d'achat (CMP)",
+    "wac_auto_hint": "Le CMP se recalcule automatiquement lors d'une entrée de stock : augmentez la quantité ci-dessus ou utilisez le bouton +."
   },
   "reminders": {
     "birthdays_desc": "Fattaliku X fan laata",
@@ -3238,7 +3281,11 @@
     "example": "Exemple",
     "emails_placeholder": "email1@entreprise.com, email2@entreprise.com",
     "recipients": "Destinataires",
-    "store_emails_placeholder": "email1@boutique.com, email2@boutique.com"
+    "store_emails_placeholder": "email1@boutique.com, email2@boutique.com",
+    "whatsapp_consent_load_error": "État WhatsApp indisponible pour le moment.",
+    "whatsapp_consent_save_error": "Modification impossible pour le moment.",
+    "whatsapp_consent_title": "Messages WhatsApp Stockman",
+    "whatsapp_consent_desc": "Recevoir sur WhatsApp les messages de Stockman Pro liés à mon compte et à l'aide au démarrage. Je peux répondre STOP à tout moment."
   },
   "stock": {
     "reasons": {
@@ -3728,7 +3775,8 @@
     "link_requests_title": "Làjji lëkkale",
     "link_requests_desc": "Jaaykat yii yokk nañu la ni joxekat. Nangul ngir jot seen komànd yi ci sa kont.",
     "link_request_accept": "Nangu lëkkale bi",
-    "link_request_decline": "Bañ"
+    "link_request_decline": "Bañ",
+    "invitation_state": "Invitation Stockman"
   },
   "tabs": {
     "accounting": "Accounting",
@@ -4471,7 +4519,11 @@
     "tax": "TVA",
     "download": "Archive",
     "download_error": "Impossible de télécharger l'archive.",
-    "load_error": "Impossible de charger le registre."
+    "load_error": "Impossible de charger le registre.",
+    "events_error": "Impossible de charger le journal d'événements.",
+    "attestation_error": "Impossible de générer l'attestation fiscale.",
+    "cumulative_debt": "Dettes réglées",
+    "returns_count": "Retours : {{count}}"
   },
   "order_payment": {
     "paid": "Payée",
@@ -4923,7 +4975,8 @@
     "prendre_la_photo": "Prendre la photo",
     "expedition_en_cours": "Expédition en cours...",
     "expedier_avec_denkma": "Expédier avec Denkma",
-    "stockman_reserve_le_transport_declare_le": "Stockman réserve le transport, déclare le colis prêt et demande l'enlèvement. Le suivi s'affiche ensuite dans la commande."
+    "stockman_reserve_le_transport_declare_le": "Stockman réserve le transport, déclare le colis prêt et demande l'enlèvement. Le suivi s'affiche ensuite dans la commande.",
+    "paiement_deja_confirme": "Paiement déjà confirmé dans la commande."
   },
   "auth_welcome": {
     "demo_enterprise": "Démo Enterprise",
@@ -5322,7 +5375,9 @@
     "role_merchant": "Commerçant",
     "active_account": "Compte actif",
     "last_used": "Dernière utilisation : {{date}}",
-    "remove_failed": "Impossible de retirer {{name}} de cet appareil."
+    "remove_failed": "Impossible de retirer {{name}} de cet appareil.",
+    "account_missing": "Ce compte n'est plus mémorisé sur cet appareil.",
+    "session_closed": "La session de ce compte a été fermée. Ajoutez-le de nouveau avec son adresse e-mail et son mot de passe."
   },
   "category_picker": {
     "sous_categorie": "Sous-catégorie"
@@ -5971,7 +6026,14 @@
     "input_space": "Un nom de domaine ne contient pas d'espace.",
     "input_incomplete": "Ce nom de domaine est incomplet, par exemple senlab.com.",
     "checked_today": "Dernière vérification à {{time}}",
-    "checked_on": "Dernière vérification le {{date}} à {{time}}"
+    "checked_on": "Dernière vérification le {{date}} à {{time}}",
+    "tip_ionos": "Domaines & SSL > votre domaine > DNS > Ajouter un enregistrement. Modifiez une entrée existante sur @ ou www plutôt que d’en créer une seconde.",
+    "tip_hostinger": "Domaines > votre domaine > DNS / Serveurs de noms > Gérer les enregistrements DNS. Supprimez les anciennes entrées sur @ et www avant d’ajouter celles-ci.",
+    "tip_gandi": "Noms de domaine > votre domaine > Enregistrements DNS > Ajouter. Remplacez les entrées A (@) et CNAME (www) existantes.",
+    "tip_lws": "Espace client LWS > Domaines > Zone DNS. Modifiez l’enregistrement A sur @ et le CNAME sur www.",
+    "tip_netim": "Netim Direct > Noms de domaine > votre domaine > Gestion DNS > Zone DNS. Ajoutez ou remplacez les entrées A (@) et CNAME (www).",
+    "tip_infomaniak": "Manager Infomaniak > Domaines > votre domaine > Zone DNS > Ajouter une entrée.",
+    "tip_o2switch": "Espace client / cPanel > Zone Editor > Gérer sur votre domaine. Modifiez les entrées A (@) et CNAME (www)."
   },
   "ecommerce_setup": {
     "title": "Bienvenue dans votre boutique en ligne !",
@@ -7890,5 +7952,57 @@
     "invoices_title": "Faktiir yi",
     "settings_title": "Tëralin",
     "edit_supplier": "Soppi kayitu joxekat bi"
+  },
+  "supplier_debt": {
+    "paid": "Payée",
+    "partial": "Partiellement payée",
+    "cancelled": "Annulée",
+    "unpaid": "Impayée",
+    "error": "Action impossible pour le moment.",
+    "amount_required": "Indiquez le montant réellement payé.",
+    "payment_recorded": "Paiement enregistré. Le reste dû est le même des deux côtés.",
+    "mark_paid": "Marquer payée",
+    "mark_paid_confirm": "Confirmer le paiement du reste exact : {{amount}} FCFA par {{method}} ?",
+    "marked_paid": "Commande marquée payée.",
+    "title": "Dette partagée",
+    "invoice": "Facture",
+    "due": "Échéance",
+    "no_invoice": "Pas encore de facture",
+    "total": "Total dû",
+    "paid_amount": "Payé",
+    "credit_applied": "Avoirs utilisés",
+    "remaining": "Reste à payer",
+    "merchant_code": "Code marchand",
+    "pay_link": "Lien de paiement",
+    "amount_placeholder": "Montant réellement payé (FCFA)",
+    "record_payment": "Enregistrer le paiement",
+    "credit_notes": "Avoirs utilisables",
+    "credit_available": "Avoir disponible",
+    "amount": "Montant",
+    "credit_applied_done": "Avoir utilisé sur cette commande.",
+    "use_credit": "Utiliser",
+    "price_proposal": "Prix proposé",
+    "price_accepted": "Nouveau prix accepté et tracé.",
+    "accept_price": "Accepter le prix",
+    "price_rejected": "Proposition de prix refusée.",
+    "reject_price": "Refuser",
+    "waiting_agreement": "En attente de l'accord de l'autre côté.",
+    "price_agreed": "accord tracé",
+    "price_refused": "refusé",
+    "change_price": "Modifier un prix unitaire (accord de l’autre côté)",
+    "new_unit_price": "Nouveau prix unitaire convenu (FCFA)",
+    "price_required": "Choisissez la ligne et indiquez le nouveau prix unitaire.",
+    "price_proposed": "Proposition envoyée : l'autre côté doit l'accepter.",
+    "propose_price": "Proposer ce prix",
+    "manual_invoice": "Facture sans commande rattachée : aucun paiement partagé ne peut y être enregistré.",
+    "payment_accounts": "Comptes de paiement (Sénégal)",
+    "payment_accounts_hint": "Wave et Orange Money ne seront proposés aux commerçants que si vous configurez vos comptes ici.",
+    "wave_phone": "Numéro Wave",
+    "wave_name": "Nom du compte Wave",
+    "wave_link": "Lien de paiement Wave (optionnel)",
+    "orange_phone": "Numéro Orange Money",
+    "orange_name": "Nom du compte Orange Money",
+    "orange_code": "Code marchand Orange Money (6 chiffres, optionnel)",
+    "invoice_unpaid_hint": "La facture naît impayée : enregistrez ensuite le paiement depuis la commande, avec son montant et son moyen."
   }
 }

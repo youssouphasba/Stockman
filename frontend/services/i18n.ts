@@ -26,6 +26,7 @@ import { setDenkmaSignupTranslator } from '../utils/denkmaSignup';
 import { setEcommerceAppearanceTranslator } from '../utils/ecommerceAppearance';
 import { setEcommerceDomainTranslator } from '../utils/ecommerceDomain';
 import { setEcommerceSetupTranslator } from '../utils/ecommerceSetup';
+import { setActiveLocale } from '../utils/activeLocale';
 
 const resources = {
     fr: { translation: fr },
@@ -112,5 +113,9 @@ setDenkmaSignupTranslator((key, fallback, vars) => i18n.t(key, { defaultValue: f
 setEcommerceAppearanceTranslator((key, fallback, vars) => i18n.t(key, { defaultValue: fallback, ...(vars || {}) }));
 setEcommerceDomainTranslator((key, fallback, vars) => i18n.t(key, { defaultValue: fallback, ...(vars || {}) }));
 setEcommerceSetupTranslator((key, fallback, vars) => i18n.t(key, { defaultValue: fallback, ...(vars || {}) }));
+
+// Dates, heures et nombres suivent la langue active de l'utilisateur.
+setActiveLocale(i18n.resolvedLanguage || i18n.language);
+i18n.on('languageChanged', (lng) => setActiveLocale(lng));
 
 export default i18n;
