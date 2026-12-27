@@ -54,7 +54,11 @@ test('Lot 4 web : clés trWeb présentes en français (src + public), placeholde
   const dictionaries = {};
   for (const base of ['web-app/src/locales', 'web-app/public/locales']) {
     for (const lang of LANGUAGES) {
-      dictionaries[`${base}/${lang}`] = JSON.parse(read(`${base}/${lang}.json`));
+      dictionaries[`${base}/${lang}`] = {
+        ...JSON.parse(read(`${base}/${lang}.json`)),
+        ...JSON.parse(read(`${base}/web-text/${lang}.json`)),
+        ...JSON.parse(read(`${base}/guide/${lang}.json`)),
+      };
     }
   }
   const keys = new Set();

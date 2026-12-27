@@ -1,0 +1,73 @@
+{
+  "guide": {
+    "orders": {
+      "online_refund": "Delloo xaalis ci Stripe",
+      "online_cancel_desc": "Dafay yiwi stock bi ñu téye ngir komànd bii. Komànd bu ñu fey ci internet mëneesu ko neenal ba keroog ñu delloo xaalisam yépp ci Stripe.",
+      "online_refund_desc": "Ngir komànd bu ñu fey ci internet, dellool lépp walla lu ci bokk ci lim bi: xaalis bi dafay dellu ci anamu feyu kiliyaan bi. Dëggalug fey ci internet bi ci Stripe lay jógee, du ci jëfu loxo.",
+      "online_payment": "Jot nañu fey bi",
+      "online_deliver": "Yónnee te bind njaay bi",
+      "online_cancel": "Dindi komànd bi"
+    },
+    "suppliers": {
+      "btn_new_order": "Komànd bu bees",
+      "shared_debt": "Bor bi ñu bokk"
+    },
+    "inventory": {
+      "btn_add": "Liggéey bu bees",
+      "btn_quick_prices": "Soppi njeeg bu gaaw",
+      "btn_quick_stock": "Soppi stock bu gaaw",
+      "btn_selection": "Tànneef",
+      "col_name": "Product",
+      "col_qty": "Lim",
+      "col_price": "Price",
+      "col_supplier": "Jënd yi",
+      "action_edit": "Soppi",
+      "action_movement": "Yëngug stock",
+      "action_history": "Jaar-jaar",
+      "action_delete": "Far",
+      "ai_tip": "Digley IA"
+    },
+    "accounting": {
+      "view_overview": "Gis-gis bu mat",
+      "view_physical": "Bitik bu ñu gis",
+      "view_ecommerce": "Njaay ci internet",
+      "view_treasury": "Doxaliinu xaalis",
+      "kpi_gross": "Marge Brut",
+      "kpi_expenses": "Dépense",
+      "kpi_net": "Nafoore bu mujj"
+    },
+    "dashboard": {
+      "card_today_revenue": "Njeeg tay",
+      "card_revenue": "Njeeg tay",
+      "forecast_title": "AI Forecast",
+      "recent_sales_title": "Jaay yi mujj",
+      "sale_see_more": "See more",
+      "reminder_oos": "Jeex",
+      "reminder_alerts": "Unread alerts",
+      "reminder_overstock": "Stock bu bari"
+    },
+    "pos": {
+      "send_kitchen": "Yónnee ci waañ bi",
+      "payment_cash": "Xaalis",
+      "payment_card": "Kàrt"
+    },
+    "crm": {
+      "btn_new_promo": "Sos promo"
+    },
+    "staff": {
+      "permissions": "FIXME"
+    },
+    "alerts": {
+      "ai_title": "IA bu xam aLast Nameali",
+      "rule_threshold": "Threshold"
+    },
+    "expiry": {
+      "search_title": "Seet"
+    },
+    "help_center": "Centre d'Aide",
+    "finish": "Jeex",
+    "next": "Bi ci topp",
+    "legend_card": "Kàrt",
+    "close": "Close"
+  }
+}

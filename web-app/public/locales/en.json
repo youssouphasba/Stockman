@@ -186,7 +186,8 @@
     "title": "Accounting",
     "total_expenses": "Total Expenses",
     "total_expenses_kpi": "Total Expenses",
-    "total_revenue_kpi": "Total Revenue"
+    "total_revenue_kpi": "Total Revenue",
+    "new_category_placeholder": "New category..."
   },
   "activity": {
     "no_activity": "No activity recorded",
@@ -747,7 +748,24 @@
     "yesterday": "Yesterday",
     "last_7_days": "Last 7 days",
     "last_30_days": "Last 30 days",
-    "last_90_days": "Last 90 days"
+    "last_90_days": "Last 90 days",
+    "retry": "Try again",
+    "refresh": "Refresh",
+    "hide": "Hide",
+    "uncategorized": "Uncategorized",
+    "saving": "Saving...",
+    "category": "Category",
+    "purchase_price": "Purchase price",
+    "selling_price": "Selling price",
+    "auth_error": "Authentication error",
+    "date": "Date",
+    "qty_short": "Qty",
+    "unit_price": "Unit price",
+    "notes": "Notes",
+    "print": "Print",
+    "share": "Share",
+    "confirm_sale": "Confirm sale",
+    "apply": "Apply"
   },
   "crm": {
     "cancel_payment": "Cancel",
@@ -923,7 +941,16 @@
     "pending": "Pending",
     "expected_qty": "Expected Quantity",
     "submit_count": "Enter count",
-    "enter_count": "Enter the actual counted quantity (Expected: {{expected}}):"
+    "enter_count": "Enter the actual counted quantity (Expected: {{expected}}):",
+    "analyzing_shrinkage": "Shrinkage analysis in progress...",
+    "shrinkage_title": "Shrinkage analysis",
+    "items_with_gap": "Variances",
+    "losses": "Losses",
+    "surplus": "Surplus",
+    "shrinkage_rate": "Shrinkage rate",
+    "theoretical": "Theoretical",
+    "counted": "Counted",
+    "suspects": "Suspect products (>10% variance)"
   },
   "dashboard": {
     "abc_analysis": "ABC Analysis (Priorities)",
@@ -1065,7 +1092,34 @@
     "restaurant_no_reservations": "No reservations scheduled for today.",
     "restaurant_arrived": "Arrived",
     "restaurant_confirmed": "Confirmed",
-    "restaurant_covers": "{{count}} covers"
+    "restaurant_covers": "{{count}} covers",
+    "load_error_title": "Loading failed",
+    "partial_load_title": "Some data could not be loaded",
+    "health_score": "Business health",
+    "health_margin": "Profit",
+    "health_rotation": "Turnover",
+    "health_debt": "Collection",
+    "health_trend": "Revenue trend",
+    "monthly_prediction": "Monthly projection",
+    "estimated_end_month": "Month-end estimate",
+    "current": "Current",
+    "vs_last_month": "vs last month",
+    "confidence_high": "High confidence",
+    "confidence_medium": "Medium confidence",
+    "confidence_low": "Low confidence",
+    "tips_title": "Tips for now",
+    "forecast_details": "Forecasts by product",
+    "export_csv": "Export CSV",
+    "col_product": "Product",
+    "col_stock": "Stock",
+    "col_velocity": "Avg. sales/day",
+    "col_forecast_7d": "7d",
+    "col_forecast_30d": "30d",
+    "col_trend": "Trend",
+    "partial_load_error": "Some secondary dashboard data are temporarily unavailable.",
+    "load_error": "Could not load dashboard at the moment.",
+    "nl_search_placeholder": "Ask a question... ex: top products this month, low stock, customer debts",
+    "export_csv_for_more": "Export in CSV format to see all products"
   },
   "delivery": {
     "ai_analysis": "AI Analysis of products...",
@@ -1590,7 +1644,11 @@
     "note_optional": "Note (optional)",
     "note_placeholder": "Invoice comment...",
     "price_placeholder": "Unit Price",
-    "total": "TOTAL"
+    "total": "TOTAL",
+    "business_name_not_configured": "Business name not configured",
+    "reference": "Reference",
+    "subtotal_ht": "Subtotal excl. tax",
+    "payment_terms": "Payment terms"
   },
   "legal": {
     "error_loading_cgu": "Unable to load TOS.",
@@ -1858,7 +1916,9 @@
     "stripe_refund_reason_fraudulent": "Fraudulent payment",
     "stripe_refund_submit_total": "Refund in full ({{amount}})",
     "stripe_refund_submit": "Refund {{amount}}",
-    "stripe_refund_submit_total_plain": "Refund in full"
+    "stripe_refund_submit_total_plain": "Refund in full",
+    "actual_unit_price_label": "Actual billed price",
+    "actual_unit_price_hint": "Fill this in if it differs from the ordered price"
   },
   "pin": {
     "confirm_title": "Confirm your PIN",
@@ -1966,7 +2026,13 @@
     "total": "Total",
     "unknown": "Unknown",
     "unknown_product_msg": "No product found with SKU: {{sku}}",
-    "unknown_product_title": "Unknown product"
+    "unknown_product_title": "Unknown product",
+    "send_pending_items_before_payment": "Send the new items to the kitchen before closing this order.",
+    "change_calculator": "Change calculator",
+    "total_to_pay": "Total to pay",
+    "received_amount": "Amount received",
+    "change_to_render": "Change to give back",
+    "apply_discount": "Product discount"
   },
   "restaurant": {
     "recipe_linked": "Recipe linked",
@@ -2291,13 +2357,50 @@
     "terms": "Terms of Service (ToS)",
     "users_permissions": "Users & Permissions",
     "users_permissions_desc": "Manage your employees' access",
-    "version": "Version"
+    "version": "Version",
+    "whatsapp_consent_load_error": "WhatsApp status unavailable for now.",
+    "whatsapp_consent_save_error": "Change impossible for now.",
+    "whatsapp_consent_title": "Stockman WhatsApp messages",
+    "whatsapp_consent_desc": "Get Stockman Pro messages on WhatsApp related to my account and start-up help. I can answer STOP at any time."
   },
   "production": {
     "status_planned": "Planned",
     "status_in_progress": "In Progress",
     "status_completed": "Completed",
-    "status_cancelled": "Cancelled"
+    "status_cancelled": "Cancelled",
+    "tab_recipes": "Recipes",
+    "tab_orders": "Orders",
+    "tab_shop": "Menu",
+    "tab_materials": "Ingredients",
+    "title": "Production",
+    "new_recipe": "New spec sheet",
+    "add_dish": "Add dish",
+    "add_ingredient": "Add an ingredient",
+    "today": "Today",
+    "month": "This month",
+    "cost": "Monthly cost",
+    "waste": "Losses",
+    "no_recipes": "No recipes",
+    "no_recipes_desc": "Create your first recipe.",
+    "produce": "Produce",
+    "no_orders": "No production orders",
+    "no_orders_desc": "Start a production from the Recipes tab.",
+    "shop_desc": "Menu dishes and products",
+    "no_shop": "No dish on the menu",
+    "materials_desc": "Ingredients and raw materials",
+    "no_materials": "No ingredient saved",
+    "recipe_name": "Spec sheet name",
+    "category": "Category",
+    "output_qty": "Output quantity",
+    "output_unit": "Unit",
+    "prep_time": "Preparation time (min)",
+    "instructions": "Instructions (optional)",
+    "multiplier": "Batch multiplier",
+    "notes": "Notes (optional)",
+    "create_order": "Start production",
+    "complete": "Done",
+    "actual_output": "Actual output quantity",
+    "mark_complete": "Mark as completed"
   },
   "projects": {
     "corps_gros_oeuvre": "Structural Work",
@@ -2334,7 +2437,13 @@
     "system": "System",
     "system_history": "System History",
     "notifications": "Notifications",
-    "support": "Support"
+    "support": "Support",
+    "store_switcher": {
+      "title": "Active store",
+      "empty": "No active store",
+      "loading": "Loading shops...",
+      "single": "Only one shop is assigned to you."
+    }
   },
   "support": {
     "title": "Support",
@@ -2360,7 +2469,13 @@
     "remoteDesc": "Create a support request with your account, plan and current surface.",
     "remoteSubject": "Remote assistance request",
     "remoteMessage": "Remote assistance request.\nName: {{name}}\nEmail: {{email}}\nUser ID: {{id}}\nPlan: {{plan}}\nSurface: {{surface}}\nNeed: configuration help or diagnosis.",
-    "remoteSuccess": "Request sent. Support will reply with the next steps."
+    "remoteSuccess": "Request sent. Support will reply with the next steps.",
+    "channelsTitle": "Professional support channels",
+    "whatsappMessage": "Hello",
+    "whatsappBtn": "WhatsApp Business",
+    "whatsappSub": "Instant reply",
+    "disputesBtn": "Support",
+    "disputesSub": "Official report (admin interface)"
   },
   "notifications": {
     "title": "Notifications",
@@ -2423,7 +2538,55 @@
     "no_transfers": "No transfers recorded",
     "confirm_reverse_transfer": "Reverse transfer of {{qty}}x {{product}} ({{from}} → {{to}})? Stock will be transferred back.",
     "reverse_transfer_error": "Error reversing transfer",
-    "reverse_transfer": "Reverse this transfer"
+    "reverse_transfer": "Reverse this transfer",
+    "wac_updated_toast": "WAC updated: {{old}} → {{new}}",
+    "wac_locked_hint": "Purchase cost cannot be edited directly. Create a stock entry with the new price instead.",
+    "quick_stock_editor_load_error": "Unable to load all products for quick stock editing.",
+    "quick_stock_editor_invalid": "Invalid stock for {{name}}.",
+    "quick_stock_editor_no_changes": "No stock changed.",
+    "quick_stock_editor_reason": "Web quick stock correction",
+    "quick_stock_editor_partial": "{{updated}} stock(s) updated, {{failed}} failed. First error: {{name}} - {{error}}",
+    "quick_stock_editor_success": "{{count}} stock(s) updated.",
+    "quick_stock_editor_error": "Unable to save stock changes right now.",
+    "load_error_title": "Loading failed",
+    "quick_stock_editor": "Quick stock edit",
+    "bulk_delete_running_title": "Deleting in the background",
+    "deadstock_title": "Dormant Products",
+    "products": "products",
+    "deadstock_immobilized": "Tied-up value: {{value}}",
+    "show_deadstock": "See dormant products",
+    "duplicates_title": "Duplicates detected",
+    "pairs": "pair(s)",
+    "show_duplicates": "View duplicates",
+    "forecast_7d": "Forecast 7d",
+    "season_peak": "Peak",
+    "purchase_price_short": "WAC",
+    "quick_price_editor_loading_all": "Loading all products...",
+    "quick_price_editor_empty": "No product matches the current filters.",
+    "quick_stock_editor_title": "Quick stock edit",
+    "quick_stock_editor_subtitle": "{{count}} product(s) in current filter. Enter the actual stock: Stockman will only record differences.",
+    "quick_stock_editor_changes": "{{count}} stock(s) updated",
+    "quick_stock_editor_save": "Save stock",
+    "quick_stock_editor_product": "Product",
+    "quick_stock_editor_sku": "SKU / Reference",
+    "quick_stock_editor_current": "Current stock",
+    "quick_stock_editor_next": "Actual stock",
+    "quick_stock_editor_delta": "Variance",
+    "quick_stock_editor_loading_all": "Loading all products...",
+    "quick_stock_editor_empty": "No product matches the current filters.",
+    "purchase_price_unit_label": "Unit purchase price",
+    "purchase_price_unit_hint": "Editable when renegotiated off-platform",
+    "wac_label": "Weighted Average Cost (WAC)",
+    "wac_go_to_stock_in": "Create a stock entry",
+    "wac_view_history": "View price history",
+    "partial_load_error": "Some of the additional data on the stock are temporarily unavailable.",
+    "load_error": "Could not load products at the moment.",
+    "bulk_delete_job_completed": "Deletion completed: {{deleted}} product(s) sent to the Trash.",
+    "quick_price_editor_load_error": "Could not load all products for fast editing.",
+    "bulk_delete_job_started": "{{count}} product(s) will be moved to the Trash in the background.",
+    "bulk_delete_running_msg": "{{processed}}/{{total}} product(s) processed. You can continue to work.",
+    "duplicates_desc": "Products with similar names have been found. Check if these are duplicates to merge.",
+    "wac_help": "The purchase cost is automatically recalculated when entering stock (by increasing the stock above or via +)."
   },
   "store_selector": {
     "category_placeholder": "Filter by category...",
@@ -2737,7 +2900,41 @@
     "invite_to_stockman": "Invite to Stockman",
     "link_copied": "Link copied!",
     "send_by_email": "Send by email",
-    "send_error": "Failed to send"
+    "send_error": "Failed to send",
+    "auto_orders": "Auto orders",
+    "ai_rating": "AI score",
+    "order_modal": {
+      "title": "Create a purchase order",
+      "supplier": "Supplier",
+      "catalog_count": "Catalog",
+      "products": "products",
+      "rating": "Rating",
+      "select": "Select...",
+      "expected_delivery": "Expected delivery",
+      "add_product": "Add Product",
+      "select_product": "Add a product...",
+      "col_product": "Product",
+      "col_qty": "Qty",
+      "col_price": "Unit price",
+      "col_total": "Total",
+      "empty": "No product added",
+      "create": "Create the voucher"
+    },
+    "ai_score_title": "Supplier AI score",
+    "score_delivery": "Punctuality",
+    "score_quantity": "Quantities",
+    "score_price": "Price",
+    "score_based_on": "Based on",
+    "score_orders": "orders",
+    "optimal_day": "Best day to order",
+    "avg_delivery": "Average delay",
+    "auto_orders_title": "Suggested automatic orders",
+    "draft_orders_count": "Orders",
+    "draft_total_cost": "Estimated cost",
+    "unknown_supplier": "Unknown supplier",
+    "create_order": "Create this purchase order",
+    "auto_orders_desc": "Based on your average sales and current stock, here are the recommended orders for 14 days of coverage.",
+    "no_orders_needed": "Your stock is sufficient: no orders required."
   },
   "tabs": {
     "accounting": "Accounting",
@@ -2880,7 +3077,8 @@
       "create_account": "Need an Enterprise web account?",
       "create_account_link": "Create my Enterprise account",
       "compare_plans": "Compare plans",
-      "open_mobile": "Open mobile app"
+      "open_mobile": "Open mobile app",
+      "demoEnterprise": "Web demo (Enterprise)"
     },
     "brand": {
       "h2": "Stockman for the field,",
@@ -3065,7 +3263,8 @@
       "f_locations": "Stock locations (web)",
       "unlimited": "Unlimited",
       "limited": "Limited"
-    }
+    },
+    "current_tab_guide": "Guide for this tab"
   },
   "settings_workspace": {
     "actions": {
@@ -3461,7 +3660,12 @@
     "tax": "VAT",
     "download": "Archive",
     "download_error": "Could not download the archive.",
-    "load_error": "Could not load the ledger."
+    "load_error": "Could not load the ledger.",
+    "events_error": "Cannot load the event log.",
+    "attestation_error": "Cannot generate the tax certificate.",
+    "cumulative_debt": "Cumulative settled debts",
+    "returns_count": "Returns: {{count}}",
+    "popup_blocked": "Allow the window opening to display the attestation."
   },
   "catalog_picker": {
     "title": "Pick from the catalog",
@@ -3758,7 +3962,7 @@
     "swatch_black": "Premium black",
     "swatch_pink": "Pink",
     "swatch_orange": "Orange",
-    "swatch_violet": "Violet",
+    "swatch_violet": "Purple",
     "loadError": "Unable to load the site appearance. Check your connection and try again.",
     "saveError": "Unable to save the draft. Check your connection and try again.",
     "previewError": "Unable to prepare the preview. Check your connection and try again.",
@@ -3818,7 +4022,14 @@
     "input_space": "A domain name can’t contain spaces.",
     "input_incomplete": "This domain name is incomplete, for example senlab.com.",
     "checked_today": "Last checked at {{time}}",
-    "checked_on": "Last checked on {{date}} at {{time}}"
+    "checked_on": "Last checked on {{date}} at {{time}}",
+    "tip_ionos": "Domains & SSL > your domain > DNS > Add a record. Edit an existing entry on @ or www rather than create a second one.",
+    "tip_hostinger": "Domains > your domain > DNS / Name Servers > Manage DNS records. Remove old entries on @ and www before adding them.",
+    "tip_gandi": "Domain names > your domain > DNS registrations > Add. Replace existing A (@) and CNAME (www) entries.",
+    "tip_lws": "LWS Customer Area > Domains > DNS Area. Change A on @ and CNAME on www.",
+    "tip_netim": "Netim Direct > Domain Names > Your Domain > DNS Management > DNS Area. Add or replace entries A (@) and CNAME (www).",
+    "tip_infomaniak": "Manager Infomaniak > Domains > Your Domain > DNS Area > Add an entry.",
+    "tip_o2switch": "Client Area / cPanel > Editor Area > Manage on your domain. Change the A (@) and CNAME (www) entries."
   },
   "ecommerce_setup": {
     "title": "Welcome to your online store!",
@@ -3916,13 +4127,6 @@
     "method_pending": "Switched on, waiting for Stripe activation: your customers do not see it yet.",
     "method_warning_sepa_debit": "Confirmation takes several days: the order only becomes “paid” after Stripe confirms, and a debit can still be rejected afterwards. Do not ship before confirmation.",
     "method_warning_klarna": "Klarna costs much more than card: Stripe deducts its fees from each order. Only switch it on if your customers ask for it."
-  },
-  "guide": {
-    "orders": {
-      "online_cancel_desc": "Frees the stock reserved for this order. An order paid online can only be cancelled after a full refund through Stripe.",
-      "online_refund": "Refund through Stripe",
-      "online_refund_desc": "For an order paid online, refund all or part of the amount: the money goes back to the customer’s payment method. Online payment confirmation comes from Stripe, never from a manual action."
-    }
   },
   "boxtal_settings": {
     "title": "Boxtal delivery",
@@ -4105,6 +4309,50 @@
     "state_delivered": "Delivered",
     "state_cancelled": "Shipment cancelled",
     "state_exception": "Delivery incident: check the tracking",
-    "state_returned": "Parcel returned"
+    "state_returned": "Parcel returned",
+    "state_creating_label": "Creating the Boxtal label",
+    "state_label_uncertain": "Boxtal label uncertain: check your Boxtal account, do not create another label"
+  },
+  "supplier_debt": {
+    "paid": "Paid",
+    "partial": "Partially paid",
+    "cancelled": "Cancelled",
+    "unpaid": "Unpaid",
+    "error": "Action impossible for now.",
+    "title": "Shared debt",
+    "invoice": "Invoice",
+    "no_invoice": "No invoice yet",
+    "due": "Due date",
+    "total": "Total due",
+    "paid_amount": "Paid",
+    "credit_applied": "Credit notes used",
+    "remaining": "Remaining to pay",
+    "merchant_code": "Merchant code",
+    "pay_link": "Payment link",
+    "amount_placeholder": "Amount actually paid (FCFA)",
+    "amount_required": "Enter the amount actually paid.",
+    "record_payment": "Save the payment",
+    "marked_paid": "Order marked paid.",
+    "mark_paid": "Mark paid",
+    "credit_notes": "Usable credit notes",
+    "credit_available": "Available credit",
+    "amount": "Amount",
+    "credit_applied_done": "Credit used on this order.",
+    "use_credit": "Use",
+    "price_proposal": "Proposed price",
+    "price_accepted": "New price accepted and tracked.",
+    "accept_price": "Accept the price",
+    "price_rejected": "Price proposal refused.",
+    "reject_price": "Refuse",
+    "waiting_agreement": "Awaiting the other side's agreement.",
+    "price_agreed": "tracked agreement",
+    "price_refused": "denied",
+    "new_unit_price": "New agreed unit price (FCFA)",
+    "propose_price": "Propose this price",
+    "payment_recorded": "Payment recorded. The remainder due is the same on both sides.",
+    "mark_paid_confirm": "Confirm the payment of the exact balance: {{amount}} by {{method}}?",
+    "change_price": "Change a unit price (agreement on the other side)",
+    "price_required": "Choose the line and indicate the new unit price.",
+    "price_proposed": "Proposal sent: the other side must accept it."
   }
 }

@@ -151,7 +151,8 @@
     "cancel_sale_error": "Impossibile annullare questa vendita al momento.",
     "cancelling_sale": "Annullamento in corso...",
     "sale_status_completed": "Completata",
-    "cancelled_on": "Annullata il {{date}}"
+    "cancelled_on": "Annullata il {{date}}",
+    "new_category_placeholder": "Nuova categoria..."
   },
   "activity": {
     "no_activity": "Nessuna attività registrata",
@@ -609,7 +610,24 @@
     "search_placeholder": "Cerca...",
     "unsaved_changes_message": "Hai modifiche non salvate. Uscire senza salvare?",
     "leave_without_saving": "Esci senza salvare",
-    "stay": "Resta"
+    "stay": "Resta",
+    "retry": "Riprova",
+    "refresh": "Aggiorna",
+    "hide": "Nascondi",
+    "uncategorized": "Senza categoria",
+    "saving": "Salvataggio…",
+    "category": "Categoria",
+    "purchase_price": "Prezzo di acquisto",
+    "selling_price": "Prezzo di vendita",
+    "date": "Data",
+    "unit_price": "Prezzo unitario",
+    "notes": "Note",
+    "share": "Condividi",
+    "confirm_sale": "Conferma la vendita",
+    "apply": "Applica",
+    "auth_error": "Errore di autenticazione",
+    "qty_short": "Qty",
+    "print": "Stampa"
   },
   "crm": {
     "active_30d": "Attivi (30g)",
@@ -901,7 +919,34 @@
     "restaurant_no_dishes": "Nessun piatto ancora venduto oggi.",
     "restaurant_reservations": "Prenotazioni di oggi",
     "restaurant_no_reservations": "Nessuna prenotazione prevista per oggi.",
-    "restaurant_covers": "{{count}} coperti"
+    "restaurant_covers": "{{count}} coperti",
+    "health_margin": "Margine",
+    "health_rotation": "Rotazione",
+    "estimated_end_month": "Stima a fine mese",
+    "current": "Current",
+    "tips_title": "Consigli del momento",
+    "col_product": "Prodotto",
+    "col_stock": "Magazzino",
+    "col_forecast_7d": "7g",
+    "col_forecast_30d": "30g",
+    "partial_load_error": "Alcuni dati del cruscotto secondario sono temporaneamente non disponibili.",
+    "load_error": "Non poteva caricare la dashboard al momento.",
+    "load_error_title": "Caricamento fallito",
+    "partial_load_title": "Alcuni dati non potrebbero essere caricati",
+    "health_score": "Salute aziendale",
+    "health_debt": "Collezione",
+    "health_trend": "Tendenza delle entrate",
+    "monthly_prediction": "Proiezione mensile",
+    "vs_last_month": "vs mese scorso",
+    "confidence_high": "Elevata fiducia",
+    "confidence_medium": "Confidenza media",
+    "confidence_low": "Bassa fiducia",
+    "nl_search_placeholder": "Fai una domanda... ex: i migliori prodotti questo mese, basso stock, debiti dei clienti",
+    "forecast_details": "Previsioni per prodotto",
+    "export_csv": "Esportazione CSV",
+    "col_velocity": "Avg. vendite/giorno",
+    "col_trend": "Tendenze",
+    "export_csv_for_more": "Esporta in formato CSV per vedere tutti i prodotti"
   },
   "delivery": {
     "ai_analysis": "AI Analysis of products...",
@@ -1401,7 +1446,11 @@
     "note_optional": "Note (opzionale)",
     "note_placeholder": "Commento in fattura...",
     "price_placeholder": "Prezzo unitario",
-    "total": "TOTALE"
+    "total": "TOTALE",
+    "business_name_not_configured": "Nome dello stabilimento da configurare",
+    "payment_terms": "Condizioni di pagamento",
+    "reference": "Riferimento",
+    "subtotal_ht": "Tassa totale escl."
   },
   "legal": {
     "error_loading_cgu": "Impossibile caricare i Termini e Condizioni.",
@@ -1669,7 +1718,9 @@
     "stripe_refund_reason_fraudulent": "Pagamento fraudolento",
     "stripe_refund_submit_total": "Rimborsa tutto ({{amount}})",
     "stripe_refund_submit": "Rimborsa {{amount}}",
-    "stripe_refund_submit_total_plain": "Rimborsa tutto"
+    "stripe_refund_submit_total_plain": "Rimborsa tutto",
+    "actual_unit_price_label": "Prezzo fatturato effettivo",
+    "actual_unit_price_hint": "Compila se diverso dal prezzo ordinato"
   },
   "pin": {
     "confirm_title": "Conferma il tuo PIN",
@@ -1777,7 +1828,13 @@
     "anonymous_client": "Cliente anonimo",
     "no_table": "Nessun tavolo",
     "terminal_label": "Cassa",
-    "ai_suggest": "Suggerimento IA"
+    "ai_suggest": "Suggerimento IA",
+    "send_pending_items_before_payment": "Invia prima i nuovi articoli in cucina prima di chiudere questo ordine.",
+    "total_to_pay": "Totale da pagare",
+    "received_amount": "Importo ricevuto",
+    "change_to_render": "Resto da dare",
+    "change_calculator": "Calcolo del cambiamento",
+    "apply_discount": "Sconto del prodotto"
   },
   "premium": {
     "features": {
@@ -2095,7 +2152,11 @@
     "tax_mode": "Modalità prezzo",
     "tax_mode_desc": "Come sono inseriti i tuoi prezzi?",
     "tax_mode_ttc": "IVA inclusa",
-    "tax_mode_ht": "IVA esclusa"
+    "tax_mode_ht": "IVA esclusa",
+    "whatsapp_consent_load_error": "Lo stato di WhatsApp non è disponibile per ora.",
+    "whatsapp_consent_save_error": "Cambiare impossibile per ora.",
+    "whatsapp_consent_title": "Stockman WhatsApp messaggi",
+    "whatsapp_consent_desc": "Ricevi i messaggi di Stockman Pro su WhatsApp relativi al mio account e all'aiuto di avvio. Posso rispondere STOP in qualsiasi momento."
   },
   "sidebar": {
     "abc_analysis": "ABC Analysis",
@@ -2116,7 +2177,13 @@
     "recipes": "Ricette",
     "reports": "Report",
     "notifications": "Notifiche",
-    "support": "Assistenza"
+    "support": "Assistenza",
+    "store_switcher": {
+      "title": "Active store",
+      "empty": "Nessun negozio attivo",
+      "loading": "Caricamento in corso...",
+      "single": "Ti viene assegnato un solo negozio."
+    }
   },
   "stock": {
     "reasons": {
@@ -2439,7 +2506,41 @@
     "invite_to_stockman": "Invita su Stockman",
     "link_copied": "Link copiato!",
     "send_by_email": "Invia per email",
-    "send_error": "Errore durante l'invio"
+    "send_error": "Errore durante l'invio",
+    "ai_rating": "Punteggio IA",
+    "order_modal": {
+      "supplier": "Fornitore",
+      "catalog_count": "Catalogo",
+      "rating": "Valutazione",
+      "add_product": "Aggiungi un prodotto",
+      "select_product": "Aggiungi un prodotto...",
+      "col_product": "Prodotto",
+      "col_qty": "Qtà",
+      "col_total": "Totale",
+      "title": "Creare un ordine di acquisto",
+      "products": "prodotti",
+      "select": "Seleziona...",
+      "expected_delivery": "Consegna prevista",
+      "col_price": "Prezzo unitario",
+      "empty": "Nessun prodotto aggiunto",
+      "create": "Creare il voucher"
+    },
+    "ai_score_title": "Punteggio IA del fornitore",
+    "score_delivery": "Puntualità",
+    "score_quantity": "Quantità",
+    "score_price": "Prezzo",
+    "avg_delivery": "Avg Delay",
+    "draft_orders_count": "Orders",
+    "auto_orders": "Ordini auto",
+    "score_based_on": "Sulla base di",
+    "score_orders": "ordini",
+    "optimal_day": "Giorno migliore per ordinare",
+    "auto_orders_title": "Ordini automatici consigliati",
+    "auto_orders_desc": "Sulla base delle vendite medie e delle scorte attuali, ecco gli ordini consigliati per 14 giorni di copertura.",
+    "no_orders_needed": "Il vostro stock è sufficiente: nessun ordine richiesto.",
+    "draft_total_cost": "Costo stimato",
+    "unknown_supplier": "Fornitore sconosciuto",
+    "create_order": "Creare questo ordine di acquisto"
   },
   "tabs": {
     "accounting": "Contabilità",
@@ -2669,7 +2770,19 @@
     "done_sales_linked": "Vendite collegate a un cliente: {{count}}",
     "undo_customers_kept": "Clienti mantenuti perché hanno acquistato o pagato da allora: {{count}}.",
     "undo_hint_web": "Potrai annullare questa importazione per 30 giorni da Prodotti > Crea / importa > Recupera i miei dati.",
-    "importing_body_web": "Non chiudere questa pagina."
+    "importing_body_web": "Non chiudere questa pagina.",
+    "website_menu_label": "Aggiungi dal mio sito",
+    "website_menu_hint": "Importa prodotti, categorie, varianti, foto e collezioni.",
+    "undo_collections_restored": "Collezioni di e-commerce restaurate.",
+    "website_title": "Importa dal mio sito web",
+    "website_intro": "Opere con Shopify, WooCommerce e siti web più strutturati (Schema.org). Prodotti, categorie, varianti, foto (fino a 10) e collezioni vanno direttamente nel tuo stock.",
+    "website_url_label": "URL del sito web",
+    "website_default_qty": "Qty in stock",
+    "website_owner_confirm": "Confermo di possedere questo sito o sono autorizzato ad importare il suo catalogo.",
+    "website_analyze_button": "Analizzare il mio sito web",
+    "website_card_title": "Importa da un sito web",
+    "website_card_hint": "Shopify, WooCommerce o sito strutturato: prodotti, categorie, varianti, foto e collezioni.",
+    "website_analyzing_title": "Analizzare il tuo sito web..."
   },
   "order_payment": {
     "declared": "Il cliente dice di aver pagato",
@@ -2835,7 +2948,14 @@
     "input_space": "Un nome di dominio non contiene spazi.",
     "input_incomplete": "Questo nome di dominio è incompleto, per esempio senlab.com.",
     "checked_today": "Ultima verifica alle {{time}}",
-    "checked_on": "Ultima verifica il {{date}} alle {{time}}"
+    "checked_on": "Ultima verifica il {{date}} alle {{time}}",
+    "tip_ionos": "Domini & SSL > tuo dominio > DNS > Aggiungi un record. Modificare una voce esistente su @ o www piuttosto che creare un secondo.",
+    "tip_hostinger": "Domini > dominio > DNS / Name Server > Gestire i record DNS. Rimuovere le vecchie voci su @ e www prima di aggiungerle.",
+    "tip_gandi": "Nomi di dominio > registrazione DNS > Aggiungi. Sostituisci le voci A (@) e CNAME (www).",
+    "tip_lws": "LWS Customer Area > Domini > Area DNS. Cambia A su @ e CNAME su www.",
+    "tip_netim": "Netim Direct > Domain Names > Your Domain > DNS Management > DNS Area. Aggiungere o sostituire le voci A (@) e CNAME (www).",
+    "tip_infomaniak": "Gestione Infomaniak > Domini > Il tuo dominio > area DNS > Aggiungi una voce.",
+    "tip_o2switch": "Area client / cPanel > Area Editor > Gestisci sul tuo dominio. Cambiare le voci A (@) e CNAME (www)."
   },
   "ecommerce_setup": {
     "title": "Benvenuto nel tuo negozio online!",
@@ -3011,21 +3131,23 @@
     "open_link_error": "Impossible d’ouvrir ce lien pour le moment."
   },
   "boxtal_shipping": {
-    "relay_point": "Point relais : {{name}}",
-    "relay_point_address": "Point relais : {{name}} ({{address}})",
-    "relay_chosen": "choisi par le client",
-    "home_address": "À domicile : {{address}}",
-    "home_delivery": "À domicile",
-    "cancel_pending": "Annulation de l’expédition en cours chez Boxtal",
-    "cancel_refused": "Boxtal n’a pas pu annuler cette expédition",
-    "state_pending": "À expédier : créez l’étiquette Boxtal",
-    "state_label_created": "Étiquette créée : déposez le colis",
-    "state_in_transit": "En transit",
-    "state_available_pickup": "Disponible au point relais",
-    "state_delivered": "Livré",
-    "state_cancelled": "Expédition annulée",
-    "state_exception": "Incident de livraison : vérifiez le suivi",
-    "state_returned": "Colis retourné"
+    "relay_point": "Punto di ritiro: {{name}}",
+    "relay_chosen": "scelto dal cliente",
+    "state_in_transit": "In transito",
+    "state_available_pickup": "Disponibile al punto di ritiro",
+    "state_delivered": "Consegnato",
+    "relay_point_address": "Punto di passaggio: {{name}} ({{address}})",
+    "home_address": "Consegna a domicilio: {{address}}",
+    "home_delivery": "Consegna a domicilio",
+    "cancel_pending": "Cancellazione della spedizione in corso con Boxtal",
+    "cancel_refused": "Boxtal non poteva cancellare questa spedizione",
+    "state_pending": "Per spedire: creare l'etichetta Boxtal",
+    "state_creating_label": "Creazione dell'etichetta Boxtal",
+    "state_label_uncertain": "Etichetta Boxtal incerta: controlla il tuo account Boxtal, non creare un'altra etichetta",
+    "state_label_created": "Etichetta creata: gettare il pacco",
+    "state_cancelled": "Spedizioni annullate",
+    "state_exception": "incidente di consegna: controllare il tracciamento",
+    "state_returned": "Parcel è tornato"
   },
   "settings_workspace": {
     "languages": {
@@ -3431,7 +3553,55 @@
     "trash_restore": "Ripristina",
     "trash_restore_error": "Impossibile ripristinare questo prodotto.",
     "trash_subtitle": "Prodotti eliminati dal magazzino web o mobile.",
-    "trash_title": "Cestino magazzino"
+    "trash_title": "Cestino magazzino",
+    "wac_updated_toast": "CMP aggiornato: {{old}} → {{new}}",
+    "wac_locked_hint": "Il costo d'acquisto non può essere modificato direttamente. Crea invece un ingresso di stock con il nuovo prezzo.",
+    "quick_stock_editor_load_error": "Impossibile caricare tutti i prodotti per la modifica rapida dello stock.",
+    "quick_stock_editor_invalid": "Stock non valido per {{name}}.",
+    "quick_stock_editor_no_changes": "Nessuno stock modificato.",
+    "quick_stock_editor_reason": "Correzione rapida dello stock web",
+    "quick_stock_editor_partial": "{{updated}} stock aggiornato/i, {{failed}} errore/i. Primo errore: {{name}} - {{error}}",
+    "quick_stock_editor_success": "{{count}} stock aggiornato/i.",
+    "quick_stock_editor_error": "Impossibile salvare gli stock al momento.",
+    "quick_stock_editor": "Modifica rapida scorte",
+    "bulk_delete_running_title": "Eliminazione in background",
+    "deadstock_title": "Dormant Product",
+    "purchase_price_short": "Acquisto",
+    "quick_price_editor_loading_all": "Caricamento di tutti i prodotti...",
+    "quick_price_editor_empty": "Nessun prodotto corrisponde ai filtri attuali.",
+    "quick_stock_editor_title": "Modifica rapida scorte",
+    "quick_stock_editor_subtitle": "{{count}} prodotto/i nel filtro attuale. Inserisci lo stock reale: Stockman registrerà solo gli scarti.",
+    "quick_stock_editor_changes": "{{count}} stock modificato/i",
+    "quick_stock_editor_save": "Salva gli stock",
+    "quick_stock_editor_product": "Prodotto",
+    "quick_stock_editor_sku": "Riferimento",
+    "quick_stock_editor_current": "Stock attuale",
+    "quick_stock_editor_next": "Scorta effettiva",
+    "quick_stock_editor_delta": "Scarto",
+    "quick_stock_editor_loading_all": "Caricamento di tutti i prodotti...",
+    "quick_stock_editor_empty": "Nessun prodotto corrisponde ai filtri attuali.",
+    "purchase_price_unit_label": "Prezzo d’acquisto unitario",
+    "purchase_price_unit_hint": "Modificabile se rinegoziato fuori piattaforma",
+    "wac_label": "Costo Medio Ponderato (CMP)",
+    "wac_go_to_stock_in": "Crea un carico di magazzino",
+    "wac_view_history": "Vedi storico prezzi",
+    "partial_load_error": "Alcuni dei dati aggiuntivi sullo stock sono temporaneamente non disponibili.",
+    "load_error": "Non poteva caricare i prodotti al momento.",
+    "bulk_delete_job_completed": "Cancellazione completata: {{deleted}} prodotto(i) inviato al cestino.",
+    "quick_price_editor_load_error": "Non poteva caricare tutti i prodotti per la modifica rapida.",
+    "bulk_delete_job_started": "{{count}} prodotto(i) sarà spostato nel cestino in background.",
+    "load_error_title": "Caricamento fallito",
+    "bulk_delete_running_msg": "{{processed}}/{{total}} prodotto(i) elaborato. È possibile continuare a lavorare.",
+    "products": "prodotti",
+    "deadstock_immobilized": "Valore legato: {{value}}",
+    "show_deadstock": "Vedi i prodotti dormienti",
+    "duplicates_title": "Duplica rilevate",
+    "pairs": "coppia(i)",
+    "duplicates_desc": "Sono stati trovati prodotti con nomi simili, controlla se questi sono duplicati da fondere.",
+    "show_duplicates": "Visualizza duplicati",
+    "forecast_7d": "Previsioni",
+    "season_peak": "Peak",
+    "wac_help": "Il costo di acquisto viene ricalcolato automaticamente quando si entra in azione (aumentando lo stock sopra o via +)."
   },
   "admin_app_updates": {
     "eyebrow": "App mobile",
@@ -3549,7 +3719,8 @@
       "continue_google": "Google",
       "social_error": "Accesso social non riuscito.",
       "create_account": "Hai bisogno di un account web Enterprise?",
-      "compare_plans": "Confronta i piani"
+      "compare_plans": "Confronta i piani",
+      "demoEnterprise": "Web demo (Enterprise)"
     },
     "business_groups": {
       "restauration": {
@@ -3752,7 +3923,8 @@
       "f_locations": "Ubicazioni di magazzino (web)",
       "unlimited": "Illimitato",
       "limited": "Limitato"
-    }
+    },
+    "current_tab_guide": "Guida per questa scheda"
   },
   "demo_lead": {
     "contact_placeholder": "tu@azienda.com",
@@ -3793,13 +3965,52 @@
     "remoteDesc": "Crea una richiesta di supporto con il tuo account, piano e piattaforma attuale.",
     "remoteSubject": "Richiesta di assistenza remota",
     "remoteMessage": "Richiesta di assistenza remota.\nNome: {{name}}\nEmail: {{email}}\nID utente: {{id}}\nPiano: {{plan}}\nPiattaforma: {{surface}}\nEsigenza: aiuto alla configurazione o diagnosi.",
-    "remoteSuccess": "Richiesta inviata. L'assistenza risponderà con i passaggi successivi."
+    "remoteSuccess": "Richiesta inviata. L'assistenza risponderà con i passaggi successivi.",
+    "disputesBtn": "Supporto",
+    "channelsTitle": "Canali di supporto professionali",
+    "whatsappMessage": "Ciao.",
+    "whatsappBtn": "WhatsApp Business",
+    "whatsappSub": "Risposta immediata",
+    "disputesSub": "Rapporto ufficiale (interfaccia admin)"
   },
   "production": {
     "status_cancelled": "Annullato",
     "status_completed": "Completata",
     "status_planned": "Pianificato",
-    "status_in_progress": "In corso"
+    "status_in_progress": "In corso",
+    "tab_recipes": "Ricette",
+    "tab_orders": "Ordini",
+    "tab_materials": "Ingredienti",
+    "title": "Produzione",
+    "add_dish": "Aggiungi un piatto",
+    "today": "Oggi",
+    "month": "Questo mese",
+    "waste": "Perdite",
+    "no_recipes": "Nessuna ricetta",
+    "produce": "Produci",
+    "no_orders": "Nessun ordine di produzione",
+    "no_orders_desc": "Avvia una produzione dalla scheda Ricette.",
+    "category": "Categoria",
+    "output_qty": "Quantità prodotta",
+    "output_unit": "Unità",
+    "prep_time": "Tempo di preparazione (min)",
+    "instructions": "Istruzioni (facoltativo)",
+    "notes": "Note (opzionale)",
+    "create_order": "Avvia la produzione",
+    "complete": "Fine",
+    "actual_output": "Quantità prodotta effettiva",
+    "mark_complete": "Segna come completata",
+    "tab_shop": "Menu",
+    "new_recipe": "Nuovo foglio di spec",
+    "add_ingredient": "Aggiungere un ingrediente",
+    "cost": "Costo mensile",
+    "no_recipes_desc": "Crea la tua prima ricetta.",
+    "shop_desc": "Menu piatti e prodotti",
+    "no_shop": "Nessun piatto nel menu",
+    "materials_desc": "Ingredienti e materie prime",
+    "no_materials": "Nessun ingrediente salvato",
+    "recipe_name": "Nome del foglio",
+    "multiplier": "Moltiplicatore di batch"
   },
   "inventory_counting": {
     "pending": "In attesa",
@@ -3812,7 +4023,16 @@
     "restart_cycle": "Riavvia un ciclo",
     "expected_qty": "Quantità prevista",
     "submit_count": "Inserisci conteggio",
-    "enter_count": "Inserisci la quantità effettivamente contata (Prevista: {{expected}}):"
+    "enter_count": "Inserisci la quantità effettivamente contata (Prevista: {{expected}}):",
+    "losses": "Perdite",
+    "analyzing_shrinkage": "Analisi del carico in corso...",
+    "shrinkage_title": "Analisi dei gamberetti",
+    "items_with_gap": "Variazioni",
+    "surplus": "Eccedenza",
+    "shrinkage_rate": "Tasso di carico",
+    "theoretical": "Teoretico",
+    "counted": "Contabile",
+    "suspects": "Prodotti di controllo (varianza >10%)"
   },
   "projects": {
     "corps_autre": "Altro",
@@ -4029,13 +4249,6 @@
     "stock_quantity": "Quantità in stock",
     "manage_withdrawal": "Gestisci ritiro"
   },
-  "guide": {
-    "orders": {
-      "online_refund": "Rimborsa tramite Stripe",
-      "online_cancel_desc": "Libera lo stock riservato per questo ordine. Un ordine pagato online può essere annullato solo dopo un rimborso integrale tramite Stripe.",
-      "online_refund_desc": "Per un ordine pagato online, rimborsa tutto o parte dell'importo: il denaro torna sul metodo di pagamento del cliente. La conferma del pagamento online arriva da Stripe, mai da un'azione manuale."
-    }
-  },
   "restaurant": {
     "recipe_linked": "Ricetta collegata",
     "station_label": "Postazione",
@@ -4074,6 +4287,53 @@
     "tax": "IVA",
     "download": "Archivio",
     "download_error": "Impossibile scaricare l'archivio.",
-    "load_error": "Impossibile caricare il registro."
+    "load_error": "Impossibile caricare il registro.",
+    "events_error": "Non è possibile caricare il registro eventi.",
+    "popup_blocked": "Consentire l'apertura della finestra per visualizzare l'attestazione.",
+    "attestation_error": "Non può generare il certificato fiscale.",
+    "cumulative_debt": "Debiti cumulativi risolti",
+    "returns_count": "Resi: {{count}}"
+  },
+  "supplier_debt": {
+    "paid": "Pagato",
+    "cancelled": "Annullata",
+    "unpaid": "Non pagata",
+    "title": "Debito condiviso",
+    "invoice": "Fattura",
+    "paid_amount": "Pagato",
+    "mark_paid": "Segna come pagata",
+    "amount": "Importo",
+    "reject_price": "Rifiuta",
+    "price_refused": "negata",
+    "partial": "Pagamenti",
+    "error": "Azione impossibile per ora.",
+    "no_invoice": "Nessuna fattura ancora",
+    "due": "Data di scadenza",
+    "total": "Totale parziale",
+    "credit_applied": "Note di credito utilizzate",
+    "remaining": "Rimanere a pagare",
+    "merchant_code": "Codice Merchant",
+    "pay_link": "link di pagamento",
+    "amount_placeholder": "Importo effettivamente pagato (FCFA)",
+    "amount_required": "Inserisci l'importo effettivamente pagato.",
+    "payment_recorded": "Pagamento registrato. Il restante dovuto è lo stesso su entrambi i lati.",
+    "record_payment": "Salvare il pagamento",
+    "mark_paid_confirm": "Confermare il pagamento dell'esatto saldo: {{amount}} da {{method}}?",
+    "marked_paid": "Ordinanza a pagamento.",
+    "credit_notes": "Note di credito utilizzate",
+    "credit_available": "Credito disponibile",
+    "credit_applied_done": "Credito usato su questo ordine.",
+    "use_credit": "Uso",
+    "price_proposal": "Prezzo proporzionale",
+    "price_accepted": "Nuovo prezzo accettato e tracciato.",
+    "accept_price": "Accettare il prezzo",
+    "price_rejected": "Proposta di prezzo rifiutata.",
+    "waiting_agreement": "Risvegliando l'accordo dell'altra parte.",
+    "price_agreed": "accordo tracciato",
+    "change_price": "Modificare un prezzo unitario (accordo dall'altra parte)",
+    "new_unit_price": "Nuovo prezzo unitario concordato (FCFA)",
+    "price_required": "Scegliere la linea e indicare il nuovo prezzo unitario.",
+    "price_proposed": "Proposta inviata: l'altra parte deve accettarla.",
+    "propose_price": "Proporre questo prezzo"
   }
 }
