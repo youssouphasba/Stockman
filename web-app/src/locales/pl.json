@@ -3405,15 +3405,35 @@
     "business_groups": {
       "restauration": {
         "title": "Gastronomia",
-        "description": "Restauracje, piekarnie, catering i firmy gastronomiczne z obsługą sali lub lekką produkcją."
+        "description": "Restauracje, piekarnie, catering i firmy gastronomiczne z obsługą sali lub lekką produkcją.",
+        "tags": [
+          "Restauracja",
+          "Piekarnia",
+          "Catering",
+          "Napoje"
+        ]
       },
       "production": {
         "title": "Produkcja",
-        "description": "Krawiectwo, produkcja mydła, stolarstwo, poligrafia, rzemiosło i warsztaty."
+        "description": "Krawiectwo, produkcja mydła, stolarstwo, poligrafia, rzemiosło i warsztaty.",
+        "tags": [
+          "Krawiectwo",
+          "Mydlarnia",
+          "Stolarnia",
+          "Drukarnia",
+          "Rzemiosła"
+        ]
       },
       "commerce": {
         "title": "Handel detaliczny",
-        "description": "Sklepy spożywcze, supermarkety, apteki, sklepy z narzędziami, odzież, elektronika i hurtownie."
+        "description": "Sklepy spożywcze, supermarkety, apteki, sklepy z narzędziami, odzież, elektronika i hurtownie.",
+        "tags": [
+          "Żywność",
+          "Supermarket",
+          "Apteka",
+          "Sprzęt",
+          "Hurtownia"
+        ]
       }
     },
     "web_read_only": {

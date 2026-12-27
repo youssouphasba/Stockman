@@ -3442,15 +3442,35 @@
     "business_groups": {
       "restauration": {
         "title": "Yeme-içme",
-        "description": "Servis veya hafif üretim yapan restoran, fırın, catering ve gıda işletmeleri."
+        "description": "Servis veya hafif üretim yapan restoran, fırın, catering ve gıda işletmeleri.",
+        "tags": [
+          "Restoran",
+          "Fırın",
+          "Catering",
+          "İçecek"
+        ]
       },
       "production": {
         "title": "Üretim",
-        "description": "Terzilik, sabun yapımı, marangozluk, matbaacılık, el sanatları ve atölyeler."
+        "description": "Terzilik, sabun yapımı, marangozluk, matbaacılık, el sanatları ve atölyeler.",
+        "tags": [
+          "Terzilik",
+          "Sabunhane",
+          "Marangozluk",
+          "Matbaa",
+          "zanaatkarlar"
+        ]
       },
       "commerce": {
         "title": "Perakende",
-        "description": "Bakkal, süpermarket, eczane, hırdavatçı, moda, elektronik ve toptan satış."
+        "description": "Bakkal, süpermarket, eczane, hırdavatçı, moda, elektronik ve toptan satış.",
+        "tags": [
+          "<unk>y",
+          "Süpermarket",
+          "Eczane Eczane Eczanesi",
+          "Donanım Donanım Donanımı",
+          "Toptancı"
+        ]
       }
     },
     "web_read_only": {

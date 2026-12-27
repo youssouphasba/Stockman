@@ -3405,15 +3405,35 @@
     "business_groups": {
       "restauration": {
         "title": "Gastronomie",
-        "description": "Restaurant, Bäckerei, Catering und Gastronomiebetriebe mit Service oder Kleinproduktion."
+        "description": "Restaurant, Bäckerei, Catering und Gastronomiebetriebe mit Service oder Kleinproduktion.",
+        "tags": [
+          "Restaurant",
+          "Bäckerei",
+          "Partyservice",
+          "Getränke"
+        ]
       },
       "production": {
         "title": "Produktion",
-        "description": "Schneiderei, Seifenherstellung, Schreinerei, Druckerei, Handwerk und Werkstätten."
+        "description": "Schneiderei, Seifenherstellung, Schreinerei, Druckerei, Handwerk und Werkstätten.",
+        "tags": [
+          "Schneiderei",
+          "Seifenherstellung",
+          "Tischlerei",
+          "Druckerei",
+          "Fahrzeuge"
+        ]
       },
       "commerce": {
         "title": "Einzelhandel",
-        "description": "Lebensmittelladen, Supermarkt, Apotheke, Baumarkt, Mode, Elektronik und Großhandel."
+        "description": "Lebensmittelladen, Supermarkt, Apotheke, Baumarkt, Mode, Elektronik und Großhandel.",
+        "tags": [
+          "Lebensmittel",
+          "Supermarkt",
+          "Apotheke",
+          "Hardware",
+          "Großhändler"
+        ]
       }
     },
     "web_read_only": {

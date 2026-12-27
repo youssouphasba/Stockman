@@ -2857,7 +2857,9 @@
     "state_label_created": "创建标签: 卸下包裹",
     "state_cancelled": "货运已取消",
     "state_exception": "交付事件:检查跟踪",
-    "state_returned": "Parcel 已返回 。"
+    "state_returned": "Parcel 已返回 。",
+    "relay_point_address": "Parcel point: {{name}} ({{address}})",
+    "home_address": "Home delivery: {{address}}"
   },
   "settings_workspace": {
     "languages": {
@@ -3339,7 +3341,11 @@
     "show_duplicates": "查看复制件",
     "forecast_7d": "预测7d",
     "season_peak": "峰顶",
-    "wac_help": "入股时(通过将库存上方或通过+增加),购买成本自动重新计算."
+    "wac_help": "入股时(通过将库存上方或通过+增加),购买成本自动重新计算.",
+    "bulk_delete_job_completed": "Deletion completed: {{deleted}} product(s) sent to the Trash.",
+    "bulk_delete_job_started": "{{count}} product(s) will be moved to the Trash in the background.",
+    "bulk_delete_running_msg": "{{processed}}/{{total}} product(s) processed. You can continue to work.",
+    "deadstock_immobilized": "Fixed value: {{value}}"
   },
   "admin_app_updates": {
     "eyebrow": "移动应用",
@@ -3399,15 +3405,35 @@
     "business_groups": {
       "restauration": {
         "title": "餐饮服务",
-        "description": "提供前厅服务或轻工生产的餐厅、烘焙店、宴会餐饮及食品商户。"
+        "description": "提供前厅服务或轻工生产的餐厅、烘焙店、宴会餐饮及食品商户。",
+        "tags": [
+          "餐厅",
+          "面包店",
+          "餐饮外送",
+          "饮料"
+        ]
       },
       "production": {
         "title": "生产制造",
-        "description": "裁缝、制皂、木工、印刷、手工艺及生产工坊。"
+        "description": "裁缝、制皂、木工、印刷、手工艺及生产工坊。",
+        "tags": [
+          "裁缝",
+          "制皂",
+          "木工",
+          "印刷",
+          "工艺品"
+        ]
       },
       "commerce": {
         "title": "零售商业",
-        "description": "杂货店、超市、药店、五金店、服装、数码及批发业务。"
+        "description": "杂货店、超市、药店、五金店、服装、数码及批发业务。",
+        "tags": [
+          "杂货店",
+          "超市",
+          "药店",
+          "硬件",
+          "批发商"
+        ]
       }
     },
     "web_read_only": {
@@ -4409,7 +4435,8 @@
     "events_error": "无法装入事件日志 。",
     "popup_blocked": "允许窗口打开显示证明 。",
     "attestation_error": "无法生成税务证书 。",
-    "cumulative_debt": "累计清偿债务"
+    "cumulative_debt": "累计清偿债务",
+    "returns_count": "Returns : {{count}}"
   },
   "denkma_shipping": {
     "home_delivery": "送货上门：客户已确认位置",
@@ -4477,7 +4504,9 @@
     "status_draft": "草稿已保存{{when}}{{author}}，尚未发布。",
     "status_clean": "没有待处理的更改：表单显示的是已发布版本。",
     "model_changed": "已用模板 {{name}} 创建草稿，发布前请在预览中检查。",
-    "media_upload_error": "无法导入此图片，请检查网络后重试。"
+    "media_upload_error": "无法导入此图片，请检查网络后重试。",
+    "status_draft_author": "（{{author}}）",
+    "status_draft_date": " {{date}}"
   },
   "ecommerce_domain_lib": {
     "tip_cloudflare": "DNS > Records > Add record。请将这些记录的代理设为“DNS only”（灰色云朵）。",
@@ -4556,7 +4585,8 @@
     "new_unit_price": "新的商定单价(FCFA)",
     "price_required": "选择线条并指示新的单价.",
     "price_proposed": "提出的提案:另一方必须接受。",
-    "propose_price": "提议这一价格"
+    "propose_price": "提议这一价格",
+    "mark_paid_confirm": "Confirm the payment of the exact balance: {{amount}} by {{method}}?"
   },
   "data_migration": {
     "website_menu_label": "从我的网站上添加",

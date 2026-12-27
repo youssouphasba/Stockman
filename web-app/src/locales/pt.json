@@ -3406,15 +3406,35 @@
     "business_groups": {
       "restauration": {
         "title": "Restauração",
-        "description": "Restaurante, padaria, catering e negócios alimentares com serviço ou pequena produção."
+        "description": "Restaurante, padaria, catering e negócios alimentares com serviço ou pequena produção.",
+        "tags": [
+          "Restaurante",
+          "Padaria",
+          "Catering",
+          "Bebidas"
+        ]
       },
       "production": {
         "title": "Produção",
-        "description": "Costura, saboaria, marcenaria, tipografia, artesanato e oficinas."
+        "description": "Costura, saboaria, marcenaria, tipografia, artesanato e oficinas.",
+        "tags": [
+          "Costura",
+          "Saboaria",
+          "Carpintaria",
+          "Gráfica",
+          "Artesanato"
+        ]
       },
       "commerce": {
         "title": "Comércio",
-        "description": "Mercearia, supermercado, farmácia, drogaria, moda, eletrónica e venda por grosso."
+        "description": "Mercearia, supermercado, farmácia, drogaria, moda, eletrónica e venda por grosso.",
+        "tags": [
+          "Mercearia",
+          "Supermercado",
+          "Farmácia",
+          "Hardware",
+          "Grossista"
+        ]
       }
     },
     "web_read_only": {

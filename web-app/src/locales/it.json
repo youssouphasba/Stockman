@@ -3447,15 +3447,35 @@
     "business_groups": {
       "restauration": {
         "title": "Ristorazione",
-        "description": "Ristorante, panetteria, catering e attività alimentari con servizio o piccola produzione."
+        "description": "Ristorante, panetteria, catering e attività alimentari con servizio o piccola produzione.",
+        "tags": [
+          "Ristorante",
+          "Panetteria",
+          "Gastronomia",
+          "Bevande"
+        ]
       },
       "production": {
         "title": "Produzione",
-        "description": "Sartoria, saponificio, falegnameria, tipografia, artigianato e laboratori."
+        "description": "Sartoria, saponificio, falegnameria, tipografia, artigianato e laboratori.",
+        "tags": [
+          "Sartoria",
+          "Saponificio",
+          "Falegnameria",
+          "Tipografia",
+          "Artigianato"
+        ]
       },
       "commerce": {
         "title": "Commercio al dettaglio",
-        "description": "Alimentari, supermercato, farmacia, ferramenta, moda, elettronica e ingrosso."
+        "description": "Alimentari, supermercato, farmacia, ferramenta, moda, elettronica e ingrosso.",
+        "tags": [
+          "Grocery",
+          "Supermercato",
+          "Farmacia",
+          "Hardware",
+          "Grossista"
+        ]
       }
     },
     "web_read_only": {

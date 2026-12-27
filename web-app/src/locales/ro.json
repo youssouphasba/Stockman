@@ -3405,15 +3405,35 @@
     "business_groups": {
       "restauration": {
         "title": "Alimentație publică",
-        "description": "Restaurant, brutărie, catering și afaceri alimentare cu servire sau producție ușoară."
+        "description": "Restaurant, brutărie, catering și afaceri alimentare cu servire sau producție ușoară.",
+        "tags": [
+          "Restaurant",
+          "Brutărie",
+          "Catering",
+          "Băuturi"
+        ]
       },
       "production": {
         "title": "Producție",
-        "description": "Croitorie, fabricare de săpun, tâmplărie, tipografie, meșteșuguri și ateliere."
+        "description": "Croitorie, fabricare de săpun, tâmplărie, tipografie, meșteșuguri și ateliere.",
+        "tags": [
+          "Croitorie",
+          "Săpunărie",
+          "Tâmplărie",
+          "Tipografie",
+          "Ambarcaţiuni"
+        ]
       },
       "commerce": {
         "title": "Comerț cu amănuntul",
-        "description": "Băcănie, supermarket, farmacie, bricolaj, modă, electronice și comerț en-gros."
+        "description": "Băcănie, supermarket, farmacie, bricolaj, modă, electronice și comerț en-gros.",
+        "tags": [
+          "Produse alimentare",
+          "Supermarket",
+          "Farmacie",
+          "hardware-ul",
+          "Angrosist"
+        ]
       }
     },
     "web_read_only": {
@@ -4415,7 +4435,8 @@
     "events_error": "Nu pot încărca jurnalul evenimentului.",
     "popup_blocked": "Permite deschiderea ferestrei să afișeze atestatul.",
     "attestation_error": "Nu pot genera certificatul de impozitare.",
-    "cumulative_debt": "Datorii cumulate decontate"
+    "cumulative_debt": "Datorii cumulate decontate",
+    "returns_count": "Returns : {{count}}"
   },
   "denkma_shipping": {
     "home_delivery": "La domiciliu: poziție confirmată de client",

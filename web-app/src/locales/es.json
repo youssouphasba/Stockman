@@ -3464,15 +3464,35 @@
     "business_groups": {
       "restauration": {
         "title": "Restauración",
-        "description": "Restaurante, panadería, catering y negocios de alimentación con servicio o producción ligera."
+        "description": "Restaurante, panadería, catering y negocios de alimentación con servicio o producción ligera.",
+        "tags": [
+          "Restaurante",
+          "Panadería",
+          "Catering",
+          "Bebidas"
+        ]
       },
       "production": {
         "title": "Producción",
-        "description": "Confección, jabonería, carpintería, imprenta, artesanía y talleres."
+        "description": "Confección, jabonería, carpintería, imprenta, artesanía y talleres.",
+        "tags": [
+          "Costura",
+          "Jabonería",
+          "Carpintería",
+          "Imprenta",
+          "Artesanías"
+        ]
       },
       "commerce": {
         "title": "Comercio",
-        "description": "Alimentación, supermercado, farmacia, ferretería, moda, electrónica y mayoristas."
+        "description": "Alimentación, supermercado, farmacia, ferretería, moda, electrónica y mayoristas.",
+        "tags": [
+          "Grocery",
+          "Supermercado",
+          "Farmacia",
+          "Hardware",
+          "Mayorista"
+        ]
       }
     },
     "web_read_only": {
