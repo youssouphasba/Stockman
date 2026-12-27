@@ -43,10 +43,10 @@
           }
         ],
         "ITSAppUsesNonExemptEncryption": false,
-        "NSCameraUsageDescription": "Stockman uses the camera to scan product barcodes at checkout and in inventory, take photos of items to attach to product listings, and capture images of receipts or documents for record-keeping.",
-        "NSMicrophoneUsageDescription": "Stockman uses the microphone to let you add products to the cart by speaking in the voice checkout, and to send voice messages in AI support.",
-        "NSPhotoLibraryUsageDescription": "Stockman accesses your photo library so you can select an existing image to attach to a product listing, a receipt, or a business document.",
-        "NSPhotoLibraryAddUsageDescription": "Stockman saves generated images to your photo library, such as receipts, product photos, or exported reports.",
+        "NSCameraUsageDescription": "Stockman utilise la caméra pour scanner les codes-barres des produits à la caisse et en inventaire, prendre des photos d’articles pour les fiches produits et capturer des reçus ou documents.",
+        "NSMicrophoneUsageDescription": "Stockman utilise le microphone pour ajouter des produits au panier en parlant à la caisse vocale et envoyer des messages vocaux à l’assistance IA.",
+        "NSPhotoLibraryUsageDescription": "Stockman accède à votre photothèque pour sélectionner une image existante à joindre à une fiche produit, un reçu ou un document.",
+        "NSPhotoLibraryAddUsageDescription": "Stockman enregistre les images générées dans votre photothèque, comme les reçus, les photos de produits ou les rapports exportés.",
         "CFBundleLocalizations": [
           "fr",
           "en",
@@ -63,7 +63,127 @@
           "hi"
         ],
         "NSBluetoothAlwaysUsageDescription": "Stockman utilise le Bluetooth pour se connecter à votre imprimante thermique de tickets et au tiroir-caisse.",
-        "NSLocalNetworkUsageDescription": "Stockman utilise le réseau local Wi-Fi pour envoyer les tickets à votre imprimante thermique réseau (port 9100)."
+        "NSLocalNetworkUsageDescription": "Stockman utilise le réseau local Wi-Fi pour envoyer les tickets à votre imprimante thermique réseau (port 9100).",
+        "NSLocationWhenInUseUsageDescription": "Stockman utilise votre position pour enregistrer le point de collecte de vos colis et sécuriser les paiements par carte sans contact."
+      },
+      "locales": {
+        "fr": {
+          "NSCameraUsageDescription": "Stockman utilise la caméra pour scanner les codes-barres des produits à la caisse et en inventaire, prendre des photos d’articles pour les fiches produits et capturer des reçus ou documents.",
+          "NSMicrophoneUsageDescription": "Stockman utilise le microphone pour ajouter des produits au panier en parlant à la caisse vocale et envoyer des messages vocaux à l’assistance IA.",
+          "NSPhotoLibraryUsageDescription": "Stockman accède à votre photothèque pour sélectionner une image existante à joindre à une fiche produit, un reçu ou un document.",
+          "NSPhotoLibraryAddUsageDescription": "Stockman enregistre les images générées dans votre photothèque, comme les reçus, les photos de produits ou les rapports exportés.",
+          "NSBluetoothAlwaysUsageDescription": "Stockman utilise le Bluetooth pour se connecter à votre imprimante thermique de tickets et au tiroir-caisse.",
+          "NSLocalNetworkUsageDescription": "Stockman utilise le réseau local Wi-Fi pour envoyer les tickets à votre imprimante thermique réseau (port 9100).",
+          "NSLocationWhenInUseUsageDescription": "Stockman utilise votre position pour enregistrer le point de collecte de vos colis et sécuriser les paiements par carte sans contact."
+        },
+        "en": {
+          "NSCameraUsageDescription": "Stockman uses the camera to scan product barcodes at checkout and in inventory, take photos of items for product listings, and capture receipts or documents.",
+          "NSMicrophoneUsageDescription": "Stockman uses the microphone to let you add products to the cart by speaking in the voice checkout, and to send voice messages in AI support.",
+          "NSPhotoLibraryUsageDescription": "Stockman accesses your photo library so you can select an existing image to attach to a product listing, a receipt, or a business document.",
+          "NSPhotoLibraryAddUsageDescription": "Stockman saves generated images to your photo library, such as receipts, product photos, or exported reports.",
+          "NSBluetoothAlwaysUsageDescription": "Stockman uses Bluetooth to connect to your thermal receipt printer and cash drawer.",
+          "NSLocalNetworkUsageDescription": "Stockman uses the local Wi-Fi network to send receipts to your network thermal printer (port 9100).",
+          "NSLocationWhenInUseUsageDescription": "Stockman uses your location to record your parcel collection point and secure contactless card payments."
+        },
+        "es": {
+          "NSCameraUsageDescription": "Stockman usa la cámara para escanear códigos de barras en caja e inventario, fotografiar artículos para las fichas de producto y capturar recibos o documentos.",
+          "NSMicrophoneUsageDescription": "Stockman usa el micrófono para añadir productos al carrito hablando en la caja por voz y enviar mensajes de voz al soporte con IA.",
+          "NSPhotoLibraryUsageDescription": "Stockman accede a tu fototeca para seleccionar una imagen existente y adjuntarla a una ficha de producto, un recibo o un documento.",
+          "NSPhotoLibraryAddUsageDescription": "Stockman guarda en tu fototeca las imágenes generadas, como recibos, fotos de productos o informes exportados.",
+          "NSBluetoothAlwaysUsageDescription": "Stockman usa Bluetooth para conectarse a tu impresora térmica de tickets y al cajón de efectivo.",
+          "NSLocalNetworkUsageDescription": "Stockman usa la red Wi-Fi local para enviar tickets a tu impresora térmica de red (puerto 9100).",
+          "NSLocationWhenInUseUsageDescription": "Stockman usa tu ubicación para registrar el punto de recogida de tus paquetes y proteger los pagos con tarjeta sin contacto."
+        },
+        "de": {
+          "NSCameraUsageDescription": "Stockman nutzt die Kamera, um Produktbarcodes an der Kasse und im Inventar zu scannen, Artikel für Produktseiten zu fotografieren und Belege oder Dokumente aufzunehmen.",
+          "NSMicrophoneUsageDescription": "Stockman nutzt das Mikrofon, damit Sie Produkte per Sprache in den Warenkorb legen und Sprachnachrichten an den KI-Support senden können.",
+          "NSPhotoLibraryUsageDescription": "Stockman greift auf Ihre Fotomediathek zu, damit Sie ein vorhandenes Bild für eine Produktseite, einen Beleg oder ein Dokument auswählen können.",
+          "NSPhotoLibraryAddUsageDescription": "Stockman speichert erzeugte Bilder wie Belege, Produktfotos oder exportierte Berichte in Ihrer Fotomediathek.",
+          "NSBluetoothAlwaysUsageDescription": "Stockman nutzt Bluetooth, um sich mit Ihrem Thermodrucker und Ihrer Kassenschublade zu verbinden.",
+          "NSLocalNetworkUsageDescription": "Stockman nutzt das lokale WLAN, um Belege an Ihren Netzwerk-Thermodrucker zu senden (Port 9100).",
+          "NSLocationWhenInUseUsageDescription": "Stockman nutzt Ihren Standort, um Ihren Paket-Abholpunkt zu erfassen und kontaktlose Kartenzahlungen abzusichern."
+        },
+        "it": {
+          "NSCameraUsageDescription": "Stockman usa la fotocamera per scansionare i codici a barre alla cassa e nell’inventario, fotografare gli articoli per le schede prodotto e acquisire ricevute o documenti.",
+          "NSMicrophoneUsageDescription": "Stockman usa il microfono per aggiungere prodotti al carrello parlando alla cassa vocale e inviare messaggi vocali all’assistenza IA.",
+          "NSPhotoLibraryUsageDescription": "Stockman accede alla tua libreria foto per selezionare un’immagine esistente da allegare a una scheda prodotto, una ricevuta o un documento.",
+          "NSPhotoLibraryAddUsageDescription": "Stockman salva nella tua libreria foto le immagini generate, come ricevute, foto di prodotti o report esportati.",
+          "NSBluetoothAlwaysUsageDescription": "Stockman usa il Bluetooth per collegarsi alla stampante termica e al cassetto cassa.",
+          "NSLocalNetworkUsageDescription": "Stockman usa la rete Wi-Fi locale per inviare gli scontrini alla stampante termica di rete (porta 9100).",
+          "NSLocationWhenInUseUsageDescription": "Stockman usa la tua posizione per registrare il punto di raccolta dei pacchi e proteggere i pagamenti con carta contactless."
+        },
+        "pl": {
+          "NSCameraUsageDescription": "Stockman używa aparatu do skanowania kodów kreskowych przy kasie i w inwentaryzacji, fotografowania artykułów do kart produktów oraz zapisywania paragonów i dokumentów.",
+          "NSMicrophoneUsageDescription": "Stockman używa mikrofonu, aby dodawać produkty do koszyka głosem w kasie głosowej i wysyłać wiadomości głosowe do wsparcia AI.",
+          "NSPhotoLibraryUsageDescription": "Stockman uzyskuje dostęp do biblioteki zdjęć, aby wybrać istniejący obraz do karty produktu, paragonu lub dokumentu.",
+          "NSPhotoLibraryAddUsageDescription": "Stockman zapisuje wygenerowane obrazy, takie jak paragony, zdjęcia produktów lub eksportowane raporty, w bibliotece zdjęć.",
+          "NSBluetoothAlwaysUsageDescription": "Stockman używa Bluetooth do połączenia z drukarką termiczną paragonów i szufladą kasową.",
+          "NSLocalNetworkUsageDescription": "Stockman używa lokalnej sieci Wi-Fi do wysyłania paragonów do sieciowej drukarki termicznej (port 9100).",
+          "NSLocationWhenInUseUsageDescription": "Stockman używa lokalizacji do zapisania punktu odbioru paczek i zabezpieczenia płatności zbliżeniowych kartą."
+        },
+        "ro": {
+          "NSCameraUsageDescription": "Stockman folosește camera pentru a scana codurile de bare la casă și în inventar, a fotografia articole pentru fișele de produs și a captura chitanțe sau documente.",
+          "NSMicrophoneUsageDescription": "Stockman folosește microfonul pentru a adăuga produse în coș vorbind la casa vocală și pentru a trimite mesaje vocale către asistența IA.",
+          "NSPhotoLibraryUsageDescription": "Stockman accesează biblioteca foto pentru a selecta o imagine existentă de atașat la o fișă de produs, o chitanță sau un document.",
+          "NSPhotoLibraryAddUsageDescription": "Stockman salvează în biblioteca foto imaginile generate, precum chitanțe, fotografii de produse sau rapoarte exportate.",
+          "NSBluetoothAlwaysUsageDescription": "Stockman folosește Bluetooth pentru a se conecta la imprimanta termică de bonuri și la sertarul de bani.",
+          "NSLocalNetworkUsageDescription": "Stockman folosește rețeaua Wi-Fi locală pentru a trimite bonuri la imprimanta termică de rețea (portul 9100).",
+          "NSLocationWhenInUseUsageDescription": "Stockman folosește locația pentru a înregistra punctul de colectare a coletelor și a securiza plățile contactless cu cardul."
+        },
+        "pt": {
+          "NSCameraUsageDescription": "A Stockman usa a câmara para ler códigos de barras na caixa e no inventário, fotografar artigos para as fichas de produto e capturar recibos ou documentos.",
+          "NSMicrophoneUsageDescription": "A Stockman usa o microfone para adicionar produtos ao carrinho falando na caixa por voz e enviar mensagens de voz ao apoio com IA.",
+          "NSPhotoLibraryUsageDescription": "A Stockman acede à sua fototeca para selecionar uma imagem existente e anexá-la a uma ficha de produto, recibo ou documento.",
+          "NSPhotoLibraryAddUsageDescription": "A Stockman guarda na sua fototeca as imagens geradas, como recibos, fotos de produtos ou relatórios exportados.",
+          "NSBluetoothAlwaysUsageDescription": "A Stockman usa Bluetooth para ligar à sua impressora térmica de talões e à gaveta de dinheiro.",
+          "NSLocalNetworkUsageDescription": "A Stockman usa a rede Wi-Fi local para enviar talões para a sua impressora térmica de rede (porta 9100).",
+          "NSLocationWhenInUseUsageDescription": "A Stockman usa a sua localização para registar o ponto de recolha das encomendas e proteger pagamentos com cartão contactless."
+        },
+        "tr": {
+          "NSCameraUsageDescription": "Stockman, kasada ve envanterde ürün barkodlarını taramak, ürün kartları için fotoğraf çekmek ve fiş veya belgeleri kaydetmek için kamerayı kullanır.",
+          "NSMicrophoneUsageDescription": "Stockman, sesli kasada konuşarak sepete ürün eklemeniz ve yapay zekâ desteğine sesli mesaj göndermeniz için mikrofonu kullanır.",
+          "NSPhotoLibraryUsageDescription": "Stockman, ürün kartına, fişe veya belgeye eklemek üzere mevcut bir görseli seçmeniz için fotoğraf kitaplığınıza erişir.",
+          "NSPhotoLibraryAddUsageDescription": "Stockman, fişler, ürün fotoğrafları veya dışa aktarılan raporlar gibi oluşturulan görselleri fotoğraf kitaplığınıza kaydeder.",
+          "NSBluetoothAlwaysUsageDescription": "Stockman, termal fiş yazıcınıza ve para çekmecenize bağlanmak için Bluetooth kullanır.",
+          "NSLocalNetworkUsageDescription": "Stockman, fişleri ağ termal yazıcınıza göndermek için yerel Wi-Fi ağını kullanır (9100 bağlantı noktası).",
+          "NSLocationWhenInUseUsageDescription": "Stockman, paket toplama noktanızı kaydetmek ve temassız kart ödemelerini güvenceye almak için konumunuzu kullanır."
+        },
+        "ar": {
+          "NSCameraUsageDescription": "يستخدم Stockman الكاميرا لمسح الرموز الشريطية عند الصندوق وفي الجرد، وتصوير المنتجات لبطاقاتها، والتقاط الإيصالات أو المستندات.",
+          "NSMicrophoneUsageDescription": "يستخدم Stockman الميكروفون لإضافة المنتجات إلى السلة بالصوت في الصندوق الصوتي وإرسال رسائل صوتية إلى دعم الذكاء الاصطناعي.",
+          "NSPhotoLibraryUsageDescription": "يصل Stockman إلى مكتبة الصور لاختيار صورة موجودة وإرفاقها ببطاقة منتج أو إيصال أو مستند.",
+          "NSPhotoLibraryAddUsageDescription": "يحفظ Stockman الصور المنشأة، مثل الإيصالات وصور المنتجات والتقارير المصدرة، في مكتبة الصور.",
+          "NSBluetoothAlwaysUsageDescription": "يستخدم Stockman البلوتوث للاتصال بطابعة الإيصالات الحرارية ودرج النقود.",
+          "NSLocalNetworkUsageDescription": "يستخدم Stockman شبكة Wi-Fi المحلية لإرسال الإيصالات إلى الطابعة الحرارية الشبكية (المنفذ 9100).",
+          "NSLocationWhenInUseUsageDescription": "يستخدم Stockman موقعك لتسجيل نقطة استلام الطرود وتأمين مدفوعات البطاقة دون تلامس."
+        },
+        "ru": {
+          "NSCameraUsageDescription": "Stockman использует камеру для сканирования штрихкодов на кассе и при инвентаризации, фотографирования товаров для карточек и съёмки чеков или документов.",
+          "NSMicrophoneUsageDescription": "Stockman использует микрофон, чтобы добавлять товары в корзину голосом на голосовой кассе и отправлять голосовые сообщения в поддержку ИИ.",
+          "NSPhotoLibraryUsageDescription": "Stockman получает доступ к вашей фотобиблиотеке, чтобы выбрать существующее изображение для карточки товара, чека или документа.",
+          "NSPhotoLibraryAddUsageDescription": "Stockman сохраняет созданные изображения, такие как чеки, фото товаров или экспортированные отчёты, в вашу фотобиблиотеку.",
+          "NSBluetoothAlwaysUsageDescription": "Stockman использует Bluetooth для подключения к термопринтеру чеков и денежному ящику.",
+          "NSLocalNetworkUsageDescription": "Stockman использует локальную сеть Wi-Fi для отправки чеков на сетевой термопринтер (порт 9100).",
+          "NSLocationWhenInUseUsageDescription": "Stockman использует ваше местоположение, чтобы записать пункт сбора посылок и защитить бесконтактные платежи картой."
+        },
+        "zh": {
+          "NSCameraUsageDescription": "Stockman 使用相机在收银和盘点时扫描商品条码、拍摄商品照片用于商品页，并拍摄收据或文件。",
+          "NSMicrophoneUsageDescription": "Stockman 使用麦克风，让您在语音收银中说话把商品加入购物车，并向 AI 支持发送语音消息。",
+          "NSPhotoLibraryUsageDescription": "Stockman 访问您的照片图库，以便选择现有图片附加到商品页、收据或业务文件。",
+          "NSPhotoLibraryAddUsageDescription": "Stockman 将生成的图片保存到您的照片图库，例如收据、商品照片或导出的报告。",
+          "NSBluetoothAlwaysUsageDescription": "Stockman 使用蓝牙连接您的热敏小票打印机和钱箱。",
+          "NSLocalNetworkUsageDescription": "Stockman 使用本地 Wi-Fi 网络将小票发送到网络热敏打印机（9100 端口）。",
+          "NSLocationWhenInUseUsageDescription": "Stockman 使用您的位置记录包裹取件点并保障非接触式银行卡支付安全。"
+        },
+        "hi": {
+          "NSCameraUsageDescription": "Stockman कैमरे का उपयोग चेकआउट और इन्वेंटरी में उत्पाद बारकोड स्कैन करने, उत्पाद पृष्ठों के लिए फ़ोटो लेने और रसीदें या दस्तावेज़ कैप्चर करने के लिए करता है।",
+          "NSMicrophoneUsageDescription": "Stockman माइक्रोफ़ोन का उपयोग वॉइस चेकआउट में बोलकर कार्ट में उत्पाद जोड़ने और AI सहायता को वॉइस संदेश भेजने के लिए करता है।",
+          "NSPhotoLibraryUsageDescription": "Stockman आपकी फ़ोटो लाइब्रेरी तक पहुँचता है ताकि आप उत्पाद पृष्ठ, रसीद या दस्तावेज़ के लिए मौजूदा छवि चुन सकें।",
+          "NSPhotoLibraryAddUsageDescription": "Stockman बनाई गई छवियाँ, जैसे रसीदें, उत्पाद फ़ोटो या निर्यात रिपोर्ट, आपकी फ़ोटो लाइब्रेरी में सहेजता है।",
+          "NSBluetoothAlwaysUsageDescription": "Stockman आपके थर्मल रसीद प्रिंटर और कैश ड्रॉअर से जुड़ने के लिए Bluetooth का उपयोग करता है।",
+          "NSLocalNetworkUsageDescription": "Stockman स्थानीय Wi-Fi नेटवर्क का उपयोग नेटवर्क थर्मल प्रिंटर (पोर्ट 9100) पर रसीदें भेजने के लिए करता है।",
+          "NSLocationWhenInUseUsageDescription": "Stockman आपके पार्सल संग्रह बिंदु को दर्ज करने और संपर्करहित कार्ड भुगतान सुरक्षित करने के लिए आपका स्थान उपयोग करता है।"
+        }
       }
     },
     "icon": "./assets/icon.png",
@@ -177,7 +297,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Stockman uses the microphone to let you add products to the cart by speaking in the voice checkout, and to send voice messages in AI support."
+          "microphonePermission": "Stockman utilise le microphone pour ajouter des produits au panier en parlant à la caisse vocale et envoyer des messages vocaux à l’assistance IA."
         }
       ],
       "expo-asset"

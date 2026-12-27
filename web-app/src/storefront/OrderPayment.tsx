@@ -11,6 +11,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, CreditCard, ExternalLink, Loader2, QrCode, RefreshCw } from 'lucide-react';
 import { DenkmaCustomerTracking, type DenkmaCustomerDelivery } from './DenkmaCustomerTracking';
 import { QRCodeSVG } from 'qrcode.react';
+import { activeLocale, sf } from '../lib/i18nText';
 
 export type PaymentWallet = {
     id: string;
@@ -331,10 +332,10 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
                 body: JSON.stringify({ token }),
             });
             const data = await response.json().catch(() => null);
-            if (!response.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : "Impossible de prévenir la boutique pour le moment.");
+            if (!response.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : sf('payment.cannot_notify_shop'));
             merge(data);
         } catch (err) {
-            setError(err instanceof Error && err.message ? err.message : "Impossible de prévenir la boutique pour le moment.");
+            setError(err instanceof Error && err.message ? err.message : sf('payment.cannot_notify_shop'));
         } finally {
             setDeclaring(false);
         }
@@ -359,7 +360,7 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
     // une adresse. Dans l'aperçu privé, aucune session n'est créée.
     const startStripeCheckout = useCallback(async (override?: { orderId: string; token: string }) => {
         if (!enabled) {
-            setCheckoutError('Aperçu privé : le paiement en ligne est désactivé.');
+            setCheckoutError(sf('payment.preview_online_disabled'));
             return;
         }
         const checkoutOrderId = override?.orderId || orderId;
@@ -374,17 +375,17 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
             );
             const data = await response.json().catch(() => null);
             if (!response.ok) {
-                throw new Error(typeof data?.detail === 'string' ? data.detail : 'Impossible d’ouvrir le paiement en ligne pour le moment.');
+                throw new Error(typeof data?.detail === 'string' ? data.detail : sf('payment.cannot_open_online'));
             }
             const url = typeof data?.url === 'string' ? data.url : typeof data?.checkout_url === 'string' ? data.checkout_url : '';
             let parsed: URL | null = null;
             try { parsed = new URL(url); } catch { parsed = null; }
             if (!parsed || parsed.protocol !== 'https:' || !(parsed.hostname === 'stripe.com' || parsed.hostname.endsWith('.stripe.com'))) {
-                throw new Error('Le paiement en ligne n’a pas renvoyé d’adresse sécurisée. Réessayez dans un instant.');
+                throw new Error(sf('payment.no_secure_address'));
             }
             window.location.assign(parsed.toString());
         } catch (err) {
-            setCheckoutError(err instanceof Error && err.message ? err.message : 'Impossible d’ouvrir le paiement en ligne pour le moment.');
+            setCheckoutError(err instanceof Error && err.message ? err.message : sf('payment.cannot_open_online'));
             // L'état a pu changer entre-temps (déjà payée, annulée) : le relire avant de réessayer.
             void refresh();
             setStartingCheckout(false);
@@ -402,12 +403,12 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
             });
             const data = await response.json().catch(() => null);
-            if (!response.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : 'Impossible de modifier le panier pour le moment.');
+            if (!response.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : sf('payment.cannot_edit_cart'));
             const items = placed?.cartItems || [];
             save(null);
             return items;
         } catch (err) {
-            setError(err instanceof Error && err.message ? err.message : 'Impossible de modifier le panier pour le moment.');
+            setError(err instanceof Error && err.message ? err.message : sf('payment.cannot_edit_cart'));
             void refresh();
             return null;
         } finally {
@@ -491,24 +492,24 @@ export function PaymentChoice({ options, value, onChange, variant }: {
         ...(cardAvailable(options) ? [{
             id: CARD_METHOD,
             wallet: null as string | null,
-            label: 'Payer en ligne (Stripe)',
-            text: 'Carte et autres moyens acceptés par la boutique, sur la page sécurisée de Stripe, juste après la commande. L’argent va directement à la boutique.',
+            label: sf('payment.pay_online_stripe'),
+            text: sf('payment.stripe_description'),
         }] : []),
         ...options.wallets.map((wallet) => ({
             id: wallet.id,
             wallet: wallet.label as string | null,
-            label: `Payer avec ${wallet.label}`,
+            label: sf('payment.pay_with', { method: wallet.label }),
             text: wallet.has_qr_api
                 ? wallet.id === 'wave'
-                    ? 'Un QR code Wave et un lien de paiement, montant déjà rempli, seront générés juste après la commande.'
-                    : 'Un QR code dynamique et un lien Max It seront générés juste après la commande.'
-                : 'Vous payez la boutique juste après la commande : le numéro et le montant exact s’affichent.',
+                    ? sf('payment.wave_qr_description')
+                    : sf('payment.orange_qr_description')
+                : sf('payment.wallet_description'),
         })),
-        ...(options.on_delivery ? [{ id: 'on_delivery', wallet: null as string | null, label: 'Payer à la livraison', text: 'Vous payez la boutique à la réception de votre commande.' }] : []),
+        ...(options.on_delivery ? [{ id: 'on_delivery', wallet: null as string | null, label: sf('payment.pay_on_delivery'), text: sf('payment.pay_on_delivery_description') }] : []),
     ];
     return (
         <div className="space-y-3" role="radiogroup" aria-labelledby="sf-payment-title">
-            <p id="sf-payment-title" className={s.title}>Paiement <span aria-hidden="true">*</span></p>
+            <p id="sf-payment-title" className={s.title}>{sf('common.payment')} <span aria-hidden="true">*</span></p>
             {choices.map((choice) => {
                 const selected = value === choice.id;
                 return (
@@ -528,7 +529,7 @@ export function PaymentChoice({ options, value, onChange, variant }: {
                     </button>
                 );
             })}
-            <p className={`text-xs leading-5 ${s.muted}`}>Un seul paiement, articles et livraison compris, versé directement à la boutique.</p>
+            <p className={`text-xs leading-5 ${s.muted}`}>{sf('payment.single_payment')}</p>
         </div>
     );
 }
@@ -575,11 +576,11 @@ function OrangeMoneyQrSection({
             );
             const data = await response.json().catch(() => null);
             if (!response.ok) {
-                throw new Error(typeof data?.detail === 'string' ? data.detail : 'Impossible de générer le QR Orange Money.');
+                throw new Error(typeof data?.detail === 'string' ? data.detail : sf('payment.cannot_generate_orange_qr'));
             }
             setIntent(data);
         } catch (err) {
-            setQrError(err instanceof Error && err.message ? err.message : 'Impossible de générer le QR Orange Money.');
+            setQrError(err instanceof Error && err.message ? err.message : sf('payment.cannot_generate_orange_qr'));
         } finally {
             setLoading(false);
         }
@@ -629,12 +630,12 @@ function OrangeMoneyQrSection({
             );
             const data = await res.json().catch(() => null);
             if (!res.ok) {
-                throw new Error(typeof data?.detail === 'string' ? data.detail : 'Échec de la simulation.');
+                throw new Error(typeof data?.detail === 'string' ? data.detail : sf('payment.simulation_failed'));
             }
             if (data?.payment) setIntent(data.payment);
             await onRefreshOrder();
         } catch (err) {
-            setQrError(err instanceof Error ? err.message : 'Échec de la simulation.');
+            setQrError(err instanceof Error ? err.message : sf('payment.simulation_failed'));
         } finally {
             setSimulating(false);
         }
@@ -645,18 +646,18 @@ function OrangeMoneyQrSection({
             <div className="flex items-center justify-between gap-2">
                 <p className={`flex items-center gap-2 font-semibold`}>
                     <WalletMark id="orange_money" label="Orange Money" size={32} />
-                    Payer {amount} par QR Orange Money
+                    {sf('payment.pay_by_orange_qr', { amount })}
                 </p>
                 <button type="button" onClick={() => void generateQr()} disabled={loading} className={s.ghost}>
                     <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-                    Actualiser
+                    {sf('common.refresh')}
                 </button>
             </div>
 
             {loading && !intent && (
                 <div className="mt-4 flex items-center gap-2 text-sm">
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    <span>Génération du QR code Orange Money...</span>
+                    <span>{sf('payment.generating_orange_qr')}</span>
                 </div>
             )}
 
@@ -673,7 +674,7 @@ function OrangeMoneyQrSection({
                             />
                             {intent.merchant_code && (
                                 <p className="text-xs text-slate-600">
-                                    Code marchand : <span className="font-mono font-semibold">{intent.merchant_code}</span>
+                                    {sf('payment.merchant_code')} <span className="font-mono font-semibold">{intent.merchant_code}</span>
                                 </p>
                             )}
                         </div>
@@ -687,12 +688,12 @@ function OrangeMoneyQrSection({
                                 className={s.button}
                             >
                                 <QrCode className="h-4 w-4" aria-hidden="true" />
-                                Ouvrir Max It / Orange Money
+                                {sf('payment.open_max_it')}
                             </a>
                         )}
                         {intent.status === 'expired' && (
                             <button type="button" onClick={() => void generateQr()} className={s.ghost}>
-                                Générer un nouveau QR
+                                {sf('payment.generate_new_qr')}
                             </button>
                         )}
                         {intent.environment === 'sandbox' && intent.status === 'pending' && (
@@ -702,14 +703,14 @@ function OrangeMoneyQrSection({
                                 disabled={simulating}
                                 className={s.ghost}
                             >
-                                {simulating ? 'Simulation...' : 'Simuler paiement Sandbox'}
+                                {simulating ? sf('payment.simulation_in_progress') : sf('payment.simulate_sandbox')}
                             </button>
                         )}
                     </div>
                     <p className={`text-xs ${s.muted}`}>
                         {intent.status === 'pending'
-                            ? 'En attente de confirmation automatique dès validation dans votre application Orange Money / Max It.'
-                            : `Statut : ${intent.status}`}
+                            ? sf('payment.waiting_orange_confirmation')
+                            : sf('payment.status_label', { status: intent.status })}
                     </p>
                 </div>
             )}
@@ -760,11 +761,11 @@ function WaveQrSection({
             );
             const data = await response.json().catch(() => null);
             if (!response.ok) {
-                throw new Error(typeof data?.detail === 'string' ? data.detail : 'Impossible de générer le QR Wave.');
+                throw new Error(typeof data?.detail === 'string' ? data.detail : sf('payment.cannot_generate_wave_qr'));
             }
             setIntent(data);
         } catch (err) {
-            setQrError(err instanceof Error && err.message ? err.message : 'Impossible de générer le QR Wave.');
+            setQrError(err instanceof Error && err.message ? err.message : sf('payment.cannot_generate_wave_qr'));
         } finally {
             setLoading(false);
         }
@@ -806,18 +807,18 @@ function WaveQrSection({
             <div className="flex items-center justify-between gap-2">
                 <p className="flex items-center gap-2 font-semibold">
                     <WalletMark id="wave" label="Wave" size={32} />
-                    Payer {amount} par QR Wave
+                    {sf('payment.pay_by_wave_qr', { amount })}
                 </p>
                 <button type="button" onClick={() => void generateQr()} disabled={loading} className={s.ghost}>
                     <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-                    Actualiser
+                    {sf('common.refresh')}
                 </button>
             </div>
 
             {loading && !intent && (
                 <div className="mt-4 flex items-center gap-2 text-sm">
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    <span>Génération du QR code Wave...</span>
+                    <span>{sf('payment.generating_wave_qr')}</span>
                 </div>
             )}
 
@@ -828,7 +829,7 @@ function WaveQrSection({
                     {payLink && (
                         <div className="flex flex-col items-center gap-2 rounded-xl bg-white p-4">
                             <QRCodeSVG value={payLink} size={192} />
-                            <p className="text-xs text-slate-600">Montant déjà rempli dans Wave</p>
+                            <p className="text-xs text-slate-600">{sf('payment.amount_prefilled_wave')}</p>
                         </div>
                     )}
                     <div className="flex flex-wrap gap-2">
@@ -840,25 +841,25 @@ function WaveQrSection({
                                 className={s.button}
                             >
                                 <QrCode className="h-4 w-4" aria-hidden="true" />
-                                Ouvrir Wave et payer {amount}
+                                {sf('payment.open_wave_pay_amount', { amount })}
                             </a>
                         )}
                         {(intent.status === 'expired' || intent.status === 'failed' || intent.status === 'cancelled') && (
                             <button type="button" onClick={() => void generateQr()} className={s.ghost}>
-                                Générer un nouveau QR
+                                {sf('payment.generate_new_qr')}
                             </button>
                         )}
                     </div>
                     <p className={`text-xs ${s.muted}`}>
                         {intent.status === 'pending'
-                            ? 'En attente de confirmation automatique dès validation dans votre application Wave.'
+                            ? sf('payment.waiting_wave_confirmation')
                             : intent.status === 'paid'
-                                ? 'Paiement Wave confirmé.'
+                                ? sf('payment.wave_confirmed')
                                 : intent.status === 'expired'
-                                    ? 'Ce QR code a expiré : générez-en un nouveau, rien n’a été débité.'
-                                    : `Statut : ${intent.status}`}
+                                    ? sf('payment.qr_expired')
+                                    : sf('payment.status_label', { status: intent.status })}
                         {intent.expires_at && intent.status === 'pending'
-                            ? ` Expire à ${new Date(intent.expires_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.`
+                            ? sf('payment.expires_at', { time: new Date(intent.expires_at).toLocaleTimeString(activeLocale(), { hour: '2-digit', minute: '2-digit' }) })
                             : ''}
                     </p>
                 </div>
@@ -883,22 +884,22 @@ function WalletDetails({ wallet, amount, variant }: { wallet: PaymentWallet; amo
     if (!wallet.phone) return null;
     return (
         <div className={s.box}>
-            <p className={`flex items-center gap-3 ${s.muted}`}><WalletMark id={wallet.id} label={wallet.label} size={36} />Numéro {wallet.label} de la boutique</p>
+            <p className={`flex items-center gap-3 ${s.muted}`}><WalletMark id={wallet.id} label={wallet.label} size={36} />{sf('payment.shop_number', { method: wallet.label })}</p>
             <p className={s.number}>{displayPhone(wallet.phone)}</p>
-            {wallet.name && <p className={s.muted}>Au nom de <span className="font-semibold">{wallet.name}</span> : vérifiez ce nom avant de valider.</p>}
+            {wallet.name && <p className={s.muted}>{sf('payment.in_name_of', { name: wallet.name })}</p>}
             <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" onClick={() => void copy()} className={s.ghost}>
                     {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
-                    <span aria-live="polite">{copied ? 'Numéro copié' : 'Copier le numéro'}</span>
+                    <span aria-live="polite">{copied ? sf('payment.number_copied') : sf('payment.copy_number')}</span>
                 </button>
                 {wallet.link && (
                     <a href={wallet.link} target="_blank" rel="noopener noreferrer" className={s.ghost}>
                         <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                        Ouvrir {wallet.label}
+                        {sf('payment.open_method', { method: wallet.label })}
                     </a>
                 )}
             </div>
-            <p className={`mt-3 ${s.muted}`}>Montant à saisir : <span className="font-semibold">{amount}</span></p>
+            <p className={`mt-3 ${s.muted}`}>{sf('payment.amount_to_enter')} <span className="font-semibold">{amount}</span></p>
         </div>
     );
 }
@@ -930,13 +931,13 @@ export function OrderPaymentPanel({ state, options, variant, format, preview, on
         <div className="space-y-3">
             {state.stripeReturn === 'return' ? (
                 <div role="status" className={s.good}>
-                    <p className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Nous confirmons votre paiement…</p>
-                    <p className={`mt-1 font-normal ${s.muted}`}>Stripe vient de vous ramener ici. La confirmation arrive dans quelques instants et s’affichera sur cette page toute seule : ne payez pas une deuxième fois.</p>
+                    <p className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{sf('payment.confirming')}</p>
+                    <p className={`mt-1 font-normal ${s.muted}`}>{sf('payment.stripe_returned')}</p>
                 </div>
             ) : state.stripeReturn === 'cancelled' ? (
-                <p role="status" className={s.box}>Paiement abandonné sur la page Stripe : cette tentative n’a rien débité. Votre commande est gardée, vous pouvez réessayer quand vous voulez.</p>
+                <p role="status" className={s.box}>{sf('payment.stripe_abandoned')}</p>
             ) : (
-                <p className={s.muted}>Payez {amount} sur la page sécurisée de Stripe. Vous reviendrez ensuite ici, où la confirmation s’affichera toute seule.</p>
+                <p className={s.muted}>{sf('payment.pay_on_stripe', { amount })}</p>
             )}
             <button
                 type="button"
@@ -946,74 +947,74 @@ export function OrderPaymentPanel({ state, options, variant, format, preview, on
             >
                 {state.startingCheckout ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CreditCard className="h-4 w-4" aria-hidden="true" />}
                 {inPreview
-                    ? 'Paiement désactivé dans l’aperçu'
+                    ? sf('payment.disabled_preview')
                     : state.startingCheckout
-                        ? 'Ouverture du paiement sécurisé…'
+                        ? sf('payment.opening_secure')
                         : state.stripeReturn === 'return'
-                            ? 'Le paiement a échoué chez Stripe ? Réessayer'
+                            ? sf('payment.stripe_failed_retry')
                             : state.stripeReturn === 'cancelled'
-                                ? `Réessayer : payer ${amount} en ligne`
-                                : `Payer ${amount} en ligne`}
+                                ? sf('payment.retry_pay_online', { amount })
+                                : sf('payment.pay_amount_online', { amount })}
             </button>
             {state.checkoutError && <p role="alert" className={s.error}>{state.checkoutError}</p>}
-            <p className={`text-xs leading-5 ${s.muted}`}>Paiement traité par Stripe pour le compte de la boutique : vos coordonnées de paiement ne passent jamais par ce site.</p>
+            <p className={`text-xs leading-5 ${s.muted}`}>{sf('payment.stripe_processed')}</p>
         </div>
     );
 
     return (
         <section className={s.panel} aria-labelledby="sf-placed-title">
             <div>
-                <p id="sf-placed-title" className="font-semibold">{isCard && placed.status !== 'paid' && !cancelled ? `Commande ${placed.orderNumber} en attente de paiement` : `Commande ${placed.orderNumber} envoyée`}</p>
-                <p className={s.muted}>Total, livraison comprise</p>
+                <p id="sf-placed-title" className="font-semibold">{isCard && placed.status !== 'paid' && !cancelled ? sf('payment.order_awaiting_payment', { reference: placed.orderNumber }) : sf('payment.order_sent_title', { reference: placed.orderNumber })}</p>
+                <p className={s.muted}>{sf('payment.total_including_delivery')}</p>
                 <p className={s.amount}>{amount}</p>
             </div>
 
             {state.omReturn === 'success' && placed.status !== 'paid' ? (
-                <p role="status" className={s.box}>Orange Money vous a ramené ici. Nous confirmons votre paiement : la confirmation s’affichera sur cette page toute seule, ne payez pas une deuxième fois.</p>
+                <p role="status" className={s.box}>{sf('payment.orange_returned')}</p>
             ) : state.omReturn === 'cancelled' ? (
-                <p role="status" className={s.box}>Paiement Orange Money annulé : cette tentative n’a rien débité. Votre commande est gardée, vous pouvez réessayer.</p>
+                <p role="status" className={s.box}>{sf('payment.orange_cancelled')}</p>
             ) : null}
             <DenkmaCustomerTracking delivery={placed.delivery} />
             {placed.delivery?.provider !== 'denkma' && (placed.delivery?.tracking_code || placed.delivery?.tracking_url) ? (
                 <div role="status" className={s.box}>
                     <p className="font-semibold">{placed.delivery.status === 'available_pickup'
-                        ? 'Votre colis est disponible en point relais'
+                        ? sf('payment.parcel_at_pickup')
                         : placed.delivery.status === 'delivered'
-                            ? 'Votre colis a été livré'
+                            ? sf('payment.parcel_delivered')
                             : placed.delivery.status === 'in_transit'
-                                ? 'Votre colis est en route'
-                                : 'Votre commande est expédiée'}</p>
-                    {placed.delivery.tracking_code && <p className={`mt-1 ${s.muted}`}>Numéro de suivi : <span className="font-semibold">{placed.delivery.tracking_code}</span></p>}
+                                ? sf('payment.parcel_on_way')
+                                : sf('payment.order_shipped')}</p>
+                    {placed.delivery.tracking_code && <p className={`mt-1 ${s.muted}`}>{sf('payment.tracking_number')} <span className="font-semibold">{placed.delivery.tracking_code}</span></p>}
                     {placed.delivery.status === 'available_pickup' && placed.delivery.parcel_point && (
                         <p className={`mt-1 ${s.muted}`}>{[placed.delivery.parcel_point.name, placed.delivery.parcel_point.street, placed.delivery.parcel_point.postal_code, placed.delivery.parcel_point.city].filter(Boolean).join(' ')}</p>
                     )}
                     {placed.delivery.tracking_url && (
                         <a href={placed.delivery.tracking_url} target="_blank" rel="noopener noreferrer" className={`mt-3 ${s.ghost}`}>
-                            <ExternalLink className="h-4 w-4" aria-hidden="true" />Suivre mon colis
+                            <ExternalLink className="h-4 w-4" aria-hidden="true" />{sf('payment.track_parcel')}
                         </a>
                     )}
-                    <p className={`mt-2 text-xs ${s.muted}`}>Le numéro et le lien de suivi vous sont aussi envoyés par e-mail.</p>
+                    <p className={`mt-2 text-xs ${s.muted}`}>{sf('payment.tracking_email_note')}</p>
                 </div>
             ) : null}
             {cancelled ? (
                 <p role="status" className={s.error}>{placed.cancellationReason === 'unpaid_expired'
-                    ? 'Cette commande a été annulée car le paiement n’est pas arrivé dans le délai : les articles réservés ont été remis en vente. Vous pouvez commander à nouveau.'
-                    : 'La boutique a annulé cette commande. Ne payez pas ; contactez-la si vous avez déjà payé.'}</p>
+                    ? sf('payment.order_cancelled_unpaid')
+                    : sf('payment.order_cancelled_by_shop')}</p>
             ) : placed.status === 'paid' ? (
                 <div role="status" className={s.good}>
-                    <p><Check className="mr-2 inline h-4 w-4" aria-hidden="true" />{isCard ? 'Paiement en ligne confirmé. Votre commande est en préparation.' : 'Paiement confirmé par la boutique. Votre commande est en préparation.'}</p>
+                    <p><Check className="mr-2 inline h-4 w-4" aria-hidden="true" />{isCard ? sf('payment.online_confirmed_preparing') : sf('payment.confirmed_by_shop_preparing')}</p>
                     {refundedMinor > 0 && (
                         <p className={`mt-1 font-normal ${s.muted}`}>
                             {placed.refundStatus === 'full'
-                                ? `La boutique vous a remboursé intégralement (${format(refundedMinor / 100, placed.currency)}) sur votre moyen de paiement.`
-                                : `La boutique vous a remboursé ${format(refundedMinor / 100, placed.currency)} sur votre moyen de paiement.`}
+                                ? sf('payment.refunded_full', { amount: format(refundedMinor / 100, placed.currency) })
+                                : sf('payment.refunded', { amount: format(refundedMinor / 100, placed.currency) })}
                         </p>
                     )}
                 </div>
             ) : isCard ? cardSection : placed.status === 'declared' ? (
                 <div role="status" className={s.good}>
-                    <p className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />La boutique vérifie votre paiement.</p>
-                    <p className={`mt-1 font-normal ${s.muted}`}>Vous pouvez laisser cette page ouverte : la confirmation s’affichera ici toute seule.</p>
+                    <p className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{sf('payment.shop_checking')}</p>
+                    <p className={`mt-1 font-normal ${s.muted}`}>{sf('payment.keep_page_open')}</p>
                 </div>
             ) : chosen ? (
                 <>
@@ -1023,8 +1024,8 @@ export function OrderPaymentPanel({ state, options, variant, format, preview, on
                             <div className="min-w-0 flex-1 space-y-3">
                                 <p className="font-semibold">
                                     {(chosen.id === 'orange_money' || chosen.id === 'wave') && chosen.has_qr_api
-                                        ? `Payez ${amount} avec ${chosen.label}`
-                                        : `Envoyez ${amount} avec ${chosen.label}`}
+                                        ? sf('payment.pay_amount_with', { amount, method: chosen.label })
+                                        : sf('payment.send_amount_with', { amount, method: chosen.label })}
                                 </p>
                                 {chosen.id === 'orange_money' && chosen.has_qr_api && (
                                     <OrangeMoneyQrSection
@@ -1051,10 +1052,10 @@ export function OrderPaymentPanel({ state, options, variant, format, preview, on
                         <li className="flex gap-3">
                             <span className={s.step} aria-hidden="true">2</span>
                             <div className="min-w-0 flex-1 space-y-3">
-                                <p className="font-semibold">Revenez ici et prévenez la boutique</p>
+                                <p className="font-semibold">{sf('payment.come_back_notify')}</p>
                                 <button type="button" onClick={() => void state.declare()} disabled={state.declaring} className={s.button}>
                                     {state.declaring ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Check className="h-4 w-4" aria-hidden="true" />}
-                                    {state.declaring ? 'Envoi...' : 'J’ai payé'}
+                                    {state.declaring ? sf('checkout.sending') : sf('payment.i_paid')}
                                 </button>
                             </div>
                         </li>
@@ -1062,21 +1063,21 @@ export function OrderPaymentPanel({ state, options, variant, format, preview, on
                     </ol>
                     {wallets.length > 1 && (
                         <p className={s.muted}>
-                            Autre moyen : {wallets.filter((wallet) => wallet.id !== chosen.id).map((wallet) => (
-                                <button key={wallet.id} type="button" onClick={() => setPayNow(wallet.id)} className={s.link}>payer avec {wallet.label}</button>
+                            {sf('payment.other_method_prefix')} {wallets.filter((wallet) => wallet.id !== chosen.id).map((wallet) => (
+                                <button key={wallet.id} type="button" onClick={() => setPayNow(wallet.id)} className={s.link}>{sf('payment.pay_with_lower', { method: wallet.label })}</button>
                             ))}
                         </p>
                     )}
                 </>
             ) : (
                 <div className="space-y-3">
-                    <p role="status" className={s.good}>Vous paierez la boutique à la réception de votre commande.</p>
+                    <p role="status" className={s.good}>{sf('payment.pay_on_receipt')}</p>
                     {wallets.length > 0 && (
                         <p className={s.muted}>
-                            Vous préférez payer maintenant ? {wallets.map((wallet, index) => (
+                            {sf('payment.prefer_pay_now')} {wallets.map((wallet, index) => (
                                 <React.Fragment key={wallet.id}>
-                                    {index > 0 && ' ou '}
-                                    <button type="button" onClick={() => setPayNow(wallet.id)} className={s.link}>avec {wallet.label}</button>
+                                    {index > 0 && sf('payment.or_word')}
+                                    <button type="button" onClick={() => setPayNow(wallet.id)} className={s.link}>{sf('payment.with_method', { method: wallet.label })}</button>
                                 </React.Fragment>
                             ))}
                         </p>
@@ -1086,28 +1087,27 @@ export function OrderPaymentPanel({ state, options, variant, format, preview, on
 
             {!cancelled && placed.status === 'awaiting' && placed.reservationExpiresAt && (
                 <p role="status" className={s.box}>
-                    Vos articles sont réservés jusqu’au {new Date(placed.reservationExpiresAt).toLocaleString(undefined, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.
-                    Sans paiement avant cette échéance, la commande sera annulée et les articles remis en vente.
+                    {sf('payment.reserved_until', { date: new Date(placed.reservationExpiresAt).toLocaleString(activeLocale(), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) })}
                 </p>
             )}
             {!cancelled && placed.status === 'awaiting' && !inPreview && onRestoreCart && (
                 confirmModify ? (
                     <div className={s.box}>
-                        <p>Modifier le panier annule cette commande impayée et remet ses articles dans votre panier. Rien n’a été débité.</p>
+                        <p>{sf('payment.edit_cart_cancels')}</p>
                         <div className="mt-3 flex flex-wrap gap-2">
                             <button type="button" disabled={state.cancelling} onClick={() => { void state.cancelToModify().then((items) => { if (items) onRestoreCart(items); }); }} className={s.ghost}>
-                                {state.cancelling ? 'Annulation…' : 'Oui, modifier mon panier'}
+                                {state.cancelling ? sf('payment.cancelling') : sf('payment.yes_edit_cart')}
                             </button>
-                            <button type="button" onClick={() => setConfirmModify(false)} className={s.link}>Garder ma commande</button>
+                            <button type="button" onClick={() => setConfirmModify(false)} className={s.link}>{sf('payment.keep_order')}</button>
                         </div>
                     </div>
                 ) : (
-                    <button type="button" onClick={() => setConfirmModify(true)} className={s.link}>Modifier mon panier</button>
+                    <button type="button" onClick={() => setConfirmModify(true)} className={s.link}>{sf('payment.edit_cart')}</button>
                 )
             )}
             {state.error && <p role="alert" className={s.error}>{state.error}</p>}
             {/* Tant qu'un paiement est attendu, la page reste : le client doit pouvoir y revenir. */}
-            {(placed.status === 'paid' || cancelled || (!isCard && !chosen)) && <button type="button" onClick={state.dismiss} className={s.link}>Fermer</button>}
+            {(placed.status === 'paid' || cancelled || (!isCard && !chosen)) && <button type="button" onClick={state.dismiss} className={s.link}>{sf('common.close')}</button>}
         </section>
     );
 }

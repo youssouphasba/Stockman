@@ -5,6 +5,7 @@
 import React, { useState } from 'react';
 import { Check, Link2, Share2 } from 'lucide-react';
 import { productUrl } from './productLinks';
+import { sf } from '../lib/i18nText';
 
 export default function ShareProduct({ slug, productId, name, className = '', disabled = false }: {
     slug: string;
@@ -44,17 +45,17 @@ export default function ShareProduct({ slug, productId, name, className = '', di
 
     return (
         <div className="relative">
-            <button type="button" onClick={share} className={className} aria-label={`Partager ${name}`} aria-expanded={state === 'menu'}>
+            <button type="button" onClick={share} className={className} aria-label={sf('share.share_named', { name })} aria-expanded={state === 'menu'}>
                 {state === 'copied' ? <Check className="h-4 w-4" aria-hidden="true" /> : <Share2 className="h-4 w-4" aria-hidden="true" />}
-                <span>{state === 'copied' ? 'Lien copié' : 'Partager'}</span>
+                <span>{state === 'copied' ? sf('share.link_copied') : sf('share.share')}</span>
             </button>
             {state === 'menu' && (
                 <div className="absolute bottom-full left-0 z-20 mb-2 w-56 overflow-hidden rounded-xl border border-black/10 bg-white text-sm text-[#111827] shadow-xl">
                     <a href={whatsapp} target="_blank" rel="noopener noreferrer" onClick={() => setState('idle')} className="flex items-center gap-2 px-4 py-3 font-medium hover:bg-black/5">
-                        <Share2 className="h-4 w-4" aria-hidden="true" />Envoyer sur WhatsApp
+                        <Share2 className="h-4 w-4" aria-hidden="true" />{sf('share.send_whatsapp')}
                     </a>
                     <button type="button" onClick={copy} className="flex w-full items-center gap-2 px-4 py-3 text-left font-medium hover:bg-black/5">
-                        <Link2 className="h-4 w-4" aria-hidden="true" />Copier le lien
+                        <Link2 className="h-4 w-4" aria-hidden="true" />{sf('share.copy_link')}
                     </button>
                 </div>
             )}

@@ -14,15 +14,19 @@ import {
     XCircle,
 } from 'lucide-react';
 import { academy } from '@/services/api';
+import { useTranslation } from 'react-i18next';
+import { ac, activeLocale, isRtlLanguage } from '@/lib/i18nText';
 
-function formatDateFr(iso?: string | null): string {
+function formatDate(iso?: string | null): string {
     if (!iso) return '—';
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+    return d.toLocaleDateString(activeLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 export default function CertificateVerifyPage() {
+    const { i18n } = useTranslation();
+    const language = i18n.language;
     const params = useParams<{ code: string }>();
     const code = String(params?.code || '').trim().toUpperCase();
     const [loading, setLoading] = useState(true);
@@ -63,7 +67,7 @@ export default function CertificateVerifyPage() {
     }
 
     return (
-        <div className="min-h-screen bg-[var(--background)] px-4 py-10 text-[var(--foreground)] sm:px-6">
+        <div lang={language} dir={isRtlLanguage(language) ? 'rtl' : 'ltr'} className="min-h-screen bg-[var(--background)] px-4 py-10 text-[var(--foreground)] sm:px-6">
             <div className="mx-auto max-w-3xl space-y-6">
                 <div className="flex items-center justify-between">
                     <Link href="/academy" className="inline-flex items-center gap-2.5 text-[var(--foreground)]">
@@ -72,27 +76,27 @@ export default function CertificateVerifyPage() {
                         </div>
                         <div>
                             <div className="text-sm font-bold text-[var(--foreground)]">Stockman Academy</div>
-                            <div className="text-[11px] text-[var(--text-muted)]">Vérification officielle de certificat</div>
+                            <div className="text-[11px] text-[var(--text-muted)]">{ac('certificate.official_verification')}</div>
                         </div>
                     </Link>
                     <Link
                         href="/academy"
                         className="rounded-lg border border-[var(--glass-border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[var(--foreground)] hover:opacity-85"
                     >
-                        Découvrir la formation
+                        {ac('certificate.discover_training')}
                     </Link>
                 </div>
 
                 {loading ? (
                     <div className="glass-card p-12 text-center text-sm text-[var(--text-muted)]">
-                        Vérification du certificat <span className="font-mono font-bold text-[var(--foreground)]">{code}</span>…
+                        {ac('certificate.verifying')} <span className="font-mono font-bold text-[var(--foreground)]">{code}</span>…
                     </div>
                 ) : notFound || !certificate ? (
                     <div className="glass-card border-rose-500/40 bg-rose-500/10 p-10 text-center">
                         <XCircle size={42} className="mx-auto text-[var(--danger)]" />
-                        <h1 className="mt-4 text-xl font-bold text-[var(--foreground)]">Certificat introuvable</h1>
+                        <h1 className="mt-4 text-xl font-bold text-[var(--foreground)]">{ac('certificate.not_found')}</h1>
                         <p className="mt-2 text-sm text-[var(--text-secondary)]">
-                            Aucun certificat Stockman Academy ne correspond à l&apos;identifiant <span className="font-mono font-bold text-[var(--foreground)]">{code || '—'}</span>.
+                            {ac('certificate.no_match', { code: code || '—' })}
                         </p>
                     </div>
                 ) : (
@@ -117,8 +121,8 @@ export default function CertificateVerifyPage() {
                                     }`}
                                 >
                                     {certificate.status === 'valid'
-                                        ? 'Certificat authentique et valide'
-                                        : 'Certificat révoqué'}
+                                        ? ac('certificate.authentic_valid')
+                                        : ac('certificate.revoked')}
                                 </span>
                             </div>
                             <span className="rounded-lg border border-[var(--glass-border)] bg-[var(--surface)] px-3 py-1 font-mono text-xs font-bold text-[var(--foreground)]">
@@ -130,35 +134,35 @@ export default function CertificateVerifyPage() {
                             <div>
                                 <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-bold text-[var(--warning)]">
                                     <Award size={14} />
-                                    CERTIFICAT DE COMPÉTENCES · NIVEAU {certificate.level}
+                                    {ac('certificate.skills_level', { level: certificate.level })}
                                 </div>
                                 <h1 className="mt-4 text-3xl font-extrabold text-[var(--foreground)]">{certificate.recipient_name}</h1>
                                 {certificate.store_name && (
-                                    <p className="mt-1 text-sm text-[var(--text-muted)]">Commerce : {certificate.store_name}</p>
+                                    <p className="mt-1 text-sm text-[var(--text-muted)]">{ac('certificate.business')} {certificate.store_name}</p>
                                 )}
                                 <p className="mt-4 text-lg font-bold text-[var(--success)]">{certificate.certificate_title}</p>
                             </div>
 
                             {certificate.status === 'revoked' && certificate.revoked_reason && (
                                 <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-4 text-sm text-[var(--danger)]">
-                                    Motif de révocation : {certificate.revoked_reason}
+                                    {ac('certificate.revocation_reason')} {certificate.revoked_reason}
                                 </div>
                             )}
 
                             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
                                 <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-3.5">
-                                    <div className="text-[11px] text-[var(--text-muted)]">Délivré le</div>
-                                    <div className="mt-0.5 text-sm font-bold text-[var(--foreground)]">{formatDateFr(certificate.issued_at)}</div>
+                                    <div className="text-[11px] text-[var(--text-muted)]">{ac('certificate.issued_on')}</div>
+                                    <div className="mt-0.5 text-sm font-bold text-[var(--foreground)]">{formatDate(certificate.issued_at)}</div>
                                 </div>
                                 <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-3.5">
-                                    <div className="text-[11px] text-[var(--text-muted)]">Score & mention</div>
+                                    <div className="text-[11px] text-[var(--text-muted)]">{ac('certificate.score_grade')}</div>
                                     <div className="mt-0.5 text-sm font-bold text-[var(--foreground)]">
                                         {certificate.score_percent != null ? `${certificate.score_percent}%` : '—'}
                                         {certificate.mention ? ` · ${certificate.mention}` : ''}
                                     </div>
                                 </div>
                                 <div className="col-span-2 rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-3.5 sm:col-span-1">
-                                    <div className="text-[11px] text-[var(--text-muted)]">Signataire</div>
+                                    <div className="text-[11px] text-[var(--text-muted)]">{ac('certificate.signatory')}</div>
                                     <div className="mt-0.5 text-sm font-bold text-[var(--foreground)]">{certificate.signatory}</div>
                                 </div>
                             </div>
@@ -166,7 +170,7 @@ export default function CertificateVerifyPage() {
                             {certificate.competencies?.length > 0 && (
                                 <div>
                                     <div className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                                        Compétences vérifiées
+                                        {ac('certificate.verified_skills')}
                                     </div>
                                     <ul className="mt-3 space-y-2">
                                         {certificate.competencies.map((comp: string, i: number) => (
@@ -188,14 +192,14 @@ export default function CertificateVerifyPage() {
                                         className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-500"
                                     >
                                         <Download size={15} />
-                                        Télécharger le PDF officiel
+                                        {ac('certificate.download_official_pdf')}
                                     </a>
                                     <button
                                         onClick={() => void handleCopy()}
                                         className="inline-flex items-center gap-2 rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] px-5 py-2.5 text-xs font-bold text-[var(--foreground)] hover:opacity-85"
                                     >
                                         <Share2 size={15} />
-                                        {copied ? 'Lien copié !' : 'Copier le lien de vérification'}
+                                        {copied ? ac('certificate.link_copied') : ac('certificate.copy_verification_link')}
                                     </button>
                                 </div>
                             )}

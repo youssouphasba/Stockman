@@ -1,0 +1,1 @@
+Yenilikler ve düzeltmeler: temassız kartla tahsilat, fiş yazdırma, verilerinizi geri getirme ve kararlılık iyileştirmeleri.

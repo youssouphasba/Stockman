@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import HomeClient from "./HomeClient";
 import StorefrontClient from "./shop/[slug]/StorefrontClient";
 import { notFound, redirect } from "next/navigation";
-import { fetchShopByDomain, fetchShopBySlug, isCustomStorefrontHost, shopSlugFromSubdomain, requestHost, requestOrigin, shopJsonLd, shopMetadata } from "../storefront/server";
+import { fetchShopByDomain, fetchShopBySlug, isCustomStorefrontHost, shopSlugFromSubdomain, requestHost, requestLanguage, requestOrigin, shopJsonLd, shopMetadata } from "../storefront/server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const host = await requestHost();
   const subdomainSlug = shopSlugFromSubdomain(host);
   if (subdomainSlug || isCustomStorefrontHost(host)) {
     const payload = subdomainSlug ? await fetchShopBySlug(subdomainSlug) : await fetchShopByDomain(host);
-    if (payload?.site?.slug) return shopMetadata(payload, await requestOrigin());
+    if (payload?.site?.slug) return shopMetadata(payload, await requestOrigin(), await requestLanguage());
     return { title: { absolute: "Boutique introuvable" }, robots: { index: false, follow: false } };
   }
   return metadata;
@@ -53,7 +53,7 @@ export default async function Page() {
     const slug = payload?.site?.slug;
     if (!slug) notFound();
     if (subdomainSlug && slug !== subdomainSlug) redirect(payload.site.base_url);
-    const jsonLd = shopJsonLd(payload, await requestOrigin());
+    const jsonLd = shopJsonLd(payload, await requestOrigin(), await requestLanguage());
     return (
       <>
         {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />}

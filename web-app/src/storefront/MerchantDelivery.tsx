@@ -5,6 +5,7 @@
 // destination, prix, franco restant, remises et total. La vitrine affiche le
 // devis, la commande le recalcule ; un mode non proposé est refusé côté serveur.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { sf } from '../lib/i18nText';
 
 export type MerchantDestination = {
     country: string;
@@ -108,7 +109,7 @@ export function useCheckoutQuote(args: {
                     if (requestRef.current !== requestId) return;
                     if (!response.ok) {
                         setQuote(null);
-                        setError(typeof data?.detail === 'string' ? data.detail : 'Le devis de livraison est indisponible.');
+                        setError(typeof data?.detail === 'string' ? data.detail : sf('delivery.quote_unavailable'));
                         return;
                     }
                     setQuote(data as CheckoutQuote);
@@ -117,7 +118,7 @@ export function useCheckoutQuote(args: {
                 .catch(() => {
                     if (requestRef.current !== requestId) return;
                     setQuote(null);
-                    setError('Le devis de livraison est indisponible. Vérifiez votre connexion.');
+                    setError(sf('delivery.quote_unavailable_check'));
                 })
                 .finally(() => {
                     if (requestRef.current === requestId) setLoading(false);
@@ -158,18 +159,18 @@ export function MerchantDeliveryPicker({ variant, destination, onDestination, op
     return (
         <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
-                <input value={destination.city} onChange={update('city')} placeholder="Ville" autoComplete="address-level2" aria-label="Ville de livraison" className={fieldClass[variant]} />
-                <input value={destination.postal_code} onChange={update('postal_code')} placeholder="Code postal" autoComplete="postal-code" aria-label="Code postal" className={fieldClass[variant]} />
-                <input value={destination.region} onChange={update('region')} placeholder="Région (si demandée)" autoComplete="address-level1" aria-label="Région" className={fieldClass[variant]} />
-                <input value={destination.country} onChange={(event) => onDestination({ ...destination, country: event.target.value.toUpperCase().slice(0, 2) })} placeholder="Pays (FR, SN…)" autoComplete="country" aria-label="Code pays" className={fieldClass[variant]} />
+                <input value={destination.city} onChange={update('city')} placeholder={sf('common.city')} autoComplete="address-level2" aria-label={sf('delivery.delivery_city')} className={fieldClass[variant]} />
+                <input value={destination.postal_code} onChange={update('postal_code')} placeholder={sf('common.postal_code')} autoComplete="postal-code" aria-label={sf('common.postal_code')} className={fieldClass[variant]} />
+                <input value={destination.region} onChange={update('region')} placeholder={sf('delivery.region_if_requested')} autoComplete="address-level1" aria-label={sf('delivery.region')} className={fieldClass[variant]} />
+                <input value={destination.country} onChange={(event) => onDestination({ ...destination, country: event.target.value.toUpperCase().slice(0, 2) })} placeholder={sf('account.country_code_fr_sn')} autoComplete="country" aria-label={sf('delivery.country_code')} className={fieldClass[variant]} />
             </div>
-            {loading && <p className={`text-sm ${mutedClass[variant]}`}>Calcul des modes de livraison…</p>}
+            {loading && <p className={`text-sm ${mutedClass[variant]}`}>{sf('delivery.calculating_methods')}</p>}
             {!loading && options.length === 0 && (
                 <p className={`text-sm ${mutedClass[variant]}`}>
-                    Indiquez votre ville, votre code postal et votre pays pour voir les modes de livraison proposés.
+                    {sf('delivery.enter_city_postal_country')}
                 </p>
             )}
-            <div className="space-y-2" role="radiogroup" aria-label="Mode de livraison">
+            <div className="space-y-2" role="radiogroup" aria-label={sf('checkout.delivery_method')}>
                 {options.map((option) => (
                     <button
                         key={option.id}
@@ -188,11 +189,11 @@ export function MerchantDeliveryPicker({ variant, destination, onDestination, op
                             {option.detail && <span className={`block text-xs ${mutedClass[variant]}`}>{option.detail}</span>}
                             {option.remaining_for_free != null && option.remaining_for_free > 0 && (
                                 <span className="block text-xs font-medium">
-                                    Plus que {format(option.remaining_for_free)} pour la livraison offerte
+                                    {sf('delivery.more_for_free_delivery', { amount: format(option.remaining_for_free) })}
                                 </span>
                             )}
                         </span>
-                        <span className="font-semibold">{option.fee === 0 ? 'Offerte' : format(option.fee)}</span>
+                        <span className="font-semibold">{option.fee === 0 ? sf('common.free_delivery') : format(option.fee)}</span>
                     </button>
                 ))}
             </div>
@@ -200,10 +201,10 @@ export function MerchantDeliveryPicker({ variant, destination, onDestination, op
                 <textarea
                     value={destination.address}
                     onChange={update('address')}
-                    placeholder="Adresse de livraison complète"
+                    placeholder={sf('delivery.full_delivery_address')}
                     rows={2}
                     autoComplete="street-address"
-                    aria-label="Adresse de livraison complète"
+                    aria-label={sf('delivery.full_delivery_address')}
                     className={`${fieldClass[variant]} resize-none`}
                 />
             )}
@@ -223,7 +224,7 @@ export function PromoCodeField({ variant, appliedCode, onApply, error, automatic
         <div className="space-y-2">
             {automaticTitles.length > 0 && (
                 <div className={`${boxClass[variant]} text-sm`}>
-                    <p className="font-semibold">Promotions en cours</p>
+                    <p className="font-semibold">{sf('delivery.current_promotions')}</p>
                     <ul className={`mt-1 list-disc pl-5 ${mutedClass[variant]}`}>
                         {automaticTitles.map((title) => <li key={title}>{title}</li>)}
                     </ul>
@@ -233,8 +234,8 @@ export function PromoCodeField({ variant, appliedCode, onApply, error, automatic
                 <input
                     value={appliedCode ?? draft}
                     onChange={(event) => { setDraft(event.target.value.toUpperCase()); if (appliedCode) onApply(null); }}
-                    placeholder="Code promo"
-                    aria-label="Code promo"
+                    placeholder={sf('delivery.promo_code')}
+                    aria-label={sf('delivery.promo_code')}
                     className={fieldClass[variant]}
                 />
                 <button
@@ -243,7 +244,7 @@ export function PromoCodeField({ variant, appliedCode, onApply, error, automatic
                     onClick={() => onApply(appliedCode ? null : draft.trim().toUpperCase() || null)}
                     className={`shrink-0 rounded-xl border px-4 text-sm font-semibold disabled:opacity-40 ${variant === 'basic' ? 'border-slate-200' : 'border-[var(--sf-border)]'}`}
                 >
-                    {appliedCode ? 'Retirer' : 'Appliquer'}
+                    {appliedCode ? sf('common.remove') : sf('common.apply')}
                 </button>
             </div>
             {error && <p role="alert" className="text-sm font-medium">{error}</p>}
@@ -261,7 +262,7 @@ export function QuoteDiscountLines({ variant, quote, format }: {
         <>
             {quote.discounts.map((discount, index) => (
                 <div key={`${discount.promotion_id || discount.title}-${index}`} className={`flex items-baseline justify-between text-sm ${mutedClass[variant]}`}>
-                    <span>{discount.title || 'Remise'}{discount.code ? ` (${discount.code})` : ''}</span>
+                    <span>{discount.title || sf('delivery.discount')}{discount.code ? ` (${discount.code})` : ''}</span>
                     <span>-{format(discount.amount)}</span>
                 </div>
             ))}

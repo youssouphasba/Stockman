@@ -6,6 +6,7 @@ import { ChevronRight, Mail, MapPin, Menu, Phone, Search, ShoppingBag, X } from 
 import type { NavigationItem } from './routes';
 import type { StorefrontLink } from './collections';
 import { useModalDialog } from './dialog';
+import { sf } from '../lib/i18nText';
 import { booleanSetting, enumSetting, textSetting, type StorefrontPageKind, type StorefrontRoute, type StorefrontSite, type ThemeSettings } from './types';
 
 export function siteDisplayName(settings: ThemeSettings, site: StorefrontSite) {
@@ -94,7 +95,7 @@ export function Header({ settings, site, logoUrl, items, collections = [], curre
     const navigate = (target: StorefrontRoute) => { setMenuOpen(false); onNavigate(target); };
     const isCurrent = (item: NavigationItem) => item.pageId !== null && item.pageId === currentPageId;
     const nav = (
-        <nav aria-label="Navigation principale" className="hidden min-w-0 items-center gap-1 lg:flex">
+        <nav aria-label={sf('layout.navigation')} className="hidden min-w-0 items-center gap-1 lg:flex">
             {items.map((item) => (
                 <button
                     key={item.pageId ?? item.route}
@@ -121,15 +122,15 @@ export function Header({ settings, site, logoUrl, items, collections = [], curre
     );
     const search = showSearch && (
         <form role="search" className="hidden md:block" onSubmit={(event) => { event.preventDefault(); onSearch(query); }}>
-            <label htmlFor="sf-search" className="sr-only">Rechercher un produit</label>
+            <label htmlFor="sf-search" className="sr-only">{sf('common.search_product')}</label>
             <div className="flex items-center gap-2 rounded-[var(--sf-radius-pill)] border border-[var(--sf-border)] bg-[var(--sf-bg)] px-4 focus-within:border-[var(--sf-text)]">
                 <Search className="h-4 w-4 text-[var(--sf-muted)]" aria-hidden="true" />
-                <input id="sf-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher" className="h-10 w-40 bg-transparent text-sm text-[var(--sf-text)] outline-none placeholder:text-[var(--sf-muted)] xl:w-56" />
+                <input id="sf-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={sf('common.search')} className="h-10 w-40 bg-transparent text-sm text-[var(--sf-text)] outline-none placeholder:text-[var(--sf-muted)] xl:w-56" />
             </div>
         </form>
     );
     const cart = (
-        <button type="button" onClick={onOpenCart} aria-label={`Ouvrir le panier, ${cartCount} article${cartCount > 1 ? 's' : ''}`} className="relative inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--sf-text)] hover:bg-[var(--sf-surface)]">
+        <button type="button" onClick={onOpenCart} aria-label={sf('layout.open_cart_count', { count: cartCount })} className="relative inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--sf-text)] hover:bg-[var(--sf-surface)]">
             <ShoppingBag className="h-5 w-5" aria-hidden="true" />
             {cartCount > 0 && <span className="absolute -right-0.5 -top-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--sf-accent)] px-1.5 text-[11px] font-semibold leading-5 text-[var(--sf-on-accent)]">{cartCount}</span>}
         </button>
@@ -141,7 +142,7 @@ export function Header({ settings, site, logoUrl, items, collections = [], curre
             className={`sticky top-0 z-40 border-b transition-colors ${transparentTop ? 'border-transparent bg-[var(--sf-bg)]/60 backdrop-blur-md' : 'border-[var(--sf-border)] bg-[var(--sf-bg)]/95 backdrop-blur supports-[backdrop-filter]:bg-[var(--sf-bg)]/85'}`}
         >
             <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:h-20 sm:gap-4 sm:px-6 lg:px-8">
-                <button type="button" onClick={() => setMenuOpen(true)} aria-label="Ouvrir le menu" aria-expanded={menuOpen} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--sf-text)] hover:bg-[var(--sf-surface)] lg:hidden">
+                <button type="button" onClick={() => setMenuOpen(true)} aria-label={sf('layout.open_menu')} aria-expanded={menuOpen} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--sf-text)] hover:bg-[var(--sf-surface)] lg:hidden">
                     <Menu className="h-5 w-5" aria-hidden="true" />
                 </button>
                 {centered ? (
@@ -161,21 +162,21 @@ export function Header({ settings, site, logoUrl, items, collections = [], curre
             {menuOpen && (
                 <div className="fixed inset-0 z-50 lg:hidden">
                     <div className="sf-overlay absolute inset-0 bg-[var(--sf-overlay)]" onClick={() => setMenuOpen(false)} aria-hidden="true" />
-                    <div ref={menuRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Menu" className="sf-drawer-left relative flex h-full w-[86vw] max-w-sm flex-col overflow-y-auto bg-[var(--sf-bg)] text-[var(--sf-text)] shadow-2xl">
+                    <div ref={menuRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={sf('layout.menu')} className="sf-drawer-left relative flex h-full w-[86vw] max-w-sm flex-col overflow-y-auto bg-[var(--sf-bg)] text-[var(--sf-text)] shadow-2xl">
                         <div className="flex items-center justify-between gap-3 border-b border-[var(--sf-border)] px-5 py-4">
                             <Brand name={name} logoUrl={logoUrl} />
-                            <button type="button" onClick={() => setMenuOpen(false)} aria-label="Fermer le menu" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-[var(--sf-surface)]"><X className="h-5 w-5" aria-hidden="true" /></button>
+                            <button type="button" onClick={() => setMenuOpen(false)} aria-label={sf('layout.close_menu')} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-[var(--sf-surface)]"><X className="h-5 w-5" aria-hidden="true" /></button>
                         </div>
                         {showSearch && (
                             <form role="search" className="px-5 pt-5" onSubmit={(event) => { event.preventDefault(); setMenuOpen(false); onSearch(query); }}>
-                                <label htmlFor="sf-search-mobile" className="sr-only">Rechercher un produit</label>
+                                <label htmlFor="sf-search-mobile" className="sr-only">{sf('common.search_product')}</label>
                                 <div className="flex items-center gap-2 rounded-[var(--sf-radius-pill)] border border-[var(--sf-border)] bg-[var(--sf-bg)] px-4 focus-within:border-[var(--sf-text)]">
                                     <Search className="h-4 w-4 text-[var(--sf-muted)]" aria-hidden="true" />
-                                    <input id="sf-search-mobile" type="search" enterKeyHint="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher un produit" className="h-12 w-full bg-transparent text-base outline-none placeholder:text-[var(--sf-muted)]" />
+                                    <input id="sf-search-mobile" type="search" enterKeyHint="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={sf('common.search_product')} className="h-12 w-full bg-transparent text-base outline-none placeholder:text-[var(--sf-muted)]" />
                                 </div>
                             </form>
                         )}
-                        <nav aria-label="Navigation mobile" className="flex flex-col px-3 pt-4">
+                        <nav aria-label={sf('layout.mobile_navigation')} className="flex flex-col px-3 pt-4">
                             {items.map((item) => (
                                 <button key={item.pageId ?? item.route} type="button" onClick={() => navigate(item.route)} aria-current={isCurrent(item) ? 'page' : undefined} className={`flex min-h-14 items-center justify-between gap-3 rounded-[var(--sf-radius)] px-3 text-left text-xl font-semibold [font-family:var(--sf-font-heading)] ${isCurrent(item) ? 'bg-[var(--sf-surface)]' : 'hover:bg-[var(--sf-surface)]'}`}>
                                     <span className="min-w-0 break-words">{item.label}</span>
@@ -222,8 +223,8 @@ export function Footer({ settings, site, items, collections = [], policies = [],
     const paymentBadges = showBadges ? [
         ...(wallets.some((w) => w.id === 'orange_money') ? ['Orange Money'] : []),
         ...(wallets.some((w) => w.id === 'wave') ? ['Wave'] : []),
-        ...(site.payment?.on_delivery ? ['À la livraison'] : []),
-        ...(site.denkma_delivery ? ['Livraison Denkma'] : []),
+        ...(site.payment?.on_delivery ? [sf('layout.cash_on_delivery')] : []),
+        ...(site.denkma_delivery ? [sf('layout.denkma_delivery')] : []),
     ] : [];
     return (
         <footer className="mt-20 border-t border-[var(--sf-border)] bg-[var(--sf-surface)] text-[var(--sf-text)]">
@@ -241,8 +242,8 @@ export function Footer({ settings, site, items, collections = [], policies = [],
                         </div>
                     )}
                 </div>
-                <nav aria-label="Pied de page">
-                    <p className="text-sm font-semibold">Navigation</p>
+                <nav aria-label={sf('layout.footer')}>
+                    <p className="text-sm font-semibold">{sf('layout.navigation')}</p>
                     <ul className="mt-3 space-y-2">
                         {items.map((item) => (
                             <li key={item.pageId ?? item.route}><button type="button" onClick={() => onNavigate(item.route)} className="break-words text-left text-sm text-[var(--sf-muted)] hover:text-[var(--sf-text)]">{item.label}</button></li>
@@ -252,8 +253,8 @@ export function Footer({ settings, site, items, collections = [], policies = [],
                 {(collections.length > 0 || policies.length > 0) && (
                     <div className="grid gap-10 sm:grid-cols-2">
                         {collections.length > 0 && (
-                            <nav aria-label="Collections">
-                                <p className="text-sm font-semibold">Collections</p>
+                            <nav aria-label={sf('layout.collections')}>
+                                <p className="text-sm font-semibold">{sf('layout.collections')}</p>
                                 <ul className="mt-3 space-y-2">
                                     {collections.map((link) => (
                                         <li key={link.href}><a href={link.href} className="break-words text-sm text-[var(--sf-muted)] hover:text-[var(--sf-text)]">{link.label}</a></li>
@@ -262,8 +263,8 @@ export function Footer({ settings, site, items, collections = [], policies = [],
                             </nav>
                         )}
                         {policies.length > 0 && (
-                            <nav aria-label="Informations">
-                                <p className="text-sm font-semibold">Informations</p>
+                            <nav aria-label={sf('layout.information')}>
+                                <p className="text-sm font-semibold">{sf('layout.information')}</p>
                                 <ul className="mt-3 space-y-2">
                                     {policies.map((link) => (
                                         <li key={link.href}><a href={link.href} className="break-words text-sm text-[var(--sf-muted)] hover:text-[var(--sf-text)]">{link.label}</a></li>
@@ -274,7 +275,7 @@ export function Footer({ settings, site, items, collections = [], policies = [],
                     </div>
                 )}
                 <div>
-                    <p className="text-sm font-semibold">Nous joindre</p>
+                    <p className="text-sm font-semibold">{sf('layout.contact_us')}</p>
                     <ul className="mt-3 space-y-2 text-sm text-[var(--sf-muted)]">
                         {site.address && <li className="flex gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>{site.address}</span></li>}
                         {site.phone && <li className="flex gap-2"><Phone className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><a href={`tel:${site.phone.replace(/\s+/g, '')}`} className="hover:text-[var(--sf-text)]">{site.phone}</a></li>}
@@ -301,8 +302,8 @@ export function Footer({ settings, site, items, collections = [], policies = [],
 export function PreviewBanner({ siteEnabled, demoMessage }: { expiresAt?: string | null; siteEnabled?: boolean; demoMessage?: string | null }) {
     return (
         <div role="status" className="border-b border-[#F59E0B] bg-[#FFFBEB] px-4 py-3 text-center text-sm font-semibold leading-6 text-[#78350F]">
-            Aperçu privé · commandes désactivées.
-            {siteEnabled === false ? ' Site public désactivé.' : ''}
+            {sf('layout.preview_banner')}
+            {siteEnabled === false ? sf('layout.public_site_disabled') : ''}
             {demoMessage ? ` ${demoMessage}` : ''}
         </div>
     );
@@ -313,10 +314,10 @@ export function EmptySectionFrame({ label }: { label: string }) {
     return (
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
             <div className="rounded-[var(--sf-radius-lg)] border-2 border-dashed border-[var(--sf-border)] px-6 py-10 text-center text-sm text-[var(--sf-muted)]">
-                Section à compléter : {label}. Elle reste masquée sur le site public tant qu'elle est vide.
+                {sf('layout.section_to_complete', { label })}
                 {/* Visible seulement dans l'éditeur visuel (voir storefront.css), qui ouvre alors les réglages de la section. */}
                 <span className="sf-complete mt-4 justify-center">
-                    <button type="button" data-sf-complete="" className="inline-flex min-h-10 items-center rounded-full bg-[#10B981] px-4 text-sm font-semibold text-[#052e16]">Ouvrir les réglages de la section</button>
+                    <button type="button" data-sf-complete="" className="inline-flex min-h-10 items-center rounded-full bg-[#10B981] px-4 text-sm font-semibold text-[#052e16]">{sf('layout.open_section_settings')}</button>
                 </span>
             </div>
         </div>

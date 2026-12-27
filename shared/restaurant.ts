@@ -816,3 +816,108 @@ export function stockoutDecision(
   if (availableQty >= requestedQty) return 'ok';
   return settings?.stockout_behavior === 'block' ? 'block' : 'warn';
 }
+
+// ---------------------------------------------------------------------------
+// Libellés localisés (lot 5) : les constantes ci-dessus gardent leurs valeurs
+// françaises historiques, car certaines sont stockées (postes cuisine, zones,
+// catégories de charges) ou comparées. L'affichage passe par ces accesseurs,
+// traduits via l'espace shared.restaurant.* des dictionnaires mobile et web.
+// Le traducteur est enregistré par chaque application (même motif que
+// orderPayment) pour garder ce fichier sans dépendance à i18next.
+// ---------------------------------------------------------------------------
+
+export type SharedRestaurantTranslator = (
+  key: string,
+  fallback: string,
+  vars?: Record<string, string | number>,
+) => string;
+
+let sharedRestaurantTranslator: SharedRestaurantTranslator | null = null;
+
+export function setSharedRestaurantTranslator(translator: SharedRestaurantTranslator | null): void {
+  sharedRestaurantTranslator = translator;
+}
+
+function sharedText(key: string, fallback: string, vars?: Record<string, string | number>): string {
+  return sharedRestaurantTranslator
+    ? sharedRestaurantTranslator(`shared.restaurant.${key}`, fallback, vars)
+    : fallback;
+}
+
+export function localizedKitchenStations(): string[] {
+  const keys = ['dishes', 'starters', 'grill', 'desserts', 'drinks'];
+  return DEFAULT_KITCHEN_STATIONS.map((label, index) => sharedText(`kitchen_stations.${keys[index]}`, label));
+}
+
+export function localizedTableZones(): string[] {
+  const keys = ['dining_room', 'terrace', 'vip', 'bar', 'counter'];
+  return TABLE_ZONES.map((label, index) => sharedText(`table_zones.${keys[index]}`, label));
+}
+
+export function localizedTableShapes(): Array<{ key: TableShape; label: string }> {
+  return TABLE_SHAPES.map((shape) => ({
+    key: shape.key,
+    label: sharedText(`table_shapes.${shape.key}`, shape.label),
+  }));
+}
+
+export function localizedTableStatusLabels(): Record<TableStatus, string> {
+  return {
+    free: sharedText('table_status.free', TABLE_STATUS_LABELS.free),
+    occupied: sharedText('table_status.occupied', TABLE_STATUS_LABELS.occupied),
+    bill_requested: sharedText('table_status.bill_requested', TABLE_STATUS_LABELS.bill_requested),
+    reserved: sharedText('table_status.reserved', TABLE_STATUS_LABELS.reserved),
+    cleaning: sharedText('table_status.cleaning', TABLE_STATUS_LABELS.cleaning),
+  };
+}
+
+export function localizedFoodProfileDescriptions(): Record<FoodProfileKey, string> {
+  return {
+    restaurant: sharedText('food_profiles.restaurant', FOOD_PROFILE_DESCRIPTIONS.restaurant),
+    fast_food: sharedText('food_profiles.fast_food', FOOD_PROFILE_DESCRIPTIONS.fast_food),
+    boulangerie: sharedText('food_profiles.boulangerie', FOOD_PROFILE_DESCRIPTIONS.boulangerie),
+    traiteur: sharedText('food_profiles.traiteur', FOOD_PROFILE_DESCRIPTIONS.traiteur),
+  };
+}
+
+export function localizedStaffRolePresets(): StaffRolePreset[] {
+  return STAFF_ROLE_PRESETS.map((preset) => ({
+    ...preset,
+    label: sharedText(`staff_roles.${preset.key}.label`, preset.label),
+    description: sharedText(`staff_roles.${preset.key}.description`, preset.description),
+  }));
+}
+
+export function localizedRestaurantExpenseCategories(): Array<{ key: string; label: string; example: string }> {
+  return RESTAURANT_EXPENSE_CATEGORIES.map((category) => ({
+    key: category.key,
+    label: sharedText(`expense_categories.${category.key}.label`, category.label),
+    example: sharedText(`expense_categories.${category.key}.example`, category.example),
+  }));
+}
+
+export function localizedSplitMethodChoices(
+  options?: RestaurantPaymentOptions | null,
+): SplitMethodChoice[] {
+  return splitMethodChoices(options).map((choice) => ({
+    key: choice.key,
+    label: sharedText(`payment_methods.${choice.key}`, choice.label),
+  }));
+}
+
+export function localizedRestaurantSubscriptionFeatures(): typeof RESTAURANT_SUBSCRIPTION_FEATURES {
+  const localize = (plan: 'starter' | 'pro' | 'enterprise') => {
+    const source = RESTAURANT_SUBSCRIPTION_FEATURES[plan];
+    return {
+      storesLabel: sharedText(`subscription.${plan}.stores_label`, source.storesLabel),
+      usersLabel: sharedText(`subscription.${plan}.users_label`, source.usersLabel),
+      features: source.features.map((feature, index) =>
+        sharedText(`subscription.${plan}.features.${index}`, feature)),
+    };
+  };
+  return {
+    starter: localize('starter'),
+    pro: localize('pro'),
+    enterprise: localize('enterprise'),
+  };
+}

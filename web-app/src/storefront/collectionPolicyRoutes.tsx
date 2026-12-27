@@ -7,6 +7,7 @@ import { CollectionContent, CollectionPageView, PolicyPageView } from './Collect
 import ThemeStorefront from './ThemeStorefront';
 import { templatePage } from './templates';
 import { isCollectionSlug } from './collections';
+import { serverText } from './serverI18n';
 import {
     COLLECTION_PAGE_SIZE,
     collectionJsonLd,
@@ -21,6 +22,7 @@ import {
     policyJsonLd,
     policyMetadata,
     requestHost,
+    requestLanguage,
     requestOrigin,
     shopSlugFromSubdomain,
     type PublicCollectionPayload,
@@ -54,10 +56,13 @@ async function loadCollection(target: ShopTarget, collectionSlug: string, page: 
 }
 
 export async function collectionRouteMetadata(target: ShopTarget, collectionSlug: string, page: number): Promise<Metadata> {
-    if (!isCollectionSlug(collectionSlug)) return notFoundMetadata('Collection introuvable');
+    const language = await requestLanguage();
+    if (!isCollectionSlug(collectionSlug)) {
+        return notFoundMetadata(serverText(language, 'storefront.server.collection_not_found'));
+    }
     const { payload, origin } = await loadCollection(target, collectionSlug, page);
-    if (!payload) return notFoundMetadata('Collection introuvable');
-    return collectionMetadata(payload, origin, page);
+    if (!payload) return notFoundMetadata(serverText(language, 'storefront.server.collection_not_found'));
+    return collectionMetadata(payload, origin, page, language);
 }
 
 export async function CollectionRoutePage({ target, collectionSlug, page }: {
@@ -81,7 +86,8 @@ export async function CollectionRoutePage({ target, collectionSlug, page }: {
     const navSite = shopPayload?.site
         ? { ...shopPayload.site, collections: shopPayload.collections ?? shopPayload.site.collections, policies: shopPayload.policies ?? shopPayload.site.policies }
         : null;
-    const plain = <CollectionPageView payload={current} site={navSite} linkBase={linkBase} page={page} />;
+    const language = await requestLanguage();
+    const plain = <CollectionPageView payload={current} site={navSite} linkBase={linkBase} page={page} language={language} />;
     // Gabarit collection du thème publié : ses sections entourent le contenu collection, avec
     // l'en-tête, le pied de page et le panier du thème. Absent ou modèle Basic : rendu habituel.
     const themed = shopPayload?.theme?.document
@@ -89,7 +95,7 @@ export async function CollectionRoutePage({ target, collectionSlug, page }: {
         : null;
     return (
         <>
-            <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: collectionJsonLd(current, origin) }} />
+            <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: collectionJsonLd(current, origin, language) }} />
             {themed ? (
                 <ThemeStorefront
                     slug={current.site.slug}
@@ -99,8 +105,8 @@ export async function CollectionRoutePage({ target, collectionSlug, page }: {
                         template: current.collection.template,
                         products: current.products,
                         total: current.total,
-                        content: <CollectionContent payload={current} site={navSite} linkBase={linkBase} page={page} />,
-                        headerContent: <CollectionContent payload={current} site={navSite} linkBase={linkBase} page={page} showCatalog={false} />,
+                        content: <CollectionContent payload={current} site={navSite} linkBase={linkBase} page={page} language={language} />,
+                        headerContent: <CollectionContent payload={current} site={navSite} linkBase={linkBase} page={page} showCatalog={false} language={language} />,
                     }}
                 />
             ) : plain}
@@ -118,9 +124,10 @@ async function loadPolicy(target: ShopTarget, key: string) {
 }
 
 export async function policyRouteMetadata(target: ShopTarget, policyKey: string): Promise<Metadata> {
+    const language = await requestLanguage();
     const { shopPayload, policy, origin } = await loadPolicy(target, policyKey);
-    if (!policy) return notFoundMetadata('Page introuvable');
-    return policyMetadata(shopPayload, policy, origin);
+    if (!policy) return notFoundMetadata(serverText(language, 'storefront.server.page_not_found'));
+    return policyMetadata(shopPayload, policy, origin, language);
 }
 
 export async function PolicyRoutePage({ target, policyKey }: { target: ShopTarget; policyKey: string }) {
@@ -132,10 +139,11 @@ export async function PolicyRoutePage({ target, policyKey }: { target: ShopTarge
         redirect(`${base}/politiques/${encodeURIComponent(policy.slug || policy.key)}`);
     }
     const linkBase = requestedSlug && !('root' in target && target.root) ? `/shop/${encodeURIComponent(shopPayload.site.slug)}` : '';
+    const language = await requestLanguage();
     return (
         <>
-            <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: policyJsonLd(shopPayload, policy, origin) }} />
-            <PolicyPageView site={{ ...shopPayload.site, collections: shopPayload.collections ?? shopPayload.site.collections, policies: shopPayload.policies ?? shopPayload.site.policies }} policy={policy} linkBase={linkBase} />
+            <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: policyJsonLd(shopPayload, policy, origin, language) }} />
+            <PolicyPageView site={{ ...shopPayload.site, collections: shopPayload.collections ?? shopPayload.site.collections, policies: shopPayload.policies ?? shopPayload.site.policies }} policy={policy} linkBase={linkBase} language={language} />
         </>
     );
 }

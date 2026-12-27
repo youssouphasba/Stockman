@@ -24,8 +24,10 @@ import { collectionLinks, policyLinks, storefrontLinkBase } from './collections'
 import { hasCatalogSection, templatePage, templateSections } from './templates';
 import { usePathname } from 'next/navigation';
 import themeContract from '../lib/ecommerceThemeContract.json';
+import { useTranslation } from 'react-i18next';
+import { isRtlLanguage, sf } from '../lib/i18nText';
 
-const PREVIEW_UNAVAILABLE = "Cet aperçu a expiré ou n'existe pas. Créez-en un nouveau depuis Stockman.";
+const previewUnavailable = () => sf('catalog.preview_expired');
 const HEADING_SECTIONS = ['hero', 'catalog', 'contact'];
 const MOTION_STYLES = ['none', 'subtle', 'expressive'] as const;
 const TOAST_DURATION = 4000;
@@ -91,6 +93,9 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
     // Page collection servie dans le thème : sections du gabarit autour du contenu collection.
     collectionTemplate?: CollectionTemplate | null;
 }) {
+    // Abonnement à la langue : les textes sf() des sections se relisent au changement.
+    const { i18n } = useTranslation();
+    const language = i18n.language;
     const preview = Boolean(previewToken);
     const pathname = usePathname() || '/';
     const [payload, setPayload] = useState<StorefrontPayload | null>(initialPayload || null);
@@ -146,11 +151,11 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
             : fetch(`/api/public/ecommerce/${slug}`, { cache: 'no-store' });
         request
             .then(async (response) => {
-                if (!response.ok) throw new Error(previewToken ? PREVIEW_UNAVAILABLE : 'Boutique en ligne introuvable.');
+                if (!response.ok) throw new Error(previewToken ? previewUnavailable() : sf('catalog.shop_not_found'));
                 return response.json();
             })
             .then((data: StorefrontPayload) => { if (!cancelled) { setPayload(data); setError(null); } })
-            .catch((err) => { if (!cancelled && !initialPayload) setError(err?.message || 'Impossible de charger cette boutique.'); });
+            .catch((err) => { if (!cancelled && !initialPayload) setError(err?.message || sf('catalog.cannot_load_shop')); });
         return () => { cancelled = true; };
     }, [initialPayload, previewToken, slug]);
 
@@ -280,10 +285,10 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
     const motion: MotionStyle = payload?.theme ? enumSetting(payload.theme.document.global_settings, 'animation_style', MOTION_STYLES, 'none') : 'none';
     const revealing = useScrollReveal(root, motion !== 'none');
 
-    if (error && !payload) return <StatusScreen title="Boutique indisponible" text={error} />;
-    if (!payload) return <StatusScreen title="Chargement de la boutique..." />;
+    if (error && !payload) return <StatusScreen title={sf('catalog.shop_unavailable')} text={error} />;
+    if (!payload) return <StatusScreen title={sf('catalog.loading_shop')} />;
     // Sans thème à sections (par exemple juste après un retour à Stockman Basic), le rendu Basic prend le relais.
-    if (!payload.theme) return <>{fallback ?? <StatusScreen title="Boutique indisponible" />}</>;
+    if (!payload.theme) return <>{fallback ?? <StatusScreen title={sf('catalog.shop_unavailable')} />}</>;
 
     const { document: themeDocument, media } = payload.theme;
     const settings = themeDocument.global_settings;
@@ -335,6 +340,8 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
             onOpenProduct={productRoute.open}>
         <div
             ref={setRoot}
+            lang={language}
+            dir={isRtlLanguage(language) ? 'rtl' : 'ltr'}
             data-motion={motion}
             data-model={themeDocument.model_id}
             data-category={modelStudio?.category || 'general'}
@@ -344,7 +351,7 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
             style={{ ...tokens.style, ...fonts } as React.CSSProperties}
         >
             <StorefrontMarketing payload={payload} preview={preview} />
-            <a href="#sf-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-[var(--sf-bg)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold">Aller au contenu</a>
+            <a href="#sf-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-[var(--sf-bg)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold">{sf('catalog.go_to_content')}</a>
             {preview && !embedded && <PreviewBanner expiresAt={payload.preview?.expires_at} siteEnabled={payload.preview?.site_enabled} demoMessage={payload.preview?.demo_products?.message?.includes('démonstration') ? payload.preview.demo_products.message : null} />}
             <AnnouncementBar settings={settings} onNavigate={navigate} />
             <Header settings={settings} site={payload.site} logoUrl={logoUrl} items={navigation.header} collections={collections} currentPageId={currentPage?.id ?? null} cartCount={commerce.count} onNavigate={navigate} onSearch={search} onOpenCart={() => setCartOpen(true)} isHome={currentPage?.kind === 'home'} account={<AccountButton />} />
@@ -352,9 +359,9 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
                 <div key={currentPage?.id || 'page'} className="sf-page">
                     {!currentPage && (
                         <section className="mx-auto max-w-2xl px-4 py-24 text-center sm:px-6">
-                            <h1 className="text-2xl font-semibold tracking-tight [font-family:var(--sf-font-heading)] sm:text-3xl">Page introuvable</h1>
-                            <p className="mt-3 text-sm leading-6 text-[var(--sf-muted)]">Cette page n'existe pas ou n'est plus disponible.</p>
-                            <button type="button" onClick={() => navigate('home')} className={`mt-8 ${accentButtonClass(tokens.accentNeedsOutline)}`}>Retour à l'accueil</button>
+                            <h1 className="text-2xl font-semibold tracking-tight [font-family:var(--sf-font-heading)] sm:text-3xl">{sf('catalog.page_not_found')}</h1>
+                            <p className="mt-3 text-sm leading-6 text-[var(--sf-muted)]">{sf('catalog.page_gone')}</p>
+                            <button type="button" onClick={() => navigate('home')} className={`mt-8 ${accentButtonClass(tokens.accentNeedsOutline)}`}>{sf('catalog.back_home')}</button>
                         </section>
                     )}
                     {collectionTemplate && !currentPage && collectionTemplate.content}
@@ -376,9 +383,9 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
                                     onClick={() => selectSection(section.id)}
                                     className={`rounded-full bg-[#10B981] px-3 py-1 text-xs font-semibold text-[#052e16] shadow ${highlighted === section.id || section.hidden ? '' : 'opacity-0 group-hover/sf:opacity-100 focus:opacity-100'}`}
                                 >
-                                    Modifier : {sectionLabel(section.type)}
+                                    {sf('catalog.edit_label', { label: sectionLabel(section.type) })}
                                 </button>
-                                {section.hidden && <span className="rounded-full bg-[#1F2937] px-3 py-1 text-xs font-semibold text-[#F9FAFB] shadow">Masquée sur le site public</span>}
+                                {section.hidden && <span className="rounded-full bg-[#1F2937] px-3 py-1 text-xs font-semibold text-[#F9FAFB] shadow">{sf('catalog.hidden_public')}</span>}
                             </div>
                             <div className={section.hidden ? 'opacity-40' : undefined}>{renderSection(section, context, section.id === firstVisible)}</div>
                             {index === sections.length - 1 && <InsertButton index={index + 1} onInsert={insertAt} edge="bottom" />}
@@ -418,7 +425,7 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
                 />
             )}
             {cartOpen && <CartDrawer commerce={commerce} site={payload.site} preview={preview} outline={tokens.accentNeedsOutline} onClose={() => setCartOpen(false)} />}
-            <p className="sr-only" aria-live="polite">{added ? `${added.product.name} a été ajouté au panier.` : ''}</p>
+            <p className="sr-only" aria-live="polite">{added ? sf('catalog.added_named_to_cart', { name: added.product.name }) : ''}</p>
             {added && !cartOpen && !product && (
                 <CartToast
                     key={added.at}
@@ -442,11 +449,11 @@ function InsertButton({ index, onInsert, edge }: { index: number; onInsert: (ind
         <button
             type="button"
             onClick={(event) => { event.stopPropagation(); onInsert(index); }}
-            aria-label="Ajouter une section ici"
-            title="Ajouter une section ici"
+            aria-label={sf('catalog.add_section_here')}
+            title={sf('catalog.add_section_here')}
             className={`absolute left-1/2 z-40 inline-flex h-8 -translate-x-1/2 items-center gap-1 rounded-full bg-[#10B981] px-3 text-xs font-semibold text-[#052e16] shadow ${place} ${edge === 'center' ? '' : 'opacity-0 group-hover/sf:opacity-100 focus:opacity-100'}`}
         >
-            <span aria-hidden="true" className="text-base leading-none">+</span>Section
+            <span aria-hidden="true" className="text-base leading-none">+</span>{sf('catalog.section')}
         </button>
     );
 }

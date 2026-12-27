@@ -13,6 +13,7 @@ import { setBoxtalShippingTranslator } from '../lib/boxtalShipping';
 import { setEcommerceAppearanceTranslator } from '../lib/ecommerceAppearance';
 import { setEcommerceDomainTranslator } from '../lib/ecommerceDomain';
 import { setEcommerceSetupTranslator } from '../lib/ecommerceSetup';
+import { setSharedRestaurantTranslator } from '../../../shared/restaurant';
 
 function mergeTranslations(base: Record<string, unknown>, updates: Record<string, unknown>): Record<string, unknown> {
     return Object.fromEntries(Array.from(new Set([...Object.keys(base), ...Object.keys(updates)]), (key) => {
@@ -128,5 +129,6 @@ setBoxtalShippingTranslator(translateShared);
 setEcommerceAppearanceTranslator(translateShared);
 setEcommerceDomainTranslator(translateShared);
 setEcommerceSetupTranslator(translateShared);
+setSharedRestaurantTranslator(translateShared);
 
 export default i18n;
