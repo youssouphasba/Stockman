@@ -447,7 +447,14 @@
       "errorPasswordLength": "Das Passwort muss mindestens 6 Zeichen enthalten",
       "errorPasswordsMismatch": "Passwörter stimmen nicht überein",
       "errorTerms": "Bitte akzeptieren Sie die AGB und die Datenschutzrichtlinie",
-      "errorRegister": "Fehler bei der Registrierung"
+      "errorRegister": "Fehler bei der Registrierung",
+      "hasWebsiteQuestion": "Haben Sie bereits eine Website?",
+      "websiteUrlLabel": "Ihre Website URL",
+      "websiteUrlPlaceholder": "https://myshop.com",
+      "websitePrepHint": "Stockman beginnt mit der Vorbereitung Ihrer Produkte, Kategorien, Varianten, Fotos und Kollektionen im Hintergrund, sobald Sie sich anmelden.",
+      "freeSiteTitle": "Stockman bietet Ihnen diese kostenlose Website!",
+      "freeSiteBody": "Automatisch mit Ihrem Bestand synchronisiert und mit wenigen Klicks anpassbar, sobald Ihr Konto erstellt wurde.",
+      "errorWebsiteUrl": "Geben Sie Ihre Website-URL ein oder wählen Sie \"Nein\"."
     },
     "verifyPhone": {
       "title": "Verifizierung",
@@ -2610,7 +2617,29 @@
       "email": "E-Mail",
       "debt": "Schuld",
       "debt_date": "Datum der Schuld",
-      "notes": "Notizen"
+      "notes": "Notizen",
+      "barcode": "Barcode (EAN)",
+      "image_url": "Bild (URL)",
+      "tax_rate": "MwSt. (%)",
+      "plu_code": "PLU-Code",
+      "variant_name": "Variante",
+      "option1_name": "Option 1 (Name)",
+      "option1_value": "Option 1 (Wert)",
+      "option2_name": "Option 2 (Name)",
+      "option2_value": "Option 2 (Wert)",
+      "loyalty_points": "Loyalitätspunkte",
+      "credit_balance": "Speicherkredite",
+      "address": "Anschrift",
+      "contact_name": "Kontakt",
+      "products_supplied": "Gelieferte Erzeugnisse",
+      "payment_conditions": "Zahlungsbedingungen",
+      "delivery_delay": "Lieferzeit",
+      "balance_due": "Saldo fällig",
+      "compare_at_price": "Preisvergleich",
+      "subcategory": "Unterkategorie",
+      "weight_kg": "Gewicht (kg)",
+      "option3_name": "Option 3 (Name)",
+      "option3_value": "Option 3 (Wert)"
     },
     "kind_expenses": "Ausgaben",
     "expenses_ready": "Zu übernehmende Ausgaben: {{count}}",
@@ -2627,7 +2656,39 @@
     "done_sales_linked": "Einem Kunden zugeordnete Verkäufe: {{count}}",
     "undo_customers_kept": "Behaltene Kunden, da sie seitdem gekauft oder bezahlt haben: {{count}}.",
     "undo_hint_web": "Sie können diesen Import 30 Tage lang unter Produkte > Erstellen / importieren > Meine Daten übernehmen rückgängig machen.",
-    "importing_body_web": "Schließen Sie diese Seite nicht."
+    "importing_body_web": "Schließen Sie diese Seite nicht.",
+    "kind_suppliers": "Lieferanten",
+    "suppliers_ready": "{{count}} Lieferant(en) bereit",
+    "suppliers_skipped": "{{count}} Duplikat(e) übersprungen",
+    "suppliers_balance": "Eröffnungsbilanz fällig: {{amount}}",
+    "products_to_update": "{{count}} Produkt(e) zu aktualisieren",
+    "customers_to_update": "{{count}}-Kunden zum Update",
+    "variants_count": "{{count}} Variante(n) gruppiert",
+    "credit_total": "Kunden-Shop-Guthaben importiert: {{amount}}",
+    "done_suppliers": "{{count}}-Lieferant(en) hinzugefügt",
+    "done_products_updated": "{{count}} Produkt(e) aktualisiert",
+    "done_customers_updated": "{{count}} Kunde(n) aktualisiert",
+    "undo_suppliers_kept": "{{count}}-Lieferanten, die seit dem Import verwendet wurden, wurden beibehalten.",
+    "undo_restored": "{{products}} Produkt(e) und {{customers}} Kunde(n) wiederhergestellt.",
+    "website_menu_label": "Hinzufügen von meiner Website",
+    "website_menu_hint": "Importieren Sie Produkte, Kategorien, Varianten, Fotos und Sammlungen.",
+    "website_card_title": "Import von einer Website",
+    "website_card_hint": "Shopify, WooCommerce oder strukturierte Website: Produkte, Kategorien, Varianten, Fotos und Sammlungen.",
+    "website_title": "Import von meiner Website",
+    "website_intro": "Funktioniert mit Shopify, WooCommerce und den meisten strukturierten Websites (Schema.org). Produkte, Kategorien, Varianten, Fotos (bis zu 10) und Sammlungen fließen direkt in Ihren Bestand ein.",
+    "website_url_label": "Website URL",
+    "website_default_qty": "Anfangsmenge (vorrätig)",
+    "website_owner_confirm": "Ich bestätige, dass ich diese Website besitze oder berechtigt bin, ihren Katalog zu importieren.",
+    "website_analyze_button": "Analysieren Sie meine Website",
+    "website_analyzing_title": "Analysieren Sie Ihre Website...",
+    "done_categories": "Erstellte Kategorien: {{count}}",
+    "done_collections": "E-Commerce-Kollektionen erstellt: {{count}}",
+    "done_images": "Fotos in Ihren Shop importiert: {{count}}",
+    "undo_collections_restored": "E-Commerce-Kollektionen wiederhergestellt.",
+    "signup_prep_running": "Bereiten Sie Ihren Katalog im Hintergrund vor ...",
+    "signup_prep_ready": "Ihr Katalog ist fertig!",
+    "signup_prep_action": "Überprüfung und Import",
+    "signup_prep_fix": "Feste URL / CSV"
   },
   "order_payment": {
     "declared": "Der Kunde gibt an, bezahlt zu haben",
@@ -3512,15 +3573,35 @@
     "business_groups": {
       "restauration": {
         "title": "Gastronomie",
-        "description": "Restaurant, Bäckerei, Catering und Gastronomiebetriebe mit Service oder Kleinproduktion."
+        "description": "Restaurant, Bäckerei, Catering und Gastronomiebetriebe mit Service oder Kleinproduktion.",
+        "tags": [
+          "Restaurant",
+          "Bäckerei",
+          "Partyservice",
+          "Getränke"
+        ]
       },
       "production": {
         "title": "Produktion",
-        "description": "Schneiderei, Seifenherstellung, Schreinerei, Druckerei, Handwerk und Werkstätten."
+        "description": "Schneiderei, Seifenherstellung, Schreinerei, Druckerei, Handwerk und Werkstätten.",
+        "tags": [
+          "Schneiderei",
+          "Seifenherstellung",
+          "Tischlerei",
+          "Druckerei",
+          "Fahrzeuge"
+        ]
       },
       "commerce": {
         "title": "Einzelhandel",
-        "description": "Lebensmittelladen, Supermarkt, Apotheke, Baumarkt, Mode, Elektronik und Großhandel."
+        "description": "Lebensmittelladen, Supermarkt, Apotheke, Baumarkt, Mode, Elektronik und Großhandel.",
+        "tags": [
+          "Lebensmittel",
+          "Supermarkt",
+          "Apotheke",
+          "Hardware",
+          "Großhändler"
+        ]
       }
     },
     "modules": {

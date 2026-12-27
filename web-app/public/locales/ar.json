@@ -447,7 +447,14 @@
       "errorPasswordLength": "يجب أن تتكون كلمة المرور من 6 أحرف على الأقل",
       "errorPasswordsMismatch": "كلمات المرور غير متطابقة",
       "errorTerms": "يرجى قبول شروط الاستخدام وسياسة الخصوصية",
-      "errorRegister": "خطأ أثناء التسجيل"
+      "errorRegister": "خطأ أثناء التسجيل",
+      "hasWebsiteQuestion": "هل لديك موقع على الانترنت؟",
+      "websiteUrlLabel": "موقعك الإلكتروني URL",
+      "websiteUrlPlaceholder": "https://myshop.com",
+      "websitePrepHint": "(ستوكمان) بدأ في إعداد منتجاتك وفئاتك، متغيرات، صور ومجمعات في الخلفية بمجرد أن تُسجل، لا شيء يُنقذ حتى تؤكد ذلك.",
+      "freeSiteTitle": "(ستوكمان) يعطيك هذا الموقع المجاني",
+      "freeSiteBody": "متزامنة آلياً مع أسهمك و مصممة على بعض النقرات بمجرد أن يتم إنشاء حسابك",
+      "errorWebsiteUrl": "أدخل موقعك أو اختار \"لا\""
     },
     "verifyPhone": {
       "title": "التحقق",
@@ -2611,7 +2618,29 @@
       "email": "البريد الإلكتروني",
       "debt": "الدين",
       "debt_date": "تاريخ الدين",
-      "notes": "ملاحظات"
+      "notes": "ملاحظات",
+      "barcode": "بركود (بالان)",
+      "image_url": "التصوير (اليوران)",
+      "tax_rate": "ضريبة القيمة المضافة (%)",
+      "plu_code": "PLU code",
+      "variant_name": "البديل",
+      "option1_name": "الخيار 1 (الاسم)",
+      "option1_value": "الخيار 1 (القيمة)",
+      "option2_name": "الخيار 2 (الاسم)",
+      "option2_value": "الخيار 2 (القيمة)",
+      "loyalty_points": "نقاط الولاء",
+      "credit_balance": "الائتمان المخزن",
+      "address": "العنوان",
+      "contact_name": "تواصل",
+      "products_supplied": "المنتجات الموردة",
+      "payment_conditions": "شروط الدفع",
+      "delivery_delay": "مدة التوصيل",
+      "balance_due": "الرصيد المستحق",
+      "compare_at_price": "السعر المقارن",
+      "subcategory": "الفئة الفرعية",
+      "weight_kg": "الوزن (كغ)",
+      "option3_name": "الخيار 3 (الاسم)",
+      "option3_value": "الخيار 3 (القيمة)"
     },
     "kind_expenses": "مصروفات",
     "expenses_ready": "مصروفات سيتم نقلها: {{count}}",
@@ -2628,7 +2657,39 @@
     "done_sales_linked": "مبيعات مربوطة بعميل: {{count}}",
     "undo_customers_kept": "عملاء محتفظ بهم لأنهم اشتروا أو سددوا منذ ذلك الحين: {{count}}.",
     "undo_hint_web": "يمكنك إلغاء هذا الاستيراد خلال 30 يومًا من المنتجات > إنشاء / استيراد > نقل بياناتي.",
-    "importing_body_web": "لا تغلق هذه الصفحة."
+    "importing_body_web": "لا تغلق هذه الصفحة.",
+    "kind_suppliers": "الموردون",
+    "suppliers_ready": "مزود (مورد) {{count}} جاهز",
+    "suppliers_skipped": "{{count}} Doplicate(s)",
+    "suppliers_balance": "Opening balance due: {{amount}}",
+    "products_to_update": "{{count}} product(s) to update",
+    "customers_to_update": "زبون (زبائن) من طراز {{count}}",
+    "variants_count": "{{count}} variant(s) grouped",
+    "credit_total": "أرصدة مخزن العملاء المستوردة: {{amount}}",
+    "done_suppliers": "مورد (مورد) {{count}} مضاف",
+    "done_products_updated": "{{count}} product(s) updated",
+    "done_customers_updated": "زبون (زبائن) من طراز {{count}}",
+    "undo_suppliers_kept": "{{count}} suppliers(s) used since import were kept.",
+    "undo_restored": "واستعيدت شركة {{products}} (منتجات) وشركة {{customers}} (زبائن)",
+    "website_menu_label": "أضف من موقعي",
+    "website_menu_hint": "منتجات وفئات ومتغيرات وصور ومجموعات استيراد.",
+    "website_card_title": "استيراد من موقع شبكي",
+    "website_card_hint": "Shopify, WooCommerce or structured website: products, categories, variants, photos and collections.",
+    "website_title": "استيراد من موقعي",
+    "website_intro": "تعمل مع التخزين، وو كومرتشي، ومعظم المواقع الشبكية المنظمة (Schema.org)، والمنتجات، وفئات، والمتغيرات، والصور (حتى 10) والمجموعات تدخل مباشرة إلى مخزونكم.",
+    "website_url_label": "الموقع الشبكي URL",
+    "website_default_qty": "الكمية الأولية (الأصناف المخزونة)",
+    "website_owner_confirm": "أُؤكّدُ بأنّني أَمتلكُ هذا الموقعِ أَو مُخوّل لاستيراد فهرسِه.",
+    "website_analyze_button": "حلّل موقعي",
+    "website_analyzing_title": "تحليل موقعك",
+    "done_categories": "المواضع المنشأة: {{count}}",
+    "done_collections": "مجموعات التجارة الإلكترونية المنشأة: {{count}}",
+    "done_images": "Photos imported into your store: {{count}}",
+    "undo_collections_restored": "جمعيات التجارة الإلكترونية عادت.",
+    "signup_prep_running": "إعداد كتالوجك في الخلفية...",
+    "signup_prep_ready": "فهرسكم جاهز",
+    "signup_prep_action": "الاستعراض والاستيراد",
+    "signup_prep_fix": "Fix URL/ CSV"
   },
   "order_payment": {
     "declared": "يقول العميل إنه دفع",
@@ -3513,15 +3574,35 @@
     "business_groups": {
       "restauration": {
         "title": "المطاعم والأغذية",
-        "description": "المطاعم والمخابز ومتعهدو الطعام والأنشطة الغذائية ذات الخدمة أو الإنتاج الخفيف."
+        "description": "المطاعم والمخابز ومتعهدو الطعام والأنشطة الغذائية ذات الخدمة أو الإنتاج الخفيف.",
+        "tags": [
+          "مطعم",
+          "مخبزة",
+          "خدمات تموين",
+          "مشروبات"
+        ]
       },
       "production": {
         "title": "الإنتاج",
-        "description": "الخياطة وصناعة الصابون والنجارة والطباعة والحرف والورش."
+        "description": "الخياطة وصناعة الصابون والنجارة والطباعة والحرف والورش.",
+        "tags": [
+          "خياطة",
+          "صناعة الصابون",
+          "نجارة",
+          "مطبعة",
+          "الحرف"
+        ]
       },
       "commerce": {
         "title": "التجزئة",
-        "description": "البقالة والسوبرماركت والصيدلية ومحلات الأدوات والأزياء والإلكترونيات والبيع بالجملة."
+        "description": "البقالة والسوبرماركت والصيدلية ومحلات الأدوات والأزياء والإلكترونيات والبيع بالجملة.",
+        "tags": [
+          "البقالة",
+          "سوبرماركت",
+          "الصيدلية",
+          "البرمجيات الصلبة",
+          "تاجر جملة"
+        ]
       }
     },
     "modules": {

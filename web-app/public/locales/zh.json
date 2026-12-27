@@ -447,7 +447,14 @@
       "errorPasswordLength": "密码长度至少为 6 个字符",
       "errorPasswordsMismatch": "密码不匹配",
       "errorTerms": "请接受服务条款和隐私政策",
-      "errorRegister": "注册时出错"
+      "errorRegister": "注册时出错",
+      "hasWebsiteQuestion": "你已经有网站了吗?",
+      "websiteUrlLabel": "您的网站 URL",
+      "websiteUrlPlaceholder": "https://myshop.com (中文(简体) ).",
+      "websitePrepHint": "Stockman 注册后立即开始准备您的产品、 类别、 变体、 照片和收藏。 在确认之前, 任何东西都无法保存 。",
+      "freeSiteTitle": "斯托克曼给你这个免费网站!",
+      "freeSiteBody": "创建账户后可自动同步到您的股票和自定义。",
+      "errorWebsiteUrl": "输入您的网站 URL 或选择“ 否 ” 。"
     },
     "verifyPhone": {
       "title": "验证",
@@ -2610,7 +2617,29 @@
       "email": "电子邮箱",
       "debt": "欠款",
       "debt_date": "欠款日期",
-      "notes": "备注"
+      "notes": "备注",
+      "barcode": "条码( 欧安)",
+      "image_url": "图像 (URL)",
+      "tax_rate": "增值税 (%)",
+      "plu_code": "PLU 代码",
+      "variant_name": "备选案文",
+      "option1_name": "备选案文1(名称)",
+      "option1_value": "备选案文1(价值)",
+      "option2_name": "备选案文2(名称)",
+      "option2_value": "备选案文2(数值)",
+      "loyalty_points": "忠诚点",
+      "credit_balance": "存储信贷",
+      "address": "地址",
+      "contact_name": "联系方式",
+      "products_supplied": "供应的产品",
+      "payment_conditions": "付款条件",
+      "delivery_delay": "交货时间",
+      "balance_due": "应交余额",
+      "compare_at_price": "价格比较",
+      "subcategory": "子类别",
+      "weight_kg": "重量(公斤)",
+      "option3_name": "备选案文3(名称)",
+      "option3_value": "备选案文3(数值)"
     },
     "kind_expenses": "支出",
     "expenses_ready": "将迁移的支出：{{count}}",
@@ -2627,7 +2656,39 @@
     "done_sales_linked": "已关联客户的销售：{{count}}",
     "undo_customers_kept": "因此后有购买或还款而保留的客户：{{count}}。",
     "undo_hint_web": "您可以在 30 天内通过“商品 > 创建 / 导入 > 迁移我的数据”撤销此次导入。",
-    "importing_body_web": "请不要关闭此页面。"
+    "importing_body_web": "请不要关闭此页面。",
+    "kind_suppliers": "供应商",
+    "suppliers_ready": "{{count}} supplier(s) ready",
+    "suppliers_skipped": "{{count}} duplicate(s) skipped",
+    "suppliers_balance": "Opening balance due: {{amount}}",
+    "products_to_update": "{{count}} product(s) to update",
+    "customers_to_update": "{{count}} customer(s) to update",
+    "variants_count": "{{count}} variant(s) grouped",
+    "credit_total": "Customer store credits imported: {{amount}}",
+    "done_suppliers": "{{count}} supplier(s) added",
+    "done_products_updated": "{{count}} product(s) updated",
+    "done_customers_updated": "{{count}} customer(s) updated",
+    "undo_suppliers_kept": "{{count}} supplier(s) used since import were kept.",
+    "undo_restored": "{{products}} product(s) and {{customers}} customer(s) restored.",
+    "website_menu_label": "从我的网站上添加",
+    "website_menu_hint": "导入产品,类别,变体,照片和收藏品.",
+    "website_card_title": "从网站导入",
+    "website_card_hint": "Shopify,WooCommerce或结构化网站:产品,类别,变体,照片和收藏.",
+    "website_title": "从我的网站导入",
+    "website_intro": "与 Shopify, WooCommerce 和大多数结构化网站(Schema.org)合作,产品,类别,变体,照片(最多10个)和藏品直接进入你的库存.",
+    "website_url_label": "网站 URL 网络",
+    "website_default_qty": "初始数量(库存物品)",
+    "website_owner_confirm": "我确认我拥有这个网站 或者授权进口它的目录",
+    "website_analyze_button": "分析我的网站",
+    "website_analyzing_title": "分析您的网站...",
+    "done_categories": "Categories created: {{count}}",
+    "done_collections": "E-commerce collections created: {{count}}",
+    "done_images": "Photos imported into your store: {{count}}",
+    "undo_collections_restored": "恢复电子商务藏品.",
+    "signup_prep_running": "准备背景目录...",
+    "signup_prep_ready": "你的目录准备好了!",
+    "signup_prep_action": "审查和进口",
+    "signup_prep_fix": "修正 URL/ CSV"
   },
   "order_payment": {
     "declared": "客户称已付款",
@@ -3512,15 +3573,35 @@
     "business_groups": {
       "restauration": {
         "title": "餐饮服务",
-        "description": "提供前厅服务或轻工生产的餐厅、烘焙店、宴会餐饮及食品商户。"
+        "description": "提供前厅服务或轻工生产的餐厅、烘焙店、宴会餐饮及食品商户。",
+        "tags": [
+          "餐厅",
+          "面包店",
+          "餐饮外送",
+          "饮料"
+        ]
       },
       "production": {
         "title": "生产制造",
-        "description": "裁缝、制皂、木工、印刷、手工艺及生产工坊。"
+        "description": "裁缝、制皂、木工、印刷、手工艺及生产工坊。",
+        "tags": [
+          "裁缝",
+          "制皂",
+          "木工",
+          "印刷",
+          "工艺品"
+        ]
       },
       "commerce": {
         "title": "零售商业",
-        "description": "杂货店、超市、药店、五金店、服装、数码及批发业务。"
+        "description": "杂货店、超市、药店、五金店、服装、数码及批发业务。",
+        "tags": [
+          "杂货店",
+          "超市",
+          "药店",
+          "硬件",
+          "批发商"
+        ]
       }
     },
     "modules": {

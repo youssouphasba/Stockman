@@ -462,7 +462,14 @@
       "errorPasswordsMismatch": "Las contraseñas no coinciden",
       "errorTerms": "Acepte los términos y la política de privacidad",
       "errorRegister": "Error durante el registro",
-      "error_generic": "Error al registrarse. Inténtelo más tarde."
+      "error_generic": "Error al registrarse. Inténtelo más tarde.",
+      "hasWebsiteQuestion": "¿Ya tienes un sitio web?",
+      "websiteUrlLabel": "Su sitio web URL",
+      "websiteUrlPlaceholder": "https://myshop.com",
+      "websitePrepHint": "Stockman comienza a preparar sus productos, categorías, variantes, fotos y colecciones en el fondo tan pronto como usted se inscriba. Nada se guarda hasta que usted confirme.",
+      "freeSiteTitle": "Stockman te da este sitio web gratuito!",
+      "freeSiteBody": "Se sincroniza automáticamente con su stock y personalizable en unos pocos clics tan pronto como se crea su cuenta.",
+      "errorWebsiteUrl": "Introduzca su URL del sitio web o seleccione \"No\"."
     },
     "verifyPhone": {
       "title": "Verificación",
@@ -2669,7 +2676,29 @@
       "email": "Correo electrónico",
       "debt": "Deuda",
       "debt_date": "Fecha de la deuda",
-      "notes": "Notas"
+      "notes": "Notas",
+      "barcode": "Código de barra (EAN)",
+      "image_url": "Imagen (URL)",
+      "tax_rate": "IVA (%)",
+      "plu_code": "PLU code",
+      "variant_name": "Variante",
+      "option1_name": "Opción 1 (nombre)",
+      "option1_value": "Opción 1 (valor)",
+      "option2_name": "Opción 2 (nombre)",
+      "option2_value": "Opción 2 (valor)",
+      "loyalty_points": "Puntos de fidelidad",
+      "credit_balance": "Crédito de la tienda",
+      "address": "Dirección",
+      "contact_name": "Contacto",
+      "products_supplied": "Productos suministrados",
+      "payment_conditions": "Condiciones de pago",
+      "delivery_delay": "Plazo de entrega",
+      "balance_due": "Saldo",
+      "compare_at_price": "Compara-a precio",
+      "subcategory": "Subcategoría",
+      "weight_kg": "Peso (kg)",
+      "option3_name": "Opción 3 (nombre)",
+      "option3_value": "Opción 3 (valor)"
     },
     "kind_expenses": "Gastos",
     "expenses_ready": "Gastos que se recuperarán: {{count}}",
@@ -2686,7 +2715,39 @@
     "done_sales_linked": "Ventas vinculadas a un cliente: {{count}}",
     "undo_customers_kept": "Clientes conservados porque han comprado o pagado desde entonces: {{count}}.",
     "undo_hint_web": "Podrá deshacer esta importación durante 30 días desde Productos > Crear / importar > Recuperar mis datos.",
-    "importing_body_web": "No cierre esta página."
+    "importing_body_web": "No cierre esta página.",
+    "kind_suppliers": "Proveedores",
+    "suppliers_ready": "{{count}} proveedor(s) listo",
+    "suppliers_skipped": "{{count}} duplicado(s) saltado",
+    "suppliers_balance": "Saldo de apertura: {{amount}}",
+    "products_to_update": "{{count}} producto(s) para actualizar",
+    "customers_to_update": "{{count}} cliente(s) para actualizar",
+    "variants_count": "{{count}} variante(s) grouped",
+    "credit_total": "Créditos de la tienda de clientes importados: {{amount}}",
+    "done_suppliers": "{{count}} proveedor(s) añadido",
+    "done_products_updated": "Producto(s) {{count}} actualizado",
+    "done_customers_updated": "{{count}} cliente(s) actualizado",
+    "undo_suppliers_kept": "{{count}} proveedor(s) utilizado desde que se mantenía la importación.",
+    "undo_restored": "{{products}} producto(s) y {{customers}} cliente(s) restaurado.",
+    "website_menu_label": "Añadir desde mi sitio web",
+    "website_menu_hint": "Importar productos, categorías, variantes, fotos y colecciones.",
+    "website_card_title": "Importación de un sitio web",
+    "website_card_hint": "Shopify, WooCommerce o sitio web estructurado: productos, categorías, variantes, fotos y colecciones.",
+    "website_title": "Importación de mi sitio web",
+    "website_intro": "Funciona con Shopify, WooCommerce y sitios web más estructurados (Schema.org). Productos, categorías, variantes, fotos (hasta 10) y colecciones van directamente a su stock.",
+    "website_url_label": "Sitio web",
+    "website_default_qty": "Cantidad inicial (artículos en existencia)",
+    "website_owner_confirm": "Confirmo que tengo este sitio web o estoy autorizado a importar su catálogo.",
+    "website_analyze_button": "Analizar mi sitio web",
+    "website_analyzing_title": "Analizando su sitio web...",
+    "done_categories": "Categorías creadas: {{count}}",
+    "done_collections": "Colección de comercio electrónico creadas: {{count}}",
+    "done_images": "Fotos importadas en su tienda: {{count}}",
+    "undo_collections_restored": "Recopilaciones de comercio electrónico restauradas.",
+    "signup_prep_running": "Preparando su catálogo en el fondo...",
+    "signup_prep_ready": "¡Tu catálogo está listo!",
+    "signup_prep_action": "Examen e importación",
+    "signup_prep_fix": "Corregir URL / CSV"
   },
   "order_payment": {
     "declared": "El cliente dice haber pagado",
@@ -3571,15 +3632,35 @@
     "business_groups": {
       "restauration": {
         "title": "Restauración",
-        "description": "Restaurante, panadería, catering y negocios de alimentación con servicio o producción ligera."
+        "description": "Restaurante, panadería, catering y negocios de alimentación con servicio o producción ligera.",
+        "tags": [
+          "Restaurante",
+          "Panadería",
+          "Catering",
+          "Bebidas"
+        ]
       },
       "production": {
         "title": "Producción",
-        "description": "Confección, jabonería, carpintería, imprenta, artesanía y talleres."
+        "description": "Confección, jabonería, carpintería, imprenta, artesanía y talleres.",
+        "tags": [
+          "Costura",
+          "Jabonería",
+          "Carpintería",
+          "Imprenta",
+          "Artesanías"
+        ]
       },
       "commerce": {
         "title": "Comercio",
-        "description": "Alimentación, supermercado, farmacia, ferretería, moda, electrónica y mayoristas."
+        "description": "Alimentación, supermercado, farmacia, ferretería, moda, electrónica y mayoristas.",
+        "tags": [
+          "Grocery",
+          "Supermercado",
+          "Farmacia",
+          "Hardware",
+          "Mayorista"
+        ]
       }
     },
     "modules": {

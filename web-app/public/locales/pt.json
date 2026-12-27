@@ -447,7 +447,14 @@
       "errorPasswordLength": "A palavra-passe deve conter pelo menos 6 caracteres",
       "errorPasswordsMismatch": "As palavras-passe não coincidem",
       "errorTerms": "Por favor aceite os Termos e Condições e a Política de Privacidade",
-      "errorRegister": "Erro durante o registo"
+      "errorRegister": "Erro durante o registo",
+      "hasWebsiteQuestion": "Você já tem um site?",
+      "websiteUrlLabel": "Seu URL do site",
+      "websiteUrlPlaceholder": "https://myshop.com",
+      "websitePrepHint": "Stockman começa a preparar seus produtos, categorias, variantes, fotos e coleções em segundo plano assim que você se inscrever. Nada é salvo até que você confirme.",
+      "freeSiteTitle": "Stockman dá-lhe este site gratuito!",
+      "freeSiteBody": "Sincronizado automaticamente com seu estoque e personalizável em alguns cliques assim que sua conta for criada.",
+      "errorWebsiteUrl": "Digite o URL do seu site ou selecione \"Não\"."
     },
     "verifyPhone": {
       "title": "Verificação",
@@ -2611,7 +2618,29 @@
       "email": "E-mail",
       "debt": "Dívida",
       "debt_date": "Data da dívida",
-      "notes": "Notas"
+      "notes": "Notas",
+      "barcode": "Código de barras (EAN)",
+      "image_url": "Imagem (URL)",
+      "tax_rate": "IVA (%)",
+      "plu_code": "Código PLU",
+      "variant_name": "Variante",
+      "option1_name": "Opção 1 (nome)",
+      "option1_value": "Opção 1 (valor)",
+      "option2_name": "Opção 2 (nome)",
+      "option2_value": "Opção 2 (valor)",
+      "loyalty_points": "Pontos de lealdade",
+      "credit_balance": "Crédito da loja",
+      "address": "Endereço",
+      "contact_name": "Contacto",
+      "products_supplied": "Produtos fornecidos",
+      "payment_conditions": "Condições de pagamento",
+      "delivery_delay": "Prazo de entrega",
+      "balance_due": "Saldo devido",
+      "compare_at_price": "Comparação-a-preço",
+      "subcategory": "Subcategoria",
+      "weight_kg": "Peso (kg)",
+      "option3_name": "Opção 3 (nome)",
+      "option3_value": "Opção 3 (valor)"
     },
     "kind_expenses": "Despesas",
     "expenses_ready": "Despesas a recuperar: {{count}}",
@@ -2628,7 +2657,39 @@
     "done_sales_linked": "Vendas ligadas a um cliente: {{count}}",
     "undo_customers_kept": "Clientes mantidos por terem comprado ou pago desde então: {{count}}.",
     "undo_hint_web": "Poderá anular esta importação durante 30 dias em Produtos > Criar / importar > Recuperar os meus dados.",
-    "importing_body_web": "Não feche esta página."
+    "importing_body_web": "Não feche esta página.",
+    "kind_suppliers": "Fornecedores",
+    "suppliers_ready": "Fornecedor(es) {{count}} pronto(s)",
+    "suppliers_skipped": "A( s) duplicata( s) {{count}} foi ignorada",
+    "suppliers_balance": "Saldo de abertura devido: {{amount}}",
+    "products_to_update": "Produto(s) {{count}} a actualizar",
+    "customers_to_update": "Cliente(s) {{count}} para atualizar",
+    "variants_count": "Variante( s) {{count}} agrupada( s)",
+    "credit_total": "Créditos da loja de clientes importados: {{amount}}",
+    "done_suppliers": "Fornecedor(es) {{count}} adicionado(s)",
+    "done_products_updated": "Produto(s) {{count}} actualizado(s)",
+    "done_customers_updated": "Cliente(s) {{count}} actualizado(s)",
+    "undo_suppliers_kept": "O(s) fornecedor(es) {{count}} utilizado(s) desde a importação foi mantido(s).",
+    "undo_restored": "{{products}} produto(s) e {{customers}} cliente(s) restaurado.",
+    "website_menu_label": "Adicionar do meu site",
+    "website_menu_hint": "Importar produtos, categorias, variantes, fotos e coleções.",
+    "website_card_title": "Importar de um site",
+    "website_card_hint": "Shopify, WooCommerce ou site estruturado: produtos, categorias, variantes, fotos e coleções.",
+    "website_title": "Importar do meu site",
+    "website_intro": "Trabalha com Shopify, WooCommerce e sites mais estruturados (Schema.org). Produtos, categorias, variantes, fotos (até 10) e coleções vão direto para o seu estoque.",
+    "website_url_label": "URL da página Web",
+    "website_default_qty": "Quantidade inicial (em stocks)",
+    "website_owner_confirm": "Confirmo que possuo este website ou que estou autorizado a importar o seu catálogo.",
+    "website_analyze_button": "Analisar o meu site",
+    "website_analyzing_title": "Analisando o seu site...",
+    "done_categories": "Categorias criadas: {{count}}",
+    "done_collections": "Colecções de comércio electrónico criadas: {{count}}",
+    "done_images": "Fotos importadas para sua loja: {{count}}",
+    "undo_collections_restored": "Colecções de comércio electrónico restauradas.",
+    "signup_prep_running": "Preparando seu catálogo em segundo plano...",
+    "signup_prep_ready": "Seu catálogo está pronto!",
+    "signup_prep_action": "Revisão e importação",
+    "signup_prep_fix": "Corrigir URL / CSV"
   },
   "order_payment": {
     "declared": "O cliente diz que pagou",
@@ -3513,15 +3574,35 @@
     "business_groups": {
       "restauration": {
         "title": "Restauração",
-        "description": "Restaurante, padaria, catering e negócios alimentares com serviço ou pequena produção."
+        "description": "Restaurante, padaria, catering e negócios alimentares com serviço ou pequena produção.",
+        "tags": [
+          "Restaurante",
+          "Padaria",
+          "Catering",
+          "Bebidas"
+        ]
       },
       "production": {
         "title": "Produção",
-        "description": "Costura, saboaria, marcenaria, tipografia, artesanato e oficinas."
+        "description": "Costura, saboaria, marcenaria, tipografia, artesanato e oficinas.",
+        "tags": [
+          "Costura",
+          "Saboaria",
+          "Carpintaria",
+          "Gráfica",
+          "Artesanato"
+        ]
       },
       "commerce": {
         "title": "Comércio",
-        "description": "Mercearia, supermercado, farmácia, drogaria, moda, eletrónica e venda por grosso."
+        "description": "Mercearia, supermercado, farmácia, drogaria, moda, eletrónica e venda por grosso.",
+        "tags": [
+          "Mercearia",
+          "Supermercado",
+          "Farmácia",
+          "Hardware",
+          "Grossista"
+        ]
       }
     },
     "modules": {
