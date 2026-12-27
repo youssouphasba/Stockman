@@ -1,3 +1,4 @@
+import { getActiveLocale } from '../../utils/activeLocale';
 ﻿import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Tabs, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -509,9 +510,9 @@ function TabLayoutInner() {
 
   const formatEcommerceAmount = (value: number, currency = 'XOF') => {
     try {
-      return new Intl.NumberFormat('fr-FR', { style: 'currency', currency, maximumFractionDigits: currency === 'XOF' ? 0 : 2 }).format(value || 0);
+      return new Intl.NumberFormat(getActiveLocale(), { style: 'currency', currency, maximumFractionDigits: currency === 'XOF' ? 0 : 2 }).format(value || 0);
     } catch {
-      return `${new Intl.NumberFormat('fr-FR').format(value || 0)} ${currency}`;
+      return `${new Intl.NumberFormat(getActiveLocale()).format(value || 0)} ${currency}`;
     }
   };
 
@@ -617,7 +618,7 @@ function TabLayoutInner() {
                 {ecommerceStats.top_cart_products.length ? ecommerceStats.top_cart_products.map((item) => (
                   <View key={item.product_id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10, paddingVertical: 6 }}>
                     <Text style={{ flex: 1, color: colors.textMuted }} numberOfLines={1}>{item.name}</Text>
-                    <Text style={{ color: colors.text, fontWeight: '800' }}>{Number(item.quantity).toLocaleString('fr-FR')}</Text>
+                    <Text style={{ color: colors.text, fontWeight: '800' }}>{Number(item.quantity).toLocaleString(getActiveLocale())}</Text>
                   </View>
                 )) : <Text style={{ color: colors.textMuted }}>{t('tabs_layout.aucun_ajout_au_panier_sur_la')}</Text>}
               </View>
@@ -626,7 +627,7 @@ function TabLayoutInner() {
                 {ecommerceStats.top_ordered_products.length ? ecommerceStats.top_ordered_products.map((item) => (
                   <View key={item.product_id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10, paddingVertical: 6 }}>
                     <Text style={{ flex: 1, color: colors.textMuted }} numberOfLines={1}>{item.name}</Text>
-                    <Text style={{ color: colors.text, fontWeight: '800' }}>{Number(item.quantity).toLocaleString('fr-FR')}</Text>
+                    <Text style={{ color: colors.text, fontWeight: '800' }}>{Number(item.quantity).toLocaleString(getActiveLocale())}</Text>
                   </View>
                 )) : <Text style={{ color: colors.textMuted }}>{t('tabs_layout.aucune_commande_sur_la_periode')}</Text>}
               </View>

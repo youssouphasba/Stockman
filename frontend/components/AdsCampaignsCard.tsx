@@ -3,6 +3,7 @@ import { ActivityIndicator, Linking, Share, Text, TextInput, TouchableOpacity, V
 import { useTheme } from '../contexts/ThemeContext';
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
 import { ecommerce } from '../services/api';
+import i18n from '../services/i18n';
 
 type Props = {
   canEdit: boolean;
@@ -33,7 +34,7 @@ export default function AdsCampaignsCard({ canEdit, onFeedback }: Props) {
         target_countries: current.target_countries || result.options?.country_code || '',
       }));
     } catch (error: any) {
-      onFeedback(error?.message || 'Campagnes guidées indisponibles.', 'error');
+      onFeedback(error?.message || i18n.t('ads_campaigns.campagnes_guidees_indisponibles', { defaultValue: "Campagnes guidées indisponibles." }), 'error');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -55,7 +56,7 @@ export default function AdsCampaignsCard({ canEdit, onFeedback }: Props) {
     return (
       <View style={{ padding: Spacing.md, alignItems: 'center' }}>
         <ActivityIndicator color={colors.primary} />
-        <Text style={[muted, { marginTop: Spacing.sm }]}>Chargement des campagnes guidées…</Text>
+        <Text style={[muted, { marginTop: Spacing.sm }]}>{i18n.t('ads_campaigns.chargement_des_campagnes_guidees', { defaultValue: "Chargement des campagnes guidées…" }) }</Text>
       </View>
     );
   }
@@ -80,11 +81,11 @@ export default function AdsCampaignsCard({ canEdit, onFeedback }: Props) {
 
   const create = async () => {
     if (!isWhatsApp && !form.budget_amount.trim()) {
-      onFeedback('Saisissez votre budget : Stockman ne propose aucun montant à votre place.', 'error');
+      onFeedback(i18n.t('ads_campaigns.saisissez_votre_budget_stockman_ne_propose_aucun_montant', { defaultValue: "Saisissez votre budget : Stockman ne propose aucun montant à votre place." }), 'error');
       return;
     }
     if (!isWhatsApp && !form.duration_days.trim()) {
-      onFeedback('Saisissez la durée de la campagne, en jours.', 'error');
+      onFeedback(i18n.t('ads_campaigns.saisissez_la_duree_de_la_campagne_en_jours', { defaultValue: "Saisissez la durée de la campagne, en jours." }), 'error');
       return;
     }
     setBusy(true);
@@ -96,33 +97,33 @@ export default function AdsCampaignsCard({ canEdit, onFeedback }: Props) {
         target_countries: form.target_countries.split(/[,\s]+/).filter(Boolean),
         target_city: form.target_city.trim() || null,
       });
-      onFeedback('Brouillon enregistré. Rien n’est dépensé : ouvrez la plateforme pour créer la campagne avec votre compte.');
+      onFeedback(i18n.t('ads_campaigns.brouillon_enregistre_rien_nest_depense_ouvrez_la_platefo', { defaultValue: "Brouillon enregistré. Rien n’est dépensé : ouvrez la plateforme pour créer la campagne avec votre compte." }));
       await load();
     } catch (error: any) {
-      onFeedback(error?.message || 'Brouillon impossible à enregistrer.', 'error');
+      onFeedback(error?.message || i18n.t('ads_campaigns.brouillon_impossible_a_enregistrer', { defaultValue: "Brouillon impossible à enregistrer." }), 'error');
     } finally { setBusy(false); }
   };
 
   return (
     <View style={{ gap: Spacing.md }}>
-      <Text style={[label, { fontSize: FontSize.md }]}>Préparer une campagne</Text>
+      <Text style={[label, { fontSize: FontSize.md }]}>{i18n.t('ads_campaigns.preparer_une_campagne', { defaultValue: "Préparer une campagne" }) }</Text>
       <Text style={muted}>{data.options?.note_fr}</Text>
 
-      <Text style={muted}>1. Où vos clients vous voient ?</Text>
+      <Text style={muted}>{i18n.t('ads_campaigns.1_ou_vos_clients_vous_voient', { defaultValue: "1. Où vos clients vous voient ?" }) }</Text>
       <View style={{ gap: Spacing.xs }}>
         {providers.map((item: any) => choice(
           form.provider === item.provider,
-          `${item.label_fr}${item.availability?.status === 'unavailable' ? ' (indisponible ici)' : ''}`,
+          item.availability?.status === 'unavailable' ? i18n.t('ads_campaigns.plateforme_indisponible_ici', { platform: item.label_fr, defaultValue: "{{platform}} (indisponible ici)" }) : item.label_fr,
           () => patch({ provider: item.provider, objective: item.objectives?.[0]?.id || '' }),
           item.availability?.status === 'unavailable', item.consequence_fr,
         ))}
       </View>
-      <Text style={muted}>2. Que voulez-vous ?</Text>
+      <Text style={muted}>{i18n.t('ads_campaigns.2_que_voulez_vous', { defaultValue: "2. Que voulez-vous ?" }) }</Text>
       <View style={{ gap: Spacing.xs }}>
         {(provider?.objectives || []).map((item: any) => choice(
           form.objective === item.id, item.fr, () => patch({ objective: item.id })))}
       </View>
-      <Text style={muted}>3. Quel produit ?</Text>
+      <Text style={muted}>{i18n.t('ads_campaigns.3_quel_produit', { defaultValue: "3. Quel produit ?" }) }</Text>
       <View style={{ gap: Spacing.xs }}>
         {(data.products || []).slice(0, 20).map((item: any) => choice(
           form.product_id === item.product_id,
@@ -133,26 +134,26 @@ export default function AdsCampaignsCard({ canEdit, onFeedback }: Props) {
       {!isWhatsApp ? (<>
       <Text style={muted}>4. Votre budget, payé directement à {provider?.label_fr} *</Text>
       <TextInput value={form.budget_amount} editable={canEdit} keyboardType="decimal-pad"
-        placeholder="Montant saisi par vous" placeholderTextColor={colors.textMuted}
+        placeholder={i18n.t('ads_campaigns.montant_saisi_par_vous', { defaultValue: "Montant saisi par vous" })} placeholderTextColor={colors.textMuted}
         onChangeText={(value) => patch({ budget_amount: value })} style={input} />
       <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
-        {choice(form.budget_type === 'daily', 'Par jour', () => patch({ budget_type: 'daily' }))}
-        {choice(form.budget_type === 'total', 'Total campagne', () => patch({ budget_type: 'total' }))}
+        {choice(form.budget_type === 'daily', i18n.t('ads_campaigns.par_jour', { defaultValue: "Par jour" }), () => patch({ budget_type: 'daily' }))}
+        {choice(form.budget_type === 'total', i18n.t('ads_campaigns.total_campagne', { defaultValue: "Total campagne" }), () => patch({ budget_type: 'total' }))}
       </View>
-      <Text style={muted}>Pendant combien de temps ?</Text>
+      <Text style={muted}>{i18n.t('ads_campaigns.pendant_combien_de_temps', { defaultValue: "Pendant combien de temps ?" }) }</Text>
       <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
         {[3, 7, 14, 30].map((days) => choice(form.duration_days === String(days),
-          `${days} jours`, () => patch({ duration_days: String(days) })))}
+          i18n.t('ads_campaigns.jours', { count: days, defaultValue: "{{count}} jours" }), () => patch({ duration_days: String(days) })))}
       </View>
       {totalBudget > 0 && durationValue > 0 ? (
         <Text style={label}>Au total : {totalBudget} pour {durationValue} jour(s), payé à {provider?.label_fr}.</Text>
       ) : null}
       </>) : (
-        <Text style={muted}>Aucun budget : vous partagez le produit, le client vous écrit sur WhatsApp.</Text>
+        <Text style={muted}>{i18n.t('ads_campaigns.aucun_budget_vous_partagez_le_produit_le_client_vous_ecr', { defaultValue: "Aucun budget : vous partagez le produit, le client vous écrit sur WhatsApp." }) }</Text>
       )}
       <Text style={muted}>{isWhatsApp ? '4' : '5'}. Où sont vos clients ?</Text>
       <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
-        {[{ code: 'SN', label: 'Sénégal' }, { code: 'FR', label: 'France' }].map((country) => {
+        {[{ code: 'SN', label: i18n.t('ads_campaigns.senegal', { defaultValue: "Sénégal" }) }, { code: 'FR', label: 'France' }].map((country) => {
           const selected = form.target_countries.split(/[,\s]+/).includes(country.code);
           return choice(selected, country.label, () => patch({
             target_countries: selected
@@ -161,7 +162,7 @@ export default function AdsCampaignsCard({ canEdit, onFeedback }: Props) {
           }));
         })}
       </View>
-      <Text style={muted}>Ville (facultative)</Text>
+      <Text style={muted}>{i18n.t('ads_campaigns.ville_facultative', { defaultValue: "Ville (facultative)" }) }</Text>
       <TextInput value={form.target_city} editable={canEdit}
         onChangeText={(value) => patch({ target_city: value })} style={input} />
 
@@ -186,13 +187,13 @@ export default function AdsCampaignsCard({ canEdit, onFeedback }: Props) {
           <Text style={label}>{draft.name}</Text>
           <Text style={muted}>
             {draft.provider_label_fr} · {draft.product_name} · budget {draft.budget_amount} {draft.currency}
-            {draft.budget_type === 'daily' ? ' par jour' : ' au total'} · {draft.duration_days} jour(s)
+            {draft.budget_type === 'daily' ? i18n.t('ads_campaigns.par_jour_2', { defaultValue: "par jour" }) : i18n.t('enterprise_screen.au_total', { defaultValue: "au total" })} · {draft.duration_days} jour(s)
             du {draft.start_date} au {draft.end_date} · zone {(draft.target_countries || []).join(', ')}
           </Text>
           <Text style={muted}>Lien du produit : {draft.destination_url}</Text>
           <TouchableOpacity accessibilityRole="button" style={button}
             onPress={() => void Share.share({ message: `${draft.name}\n${draft.destination_url}` })}>
-            <Text style={{ color: colors.text, fontWeight: '700' }}>Partager le brouillon</Text>
+            <Text style={{ color: colors.text, fontWeight: '700' }}>{i18n.t('ads_campaigns.partager_le_brouillon', { defaultValue: "Partager le brouillon" }) }</Text>
           </TouchableOpacity>
           {draft.open_url ? (
             <TouchableOpacity accessibilityRole="button"

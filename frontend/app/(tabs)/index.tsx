@@ -1,3 +1,4 @@
+import { getActiveLocale } from '../../utils/activeLocale';
 ﻿import {
   View,
   Text,
@@ -854,7 +855,7 @@ function DashboardWorkspace({ dashboardScope }: { dashboardScope: string }) {
 
   const handleShareReport = async () => {
     if (!data) return;
-    const date = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const date = new Date().toLocaleDateString(getActiveLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     const deltaRevPct = data.yesterday_revenue > 0
       ? ((data.today_revenue - data.yesterday_revenue) / data.yesterday_revenue * 100).toFixed(0)
       : null;
@@ -2276,7 +2277,7 @@ function DashboardWorkspace({ dashboardScope }: { dashboardScope: string }) {
                             {n.title || ''}
                           </Text>
                           <Text style={{ color: colors.textMuted, fontSize: 11 }}>
-                            {n.sent_at ? new Date(n.sent_at).toLocaleDateString('fr-FR') : ''}
+                            {n.sent_at ? new Date(n.sent_at).toLocaleDateString(getActiveLocale()) : ''}
                           </Text>
                         </View>
                         <Text style={{ color: colors.textSecondary, fontSize: 14, lineHeight: 20 }}>
