@@ -18,6 +18,8 @@ import {
   getStripeTerminalModule,
   isTapToPayNativeAvailable,
 } from '../utils/tapToPay';
+import { getActiveLocale } from '../utils/activeLocale';
+import i18n from '../services/i18n';
 
 export type TapToPaySuccessPayload = {
   paymentIntentId: string;
@@ -39,7 +41,7 @@ type Step = 'initializing' | 'waiting_card' | 'authorizing' | 'succeeded' | 'err
 
 function formatEur(amount: number): string {
   try {
-    return new Intl.NumberFormat('fr-FR', {
+    return new Intl.NumberFormat(getActiveLocale(), {
       style: 'currency',
       currency: 'EUR',
       minimumFractionDigits: 2,
@@ -70,12 +72,12 @@ function ModalShell({
         <View style={[localStyles.card, { backgroundColor: colors.bgMid, borderColor: colors.divider }]}>
           <View style={localStyles.header}>
             <View style={{ flex: 1 }}>
-              <Text style={[localStyles.eyebrow, { color: colors.textMuted }]}>Paiement sans contact NFC</Text>
+              <Text style={[localStyles.eyebrow, { color: colors.textMuted }]}>{i18n.t('tap_to_pay_modal.paiement_sans_contact_nfc', { defaultValue: "Paiement sans contact NFC" }) }</Text>
               <Text style={[localStyles.amount, { color: colors.text }]}>{formatEur(amount)}</Text>
             </View>
             <TouchableOpacity
               accessibilityRole="button"
-              accessibilityLabel="Fermer"
+              accessibilityLabel={i18n.t('common.close', { defaultValue: "Fermer" })}
               onPress={onCancel}
               style={[localStyles.closeBtn, { backgroundColor: colors.glass }]}
             >
@@ -216,8 +218,8 @@ function TapToPayModalInner({
       if (Platform.OS === 'android' && sdk.requestNeededAndroidPermissions) {
         const perm = await sdk.requestNeededAndroidPermissions({
           accessFineLocation: {
-            title: 'Localisation requise pour Tap to Pay',
-            message: 'Stripe Terminal utilise la localisation pour sécuriser vos encaissements sans contact.',
+            title: i18n.t('tap_to_pay_modal.localisation_requise_pour_tap_to_pay', { defaultValue: "Localisation requise pour Tap to Pay" }),
+            message: i18n.t('tap_to_pay_modal.stripe_terminal_utilise_la_localisation_pour_securiser_v', { defaultValue: "Stripe Terminal utilise la localisation pour sécuriser vos encaissements sans contact." }),
             buttonPositive: 'Autoriser',
           },
         });
@@ -236,7 +238,7 @@ function TapToPayModalInner({
       const intent = await tapToPayApi.createPaymentIntent({
         amount,
         currency: 'EUR',
-        description: storeName ? `Encaissement caisse ${storeName}` : 'Encaissement caisse Stockman',
+        description: storeName ? i18n.t('tap_to_pay_modal.encaissement_caisse', { store: storeName, defaultValue: "Encaissement caisse {{store}}" }) : i18n.t('tap_to_pay_modal.encaissement_caisse_stockman', { defaultValue: "Encaissement caisse Stockman" }),
       });
       activePiIdRef.current = intent.payment_intent_id;
       if (isStale()) {
@@ -276,7 +278,7 @@ function TapToPayModalInner({
           return;
         }
         if (!reader) {
-          throw new Error('Lecteur NFC introuvable sur ce téléphone.');
+          throw new Error(i18n.t('tap_to_pay_modal.lecteur_nfc_introuvable_sur_ce_telephone', { defaultValue: "Lecteur NFC introuvable sur ce téléphone." }));
         }
 
         const connectRes = await terminal.connectReader({
@@ -297,7 +299,7 @@ function TapToPayModalInner({
 
       const retrieved = await terminal.retrievePaymentIntent(intent.client_secret);
       if (retrieved?.error || !retrieved?.paymentIntent) {
-        throw retrieved?.error || new Error('Impossible de charger le paiement Stripe.');
+        throw retrieved?.error || new Error(i18n.t('tap_to_pay_modal.impossible_de_charger_le_paiement_stripe', { defaultValue: "Impossible de charger le paiement Stripe." }));
       }
       if (isStale()) {
         await cleanupActiveIntent();
@@ -315,7 +317,7 @@ function TapToPayModalInner({
         return;
       }
       if (collected?.error || !collected?.paymentIntent) {
-        throw collected?.error || new Error('Lecture de la carte interrompue.');
+        throw collected?.error || new Error(i18n.t('tap_to_pay_modal.lecture_de_la_carte_interrompue', { defaultValue: "Lecture de la carte interrompue." }));
       }
 
       setStep('authorizing');
@@ -323,7 +325,7 @@ function TapToPayModalInner({
         paymentIntent: collected.paymentIntent,
       });
       if (confirmed?.error || !confirmed?.paymentIntent) {
-        throw confirmed?.error || new Error('Autorisation bancaire refusée.');
+        throw confirmed?.error || new Error(i18n.t('tap_to_pay_modal.autorisation_bancaire_refusee', { defaultValue: "Autorisation bancaire refusée." }));
       }
       if (isStale()) return;
 
@@ -332,7 +334,7 @@ function TapToPayModalInner({
         expected_amount: amount,
       });
       if (!verified?.verified) {
-        throw new Error('Paiement non confirmé par le serveur.');
+        throw new Error(i18n.t('tap_to_pay_modal.paiement_non_confirme_par_le_serveur', { defaultValue: "Paiement non confirmé par le serveur." }));
       }
 
       completedRef.current = true;
@@ -395,7 +397,7 @@ function TapToPayModalInner({
         {step === 'succeeded' ? (
           <>
             <Ionicons name="checkmark-circle" size={56} color={colors.success} />
-            <Text style={[localStyles.heroTitle, { color: colors.success }]}>Paiement accepté</Text>
+            <Text style={[localStyles.heroTitle, { color: colors.success }]}>{i18n.t('tap_to_pay_modal.paiement_accepte', { defaultValue: "Paiement accepté" }) }</Text>
             {cardLabel ? (
               <Text style={[localStyles.heroSub, { color: colors.textMuted }]}>{cardLabel}</Text>
             ) : null}
@@ -403,7 +405,7 @@ function TapToPayModalInner({
         ) : step === 'error' ? (
           <>
             <Ionicons name="alert-circle" size={52} color={colors.danger} />
-            <Text style={[localStyles.heroTitle, { color: colors.danger }]}>Encaissement interrompu</Text>
+            <Text style={[localStyles.heroTitle, { color: colors.danger }]}>{i18n.t('tap_to_pay_modal.encaissement_interrompu', { defaultValue: "Encaissement interrompu" }) }</Text>
             <Text style={[localStyles.heroSub, { color: colors.textMuted }]}>{errorMessage}</Text>
           </>
         ) : step === 'waiting_card' ? (
@@ -411,7 +413,7 @@ function TapToPayModalInner({
             <View style={[localStyles.nfcCircle, { backgroundColor: colors.primary + '20', borderColor: colors.primary }]}>
               <Ionicons name="wifi-outline" size={38} color={colors.primary} style={{ transform: [{ rotate: '90deg' }] }} />
             </View>
-            <Text style={[localStyles.heroTitle, { color: colors.text }]}>Approchez la carte ou le téléphone</Text>
+            <Text style={[localStyles.heroTitle, { color: colors.text }]}>{i18n.t('tap_to_pay_modal.approchez_la_carte_ou_le_telephone', { defaultValue: "Approchez la carte ou le téléphone" }) }</Text>
             <Text style={[localStyles.heroSub, { color: colors.textMuted }]}>
               CB, Visa, Mastercard, Apple Pay ou Google Pay. Code PIN demandé sur l’écran si nécessaire.
             </Text>
@@ -420,22 +422,22 @@ function TapToPayModalInner({
           <>
             <ActivityIndicator size="large" color={colors.primary} />
             <Text style={[localStyles.heroTitle, { color: colors.text }]}>
-              {step === 'initializing' ? 'Préparation du lecteur NFC…' : 'Autorisation bancaire en cours…'}
+              {step === 'initializing' ? i18n.t('tap_to_pay_modal.preparation_du_lecteur_nfc', { defaultValue: "Préparation du lecteur NFC…" }) : 'Autorisation bancaire en cours…'}
             </Text>
             <Text style={[localStyles.heroSub, { color: colors.textMuted }]}>
               {step === 'initializing'
-                ? 'Connexion sécurisée à votre compte Stripe.'
-                : 'Ne fermez pas l’écran pendant la confirmation.'}
+                ? i18n.t('tap_to_pay_modal.connexion_securisee_a_votre_compte_stripe', { defaultValue: "Connexion sécurisée à votre compte Stripe." })
+                : i18n.t('tap_to_pay_modal.ne_fermez_pas_lecran_pendant_la_confirmation', { defaultValue: "Ne fermez pas l’écran pendant la confirmation." })}
             </Text>
           </>
         )}
       </View>
 
       <View style={localStyles.stepsList}>
-        <StepRow label="Initialisation du lecteur NFC" state={stepState('init')} />
-        <StepRow label="Lecture de la carte sans contact" state={stepState('tap')} />
+        <StepRow label={i18n.t('tap_to_pay_modal.initialisation_du_lecteur_nfc', { defaultValue: "Initialisation du lecteur NFC" })} state={stepState('init')} />
+        <StepRow label={i18n.t('tap_to_pay_modal.lecture_de_la_carte_sans_contact', { defaultValue: "Lecture de la carte sans contact" })} state={stepState('tap')} />
         <StepRow label="Autorisation bancaire Stripe" state={stepState('auth')} />
-        <StepRow label="Paiement confirmé et scellé" state={stepState('done')} />
+        <StepRow label={i18n.t('tap_to_pay_modal.paiement_confirme_et_scelle', { defaultValue: "Paiement confirmé et scellé" })} state={stepState('done')} />
       </View>
 
       <View style={localStyles.actions}>
@@ -446,7 +448,7 @@ function TapToPayModalInner({
             style={[localStyles.primaryBtn, { backgroundColor: colors.primary }]}
           >
             <Ionicons name="refresh-outline" size={18} color="#FFFFFF" />
-            <Text style={localStyles.primaryBtnText}>Réessayer</Text>
+            <Text style={localStyles.primaryBtnText}>{i18n.t('common.retry', { defaultValue: "Réessayer" }) }</Text>
           </TouchableOpacity>
         ) : null}
         {step !== 'succeeded' ? (
@@ -460,7 +462,7 @@ function TapToPayModalInner({
             ]}
           >
             <Text style={{ color: colors.text, fontSize: FontSize.sm, fontWeight: '700' }}>
-              {cancelling ? 'Annulation…' : 'Annuler'}
+              {cancelling ? 'Annulation…' : i18n.t('common.cancel', { defaultValue: "Annuler" })}
             </Text>
           </TouchableOpacity>
         ) : null}
@@ -478,11 +480,11 @@ export default function TapToPayModal(props: Props) {
       <ModalShell visible={props.visible} amount={props.amount} livemode={props.livemode} onCancel={props.onClose}>
         <View style={[localStyles.hero, { backgroundColor: colors.glass, borderColor: colors.divider }]}>
           <Ionicons name="download-outline" size={44} color={colors.warning} />
-          <Text style={[localStyles.heroTitle, { color: colors.text }]}>Mise à jour de l’application requise</Text>
+          <Text style={[localStyles.heroTitle, { color: colors.text }]}>{i18n.t('tap_to_pay_modal.mise_a_jour_de_lapplication_requise', { defaultValue: "Mise à jour de l’application requise" }) }</Text>
           <Text style={[localStyles.heroSub, { color: colors.textMuted }]}>
             {Platform.OS === 'web'
-              ? 'Le paiement sans contact NFC fonctionne uniquement depuis l’application mobile Stockman.'
-              : 'Installez la dernière version native de Stockman sur votre smartphone pour activer le lecteur NFC sans contact.'}
+              ? i18n.t('tap_to_pay_modal.le_paiement_sans_contact_nfc_fonctionne_uniquement_depui', { defaultValue: "Le paiement sans contact NFC fonctionne uniquement depuis l’application mobile Stockman." })
+              : i18n.t('tap_to_pay_modal.installez_la_derniere_version_native_de_stockman_sur_vot', { defaultValue: "Installez la dernière version native de Stockman sur votre smartphone pour activer le lecteur NFC sans contact." })}
           </Text>
         </View>
         <TouchableOpacity
@@ -490,7 +492,7 @@ export default function TapToPayModal(props: Props) {
           onPress={props.onClose}
           style={[localStyles.secondaryBtn, { borderColor: colors.divider }]}
         >
-          <Text style={{ color: colors.text, fontSize: FontSize.sm, fontWeight: '700' }}>Fermer</Text>
+          <Text style={{ color: colors.text, fontSize: FontSize.sm, fontWeight: '700' }}>{i18n.t('common.close', { defaultValue: "Fermer" }) }</Text>
         </TouchableOpacity>
       </ModalShell>
     );

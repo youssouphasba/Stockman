@@ -6,6 +6,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import { dataMigration, type WebsiteImportJob } from '../services/api';
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
 import DataMigrationModal from './DataMigrationModal';
+import i18n from '../services/i18n';
 
 type Props = {
   onImported?: () => void;
@@ -110,23 +111,23 @@ export default function WebsiteImportBanner({ onImported }: Props) {
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={[styles.title, { color: colors.text }]}>
               {job.status === 'running'
-                ? `Préparation depuis ${domainLabel}…`
+                ? i18n.t('website_import.preparation_depuis', { domain: domainLabel, defaultValue: "Préparation depuis {{domain}}…" })
                 : job.status === 'completed'
-                  ? `Catalogue de ${domainLabel} prêt !`
-                  : `Import depuis ${domainLabel} interrompu`}
+                  ? i18n.t('website_import.catalogue_pret', { domain: domainLabel, defaultValue: "Catalogue de {{domain}} prêt !" })
+                  : i18n.t('website_import.import_interrompu', { domain: domainLabel, defaultValue: "Import depuis {{domain}} interrompu" })}
             </Text>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
               {job.status === 'running'
-                ? `${job.stage || 'Analyse en arrière-plan…'}${(job.discovered || 0) > 0 ? ` (${job.extracted || 0}/${job.discovered})` : ''}`
+                ? `${job.stage || i18n.t('website_import.analyse_en_arriere_plan', { defaultValue: "Analyse en arrière-plan…" })}${(job.discovered || 0) > 0 ? ` (${job.extracted || 0}/${job.discovered})` : ''}`
                 : job.status === 'completed'
-                  ? `${readyCount > 0 ? `${readyCount} produit(s) préparé(s)` : 'Aperçu prêt'}${collectionsCount > 0 ? ` · ${collectionsCount} collection(s)` : ''}. Rien n’est enregistré avant votre validation.`
-                  : (job.error || 'Impossible de lire ce site automatiquement.')}
+                  ? i18n.t('website_import.resume_pret', { products: readyCount, collections: collectionsCount, defaultValue: "{{products}} produit(s) préparé(s) · {{collections}} collection(s). Rien n’est enregistré avant votre validation." })
+                  : (job.error || i18n.t('website_import.impossible_de_lire_ce_site_automatiquement', { defaultValue: "Impossible de lire ce site automatiquement." }))}
             </Text>
           </View>
           <TouchableOpacity
             onPress={() => void handleDismiss()}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            accessibilityLabel="Masquer"
+            accessibilityLabel={i18n.t('supplier_catalog_screen.masquer', { defaultValue: "Masquer" })}
           >
             <Ionicons name="close" size={18} color={colors.textMuted} />
           </TouchableOpacity>
@@ -138,7 +139,7 @@ export default function WebsiteImportBanner({ onImported }: Props) {
             onPress={() => setModalVisible(true)}
           >
             <Ionicons name="globe-outline" size={16} color="#fff" />
-            <Text style={styles.actionBtnText}>Vérifier et importer</Text>
+            <Text style={styles.actionBtnText}>{i18n.t('data_migration.signup_prep_action', { defaultValue: "Vérifier et importer" }) }</Text>
           </TouchableOpacity>
         )}
 
@@ -148,7 +149,7 @@ export default function WebsiteImportBanner({ onImported }: Props) {
             onPress={() => setModalVisible(true)}
           >
             <Ionicons name="create-outline" size={16} color="#fff" />
-            <Text style={styles.actionBtnText}>Corriger l’adresse / CSV</Text>
+            <Text style={styles.actionBtnText}>{i18n.t('data_migration.signup_prep_fix', { defaultValue: "Corriger l’adresse / CSV" }) }</Text>
           </TouchableOpacity>
         )}
       </View>

@@ -1,0 +1,1 @@
+Novedades y correcciones: cobro con tarjeta sin contacto, impresión de tickets, recuperación de tus datos y mejoras de estabilidad.

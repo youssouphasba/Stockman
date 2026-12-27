@@ -1,0 +1,1 @@
+Novidades e correções: recebimento com cartão contactless, impressão de talões, recuperação dos seus dados e melhorias de estabilidade.

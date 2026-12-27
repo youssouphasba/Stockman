@@ -1,3 +1,4 @@
+import { getActiveLocale } from '../utils/activeLocale';
 ﻿import React, { useEffect, useMemo, useState } from 'react';
 import {
     View,
@@ -498,12 +499,12 @@ export default function SubscriptionPlans({ embedded = false }: { embedded?: boo
                         </Text>
                         {data?.grace_until ? (
                             <Text style={styles.helperText}>
-                                {t('subscription_plans.fin_de_grace')} {new Date(data.grace_until).toLocaleDateString('fr-FR')}
+                                {t('subscription_plans.fin_de_grace')} {new Date(data.grace_until).toLocaleDateString(getActiveLocale())}
                             </Text>
                         ) : null}
                         {data?.read_only_after ? (
                             <Text style={styles.helperText}>
-                                {t('subscription_plans.passage_en_lecture_seule')} {new Date(data.read_only_after).toLocaleDateString('fr-FR')}
+                                {t('subscription_plans.passage_en_lecture_seule')} {new Date(data.read_only_after).toLocaleDateString(getActiveLocale())}
                             </Text>
                         ) : null}
                     </View>

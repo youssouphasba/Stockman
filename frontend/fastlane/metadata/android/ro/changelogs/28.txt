@@ -1,0 +1,1 @@
+Noutăți și corecții: încasare cu cardul contactless, tipărire bonuri, recuperarea datelor și îmbunătățiri de stabilitate.

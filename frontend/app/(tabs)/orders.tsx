@@ -70,6 +70,7 @@ import { useDrawer } from '../../contexts/DrawerContext';
 import EcommerceOverview from '../../components/EcommerceOverview';
 import { isEcommerceWorkspaceAccount } from '../../utils/accountRouting';
 import KeyboardOverlay from '../../components/KeyboardOverlay';
+import { getActiveLocale } from '../../utils/activeLocale';
 
 // Sans option, l'écran montre les commandes clients en ligne ; `supplierOrders` affiche les commandes et retours fournisseurs.
 export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWorkspace = false, supplierOrders = false }: { ecommerceWorkspace?: boolean; supplierOrders?: boolean } = {}) {
@@ -1071,7 +1072,7 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
           headers: [t('common.date'), t('orders.supplier'), t('orders.items'), t('orders.status'), t('common.amount')],
           alignRight: [4],
           rows: orderList.map((o) => [
-            new Date(o.created_at).toLocaleDateString('fr-FR'),
+            new Date(o.created_at).toLocaleDateString(getActiveLocale()),
             o.supplier_name,
             o.items_preview?.join(', ') || '...',
             statusLabels[o.status] || o.status,
@@ -1085,7 +1086,7 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
   }
 
   function formatDate(dateStr: string) {
-    return new Date(dateStr).toLocaleDateString('fr-FR', {
+    return new Date(dateStr).toLocaleDateString(getActiveLocale(), {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
@@ -1557,7 +1558,7 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
                   <View style={styles.summaryStatItem}>
                     <Text style={styles.summaryStatLabel}>{t('orders.summary_last_act')}</Text>
                     <Text style={styles.summaryStatValue}>
-                      {new Date(Math.max(...filteredOrders.map(o => new Date(o.created_at).getTime()))).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}
+                      {new Date(Math.max(...filteredOrders.map(o => new Date(o.created_at).getTime()))).toLocaleDateString(getActiveLocale(), { day: '2-digit', month: '2-digit' })}
                     </Text>
                   </View>
                 </View>
@@ -2550,7 +2551,7 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
                       }}
                     >
                       <Text style={[styles.tableCell, { flex: 0.6, fontSize: 11 }]}>
-                        {new Date(o.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}
+                        {new Date(o.created_at).toLocaleDateString(getActiveLocale(), { day: '2-digit', month: '2-digit' })}
                       </Text>
                       <Text style={[styles.tableCell, { flex: 1.5, fontSize: 11 }]} numberOfLines={2}>
                         {o.items_preview?.join(', ') || '...'}

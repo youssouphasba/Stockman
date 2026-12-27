@@ -14,6 +14,7 @@ import {
   type SelectedComboChoice,
   type SelectedModifierChoice,
 } from '../../shared/restaurant';
+import i18n from '../services/i18n';
 
 export type { SelectedComboChoice, SelectedModifierChoice };
 
@@ -218,7 +219,7 @@ export default function DishCustomizationModal({
               <View key={group.id} style={styles.section}>
                 <Text style={[styles.sectionTitle, { color: colors.text }]}>
                   {group.name} {group.required ? <Text style={{ color: colors.danger }}>*</Text> : null}
-                  {group.multi_select ? <Text style={{ color: colors.textMuted, fontSize: FontSize.xs }}> (plusieurs choix)</Text> : null}
+                  {group.multi_select ? <Text style={{ color: colors.textMuted, fontSize: FontSize.xs }}> {i18n.t('dish_customization.plusieurs_choix', { defaultValue: "(plusieurs choix)" })}</Text> : null}
                 </Text>
                 <View style={styles.chipsWrap}>
                   {(group.options || []).map((opt) => {
@@ -248,11 +249,11 @@ export default function DishCustomizationModal({
             ))}
 
             <View style={styles.section}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>Note cuisine (facultatif)</Text>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>{i18n.t('dish_customization.note_cuisine_facultatif', { defaultValue: "Note cuisine (facultatif)" }) }</Text>
               <TextInput
                 value={note}
                 onChangeText={setNote}
-                placeholder="Ex. : sans oignons, bien cuit, sauce à part..."
+                placeholder={i18n.t('dish_customization.ex_sans_oignons_bien_cuit_sauce_a_part', { defaultValue: "Ex. : sans oignons, bien cuit, sauce à part..." })}
                 placeholderTextColor={colors.textMuted}
                 style={[styles.input, { color: colors.text, borderColor: colors.glassBorder, backgroundColor: colors.inputBg }]}
               />

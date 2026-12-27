@@ -1,0 +1,1 @@
+New features and fixes: contactless card checkout, receipt printing, data recovery and stability improvements.

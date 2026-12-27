@@ -18,6 +18,7 @@ import {
   isTapToPayNativeAvailable,
   isTapToPayRegion,
 } from '../utils/tapToPay';
+import i18n from '../services/i18n';
 
 type Props = {
   countryCode?: string | null;
@@ -56,13 +57,13 @@ function NfcReaderDiagnosticButton({
       if (Platform.OS === 'android' && sdk.requestNeededAndroidPermissions) {
         const perm = await sdk.requestNeededAndroidPermissions({
           accessFineLocation: {
-            title: 'Localisation requise pour Tap to Pay',
-            message: 'Stripe Terminal vérifie la localisation avant d’activer le lecteur sans contact.',
+            title: i18n.t('tap_to_pay_settings.localisation_requise_pour_tap_to_pay', { defaultValue: "Localisation requise pour Tap to Pay" }),
+            message: i18n.t('tap_to_pay_settings.stripe_terminal_verifie_la_localisation_avant_dactiver_l', { defaultValue: "Stripe Terminal vérifie la localisation avant d’activer le lecteur sans contact." }),
             buttonPositive: 'Autoriser',
           },
         });
         if (perm?.error) {
-          onResult(false, "Autorisation de localisation refusée. Activez-la dans les réglages Android.");
+          onResult(false, i18n.t('tap_to_pay_settings.autorisation_de_localisation_refusee_activez_la_dans_les', { defaultValue: "Autorisation de localisation refusée. Activez-la dans les réglages Android." }));
           return;
         }
       }
@@ -72,7 +73,7 @@ function NfcReaderDiagnosticButton({
         return;
       }
       if (terminal.connectedReader && (terminal.connectedReader.deviceType === 'tapToPay' || terminal.connectedReader.deviceType === 'cotsDevice')) {
-        onResult(true, 'Lecteur NFC compatible et déjà connecté sur ce téléphone.');
+        onResult(true, i18n.t('tap_to_pay_settings.lecteur_nfc_compatible_et_deja_connecte_sur_ce_telephone', { defaultValue: "Lecteur NFC compatible et déjà connecté sur ce téléphone." }));
         return;
       }
       const readerPromise = new Promise<any | null>((resolve) => {
@@ -96,9 +97,9 @@ function NfcReaderDiagnosticButton({
       const reader = await readerPromise;
       await terminal.cancelDiscovering().catch(() => {});
       if (reader) {
-        onResult(true, livemode === false ? 'Lecteur simulé prêt (mode test pilote).' : 'Lecteur NFC détecté et prêt sur ce téléphone.');
+        onResult(true, livemode === false ? i18n.t('tap_to_pay_settings.lecteur_simule_pret_mode_test_pilote', { defaultValue: "Lecteur simulé prêt (mode test pilote)." }) : i18n.t('tap_to_pay_settings.lecteur_nfc_detecte_et_pret_sur_ce_telephone', { defaultValue: "Lecteur NFC détecté et prêt sur ce téléphone." }));
       } else {
-        onResult(false, "Aucun lecteur NFC détecté. Vérifiez que la puce NFC est activée.");
+        onResult(false, i18n.t('tap_to_pay_settings.aucun_lecteur_nfc_detecte_verifiez_que_la_puce_nfc_est_a', { defaultValue: "Aucun lecteur NFC détecté. Vérifiez que la puce NFC est activée." }));
       }
     } catch (err) {
       onResult(false, explainTapToPayError(err));
@@ -132,7 +133,7 @@ function NfcReaderDiagnosticButton({
         <Ionicons name="wifi-outline" size={16} color={colors.primary} style={{ transform: [{ rotate: '90deg' }] }} />
       )}
       <Text style={{ color: colors.primary, fontSize: FontSize.xs, fontWeight: '700' }}>
-        {testing ? 'Vérification du lecteur NFC…' : 'Tester le lecteur NFC'}
+        {testing ? i18n.t('tap_to_pay_settings.verification_du_lecteur_nfc', { defaultValue: "Vérification du lecteur NFC…" }) : i18n.t('tap_to_pay_settings.tester_le_lecteur_nfc', { defaultValue: "Tester le lecteur NFC" })}
       </Text>
     </TouchableOpacity>
   );
@@ -190,7 +191,7 @@ export default function TapToPaySettingsCard({
     return (
       <View style={{ paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <ActivityIndicator size="small" color={colors.primary} />
-        <Text style={{ color: colors.textMuted, fontSize: 12 }}>Chargement de Tap to Pay NFC…</Text>
+        <Text style={{ color: colors.textMuted, fontSize: 12 }}>{i18n.t('tap_to_pay_settings.chargement_de_tap_to_pay_nfc', { defaultValue: "Chargement de Tap to Pay NFC…" }) }</Text>
       </View>
     );
   }
@@ -208,16 +209,16 @@ export default function TapToPaySettingsCard({
           : colors.primary;
   const badgeLabel =
     status.ready && nativeReady
-      ? 'Prêt sur ce téléphone'
+      ? i18n.t('tap_to_pay_settings.pret_sur_ce_telephone', { defaultValue: "Prêt sur ce téléphone" })
       : !merchantEnabled
-        ? 'Désactivé'
+        ? i18n.t('ecommerce_appearance.desactive', { defaultValue: "Désactivé" })
         : !nativeReady && status.ready
-          ? 'Mise à jour app requise'
+          ? i18n.t('tap_to_pay_settings.mise_a_jour_app_requise', { defaultValue: "Mise à jour app requise" })
           : status.reason_code === 'store_address_required'
-            ? 'Adresse requise'
+            ? i18n.t('tap_to_pay_settings.adresse_requise', { defaultValue: "Adresse requise" })
             : status.reason_code === 'tap_to_pay_platform_disabled'
-              ? 'Suspendu plateforme'
-              : 'Stripe à finaliser';
+              ? i18n.t('tap_to_pay_settings.suspendu_plateforme', { defaultValue: "Suspendu plateforme" })
+              : i18n.t('tap_to_pay_settings.stripe_a_finaliser', { defaultValue: "Stripe à finaliser" });
 
   const toggleEnabled = async (nextValue: boolean) => {
     if (toggling) return;
@@ -227,12 +228,12 @@ export default function TapToPaySettingsCard({
       setStatus(updated);
       onFeedback(
         nextValue
-          ? 'Tap to Pay NFC activé pour cette boutique.'
-          : 'Tap to Pay NFC désactivé (paiement e-commerce conservé).',
+          ? i18n.t('tap_to_pay_settings.tap_to_pay_nfc_active_pour_cette_boutique', { defaultValue: "Tap to Pay NFC activé pour cette boutique." })
+          : i18n.t('tap_to_pay_settings.tap_to_pay_nfc_desactive_paiement_e_commerce_conserve', { defaultValue: "Tap to Pay NFC désactivé (paiement e-commerce conservé)." }),
         'success',
       );
     } catch (err: any) {
-      onFeedback(err?.message || "Impossible de modifier Tap to Pay NFC.", 'error');
+      onFeedback(err?.message || i18n.t('tap_to_pay_settings.impossible_de_modifier_tap_to_pay_nfc', { defaultValue: "Impossible de modifier Tap to Pay NFC." }), 'error');
     } finally {
       setToggling(false);
     }
@@ -241,7 +242,7 @@ export default function TapToPaySettingsCard({
   const saveAddress = async () => {
     if (savingAddr) return;
     if (line1.trim().length < 3 || postalCode.trim().length < 4 || city.trim().length < 2) {
-      onFeedback('Renseignez la rue, le code postal et la ville de la boutique.', 'error');
+      onFeedback(i18n.t('tap_to_pay_settings.renseignez_la_rue_le_code_postal_et_la_ville_de_la_bouti', { defaultValue: "Renseignez la rue, le code postal et la ville de la boutique." }), 'error');
       return;
     }
     setSavingAddr(true);
@@ -254,9 +255,9 @@ export default function TapToPaySettingsCard({
       });
       setStatus(updated);
       setFormOpen(false);
-      onFeedback('Adresse enregistrée pour Tap to Pay NFC.', 'success');
+      onFeedback(i18n.t('tap_to_pay_settings.adresse_enregistree_pour_tap_to_pay_nfc', { defaultValue: "Adresse enregistrée pour Tap to Pay NFC." }), 'success');
     } catch (err: any) {
-      onFeedback(err?.message || "Impossible d'enregistrer l'adresse.", 'error');
+      onFeedback(err?.message || i18n.t('tap_to_pay_settings.impossible_d_enregistrer_l_adresse', { defaultValue: "Impossible d'enregistrer l'adresse." }), 'error');
     } finally {
       setSavingAddr(false);
     }
@@ -307,8 +308,8 @@ export default function TapToPaySettingsCard({
         ) : (
           <Text style={{ color: colors.warning, fontSize: 11, fontWeight: '600' }}>
             {Platform.OS === 'web'
-              ? 'Le test NFC fonctionne uniquement dans l’application mobile.'
-              : 'Installez la dernière version native de Stockman pour tester le lecteur NFC.'}
+              ? i18n.t('tap_to_pay_settings.le_test_nfc_fonctionne_uniquement_dans_lapplication_mobi', { defaultValue: "Le test NFC fonctionne uniquement dans l’application mobile." })
+              : i18n.t('tap_to_pay_settings.installez_la_derniere_version_native_de_stockman_pour_te', { defaultValue: "Installez la dernière version native de Stockman pour tester le lecteur NFC." })}
           </Text>
         )}
 
@@ -357,10 +358,10 @@ export default function TapToPaySettingsCard({
           >
             <Text style={{ color: colors.primary, fontSize: FontSize.xs, fontWeight: '700' }}>
               {formOpen
-                ? 'Masquer le formulaire d’adresse'
+                ? i18n.t('tap_to_pay_settings.masquer_le_formulaire_dadresse', { defaultValue: "Masquer le formulaire d’adresse" })
                 : status.address_complete
-                  ? 'Modifier l’adresse du terminal'
-                  : 'Renseigner l’adresse de la boutique'}
+                  ? i18n.t('tap_to_pay_settings.modifier_ladresse_du_terminal', { defaultValue: "Modifier l’adresse du terminal" })
+                  : i18n.t('tap_to_pay_settings.renseigner_ladresse_de_la_boutique', { defaultValue: "Renseigner l’adresse de la boutique" })}
             </Text>
           </TouchableOpacity>
           {formOpen ? (
@@ -368,14 +369,14 @@ export default function TapToPaySettingsCard({
               <TextInput
                 value={displayName}
                 onChangeText={setDisplayName}
-                placeholder="Nom affiché de la boutique"
+                placeholder={i18n.t('tap_to_pay_settings.nom_affiche_de_la_boutique', { defaultValue: "Nom affiché de la boutique" })}
                 placeholderTextColor={colors.textMuted}
                 style={{ borderWidth: 1, borderColor: colors.divider, borderRadius: BorderRadius.sm, paddingHorizontal: 10, paddingVertical: 8, color: colors.text }}
               />
               <TextInput
                 value={line1}
                 onChangeText={setLine1}
-                placeholder="Adresse (ex. 12 rue de Rivoli)"
+                placeholder={i18n.t('tap_to_pay_settings.adresse_ex_12_rue_de_rivoli', { defaultValue: "Adresse (ex. 12 rue de Rivoli)" })}
                 placeholderTextColor={colors.textMuted}
                 style={{ borderWidth: 1, borderColor: colors.divider, borderRadius: BorderRadius.sm, paddingHorizontal: 10, paddingVertical: 8, color: colors.text }}
               />
@@ -404,7 +405,7 @@ export default function TapToPaySettingsCard({
                 {savingAddr ? (
                   <ActivityIndicator color="#FFFFFF" size="small" />
                 ) : (
-                  <Text style={{ color: '#FFFFFF', fontSize: FontSize.xs, fontWeight: '700' }}>Enregistrer l’adresse</Text>
+                  <Text style={{ color: '#FFFFFF', fontSize: FontSize.xs, fontWeight: '700' }}>{i18n.t('tap_to_pay_settings.enregistrer_ladresse', { defaultValue: "Enregistrer l’adresse" }) }</Text>
                 )}
               </TouchableOpacity>
             </View>

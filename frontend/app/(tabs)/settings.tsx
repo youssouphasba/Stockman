@@ -24,6 +24,7 @@ import { useFocusEffect, Link, useRouter, useLocalSearchParams, useNavigation } 
 import { useAuth } from '../../contexts/AuthContext';
 import { hasPlatformModule } from '../../utils/access';
 import * as FileSystem from 'expo-file-system/legacy';
+import { getActiveLocale } from '../../utils/activeLocale';
 const { documentDirectory } = FileSystem;
 import * as Sharing from 'expo-sharing';
 import * as WebBrowser from 'expo-web-browser';
@@ -145,7 +146,7 @@ function getTvaPresets(countryCode?: string | null, currencyCode?: string): numb
 
 function formatMoneySample(value: number, currencyCode?: string): string {
   const curr = (currencyCode || 'XOF').toUpperCase();
-  const formatted = value.toLocaleString('fr-FR', {
+  const formatted = value.toLocaleString(getActiveLocale(), {
     minimumFractionDigits: curr === 'XOF' || curr === 'XAF' ? 0 : 2,
     maximumFractionDigits: 2,
   });
@@ -2912,7 +2913,7 @@ export default function SettingsScreen() {
                     }}
                   >
                     <Text style={{ color: active ? colors.primary : colors.textSecondary, fontSize: FontSize.xs, fontWeight: '700' }}>
-                      {preset.toLocaleString('fr-FR')} %
+                      {preset.toLocaleString(getActiveLocale())} %
                     </Text>
                   </TouchableOpacity>
                 );

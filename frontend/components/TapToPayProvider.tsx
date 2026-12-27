@@ -1,6 +1,7 @@
 import React, { useCallback } from 'react';
 import { getStripeTerminalModule, isTapToPayNativeAvailable } from '../utils/tapToPay';
 import { tapToPay as tapToPayApi } from '../services/api';
+import { getActiveLocale } from '../utils/activeLocale';
 
 type Props = {
   children: React.ReactElement | React.ReactElement[];
@@ -31,7 +32,7 @@ export default function TapToPayProvider({ children }: Props) {
     <StripeTerminalProvider
       logLevel="none"
       tokenProvider={fetchToken}
-      localeConfig={{ type: 'hardcoded', locale: 'fr-FR' }}
+      localeConfig={{ type: 'hardcoded', locale: getActiveLocale() } as any}
     >
       {children}
     </StripeTerminalProvider>
