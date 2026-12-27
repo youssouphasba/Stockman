@@ -1,0 +1,72 @@
+{
+  "guide": {
+    "orders": {
+      "online_refund": "Ruttin rewrude e Stripe",
+      "online_cancel_desc": "Ina woppita ndesa resndaaɗo ngam ndee yamirde. Yamirde yoɓaande e enternet waawi woppeede tan caggal ruttugol timmungol rewrude e Stripe.",
+      "online_refund_desc": "Ngam yamirde yoɓaande e enternet, ruttin fof walla geɗal limoore ndee: kaalis oo ina ruttoo e laawol yoɓgol kiliyan oo. Tabitinal yoɓgol enternet ummotoo ko e Stripe, wonaa hay sahaa e gollal junngo.",
+      "online_payment": "Payment received",
+      "online_deliver": "Jolnu, mbinndaa njeeygu nguu",
+      "online_cancel": "Cancel Order"
+    },
+    "suppliers": {
+      "btn_new_order": "New Order",
+      "shared_debt": "Ñamaande renndaande"
+    },
+    "inventory": {
+      "btn_add": "Huunde bees",
+      "btn_quick_prices": "Waylugol cogguuji jaawngol",
+      "btn_quick_stock": "Waylugol ndesa jaawngol",
+      "btn_selection": "Cuɓagol",
+      "col_name": "Huunde",
+      "col_qty": "Limoore",
+      "col_price": "Njaru",
+      "col_supplier": "Soodgol",
+      "action_edit": "Waylu",
+      "action_movement": "Dillere ndesa",
+      "action_history": "Tariika",
+      "action_delete": "Momtu",
+      "ai_tip": "Wasiya AI"
+    },
+    "accounting": {
+      "view_overview": "Yiytere kuuɓtunde",
+      "view_physical": "Bitik goongaajo",
+      "view_ecommerce": "Njeeygu enternet",
+      "view_treasury": "Yaahdu kaalis",
+      "kpi_gross": "Marge Brut",
+      "kpi_expenses": "Spending",
+      "kpi_net": "Nafoore deugg"
+    },
+    "dashboard": {
+      "card_today_revenue": "Njeeg hannde",
+      "card_revenue": "Njeeg hannde",
+      "forecast_title": "AI Forecast",
+      "recent_sales_title": "Recent Sales",
+      "sale_see_more": "Yi'u ɓurti",
+      "reminder_oos": "Rupture njulaaku / Walaa",
+      "reminder_alerts": "Unread alerts",
+      "reminder_overstock": "Njulaaku É—uurngal"
+    },
+    "pos": {
+      "send_kitchen": "Neldu e defirde",
+      "payment_cash": "Kaalis",
+      "payment_card": "Kàrt"
+    },
+    "crm": {
+      "btn_new_promo": "Sos promotion"
+    },
+    "staff": {
+      "permissions": "Droitji (Mem ndeen waylo)"
+    },
+    "alerts": {
+      "ai_title": "Jeertinaali IA",
+      "rule_threshold": "Threshold"
+    },
+    "expiry": {
+      "search_title": "Yiylo"
+    },
+    "help_center": "Centre d'Aide",
+    "next": "Yeeso",
+    "legend_card": "Kàrt",
+    "close": "Uddu"
+  }
+}
