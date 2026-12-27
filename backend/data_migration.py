@@ -118,6 +118,13 @@ PRODUCT_ALIASES: Dict[str, List[str]] = {
         "image", "photo", "image url", "image src", "images", "image 1", "photo url",
         "lien photo", "product image",
     ],
+    "gallery_urls": ["gallery urls", "galerie", "galerie photos", "images urls", "all images"],
+    "variant_image_url": ["variant image", "variant image url", "photo variante", "image variante"],
+    "compare_at_price": ["compare at price", "variant compare at price", "prix barre", "prix barré", "regular price", "ancien prix"],
+    "weight_kg": ["weight kg", "poids", "poids kg", "weight"],
+    "subcategory": ["subcategory", "sous categorie", "sous-categorie", "sub category"],
+    "collections": ["collections", "collection"],
+    "online_status": ["online status", "statut en ligne", "visibilite"],
     "tax_rate": [
         "tva", "taux tva", "tva pct", "tax", "tax rate", "tax rate pct", "vat", "vat pct",
         "product vat", "taux de tva",
@@ -132,6 +139,8 @@ PRODUCT_ALIASES: Dict[str, List[str]] = {
     "option1_value": ["option1 value", "option 1 value", "option 1", "valeur option 1", "taille"],
     "option2_name": ["option2 name", "option 2 name", "option set 2", "nom option 2"],
     "option2_value": ["option2 value", "option 2 value", "option 2", "valeur option 2", "couleur"],
+    "option3_name": ["option3 name", "option 3 name", "option set 3", "nom option 3"],
+    "option3_value": ["option3 value", "option 3 value", "option 3", "valeur option 3"],
 }
 
 SALE_ALIASES: Dict[str, List[str]] = {
@@ -1528,26 +1537,115 @@ def _clean_variant_label(value: Any) -> str:
     return text
 
 
-def _build_product_update_patch(prepared: Dict[str, Any], existing: Dict[str, Any]) -> Tuple[Dict[str, Any], bool]:
+def _parse_gallery_urls(main_image: Optional[str], raw_gallery: Any, variant_images: List[Optional[str]]) -> List[str]:
+    candidates: List[str] = []
+    if main_image:
+        candidates.append(main_image)
+    raw_text = _cell_text(raw_gallery)
+    if raw_text:
+        parts = raw_text.split("|") if "|" in raw_text else (raw_text.split(",") if raw_text.count("http") > 1 else [raw_text])
+        for part in parts:
+            cleaned = _clean_image_url(part.strip())
+            if cleaned:
+                candidates.append(cleaned)
+    for v_img in variant_images:
+        if v_img:
+            candidates.append(v_img)
+    out: List[str] = []
+    seen = set()
+    for url in candidates:
+        if url not in seen:
+            seen.add(url)
+            out.append(url)
+            if len(out) >= 10:
+                break
+    return out
+
+
+def _parse_collections_list(value: Any) -> List[str]:
+    text = _cell_text(value)
+    if not text:
+        return []
+    parts = text.split("|") if "|" in text else text.split(",")
+    out: List[str] = []
+    seen = set()
+    for part in parts:
+        clean = " ".join(part.split()).strip()
+        if clean and clean.casefold() not in seen:
+            seen.add(clean.casefold())
+            out.append(clean[:120])
+    return out
+
+
+def _merge_variant_quantities(new_variants: List[Dict[str, Any]], existing_variants: List[Dict[str, Any]]) -> float:
+    """Conserve les stocks existants des variantes correspondantes lors d'une mise à jour."""
+    by_code: Dict[str, float] = {}
+    by_name: Dict[str, float] = {}
+    for ev in existing_variants or []:
+        if not isinstance(ev, dict):
+            continue
+        q = float(ev.get("quantity") or 0)
+        for k in (ev.get("sku"), ev.get("barcode")):
+            if k:
+                by_code[normalize_label(k)] = q
+        if ev.get("name"):
+            by_name[normalize_label(ev.get("name"))] = q
+    total = 0.0
+    for nv in new_variants:
+        matched_qty: Optional[float] = None
+        for k in (nv.get("sku"), nv.get("barcode")):
+            if k and normalize_label(k) in by_code:
+                matched_qty = by_code[normalize_label(k)]
+                break
+        if matched_qty is None and nv.get("name") and normalize_label(nv.get("name")) in by_name:
+            matched_qty = by_name[normalize_label(nv.get("name"))]
+        if matched_qty is not None:
+            nv["quantity"] = int(matched_qty) if matched_qty.is_integer() else matched_qty
+        total += float(nv.get("quantity") or 0)
+    return int(total) if total.is_integer() else total
+
+
+def _build_product_update_patch(
+    prepared: Dict[str, Any],
+    existing: Dict[str, Any],
+    *,
+    preserve_stock_on_update: bool = False,
+) -> Tuple[Dict[str, Any], bool]:
     """Construit le patch de mise à jour d'un produit existant sans écraser les champs non fournis."""
     patch: Dict[str, Any] = {}
     qty_changed = False
-    for field in ("purchase_price", "selling_price", "min_stock", "unit", "description", "category_name", "sku", "barcode", "tax_rate", "plu_code"):
+    for field in (
+        "purchase_price", "selling_price", "compare_at_price", "weight_kg",
+        "min_stock", "unit", "description", "category_name", "subcategory",
+        "sku", "barcode", "tax_rate", "plu_code", "online_status",
+    ):
         if field in prepared and prepared[field] not in (None, ""):
             patch[field] = prepared[field]
-    if "image" in prepared and prepared["image"]:
+    if prepared.get("images"):
+        imgs = list(prepared["images"])[:10]
+        patch["images"] = imgs
+        patch["image"] = imgs[0]
+        patch["image_count"] = len(imgs)
+    elif "image" in prepared and prepared["image"]:
         patch["image"] = prepared["image"]
         patch["images"] = [prepared["image"]]
         patch["image_count"] = 1
-    if "quantity" in prepared and prepared["quantity"] is not None:
+    if not preserve_stock_on_update and "quantity" in prepared and prepared["quantity"] is not None:
         patch["quantity"] = prepared["quantity"]
         qty_changed = float(prepared["quantity"]) != float(existing.get("quantity") or 0)
     if prepared.get("has_variants") and prepared.get("variants"):
+        variants_copy = [dict(v) for v in prepared["variants"]]
         patch["has_variants"] = True
-        patch["options"] = prepared.get("options") or []
-        patch["variants"] = prepared["variants"]
-        patch["quantity"] = prepared["quantity"]
-        qty_changed = float(prepared["quantity"]) != float(existing.get("quantity") or 0)
+        patch["options"] = list(prepared.get("options") or [])[:3]
+        if preserve_stock_on_update:
+            total_qty = _merge_variant_quantities(variants_copy, list(existing.get("variants") or []))
+            patch["variants"] = variants_copy
+            patch["quantity"] = total_qty
+            qty_changed = False
+        else:
+            patch["variants"] = variants_copy
+            patch["quantity"] = prepared["quantity"]
+            qty_changed = float(prepared["quantity"]) != float(existing.get("quantity") or 0)
     return patch, qty_changed
 
 
@@ -1556,8 +1654,9 @@ def prepare_products(
     mapping: Dict[str, str],
     existing: List[Dict[str, Any]],
     duplicate_mode: str = "skip",
+    preserve_stock_on_update: bool = False,
 ) -> Dict[str, Any]:
-    """Lignes de produits au format attendu par l'import, avec regroupement multi-variantes et mode skip/update."""
+    """Lignes de produits au format attendu par l'import, avec regroupement multi-variantes (jusqu'à 3 options) et mode skip/update."""
     index = _product_index(existing)
     seen = set()
     ready: List[Dict[str, Any]] = []
@@ -1566,11 +1665,11 @@ def prepare_products(
     errors: List[Dict[str, Any]] = []
 
     has_handle_col = "handle" in mapping
-    has_variant_cols = any(k in mapping for k in ("variant_name", "option1_value", "option2_value"))
+    has_variant_cols = any(k in mapping for k in ("variant_name", "option1_value", "option2_value", "option3_value"))
     use_grouping = has_handle_col or has_variant_cols
 
     if use_grouping:
-        # Regrouper les lignes par `handle` (en propageant nom/catégorie/image/TVA de la ligne mère)
+        # Regrouper les lignes par `handle` (en propageant nom/catégorie/image/TVA/galerie de la ligne mère)
         # ou par nom normalisé lorsque les variantes sont présentes sans colonne `handle`.
         carried_by_handle: Dict[str, Dict[str, Any]] = {}
         groups_order: List[str] = []
@@ -1584,7 +1683,7 @@ def prepare_products(
                 continue
             if handle:
                 carried = carried_by_handle.setdefault(handle, {})
-                for f in ("name", "category_name", "description", "image_url", "tax_rate", "unit"):
+                for f in ("name", "category_name", "subcategory", "collections", "description", "image_url", "gallery_urls", "tax_rate", "unit", "online_status"):
                     val = _cell_text(_value(row, mapping, f)) if f in mapping else ""
                     if val:
                         carried[f] = val
@@ -1597,27 +1696,38 @@ def prepare_products(
                 errors.append({"row": line, "row_index": position, "error": "Nom du produit manquant"})
                 continue
 
+            raw_status = (_cell_text(_value(row, mapping, "online_status")) or carried.get("online_status", "")).lower()
             enriched_row = {
                 "position": position,
                 "line": line,
+                "handle": handle,
                 "name": effective_name,
                 "sku": _cell_text(_value(row, mapping, "sku")),
                 "barcode": _cell_text(_value(row, mapping, "barcode")),
                 "quantity": parse_number(_value(row, mapping, "quantity")),
                 "purchase_price": parse_number(_value(row, mapping, "purchase_price")),
                 "selling_price": parse_number(_value(row, mapping, "selling_price")),
+                "compare_at_price": parse_number(_value(row, mapping, "compare_at_price")),
+                "weight_kg": parse_number(_value(row, mapping, "weight_kg")),
                 "min_stock": parse_number(_value(row, mapping, "min_stock")),
                 "category_name": _cell_text(_value(row, mapping, "category_name")) or carried.get("category_name", ""),
+                "subcategory": _cell_text(_value(row, mapping, "subcategory")) or carried.get("subcategory", ""),
+                "collections": _parse_collections_list(_value(row, mapping, "collections") or carried.get("collections", "")),
                 "unit": _cell_text(_value(row, mapping, "unit")) or carried.get("unit", ""),
                 "description": _cell_text(_value(row, mapping, "description")) or carried.get("description", ""),
                 "image": _clean_image_url(_value(row, mapping, "image_url") or carried.get("image_url")),
+                "gallery_urls": _cell_text(_value(row, mapping, "gallery_urls")) or carried.get("gallery_urls", ""),
+                "variant_image_url": _clean_image_url(_value(row, mapping, "variant_image_url")),
                 "tax_rate": _clean_tax_rate(_value(row, mapping, "tax_rate") or carried.get("tax_rate")),
                 "plu_code": _cell_text(_value(row, mapping, "plu_code"))[:8],
+                "online_status": raw_status if raw_status in ("online", "draft") else "",
                 "variant_name": _clean_variant_label(_value(row, mapping, "variant_name")),
                 "option1_name": _cell_text(_value(row, mapping, "option1_name")),
                 "option1_value": _clean_variant_label(_value(row, mapping, "option1_value")),
                 "option2_name": _cell_text(_value(row, mapping, "option2_name")),
                 "option2_value": _clean_variant_label(_value(row, mapping, "option2_value")),
+                "option3_name": _cell_text(_value(row, mapping, "option3_name")),
+                "option3_value": _clean_variant_label(_value(row, mapping, "option3_value")),
             }
             if any(enriched_row[f] is not None and enriched_row[f] < 0 for f in ("quantity", "purchase_price", "selling_price", "min_stock")):
                 errors.append({"row": line, "row_index": position, "error": "Prix ou quantité négative non autorisée"})
@@ -1625,7 +1735,7 @@ def prepare_products(
 
             if handle:
                 gkey = f"handle:{normalize_label(handle)}"
-            elif enriched_row["variant_name"] or enriched_row["option1_value"] or enriched_row["option2_value"]:
+            elif enriched_row["variant_name"] or enriched_row["option1_value"] or enriched_row["option2_value"] or enriched_row["option3_value"]:
                 gkey = f"name:{normalize_label(effective_name)}"
             else:
                 gkey = f"row:{position}"
@@ -1638,38 +1748,53 @@ def prepare_products(
         for gkey in groups_order:
             items = groups_map[gkey]
             first = items[0][1]
-            first_pos = items[0][0]
             first_line = first["line"]
             name = first["name"]
             is_multi = len(items) > 1 or any(
-                it[1]["variant_name"] or it[1]["option1_value"] or it[1]["option2_value"] for it in items
+                it[1]["variant_name"] or it[1]["option1_value"] or it[1]["option2_value"] or it[1]["option3_value"] for it in items
             )
 
             prepared: Dict[str, Any] = {"name": name}
-            for field in ("purchase_price", "selling_price", "quantity", "min_stock", "tax_rate"):
+            for field in ("purchase_price", "selling_price", "compare_at_price", "weight_kg", "quantity", "min_stock", "tax_rate"):
                 if first[field] is not None:
                     prepared[field] = first[field]
-            for field in ("category_name", "unit", "description", "sku", "barcode", "image", "plu_code"):
+            for field in ("category_name", "subcategory", "unit", "description", "sku", "barcode", "plu_code", "online_status"):
                 if first[field]:
                     prepared[field] = first[field]
+            if first["handle"]:
+                prepared["source_handle"] = first["handle"]
+            if first["collections"]:
+                prepared["collections"] = first["collections"]
 
-            if is_multi and (len(items) > 1 or first["variant_name"] or first["option1_value"] or first["option2_value"]):
+            images = _parse_gallery_urls(
+                first["image"],
+                first["gallery_urls"],
+                [it[1]["variant_image_url"] for it in items],
+            )
+            if images:
+                prepared["image"] = images[0]
+                prepared["images"] = images
+
+            if is_multi and (len(items) > 1 or first["variant_name"] or first["option1_value"] or first["option2_value"] or first["option3_value"]):
                 opt1_name = next((it[1]["option1_name"] for it in items if it[1]["option1_name"]), "") or "Option"
                 opt2_name = next((it[1]["option2_name"] for it in items if it[1]["option2_name"]), "") or "Option 2"
+                opt3_name = next((it[1]["option3_name"] for it in items if it[1]["option3_name"]), "") or "Option 3"
                 opt1_vals: List[str] = []
                 opt2_vals: List[str] = []
+                opt3_vals: List[str] = []
                 variants: List[Dict[str, Any]] = []
-                for _, item in items:
-                    o1 = item["option1_value"]
-                    o2 = item["option2_value"]
-                    opt_values = [v for v in (o1, o2) if v]
+                for _, item in items[:100]:
+                    o1, o2, o3 = item["option1_value"], item["option2_value"], item["option3_value"]
+                    opt_values = [v for v in (o1, o2, o3) if v]
                     if o1 and o1 not in opt1_vals:
                         opt1_vals.append(o1)
                     if o2 and o2 not in opt2_vals:
                         opt2_vals.append(o2)
+                    if o3 and o3 not in opt3_vals:
+                        opt3_vals.append(o3)
                     v_name = item["variant_name"] or (" / ".join(opt_values) if opt_values else item["sku"] or "Standard")
                     v_qty = float(item["quantity"] or 0)
-                    variants.append({
+                    v_doc: Dict[str, Any] = {
                         "variant_id": f"var_{uuid.uuid4().hex[:12]}",
                         "name": v_name,
                         "option_values": opt_values,
@@ -1679,14 +1804,19 @@ def prepare_products(
                         "purchase_price": item["purchase_price"],
                         "selling_price": item["selling_price"],
                         "is_active": True,
-                    })
+                    }
+                    if item["variant_image_url"] and item["variant_image_url"] in images:
+                        v_doc["image_index"] = images.index(item["variant_image_url"])
+                    variants.append(v_doc)
                 options: List[Dict[str, Any]] = []
                 if opt1_vals:
                     options.append({"name": opt1_name, "values": opt1_vals})
                 if opt2_vals:
                     options.append({"name": opt2_name, "values": opt2_vals})
+                if opt3_vals:
+                    options.append({"name": opt3_name, "values": opt3_vals})
                 prepared["has_variants"] = True
-                prepared["options"] = options
+                prepared["options"] = options[:3]
                 prepared["variants"] = variants
                 total_qty = sum(float(v["quantity"] or 0) for v in variants)
                 prepared["quantity"] = int(total_qty) if total_qty.is_integer() else total_qty
@@ -1703,7 +1833,9 @@ def prepare_products(
             match = find_product(index, name, prepared.get("barcode") or prepared.get("sku"))
             if match:
                 if duplicate_mode == "update":
-                    patch, qty_changed = _build_product_update_patch(prepared, match)
+                    patch, qty_changed = _build_product_update_patch(
+                        prepared, match, preserve_stock_on_update=preserve_stock_on_update,
+                    )
                     if patch:
                         updates.append({
                             "product_id": match["product_id"],
@@ -1711,6 +1843,8 @@ def prepare_products(
                             "patch": patch,
                             "previous_quantity": float(match.get("quantity") or 0),
                             "quantity_changed": qty_changed,
+                            "source_handle": prepared.get("source_handle"),
+                            "collections": prepared.get("collections") or [],
                         })
                     else:
                         skipped.append({"row": first_line, "name": name, "reason": "Aucune nouvelle donnée à mettre à jour"})
@@ -1733,7 +1867,7 @@ def prepare_products(
         barcode = _cell_text(_value(row, mapping, "barcode"))
         parsed_nums: Dict[str, float] = {}
         has_negative = False
-        for field in ("purchase_price", "selling_price", "quantity", "min_stock"):
+        for field in ("purchase_price", "selling_price", "compare_at_price", "weight_kg", "quantity", "min_stock"):
             number = parse_number(_value(row, mapping, field))
             if number is not None:
                 if number < 0:
@@ -1749,17 +1883,22 @@ def prepare_products(
             continue
         seen.add(key)
         prepared = {"name": name, **parsed_nums}
-        for field in ("category_name", "unit", "description"):
+        for field in ("category_name", "subcategory", "unit", "description"):
             text = _cell_text(_value(row, mapping, field))
             if text:
                 prepared[field] = text
+        col_list = _parse_collections_list(_value(row, mapping, "collections"))
+        if col_list:
+            prepared["collections"] = col_list
         if sku:
             prepared["sku"] = sku
         if barcode:
             prepared["barcode"] = barcode
         image_url = _clean_image_url(_value(row, mapping, "image_url"))
-        if image_url:
-            prepared["image"] = image_url
+        images = _parse_gallery_urls(image_url, _value(row, mapping, "gallery_urls"), [])
+        if images:
+            prepared["image"] = images[0]
+            prepared["images"] = images
         tax_rate = _clean_tax_rate(_value(row, mapping, "tax_rate"))
         if tax_rate is not None:
             prepared["tax_rate"] = tax_rate
@@ -1770,7 +1909,9 @@ def prepare_products(
         match = find_product(index, name, barcode or sku)
         if match:
             if duplicate_mode == "update":
-                patch, qty_changed = _build_product_update_patch(prepared, match)
+                patch, qty_changed = _build_product_update_patch(
+                    prepared, match, preserve_stock_on_update=preserve_stock_on_update,
+                )
                 if patch:
                     updates.append({
                         "product_id": match["product_id"],
@@ -1778,6 +1919,7 @@ def prepare_products(
                         "patch": patch,
                         "previous_quantity": float(match.get("quantity") or 0),
                         "quantity_changed": qty_changed,
+                        "collections": prepared.get("collections") or [],
                     })
                 else:
                     skipped.append({"row": line, "name": name, "reason": "Aucune nouvelle donnée à mettre à jour"})
@@ -2483,6 +2625,7 @@ def _build_error_rows(rows: List[Dict[str, Any]], mapping: Dict[str, str], error
 async def summarize_table(db, table: Dict[str, Any], owner_id: str, store_id: str) -> Dict[str, Any]:
     kind, mapping = table.get("kind"), table.get("mapping") or {}
     duplicate_mode = table.get("duplicate_mode") or "skip"
+    preserve_stock_on_update = bool(table.get("preserve_stock_on_update"))
     import_neg_as_credit = bool(table.get("import_negative_debt_as_credit"))
     rows = table.get("rows") or []
     summary: Dict[str, Any] = {
@@ -2493,6 +2636,7 @@ async def summarize_table(db, table: Dict[str, Any], owner_id: str, store_id: st
         "confidence": table.get("confidence", 0),
         "detected_source": table.get("detected_source"),
         "duplicate_mode": duplicate_mode,
+        "preserve_stock_on_update": preserve_stock_on_update,
         "import_negative_debt_as_credit": import_neg_as_credit,
         "columns": table["columns"],
         "mapping": mapping,
@@ -2506,7 +2650,11 @@ async def summarize_table(db, table: Dict[str, Any], owner_id: str, store_id: st
     }
     if kind == KIND_PRODUCTS and not summary["missing_fields"]:
         existing = await _store_products(db, owner_id, store_id)
-        prepared = prepare_products(rows, mapping, existing, duplicate_mode=duplicate_mode)
+        prepared = prepare_products(
+            rows, mapping, existing,
+            duplicate_mode=duplicate_mode,
+            preserve_stock_on_update=preserve_stock_on_update,
+        )
         summary.update({
             "products_ready": len(prepared["rows"]),
             "products_to_update": len(prepared["updates"]),
@@ -2598,7 +2746,7 @@ async def summarize_table(db, table: Dict[str, Any], owner_id: str, store_id: st
 async def _store_products(db, owner_id: str, store_id: str) -> List[Dict[str, Any]]:
     return await db.products.find(
         {"user_id": owner_id, "store_id": store_id, "is_active": {"$ne": False}},
-        {"_id": 0, "product_id": 1, "name": 1, "sku": 1, "barcode": 1, "purchase_price": 1, "quantity": 1},
+        {"_id": 0, "product_id": 1, "name": 1, "sku": 1, "barcode": 1, "purchase_price": 1, "quantity": 1, "variants": 1},
     ).to_list(None)
 
 
@@ -2744,6 +2892,7 @@ async def create_draft(
     tables: List[Dict[str, Any]],
     model: Any = None,
     file_warnings: Optional[List[str]] = None,
+    metadata: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     now = utc_now()
     expires_at = now + DRAFT_TTL
@@ -2769,7 +2918,8 @@ async def create_draft(
             "confidence": result.get("confidence", 0),
             "method": result.get("method"),
             "detected_source": detected,
-            "duplicate_mode": "skip",
+            "duplicate_mode": table.get("duplicate_mode") if table.get("duplicate_mode") in ("skip", "update") else "skip",
+            "preserve_stock_on_update": bool(table.get("preserve_stock_on_update")),
             "import_negative_debt_as_credit": False,
             "is_summary": bool(table.get("is_summary")),
             "note": table.get("note"),
@@ -2805,6 +2955,9 @@ async def create_draft(
         "created_at": now,
         "expires_at": expires_at,
     }
+    if metadata:
+        for mk, mv in metadata.items():
+            draft_doc[mk] = mv
     await db.migration_drafts.insert_one(draft_doc)
     if chunk_docs_to_insert:
         await db.migration_draft_chunks.insert_many(chunk_docs_to_insert)
@@ -2814,12 +2967,18 @@ async def create_draft(
 
 async def draft_summary(db, draft: Dict[str, Any]) -> Dict[str, Any]:
     tables = [await summarize_table(db, table, draft["owner_id"], draft["store_id"]) for table in draft["tables"]]
-    return {
+    out: Dict[str, Any] = {
         "draft_id": draft["draft_id"],
         "file_name": draft["file_name"],
         "tables": tables,
         "warnings": list(draft.get("warnings") or []),
     }
+    for mk in ("website_source_url", "website_platform"):
+        if draft.get(mk):
+            out[mk] = draft[mk]
+    if draft.get("website_collections"):
+        out["website_collections_count"] = len(draft["website_collections"])
+    return out
 
 
 def _apply_row_values(table: Dict[str, Any], row: Dict[str, Any], values: Dict[str, Any]) -> None:
@@ -2946,6 +3105,7 @@ async def append_tables_to_draft(
     new_tables: List[Dict[str, Any]],
     model: Any = None,
     file_warnings: Optional[List[str]] = None,
+    metadata: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     expires_at = draft.get("expires_at") or (utc_now() + DRAFT_TTL)
     hydrated_tables = list(draft.get("tables") or [])
@@ -2972,7 +3132,8 @@ async def append_tables_to_draft(
             "confidence": result.get("confidence", 0),
             "method": result.get("method"),
             "detected_source": detected,
-            "duplicate_mode": "skip",
+            "duplicate_mode": table.get("duplicate_mode") if table.get("duplicate_mode") in ("skip", "update") else "skip",
+            "preserve_stock_on_update": bool(table.get("preserve_stock_on_update")),
             "import_negative_debt_as_credit": False,
             "is_summary": bool(table.get("is_summary")),
             "note": table.get("note"),
@@ -3013,9 +3174,14 @@ async def append_tables_to_draft(
     draft["warnings"] = warnings
     if chunk_docs:
         await db.migration_draft_chunks.insert_many(chunk_docs)
+    set_doc: Dict[str, Any] = {"tables": db_tables, "file_name": combined_name, "warnings": warnings}
+    if metadata:
+        for mk, mv in metadata.items():
+            draft[mk] = mv
+            set_doc[mk] = mv
     await db.migration_drafts.update_one(
         {"draft_id": draft["draft_id"]},
-        {"$set": {"tables": db_tables, "file_name": combined_name, "warnings": warnings}},
+        {"$set": set_doc},
     )
     return await draft_summary(db, draft)
 
@@ -3081,6 +3247,10 @@ async def change_table_options(db, draft: Dict[str, Any], index: int, options: D
     if "duplicate_mode" in options and options["duplicate_mode"] in ("skip", "update"):
         table["duplicate_mode"] = options["duplicate_mode"]
         updates[f"tables.{index}.duplicate_mode"] = options["duplicate_mode"]
+    if "preserve_stock_on_update" in options:
+        val = bool(options["preserve_stock_on_update"])
+        table["preserve_stock_on_update"] = val
+        updates[f"tables.{index}.preserve_stock_on_update"] = val
     if "import_negative_debt_as_credit" in options:
         val = bool(options["import_negative_debt_as_credit"])
         table["import_negative_debt_as_credit"] = val
@@ -3090,12 +3260,23 @@ async def change_table_options(db, draft: Dict[str, Any], index: int, options: D
     return await summarize_table(db, table, draft["owner_id"], draft["store_id"])
 
 
-async def run_import(db, draft: Dict[str, Any], user_id: str, import_service: Any, unnamed_label: str = "Ventes reprises") -> Dict[str, Any]:
-    """Enregistre le brouillon dans l'ordre : produits, fournisseurs, clients, ventes, dépenses."""
+async def run_import(
+    db,
+    draft: Dict[str, Any],
+    user_id: str,
+    import_service: Any,
+    unnamed_label: str = "Ventes reprises",
+    *,
+    media_library: Any = None,
+    account_id: Optional[str] = None,
+    site_slug: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Enregistre le brouillon dans l'ordre : produits (+ photos WebP + collections), fournisseurs, clients, ventes, dépenses."""
     owner_id, store_id = draft["owner_id"], draft["store_id"]
     batch_id = f"imp_{uuid.uuid4().hex[:12]}"
     report: Dict[str, Any] = {
         "products_created": 0, "products_updated": 0, "products_skipped": 0,
+        "categories_created": 0, "collections_created": 0, "images_repatriated": 0,
         "sales_created": 0, "sales_already_imported": 0,
         "revenue": 0.0, "first_date": None, "last_date": None,
         "errors": [], "error_count": 0, "unmatched_names": [],
@@ -3107,6 +3288,12 @@ async def run_import(db, draft: Dict[str, Any], user_id: str, import_service: An
     }
     updated_products_backup: List[Dict[str, Any]] = []
     updated_customers_backup: List[Dict[str, Any]] = []
+    previous_ecommerce_collections: Optional[List[Dict[str, Any]]] = None
+    handle_to_product_id: Dict[str, str] = {}
+    collection_to_product_ids: Dict[str, List[str]] = {}
+    website_collections_copy: List[Dict[str, Any]] = [
+        dict(c) for c in (draft.get("website_collections") or []) if isinstance(c, dict)
+    ]
 
     def add_errors(table: Dict[str, Any], errors: List[Dict[str, Any]]):
         report["error_count"] += len(errors)
@@ -3133,39 +3320,79 @@ async def run_import(db, draft: Dict[str, Any], user_id: str, import_service: An
         for table in tables:
             dup_mode = table.get("duplicate_mode") or "skip"
             if table["kind"] == KIND_PRODUCTS:
+                preserve_stock = bool(table.get("preserve_stock_on_update"))
                 existing = await _store_products(db, owner_id, store_id)
-                prepared = prepare_products(table["rows"], table["mapping"], existing, duplicate_mode=dup_mode)
+                prepared = prepare_products(
+                    table["rows"], table["mapping"], existing,
+                    duplicate_mode=dup_mode,
+                    preserve_stock_on_update=preserve_stock,
+                )
                 report["products_skipped"] += len(prepared["skipped"])
                 add_errors(table, prepared["errors"])
+                products_to_insert: List[Dict[str, Any]] = []
                 if prepared["rows"]:
                     validated = await import_service.validate_and_prepare_products(prepared["rows"], owner_id, store_id)
+                    report["categories_created"] += int(validated.get("categories_created") or 0)
                     add_errors(table, [
                         {"row": None, "error": f"{prepared['rows'][error['row']]['name']} : {error.get('error')}"
                          if isinstance(error.get("row"), int) and error["row"] < len(prepared["rows"]) else error.get("error")}
                         for error in validated["errors"]
                     ])
-                    products = validated["products"]
-                    for product in products:
+                    products_to_insert = validated["products"]
+                    for product in products_to_insert:
                         product["import_batch_id"] = batch_id
-                    report["products_created"] += await import_service.execute_bulk_insert(products)
+                        # Rattacher les handles et tags collections aux product_id créés
+                        idx_row = product.get("import_row_index")
+                        if idx_row is None:
+                            src_row = next((r for r in prepared["rows"] if normalize_label(r.get("name")) == normalize_label(product.get("name"))), None)
+                        else:
+                            src_row = prepared["rows"][idx_row] if idx_row < len(prepared["rows"]) else None
+                        if src_row:
+                            if src_row.get("source_handle"):
+                                handle_to_product_id[src_row["source_handle"]] = product["product_id"]
+                            for cname in (src_row.get("collections") or []):
+                                collection_to_product_ids.setdefault(cname, []).append(product["product_id"])
+
+                # Rapatrier les photos externes vers la bibliothèque WebP Stockman (si import depuis site web)
+                if draft.get("repatriate_images") and media_library and account_id and site_slug:
+                    import website_catalog_importer as _wci
+                    upd_proxies: List[Dict[str, Any]] = [upd["patch"] for upd in (prepared.get("updates") or []) if upd.get("patch")]
+                    report["images_repatriated"] += await _wci.repatriate_product_images(
+                        media_library, account_id, site_slug,
+                        products_to_insert + upd_proxies, user_id,
+                        collections=website_collections_copy,
+                    )
+
+                if products_to_insert:
+                    report["products_created"] += await import_service.execute_bulk_insert(products_to_insert)
+
                 for upd in prepared.get("updates") or []:
                     pid = upd["product_id"]
+                    if upd.get("source_handle"):
+                        handle_to_product_id[upd["source_handle"]] = pid
+                    for cname in (upd.get("collections") or []):
+                        collection_to_product_ids.setdefault(cname, []).append(pid)
                     before = await db.products.find_one({"product_id": pid, "user_id": owner_id}, {"_id": 0})
                     if not before:
                         continue
                     patch = dict(upd["patch"])
-                    # Résoudre category_name en category_id si présent.
+                    # Résoudre category_name en category_id (priorité boutique puis compte).
                     cat_name = patch.pop("category_name", None)
                     if cat_name:
                         cat_doc = await db.categories.find_one(
-                            {"user_id": owner_id, "name": cat_name}, {"_id": 0, "category_id": 1}
+                            {"user_id": owner_id, "store_id": store_id, "name": cat_name}, {"_id": 0, "category_id": 1}
                         )
+                        if not cat_doc:
+                            cat_doc = await db.categories.find_one(
+                                {"user_id": owner_id, "name": cat_name}, {"_id": 0, "category_id": 1}
+                            )
                         if not cat_doc:
                             cat_id = f"cat_{uuid.uuid4().hex[:12]}"
                             await db.categories.insert_one({
                                 "category_id": cat_id, "name": cat_name, "user_id": owner_id,
                                 "store_id": store_id, "created_at": utc_now(), "updated_at": utc_now(),
                             })
+                            report["categories_created"] += 1
                             patch["category_id"] = cat_id
                         else:
                             patch["category_id"] = cat_doc["category_id"]
@@ -3277,11 +3504,84 @@ async def run_import(db, draft: Dict[str, Any], user_id: str, import_service: An
         await undo_batch(db, batch_id, owner_id, force=True)
         raise
 
+    # Création / mise à jour optionnelle des collections e-commerce (restaurables via undo_batch).
+    if draft.get("create_collections", True) and account_id and (website_collections_copy or collection_to_product_ids):
+        try:
+            import ecommerce_collections as _ec
+            account_doc = await db.business_accounts.find_one({"account_id": account_id}, {"_id": 0, "ecommerce_collections": 1}) or {}
+            prev_cols = list(account_doc.get("ecommerce_collections") or [])
+            merged = [dict(c) for c in prev_cols if isinstance(c, dict)]
+            by_slug = {str(c.get("slug") or "").lower(): c for c in merged}
+            candidates: List[Dict[str, Any]] = []
+            for wc in website_collections_copy:
+                pids = [handle_to_product_id[h] for h in (wc.get("product_handles") or []) if h in handle_to_product_id]
+                candidates.append({
+                    "title": wc.get("title"),
+                    "slug": wc.get("slug"),
+                    "description": wc.get("description") or None,
+                    "image_url": wc.get("image_url") or None,
+                    "product_ids": pids,
+                })
+            for cname, pids in collection_to_product_ids.items():
+                candidates.append({"title": cname, "slug": _ec.slugify(cname), "product_ids": pids})
+
+            created_cols = 0
+            changed_cols = False
+            next_sort = max((int(c.get("sort_order") or 0) for c in merged), default=0) + 1
+            for cand in candidates:
+                title = str(cand.get("title") or "").strip()
+                if not title:
+                    continue
+                slug = _ec.slugify(cand.get("slug") or title)
+                if not slug or slug in _ec.RESERVED_COLLECTION_SLUGS:
+                    continue
+                pids = list(dict.fromkeys(cand.get("product_ids") or []))[:_ec.MAX_PRODUCT_IDS]
+                if not pids:
+                    continue
+                existing_col = by_slug.get(slug)
+                if existing_col:
+                    old_pids = list(existing_col.get("product_ids") or [])
+                    new_pids = list(dict.fromkeys(old_pids + pids))[:_ec.MAX_PRODUCT_IDS]
+                    if new_pids != old_pids:
+                        existing_col["product_ids"] = new_pids
+                        changed_cols = True
+                elif len(merged) < _ec.MAX_COLLECTIONS:
+                    new_entry = {
+                        "id": f"col_{uuid.uuid4().hex[:10]}",
+                        "title": title[:_ec.TITLE_MAX],
+                        "slug": slug[:_ec.SLUG_MAX],
+                        "description": (cand.get("description") or "")[:_ec.DESCRIPTION_MAX] or None,
+                        "image_url": cand.get("image_url") or None,
+                        "product_ids": pids,
+                        "category_ids": [],
+                        "sort_order": next_sort,
+                        "enabled": True,
+                        "template": "default",
+                    }
+                    next_sort += 1
+                    merged.append(new_entry)
+                    by_slug[slug] = new_entry
+                    created_cols += 1
+                    changed_cols = True
+            if changed_cols:
+                normalized_cols = _ec.normalize_collections(merged, previous=prev_cols)
+                previous_ecommerce_collections = prev_cols
+                await db.business_accounts.update_one(
+                    {"account_id": account_id},
+                    {"$set": {"ecommerce_collections": normalized_cols, "updated_at": utc_now()}},
+                )
+                report["collections_created"] = created_cols
+        except Exception as exc:
+            logger.warning("Impossible de créer les collections e-commerce importées : %s", exc)
+
     batch_update: Dict[str, Any] = {"status": "done", "finished_at": utc_now(), "report": report}
     if updated_products_backup:
         batch_update["updated_products_backup"] = updated_products_backup
     if updated_customers_backup:
         batch_update["updated_customers_backup"] = updated_customers_backup
+    if previous_ecommerce_collections is not None:
+        batch_update["previous_ecommerce_collections"] = previous_ecommerce_collections
+        batch_update["account_id"] = account_id
     await db.migration_batches.update_one({"batch_id": batch_id}, {"$set": batch_update})
     await db.migration_drafts.delete_one({"draft_id": draft["draft_id"]})
     await db.migration_draft_chunks.delete_many({"draft_id": draft["draft_id"]})
@@ -3309,7 +3609,7 @@ async def list_batches(db, owner_id: str, store_id: Optional[str] = None) -> Lis
         query["store_id"] = store_id
     batches = await db.migration_batches.find(
         query,
-        {"_id": 0, "updated_products_backup": 0, "updated_customers_backup": 0},
+        {"_id": 0, "updated_products_backup": 0, "updated_customers_backup": 0, "previous_ecommerce_collections": 0},
     ).sort("created_at", -1).limit(30).to_list(30)
     now = utc_now()
     for batch in batches:
@@ -3410,6 +3710,14 @@ async def undo_batch(db, batch_id: str, owner_id: str, force: bool = False) -> D
                 await db.customers.update_one({"customer_id": cid, "user_id": owner_id}, upd_doc)
                 customers_restored += 1
 
+    collections_restored = False
+    if "previous_ecommerce_collections" in batch and batch.get("account_id"):
+        await db.business_accounts.update_one(
+            {"account_id": batch["account_id"]},
+            {"$set": {"ecommerce_collections": batch["previous_ecommerce_collections"], "updated_at": utc_now()}},
+        )
+        collections_restored = True
+
     result: Dict[str, Any] = {
         "sales_removed": getattr(sales_removed, "deleted_count", 0),
         "expenses_removed": getattr(expenses_removed, "deleted_count", 0),
@@ -3427,6 +3735,8 @@ async def undo_batch(db, batch_id: str, owner_id: str, force: bool = False) -> D
         result["products_restored"] = products_restored
     if customers_restored:
         result["customers_restored"] = customers_restored
+    if collections_restored:
+        result["collections_restored"] = True
 
     if not force:
         await db.migration_batches.update_one(

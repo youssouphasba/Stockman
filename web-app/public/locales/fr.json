@@ -3579,7 +3579,12 @@
       "products_supplied": "Produits fournis",
       "payment_conditions": "Conditions de paiement",
       "delivery_delay": "Délai de livraison",
-      "balance_due": "Solde dû"
+      "balance_due": "Solde dû",
+      "compare_at_price": "Prix barré",
+      "subcategory": "Sous-catégorie",
+      "weight_kg": "Poids (kg)",
+      "option3_name": "Option 3 (nom)",
+      "option3_value": "Option 3 (valeur)"
     },
     "kind_expenses": "Des dépenses",
     "expenses_ready": "Dépenses à reprendre : {{count}}",
@@ -3609,7 +3614,22 @@
     "done_products_updated": "{{count}} produit(s) mis à jour",
     "done_customers_updated": "{{count}} client(s) mis à jour",
     "undo_suppliers_kept": "{{count}} fournisseur(s) utilisé(s) depuis ont été conservés.",
-    "undo_restored": "{{products}} produit(s) et {{customers}} client(s) restaurés."
+    "undo_restored": "{{products}} produit(s) et {{customers}} client(s) restaurés.",
+    "website_menu_label": "Ajouter à partir de mon site",
+    "website_menu_hint": "Importe produits, catégories, variantes, photos et collections.",
+    "website_card_title": "Importer depuis un site web",
+    "website_card_hint": "Shopify, WooCommerce ou site structuré : produits, catégories, variantes, photos et collections.",
+    "website_title": "Importer depuis mon site web",
+    "website_intro": "Fonctionne avec Shopify, WooCommerce et la plupart des sites structurés (Schema.org). Les produits, catégories, variantes, photos (jusqu’à 10) et collections alimentent directement votre stock.",
+    "website_url_label": "Adresse du site web",
+    "website_default_qty": "Quantité initiale (produits en stock)",
+    "website_owner_confirm": "Je confirme être propriétaire de ce site ou autorisé à importer son catalogue.",
+    "website_analyze_button": "Analyser mon site",
+    "website_analyzing_title": "Analyse de votre site en cours…",
+    "done_categories": "Catégories créées : {{count}}",
+    "done_collections": "Collections e-commerce créées : {{count}}",
+    "done_images": "Photos rapatriées dans votre boutique : {{count}}",
+    "undo_collections_restored": "Collections e-commerce restaurées."
   },
   "order_payment": {
     "paid": "Payée",

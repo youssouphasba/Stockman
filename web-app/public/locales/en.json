@@ -3591,7 +3591,12 @@
       "products_supplied": "Products supplied",
       "payment_conditions": "Payment terms",
       "delivery_delay": "Delivery lead time",
-      "balance_due": "Balance due"
+      "balance_due": "Balance due",
+      "compare_at_price": "Compare-at price",
+      "subcategory": "Subcategory",
+      "weight_kg": "Weight (kg)",
+      "option3_name": "Option 3 (name)",
+      "option3_value": "Option 3 (value)"
     },
     "kind_expenses": "Expenses",
     "expenses_ready": "Expenses to bring in: {{count}}",
@@ -3621,7 +3626,22 @@
     "done_products_updated": "{{count}} product(s) updated",
     "done_customers_updated": "{{count}} customer(s) updated",
     "undo_suppliers_kept": "{{count}} supplier(s) used since import were kept.",
-    "undo_restored": "{{products}} product(s) and {{customers}} customer(s) restored."
+    "undo_restored": "{{products}} product(s) and {{customers}} customer(s) restored.",
+    "website_menu_label": "Add from my website",
+    "website_menu_hint": "Import products, categories, variants, photos and collections.",
+    "website_card_title": "Import from a website",
+    "website_card_hint": "Shopify, WooCommerce or structured website: products, categories, variants, photos and collections.",
+    "website_title": "Import from my website",
+    "website_intro": "Works with Shopify, WooCommerce and most structured websites (Schema.org). Products, categories, variants, photos (up to 10) and collections go straight into your stock.",
+    "website_url_label": "Website URL",
+    "website_default_qty": "Initial quantity (in-stock items)",
+    "website_owner_confirm": "I confirm I own this website or am authorised to import its catalogue.",
+    "website_analyze_button": "Analyse my website",
+    "website_analyzing_title": "Analysing your website…",
+    "done_categories": "Categories created: {{count}}",
+    "done_collections": "E-commerce collections created: {{count}}",
+    "done_images": "Photos imported into your store: {{count}}",
+    "undo_collections_restored": "E-commerce collections restored."
   },
   "order_payment": {
     "declared": "The customer says they have paid",

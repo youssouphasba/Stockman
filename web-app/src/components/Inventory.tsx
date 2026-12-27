@@ -31,6 +31,7 @@ import {
     TrendingDown,
     Undo2,
     Clock,
+    Globe,
     Package as PackageIcon
 } from 'lucide-react';
 import { exportInventory } from '../utils/ExportService';
@@ -109,6 +110,8 @@ export default function Inventory() {
     // Reprise des données d'un ancien logiciel : réservée au propriétaire du compte.
     const [isDataMigrationOpen, setIsDataMigrationOpen] = useState(false);
     const [migrationInitialFiles, setMigrationInitialFiles] = useState<File[] | undefined>(undefined);
+    const [migrationInitialMode, setMigrationInitialMode] = useState<'home' | 'website'>('home');
+    const [migrationInitialUrl, setMigrationInitialUrl] = useState<string>('');
     const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
     const [isScannerOpen, setIsScannerOpen] = useState(false);
     const [isBatchScanOpen, setIsBatchScanOpen] = useState(false);
@@ -2173,6 +2176,8 @@ export default function Inventory() {
                                     <button
                                         onClick={() => {
                                             setShowCreateMenu(false);
+                                            setMigrationInitialMode('home');
+                                            setMigrationInitialUrl('');
                                             setIsDataMigrationOpen(true);
                                         }}
                                         className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-white transition-colors hover:bg-white/10"
@@ -2194,6 +2199,24 @@ export default function Inventory() {
                                         <p className="text-xs theme-text-muted">Formulaire complet avec aide IA dans la fiche produit.</p>
                                     </div>
                                 </button>
+                                {currentUser && !currentUser.parent_user_id && !currentFeatures?.is_restaurant && (
+                                    <button
+                                        onClick={() => {
+                                            setShowCreateMenu(false);
+                                            setMigrationInitialFiles(undefined);
+                                            setMigrationInitialMode('website');
+                                            setMigrationInitialUrl('');
+                                            setIsDataMigrationOpen(true);
+                                        }}
+                                        className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-white transition-colors hover:bg-white/10"
+                                    >
+                                        <Globe size={16} className="text-sky-400" />
+                                        <div>
+                                            <p className="font-bold">{t('data_migration.website_menu_label', { defaultValue: 'Ajouter à partir de mon site' })}</p>
+                                            <p className="text-xs theme-text-muted">{t('data_migration.website_menu_hint', { defaultValue: 'Importe produits, catégories, variantes, photos et collections.' })}</p>
+                                        </div>
+                                    </button>
+                                )}
                                 <button
                                     onClick={() => {
                                         setShowCreateMenu(false);
@@ -3871,7 +3894,14 @@ export default function Inventory() {
             <DataMigrationModal
                 isOpen={isDataMigrationOpen}
                 initialFiles={migrationInitialFiles}
-                onClose={() => { setIsDataMigrationOpen(false); setMigrationInitialFiles(undefined); }}
+                initialMode={migrationInitialMode}
+                initialWebsiteUrl={migrationInitialUrl}
+                onClose={() => {
+                    setIsDataMigrationOpen(false);
+                    setMigrationInitialFiles(undefined);
+                    setMigrationInitialMode('home');
+                    setMigrationInitialUrl('');
+                }}
                 onImported={() => { fetchProducts(); loadStockHealth(); }}
             />
 

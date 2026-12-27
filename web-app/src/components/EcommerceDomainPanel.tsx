@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Check, Clock, Copy, ExternalLink, Globe, Info, Link2, MessageCircle, RefreshCw, Trash2 } from 'lucide-react';
 import { ecommerce as ecommerceApi, type EcommerceSite } from '../services/api';
 import DomainPurchasePanel from './DomainPurchasePanel';
+import DataMigrationModal from './DataMigrationModal';
 import {
     DNS_PROVIDERS,
     describeDomainState,
@@ -62,6 +63,7 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
     const [detectedProviderLabel, setDetectedProviderLabel] = useState<string | null>(null);
     const [showAllProviders, setShowAllProviders] = useState(false);
     const [showManualDns, setShowManualDns] = useState(false);
+    const [showWebsiteImport, setShowWebsiteImport] = useState(false);
     const [autoConnectUrl, setAutoConnectUrl] = useState<string | null>(null);
     const autoChecked = useRef<string | null>(null);
     const autoConnectChecked = useRef<string | null>(null);
@@ -453,6 +455,25 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
             )}
 
             {state === 'not_connected' && domainEditable && (
+                <div className="mt-5 rounded-2xl border border-sky-400/30 bg-sky-500/[0.07] p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                        <p className="text-sm font-black text-white">Vous avez déjà des produits sur ce site ?</p>
+                        <p className="mt-1 text-xs leading-5 text-slate-300">
+                            Importez automatiquement vos produits, catégories, variantes, photos et collections dans votre stock Stockman avant ou pendant le transfert.
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        className={`${mainButton} shrink-0 bg-sky-500/20 text-sky-200 border border-sky-400/40 hover:bg-sky-500/30`}
+                        onClick={() => setShowWebsiteImport(true)}
+                    >
+                        <Globe size={16} aria-hidden="true" />
+                        Importer les produits de ce site
+                    </button>
+                </div>
+            )}
+
+            {state === 'not_connected' && domainEditable && (
                 <DomainPurchasePanel onNotice={onNotice} ordersOnly={false} />
             )}
 
@@ -528,6 +549,18 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
                     </div>
                 </details>
             )}
+
+            <DataMigrationModal
+                isOpen={showWebsiteImport}
+                initialMode="website"
+                initialWebsiteUrl={
+                    domain.trim()
+                        ? (domain.trim().startsWith('http') ? domain.trim() : `https://${domain.trim()}`)
+                        : (site.last_imported_website_url || '')
+                }
+                onClose={() => setShowWebsiteImport(false)}
+                onImported={() => onNotice('success', 'Produits importés depuis votre site dans votre stock.')}
+            />
         </div>
     );
 }

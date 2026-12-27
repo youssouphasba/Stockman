@@ -297,6 +297,7 @@ class ImportService:
         """Validate raw data and prepare it for MongoDB insertion"""
         prepared = []
         errors = []
+        categories_created = 0
         # Preload categories to avoid N+1 queries (I7)
         cats = await self.db.categories.find({"user_id": user_id}, {"category_id": 1, "name": 1}).to_list(None)
         valid_category_ids = {c["category_id"] for c in cats}
@@ -372,6 +373,7 @@ class ImportService:
                             "updated_at": datetime.now(timezone.utc),
                         }
                         await self.db.categories.insert_one(category_doc)
+                        categories_created += 1
                         current_category_id = category_doc["category_id"]
                         valid_category_ids.add(current_category_id)
                         category_name_map[normalized_category_name.lower()] = current_category_id
@@ -390,6 +392,19 @@ class ImportService:
                 if raw_image and "," in raw_image:
                     raw_image = raw_image.split(",", 1)[0].strip()
                 image = raw_image if raw_image.startswith(("https://", "http://", "data:image/")) else ""
+                raw_images = row.get("images")
+                images: List[str] = []
+                if isinstance(raw_images, list):
+                    for candidate in raw_images:
+                        c = _normalize_text(candidate)
+                        if c and c.startswith(("https://", "http://", "data:image/")) and c not in images:
+                            images.append(c)
+                            if len(images) >= 10:
+                                break
+                if not images and image:
+                    images = [image]
+                if images:
+                    image = images[0]
                 raw_tax = row.get("tax_rate")
                 tax_rate = None
                 if raw_tax not in (None, ""):
@@ -425,8 +440,8 @@ class ImportService:
                     "description": str(row.get("description", "")).strip(),
                     "sku": sku,
                     "image": image or None,
-                    "images": [image] if image else [],
-                    "image_count": 1 if image else 0,
+                    "images": images,
+                    "image_count": len(images),
                     "quantity": quantity,
                     "unit": str(row.get("unit") or "pièce").strip(),
                     "purchase_price": purchase_price,
@@ -439,6 +454,20 @@ class ImportService:
                     "created_at": datetime.now(timezone.utc),
                     "updated_at": datetime.now(timezone.utc)
                 }
+                if row.get("compare_at_price") not in (None, ""):
+                    cap = clean_float(row.get("compare_at_price"), -1.0)
+                    if cap > 0 and cap <= 999_999_999:
+                        product["compare_at_price"] = cap
+                if row.get("weight_kg") not in (None, ""):
+                    wt = clean_float(row.get("weight_kg"), -1.0)
+                    if 0 < wt <= 100_000:
+                        product["weight_kg"] = round(wt, 4)
+                subcategory = _normalize_text(row.get("subcategory") or "")
+                if subcategory:
+                    product["subcategory"] = subcategory
+                online_status = str(row.get("online_status") or "").strip().lower()
+                if online_status in ("online", "draft"):
+                    product["online_status"] = online_status
                 if barcode:
                     product["barcode"] = barcode
                 if tax_rate is not None:
@@ -462,7 +491,7 @@ class ImportService:
                         elif var_barcode:
                             seen_skus.add(var_barcode)
                         v_qty = max(0.0, clean_float(var.get("quantity") or 0))
-                        clean_variants.append({
+                        v_doc: Dict[str, Any] = {
                             "variant_id": var.get("variant_id") or f"var_{uuid.uuid4().hex[:12]}",
                             "name": _normalize_text(var.get("name")),
                             "option_values": [str(v) for v in (var.get("option_values") or []) if str(v).strip()],
@@ -472,11 +501,15 @@ class ImportService:
                             "purchase_price": var.get("purchase_price"),
                             "selling_price": var.get("selling_price"),
                             "is_active": True,
-                        })
+                        }
+                        img_idx = var.get("image_index")
+                        if isinstance(img_idx, int) and 0 <= img_idx < len(images):
+                            v_doc["image_index"] = img_idx
+                        clean_variants.append(v_doc)
                     if clean_variants:
                         product["has_variants"] = True
                         product["variants"] = clean_variants
-                        product["options"] = list(row.get("options") or [])
+                        product["options"] = list(row.get("options") or [])[:3]
                         total_v_qty = sum(float(v["quantity"] or 0) for v in clean_variants)
                         product["quantity"] = int(total_v_qty) if total_v_qty.is_integer() else total_v_qty
                 if import_job_id:
@@ -509,7 +542,8 @@ class ImportService:
             "valid_count": len(prepared),
             "error_count": len(errors),
             "products": prepared,
-            "errors": errors
+            "errors": errors,
+            "categories_created": categories_created,
         }
 
     async def execute_bulk_insert(self, products: List[Dict[str, Any]]) -> int:

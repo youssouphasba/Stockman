@@ -1608,8 +1608,8 @@
           "d": "Check the buy and sell price history of each product to optimize your margins."
         },
         "f8": {
-          "t": "Bulk Import",
-          "d": "On the Products screen, tap Add Product when the list is empty or open the add menu at the top of the list. Choose Text import to paste your list and let AI identify the products, or CSV Import to upload a CSV or Excel file."
+          "t": "Bulk and Website Import",
+          "d": "On the Products screen, tap Add Product when the list is empty or open the Add menu at the top of the list. Choose Add from my website (Shopify, WooCommerce or structured site, including categories, variants, photos and collections), Text import to paste your list, or CSV Import to upload a CSV or Excel file."
         },
         "f9": {
           "t": "Batch Scan",
@@ -6114,7 +6114,12 @@
       "products_supplied": "Products supplied",
       "payment_conditions": "Payment terms",
       "delivery_delay": "Delivery lead time",
-      "balance_due": "Balance due"
+      "balance_due": "Balance due",
+      "compare_at_price": "Compare-at price",
+      "subcategory": "Subcategory",
+      "weight_kg": "Weight (kg)",
+      "option3_name": "Option 3 (name)",
+      "option3_value": "Option 3 (value)"
     },
     "kind_expenses": "Expenses",
     "expenses_ready": "Expenses to bring in: {{count}}",
@@ -6142,7 +6147,22 @@
     "done_products_updated": "{{count}} product(s) updated",
     "done_customers_updated": "{{count}} customer(s) updated",
     "undo_suppliers_kept": "{{count}} supplier(s) used since import were kept.",
-    "undo_restored": "{{products}} product(s) and {{customers}} customer(s) restored."
+    "undo_restored": "{{products}} product(s) and {{customers}} customer(s) restored.",
+    "website_menu_label": "Add from my website",
+    "website_menu_hint": "Import products, categories, variants, photos and collections.",
+    "website_card_title": "Import from a website",
+    "website_card_hint": "Shopify, WooCommerce or structured website: products, categories, variants, photos and collections.",
+    "website_title": "Import from my website",
+    "website_intro": "Works with Shopify, WooCommerce and most structured websites (Schema.org). Products, categories, variants, photos (up to 10) and collections go straight into your stock.",
+    "website_url_label": "Website URL",
+    "website_default_qty": "Initial quantity (in-stock items)",
+    "website_owner_confirm": "I confirm I own this website or am authorised to import its catalogue.",
+    "website_analyze_button": "Analyse my website",
+    "website_analyzing_title": "Analysing your website…",
+    "done_categories": "Categories created: {{count}}",
+    "done_collections": "E-commerce collections created: {{count}}",
+    "done_images": "Photos imported into your store: {{count}}",
+    "undo_collections_restored": "E-commerce collections restored."
   },
   "catalog_labels": {
     "alimentation": "Food",
@@ -6344,8 +6364,8 @@
         "d": "Each card or row helps you spot priorities at a glance: out of stock when quantity is zero, low stock below the threshold, overstock when quantity gets too high, and normal stock when levels are balanced."
       },
       "s5": {
-        "t": "Import Your Existing Data",
-        "d": "Switching from another software, an Excel spreadsheet, or a notebook? Open Add > Import My Data: AI reads your file (Excel, CSV, PDF, or photo), detects your products, customers and their debts, sales history, and expenses, and shows you a preview before saving anything. An import can be undone for up to 30 days."
+        "t": "Import Your Data or Website",
+        "d": "Switching from another software, an Excel spreadsheet, a notebook or an existing website? Open Add > Bring in my data or Add from my website: Stockman reads your files (Excel, CSV, PDF or photo) or analyses your site (Shopify, WooCommerce, Schema.org) and previews products, categories, variants, photos and collections before saving anything. An import can be undone for up to 30 days."
       },
       "s6": {
         "t": "Create or Edit a Product Sheet",
@@ -6361,7 +6381,7 @@
       },
       "s9": {
         "t": "Import Multiple Products at Once",
-        "d": "In Products, open the \"Add\" menu at the top of the list. When the screen shows \"No products\", the \"Add a product\" button opens the same menu. Choose \"Text Import\" to paste a list from a message, receipt, or note, then review the created products. Choose \"CSV Import\" to upload a CSV or Excel file and check the preview before confirming. Units such as kg, g, L, or ml can be detected automatically when properly formatted. Two products in the same store cannot share the same barcode."
+        "d": "In Products, open the \"Add\" menu at the top of the list. When the screen shows \"No products\", the \"Add a product\" button opens the same menu. Choose \"Add from my website\" to import an existing catalogue straight into your stock (categories, variants, WebP photos and collections), \"Text Import\" to paste a list from a message or note, or \"CSV Import\" to upload a CSV or Excel file. Units such as kg, g, L or ml are detected automatically when properly formatted. Two products in the same store cannot share the same barcode."
       },
       "s10": {
         "t": "Use Batch Scanning",

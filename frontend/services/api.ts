@@ -1040,6 +1040,7 @@ export type EcommerceSite = {
     country: string; source_url: string; checked_at: string; note: string;
     lines: Array<{ label: string; fee: string }>;
   } | null;
+  last_imported_website_url?: string | null;
 };
 
 export type DenkmaConnection = {
@@ -2725,6 +2726,7 @@ export type MigrationTable = {
   confidence: number;
   detected_source?: { id?: string; key?: string; label?: string } | null;
   duplicate_mode?: 'skip' | 'update';
+  preserve_stock_on_update?: boolean;
   import_negative_debt_as_credit?: boolean;
   columns: string[];
   mapping: Record<string, string>;
@@ -2775,13 +2777,39 @@ export type MigrationRowsPage = {
   rows: { row_index: number; values: Record<string, string>; error?: string | null }[];
 };
 
-export type MigrationDraft = { draft_id: string; file_name: string; tables: MigrationTable[]; warnings?: string[] };
+export type MigrationDraft = {
+  draft_id: string;
+  file_name: string;
+  tables: MigrationTable[];
+  warnings?: string[];
+  website_source_url?: string;
+  website_platform?: string;
+  website_collections_count?: number;
+};
+
+export type WebsiteImportJob = {
+  job_id: string;
+  status: 'running' | 'completed' | 'failed';
+  stage?: string;
+  source_url: string;
+  domain?: string;
+  platform?: string | null;
+  discovered?: number;
+  extracted?: number;
+  collections_found?: number;
+  draft?: MigrationDraft | null;
+  error?: string | null;
+  blocked?: boolean;
+};
 
 export type MigrationReport = {
   batch_id: string;
   products_created: number;
   products_updated?: number;
   products_skipped: number;
+  categories_created?: number;
+  collections_created?: number;
+  images_repatriated?: number;
   sales_created: number;
   sales_already_imported: number;
   revenue: number;
@@ -2819,6 +2847,7 @@ export type MigrationUndoResult = {
   customers_restored?: number;
   suppliers_removed?: number;
   suppliers_kept?: number;
+  collections_restored?: boolean;
 };
 
 export type MigrationBatch = {
@@ -2842,6 +2871,23 @@ export const dataMigration = {
       body: { text, draft_id: draftId || undefined },
       timeoutMs: 120000,
     }),
+  analyzeWebsite: (payload: {
+    url: string;
+    default_in_stock_qty?: number;
+    default_out_of_stock_qty?: number;
+    create_collections?: boolean;
+    preserve_stock_on_update?: boolean;
+    duplicate_mode?: 'skip' | 'update';
+    owner_confirmed?: boolean;
+    draft_id?: string;
+  }) =>
+    rawRequest<{ job_id: string; status: 'running'; normalized_url: string }>('/data-migration/analyze-website', {
+      method: 'POST',
+      body: payload,
+      timeoutMs: 60000,
+    }),
+  getWebsiteJob: (jobId: string) =>
+    rawRequest<WebsiteImportJob>(`/data-migration/website-jobs/${encodeURIComponent(jobId)}`, { timeoutMs: 60000 }),
   append: (draftId: string, formData: FormData) =>
     rawRequest<MigrationDraft>(`/data-migration/drafts/${draftId}/append`, { method: 'POST', body: formData, timeoutMs: 180000 }),
   updateRow: (draftId: string, index: number, rowIndex: number, values: Record<string, any>) =>
@@ -2854,7 +2900,7 @@ export const dataMigration = {
     rawRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/kind`, { method: 'PUT', body: { kind }, timeoutMs: 90000 }),
   setMapping: (draftId: string, index: number, mapping: Record<string, string>) =>
     rawRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/mapping`, { method: 'PUT', body: { mapping }, timeoutMs: 90000 }),
-  setOptions: (draftId: string, index: number, options: { duplicate_mode?: 'skip' | 'update'; import_negative_debt_as_credit?: boolean }) =>
+  setOptions: (draftId: string, index: number, options: { duplicate_mode?: 'skip' | 'update'; preserve_stock_on_update?: boolean; import_negative_debt_as_credit?: boolean }) =>
     rawRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/options`, { method: 'PUT', body: options, timeoutMs: 90000 }),
   getRows: (draftId: string, index: number, params: { offset?: number; limit?: number; errors_only?: boolean } = {}) => {
     const qs = new URLSearchParams();

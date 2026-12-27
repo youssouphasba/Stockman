@@ -14,6 +14,7 @@ Profils concernes : utilisateurs ayant la permission `stock`.
 ## 3. Fonctions principales
 
 - creer un produit manuellement ;
+- importer automatiquement un catalogue existant depuis un site web (**Ajouter à partir de mon site**, Shopify, WooCommerce ou site structuré Schema.org, avec catégories, variantes, galeries photo rapatriées en WebP et collections e-commerce) ;
 - importer des produits par CSV, texte IA ou catalogue metier selon les options disponibles ;
 - enregistrer des mouvements de stock ;
 - consulter les statistiques et l'historique des mouvements ;
@@ -31,6 +32,8 @@ Profils concernes : utilisateurs ayant la permission `stock`.
 - la recherche serveur suit la meme logique pour eviter de remonter tout le catalogue d'un coup.
 
 ### Menu de l'onglet Produits
+
+Le menu **Ajouter** permet au propriétaire d'ouvrir **Ajouter à partir de mon site** (aussi présent dans le menu latéral et dans **Réglages > Boutique en ligne > Nom de domaine** avant transfert) pour alimenter directement le stock depuis un site existant, avec aperçu complet avant validation, option de conservation des quantités en stock lors d'une mise à jour, et annulation sous 30 jours.
 
 Le menu lateral de l'onglet Produits renvoie maintenant vers les bons modules :
 
@@ -66,6 +69,10 @@ L'enregistrement se fait en lot. En mode hors ligne, la mise a jour est placee e
 La corbeille masque les produits de la liste active et de la caisse. Elle est partagee avec le web : un produit supprime sur mobile apparait aussi dans la corbeille web, et inversement.
 
 ## 5. Web app - fonctionnement actuel
+
+### Édition rapide du stock et import depuis un site web sur le web
+
+Depuis **Stock / Inventaire > Créer / importer > Ajouter à partir de mon site** (réservé au propriétaire d'une boutique), Stockman analyse une URL Shopify, WooCommerce ou structurée en arrière-plan avec suivi en direct, puis ouvre l'aperçu des produits, catégories, variantes (jusqu'à 3 options / 100 variantes), photos (jusqu'à 10 par produit, copiées durablement en WebP) et collections e-commerce avant enregistrement dans le stock unique.
 
 ### Grille d'edition rapide
 

@@ -409,7 +409,10 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
         { label: t('products.batch_scan', 'Scanner en lot'), icon: 'barcode-outline', onPress: () => router.push('/inventory/batch-scan' as any) },
         { label: t('products.import_csv', 'Import CSV'), icon: 'cloud-upload-outline', onPress: () => setShowBulkImportModal(true) },
         { label: t('products.import_text', 'Import texte IA'), icon: 'document-text-outline', onPress: () => setShowTextImportModal(true) },
-        ...(!user?.parent_user_id ? [{ label: t('data_migration.menu_label'), icon: 'swap-horizontal-outline', onPress: () => setShowDataMigration(true) }] : []),
+        ...(!user?.parent_user_id ? [
+          { label: t('data_migration.website_menu_label', 'Ajouter à partir de mon site'), icon: 'globe-outline', onPress: () => { setMigrationInitialFiles(undefined); setMigrationInitialMode('website'); setMigrationInitialUrl(''); setShowDataMigration(true); } },
+          { label: t('data_migration.menu_label'), icon: 'swap-horizontal-outline', onPress: () => { setMigrationInitialMode('home'); setMigrationInitialUrl(''); setShowDataMigration(true); } },
+        ] : []),
         { label: t('products.manage_categories', 'Gérer les catégories'), icon: 'pricetags-outline', onPress: () => setShowCategoryModal(true) },
         { label: '', icon: '', onPress: () => {}, separator: true },
         { label: t('products.movement_history', 'Historique mouvements'), icon: 'time-outline', onPress: () => router.push({ pathname: '/(tabs)', params: { openModal: 'history' } } as any) },
@@ -939,7 +942,9 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
   // Reprise des données d'un ancien logiciel : réservée au propriétaire du compte.
   const [showDataMigration, setShowDataMigration] = useState(false);
   const [migrationInitialFiles, setMigrationInitialFiles] = useState<MigrationQueuedFile[] | undefined>(undefined);
-  useEffect(() => subscribeDataMigration(() => setShowDataMigration(true)), []);
+  const [migrationInitialMode, setMigrationInitialMode] = useState<'home' | 'website'>('home');
+  const [migrationInitialUrl, setMigrationInitialUrl] = useState('');
+  useEffect(() => subscribeDataMigration(() => { setMigrationInitialMode('home'); setMigrationInitialUrl(''); setShowDataMigration(true); }), []);
   // Défilement du formulaire produit : le guide de démarrage y amène chaque champ à l'écran.
   const productFormScrollRef = useRef<ScrollView>(null);
   const [showAddMenu, setShowAddMenu] = useState(false);
@@ -4055,7 +4060,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
             {!user?.parent_user_id && (
               <TouchableOpacity
                 style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: 8, paddingHorizontal: Spacing.sm }}
-                onPress={() => { setShowAddMenu(false); setShowDataMigration(true); }}
+                onPress={() => { setShowAddMenu(false); setMigrationInitialMode('home'); setMigrationInitialUrl(''); setShowDataMigration(true); }}
               >
                 <Ionicons name="swap-horizontal-outline" size={20} color={colors.primary} />
                 <View style={{ flex: 1 }}>
@@ -4073,6 +4078,24 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
               <Text style={{ color: colors.text, fontSize: FontSize.md }}>{isRestaurant ? t('restaurant.add_dish', 'Ajouter un plat') : t('products.add_product')}</Text>
             </TouchableOpacity>
             </GuideTarget>
+            {!isRestaurant && !user?.parent_user_id && (
+              <TouchableOpacity
+                style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: 8, paddingHorizontal: Spacing.sm }}
+                onPress={() => {
+                  setShowAddMenu(false);
+                  setMigrationInitialFiles(undefined);
+                  setMigrationInitialMode('website');
+                  setMigrationInitialUrl('');
+                  setShowDataMigration(true);
+                }}
+              >
+                <Ionicons name="globe-outline" size={20} color={colors.info} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.text, fontSize: FontSize.md }}>{t('data_migration.website_menu_label', 'Ajouter à partir de mon site')}</Text>
+                  <Text style={{ color: colors.textMuted, fontSize: FontSize.xs }}>{t('data_migration.website_menu_hint', 'Importe produits, catégories, variantes, photos et collections.')}</Text>
+                </View>
+              </TouchableOpacity>
+            )}
             {!isRestaurant && (
               <GuideTarget id="products.menu.text">
               <TouchableOpacity
@@ -6392,7 +6415,14 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
       <DataMigrationModal
         visible={showDataMigration}
         initialFiles={migrationInitialFiles}
-        onClose={() => { setShowDataMigration(false); setMigrationInitialFiles(undefined); }}
+        initialMode={migrationInitialMode}
+        initialWebsiteUrl={migrationInitialUrl}
+        onClose={() => {
+          setShowDataMigration(false);
+          setMigrationInitialFiles(undefined);
+          setMigrationInitialMode('home');
+          setMigrationInitialUrl('');
+        }}
         onImported={() => loadData()}
       />
 

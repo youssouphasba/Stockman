@@ -112,6 +112,7 @@ import thermal_printer
 import accounting_exports
 import facturx_service
 import data_migration
+import website_catalog_importer
 from ecommerce_theme_service import LEGACY_SETTINGS_TO_THEME, EcommerceThemeService, theme_error_response
 import studio_preview_products
 from ecommerce_media import EcommerceMediaLibrary
@@ -1553,6 +1554,15 @@ async def create_indexes_and_init():
                 init_errors.append(f"ai_governance_indexes: {exc}")
                 logger.error(f"AI governance index initialization failed: {exc}")
 
+            # Website catalog import jobs indexes
+            try:
+                await db.website_import_jobs.create_index("job_id", unique=True)
+                await db.website_import_jobs.create_index("created_at", expireAfterSeconds=86400)
+                await db.website_import_jobs.create_index([("owner_id", 1), ("created_at", -1)])
+            except Exception as exc:
+                init_errors.append(f"website_import_jobs_indexes: {exc}")
+                logger.error(f"Website import jobs index initialization failed: {exc}")
+
             try:
                 # Init CGU if missing
                 exists_cgu = await db.system_configs.find_one({"config_id": "cgu"})
@@ -2078,6 +2088,7 @@ class EcommerceSiteInfo(BaseModel):
     # livraison, conditions, coordonnées) et frais Stripe vérifiés si connus.
     readiness: Optional[Dict[str, Any]] = None
     stripe_fees: Optional[Dict[str, Any]] = None
+    last_imported_website_url: Optional[str] = None
 
 
 class EcommerceSiteUpdate(BaseModel):
@@ -7709,6 +7720,7 @@ async def ensure_ecommerce_site_for_owner(owner_id: str, store_id: Optional[str]
         "show_out_of_stock_products": bool(account_doc.get("ecommerce_show_out_of_stock_products") is True),
         "show_stock_quantity": account_doc.get("ecommerce_show_stock_quantity") is not False,
         "readiness": await ecommerce_readiness_state(owner_id, resolved_store_id, account_doc),
+        "last_imported_website_url": account_doc.get("last_imported_website_url"),
     }
 
 
@@ -11472,11 +11484,194 @@ class MigrationTableMapping(BaseModel):
 class MigrationTableOptions(BaseModel):
     duplicate_mode: Optional[Literal["skip", "update"]] = None
     import_negative_debt_as_credit: Optional[bool] = None
+    preserve_stock_on_update: Optional[bool] = None
 
 
 class MigrationTextAnalyzeRequest(BaseModel):
     text: str
     draft_id: Optional[str] = None
+
+
+class MigrationWebsiteAnalyzeRequest(BaseModel):
+    url: str = Field(..., min_length=3, max_length=500)
+    default_in_stock_qty: float = Field(default=1.0, ge=0.0, le=1000000.0)
+    default_out_of_stock_qty: float = Field(default=0.0, ge=0.0, le=1000000.0)
+    create_collections: bool = True
+    preserve_stock_on_update: bool = True
+    duplicate_mode: Literal["skip", "update"] = "skip"
+    owner_confirmed: bool = True
+    draft_id: Optional[str] = None
+
+
+_website_import_tasks: Set[asyncio.Task] = set()
+
+WEBSITE_PRODUCT_COLUMNS = [
+    "handle", "name", "category_name", "subcategory", "collections", "description",
+    "selling_price", "compare_at_price", "quantity", "sku", "barcode", "weight_kg",
+    "image_url", "gallery_urls", "variant_image_url",
+    "option1_name", "option1_value", "option2_name", "option2_value", "option3_name", "option3_value",
+    "variant_name", "unit", "online_status",
+]
+
+
+async def _resolve_migration_media_context(draft: dict) -> Tuple[Optional[Any], Optional[str], Optional[str]]:
+    if not (draft.get("repatriate_images") or draft.get("create_collections")):
+        return None, None, None
+    owner_id = draft.get("owner_id")
+    if not owner_id:
+        return None, None, None
+    try:
+        await ensure_ecommerce_site_for_owner(owner_id, draft.get("store_id"))
+    except Exception as exc:
+        logger.warning("Could not ensure ecommerce site before migration import (%s): %s", owner_id, exc)
+    account_doc = await db.business_accounts.find_one(
+        {"owner_user_id": owner_id},
+        {"_id": 0, "account_id": 1, "ecommerce_slug": 1},
+    )
+    if not account_doc:
+        return None, None, None
+    return (
+        ecommerce_media_library if draft.get("repatriate_images") else None,
+        account_doc.get("account_id"),
+        account_doc.get("ecommerce_slug"),
+    )
+
+
+async def _run_website_import_job(
+    job_id: str,
+    owner_id: str,
+    store_id: str,
+    user_id: str,
+    normalized_url: str,
+    data: MigrationWebsiteAnalyzeRequest,
+    existing_draft: Optional[dict] = None,
+) -> None:
+    async def on_progress(info: Dict[str, Any]) -> None:
+        update_doc: Dict[str, Any] = {
+            "stage": info.get("stage") or "Analyse en cours…",
+            "discovered": int(info.get("discovered") or 0),
+            "extracted": int(info.get("extracted") or 0),
+            "updated_at": datetime.now(timezone.utc),
+        }
+        if info.get("platform"):
+            update_doc["platform"] = info["platform"]
+        await db.website_import_jobs.update_one({"job_id": job_id}, {"$set": update_doc})
+
+    try:
+        result = await website_catalog_importer.extract_website_catalog(
+            normalized_url,
+            default_in_stock_qty=float(data.default_in_stock_qty),
+            default_out_of_stock_qty=float(data.default_out_of_stock_qty),
+            progress_cb=on_progress,
+        )
+        raw_rows = result.get("products_rows") or []
+        normalized_rows = [{col: row.get(col, "") for col in WEBSITE_PRODUCT_COLUMNS} for row in raw_rows]
+        platform = result.get("platform") or "website"
+        domain = result.get("domain") or urlparse(normalized_url).hostname or normalized_url
+        platform_label = {
+            "shopify": "Shopify",
+            "woocommerce": "WooCommerce",
+            "structured_html": "Site web",
+        }.get(platform, "Site web")
+        table = {
+            "name": f"Catalogue {domain}",
+            "columns": list(WEBSITE_PRODUCT_COLUMNS),
+            "rows": normalized_rows,
+            "detected_source": f"website_{platform}",
+            "duplicate_mode": data.duplicate_mode,
+            "preserve_stock_on_update": bool(data.preserve_stock_on_update),
+            "preset": {
+                "kind": "products",
+                "mapping": {col: col for col in WEBSITE_PRODUCT_COLUMNS},
+                "confidence": 1.0,
+                "method": "website",
+            },
+        }
+        metadata = {
+            "website_source_url": result.get("source_url") or normalized_url,
+            "website_platform": platform,
+            "website_collections": result.get("collections") or [],
+            "repatriate_images": True,
+            "create_collections": bool(data.create_collections),
+        }
+        label = f"{platform_label} ({domain})"
+        warnings = list(result.get("warnings") or [])
+        if existing_draft:
+            draft_view = await data_migration.append_tables_to_draft(
+                db, existing_draft, label, [table],
+                model=None, file_warnings=warnings, metadata=metadata,
+            )
+        else:
+            draft_view = await data_migration.create_draft(
+                db, owner_id, store_id, user_id, label, [table],
+                model=None, file_warnings=warnings, metadata=metadata,
+            )
+
+        now = datetime.now(timezone.utc)
+        await db.business_accounts.update_one(
+            {"owner_user_id": owner_id},
+            {"$set": {
+                "last_imported_website_url": result.get("source_url") or normalized_url,
+                "updated_at": now,
+            }},
+        )
+        await db.website_import_jobs.update_one(
+            {"job_id": job_id},
+            {"$set": {
+                "status": "completed",
+                "stage": "Analyse terminée.",
+                "platform": platform,
+                "domain": domain,
+                "discovered": int((result.get("stats") or {}).get("products_found") or 0),
+                "extracted": int((result.get("stats") or {}).get("products_found") or 0),
+                "collections_found": int((result.get("stats") or {}).get("collections_found") or 0),
+                "draft": draft_view,
+                "error": None,
+                "blocked": False,
+                "updated_at": now,
+                "finished_at": now,
+            }},
+        )
+    except website_catalog_importer.WebsiteImportBlockedError as exc:
+        now = datetime.now(timezone.utc)
+        await db.website_import_jobs.update_one(
+            {"job_id": job_id},
+            {"$set": {
+                "status": "failed",
+                "stage": "Site protégé par un pare-feu anti-robot.",
+                "error": str(exc),
+                "blocked": True,
+                "updated_at": now,
+                "finished_at": now,
+            }},
+        )
+    except website_catalog_importer.WebsiteImportError as exc:
+        now = datetime.now(timezone.utc)
+        await db.website_import_jobs.update_one(
+            {"job_id": job_id},
+            {"$set": {
+                "status": "failed",
+                "stage": "Impossible d'importer ce site.",
+                "error": str(exc),
+                "blocked": False,
+                "updated_at": now,
+                "finished_at": now,
+            }},
+        )
+    except Exception as exc:
+        logger.error("Website catalog import job %s failed: %s", job_id, exc)
+        now = datetime.now(timezone.utc)
+        await db.website_import_jobs.update_one(
+            {"job_id": job_id},
+            {"$set": {
+                "status": "failed",
+                "stage": "Erreur inattendue pendant l'analyse.",
+                "error": "L'analyse de ce site n'a pas abouti. Réessayez ou importez votre catalogue en CSV/Excel.",
+                "blocked": False,
+                "updated_at": now,
+                "finished_at": now,
+            }},
+        )
 
 
 class MigrationConfirm(BaseModel):
@@ -11615,6 +11810,82 @@ async def analyze_migration_text(
         raise HTTPException(status_code=404, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+@api_router.post("/data-migration/analyze-website")
+@limiter.limit("15/hour")
+async def analyze_migration_website(
+    request: Request,
+    data: MigrationWebsiteAnalyzeRequest,
+    user: User = Depends(require_auth),
+):
+    """Lance en arrière-plan l'analyse d'un site web externe (Shopify, WooCommerce ou Sitemap/JSON-LD)."""
+    owner_id, store_id = _migration_owner_context(user)
+    if not data.owner_confirmed:
+        raise HTTPException(
+            status_code=400,
+            detail="Confirmez que vous êtes propriétaire ou autorisé à importer les produits de ce site.",
+        )
+    try:
+        normalized_url = await asyncio.to_thread(website_catalog_importer.validate_public_url, data.url)
+    except website_catalog_importer.WebsiteImportError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    existing_draft = None
+    if data.draft_id:
+        try:
+            existing_draft = await data_migration.get_draft(db, data.draft_id, owner_id)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    now = datetime.now(timezone.utc)
+    job_id = f"wimp_{uuid.uuid4().hex[:12]}"
+    domain = (urlparse(normalized_url).hostname or "").lower()
+    await db.website_import_jobs.insert_one({
+        "job_id": job_id,
+        "owner_id": owner_id,
+        "store_id": store_id,
+        "created_by": user.user_id,
+        "status": "running",
+        "stage": "Connexion au site…",
+        "source_url": normalized_url,
+        "domain": domain,
+        "platform": None,
+        "discovered": 0,
+        "extracted": 0,
+        "collections_found": 0,
+        "draft": None,
+        "error": None,
+        "blocked": False,
+        "created_at": now,
+        "updated_at": now,
+        "finished_at": None,
+    })
+
+    task = asyncio.create_task(
+        _run_website_import_job(job_id, owner_id, store_id, user.user_id, normalized_url, data, existing_draft)
+    )
+    _website_import_tasks.add(task)
+    task.add_done_callback(_website_import_tasks.discard)
+
+    return {
+        "job_id": job_id,
+        "status": "running",
+        "normalized_url": normalized_url,
+    }
+
+
+@api_router.get("/data-migration/website-jobs/{job_id}")
+async def get_website_import_job(job_id: str, user: User = Depends(require_auth)):
+    """Retourne l'avancement d'une analyse de site web pour le compte courant."""
+    owner_id, _store_id = _migration_owner_context(user)
+    job = await db.website_import_jobs.find_one(
+        {"job_id": job_id, "owner_id": owner_id},
+        {"_id": 0},
+    )
+    if not job:
+        raise HTTPException(status_code=404, detail="Analyse de site introuvable ou expirée.")
+    return job
 
 
 @api_router.post("/data-migration/analyze")
@@ -11783,17 +12054,21 @@ async def add_migration_table_row(
 async def confirm_migration(draft_id: str, data: MigrationConfirm, user: User = Depends(require_auth)):
     """Étape 2 : enregistre les produits puis les ventes, sous un numéro de lot annulable."""
     draft = await _load_migration_draft(draft_id, user)
+    media_library, account_id, site_slug = await _resolve_migration_media_context(draft)
     try:
         report = await data_migration.run_import(
             db, draft, user.user_id, import_service,
             unnamed_label=(data.unnamed_label or "").strip()[:60] or "Ventes reprises",
+            media_library=media_library,
+            account_id=account_id,
+            site_slug=site_slug,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     _invalidate_dashboard_ai_caches(get_owner_id(user), user.active_store_id)
     await log_activity(
         user, "create", "data_migration",
-        f"Reprise des données « {draft.get('file_name')} » : {report['products_created']} produits ({report.get('products_updated', 0)} mis à jour), {report.get('suppliers_created', 0)} fournisseurs, {report['customers_created']} clients ({report.get('customers_updated', 0)} mis à jour), {report['sales_created']} ventes, {report['expenses_created']} dépenses",
+        f"Reprise des données « {draft.get('file_name')} » : {report['products_created']} produits ({report.get('products_updated', 0)} mis à jour), {report.get('categories_created', 0)} catégories, {report.get('collections_created', 0)} collections, {report.get('images_repatriated', 0)} photos, {report.get('suppliers_created', 0)} fournisseurs, {report['customers_created']} clients ({report.get('customers_updated', 0)} mis à jour), {report['sales_created']} ventes, {report['expenses_created']} dépenses",
         {"batch_id": report["batch_id"]},
     )
     return report
@@ -14451,6 +14726,7 @@ async def admin_confirm_migration(
     admin: User = Depends(require_admin_access),
 ):
     draft = await _load_admin_migration_draft(draft_id, user_id)
+    media_library, account_id, site_slug = await _resolve_migration_media_context(draft)
     try:
         report = await data_migration.run_import(
             db,
@@ -14458,6 +14734,9 @@ async def admin_confirm_migration(
             admin.user_id,
             import_service,
             unnamed_label=(data.unnamed_label or "").strip()[:60] or "Ventes reprises",
+            media_library=media_library,
+            account_id=account_id,
+            site_slug=site_slug,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))

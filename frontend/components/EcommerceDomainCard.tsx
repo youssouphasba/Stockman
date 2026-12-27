@@ -19,7 +19,9 @@ import {
   shouldAutoCheck,
 } from '../utils/ecommerceDomain';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '../contexts/AuthContext';
 import DomainPurchaseCard from './DomainPurchaseCard';
+import DataMigrationModal from './DataMigrationModal';
 
 type Props = {
   site: EcommerceSite;
@@ -40,7 +42,9 @@ function errorMessage(error: unknown, fallback: string) {
 export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChange, onFeedback }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const { user } = useAuth();
   const [domain, setDomain] = useState('');
+  const [showWebsiteImport, setShowWebsiteImport] = useState(false);
   const [prefix, setPrefix] = useState(site.slug_prefix || site.slug);
   const [savingPrefix, setSavingPrefix] = useState(false);
   const [busy, setBusy] = useState<null | 'connect' | 'check' | 'disconnect'>(null);
@@ -477,6 +481,23 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
         </View>
       )}
 
+      {state === 'not_connected' && canEdit && !user?.parent_user_id && (
+        <View style={[styles.metricCard, { gap: Spacing.xs, borderColor: colors.info + '45', backgroundColor: colors.info + '10' }]}>
+          <Text style={[styles.settingLabel, { fontWeight: '700' }]}>Vous avez déjà des produits sur ce site ?</Text>
+          <Text style={styles.settingDesc}>
+            Importez automatiquement vos produits, catégories, variantes, photos et collections dans votre stock avant ou pendant le transfert.
+          </Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={[actionButton(colors.info), { marginTop: Spacing.xs }]}
+            onPress={() => setShowWebsiteImport(true)}
+          >
+            <Ionicons name="globe-outline" size={18} color={colors.info} />
+            <Text style={{ color: colors.info, fontSize: FontSize.sm, fontWeight: '700' }}>Importer les produits de ce site</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       {state === 'not_connected' && canEdit && (
         <DomainPurchaseCard styles={styles} onFeedback={onFeedback} ordersOnly={false} />
       )}
@@ -565,6 +586,18 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
           )}
         </View>
       )}
+
+      <DataMigrationModal
+        visible={showWebsiteImport}
+        initialMode="website"
+        initialWebsiteUrl={
+          domain.trim()
+            ? (domain.trim().startsWith('http') ? domain.trim() : `https://${domain.trim()}`)
+            : (site.last_imported_website_url || '')
+        }
+        onClose={() => setShowWebsiteImport(false)}
+        onImported={() => onFeedback('Produits importés depuis votre site dans votre stock.', 'success')}
+      />
     </View>
   );
 }

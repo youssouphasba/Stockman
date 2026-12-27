@@ -21,6 +21,10 @@ Dès qu'un domaine personnalisé est en cours de connexion ou connecté, il appa
 
 Le site ne passe sur le domaine qu'une fois tout prêt ; jusque-là, il reste servi à l'adresse Stockman.
 
+## Importer les produits de votre site existant avant le transfert
+
+Si votre domaine héberge déjà une boutique (Shopify, WooCommerce ou site structuré Schema.org), l'encart **« Vous avez déjà des produits sur ce site ? »** apparaît dans **Réglages > Boutique en ligne > Nom de domaine** tant que le domaine n'est pas encore connecté (pour le propriétaire du compte). Le bouton **« Importer les produits de ce site »** ouvre l'assistant prérempli avec l'adresse saisie : Stockman importe vos produits directement dans votre stock unique (catégories, variantes jusqu'à 3 options / 100 variantes, galeries jusqu'à 10 photos rapatriées durablement en WebP dans la bibliothèque Stockman, prix barré, poids et collections e-commerce). Rapatrier les photos avant de basculer les DNS évite tout lien cassé après le transfert. Vous pouvez aussi accéder à cet import depuis **Produits > Ajouter > Ajouter à partir de mon site** (mobile) ou **Stock > Créer / importer > Ajouter à partir de mon site** (web). Si le site bloque l'analyse automatique par une protection anti-robot, exportez votre catalogue en CSV ou Excel puis importez le fichier dans le même assistant.
+
 ## Acheter un nom de domaine directement dans Stockman
 
 Depuis `stockman.pro` (barre de recherche de domaine) ou directement dans **Réglages > Boutique en ligne > Nom de domaine** (mobile et web, pour Starter, Pro et Enterprise) :

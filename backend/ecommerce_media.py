@@ -28,7 +28,10 @@ MEDIA_KINDS: Dict[str, Sequence[int]] = {
     "logo": (96, 192, 384),
     # Image de section : bannières et visuels, du mobile au grand écran.
     "image": (480, 960, 1600, 2400),
+    # Photo produit importée : nette sur mobile et desktop sans alourdir la base.
+    "product": (480, 960),
 }
+SITE_LIBRARY_KINDS = frozenset({"logo", "image"})
 ACCEPTED_FORMATS = {"JPEG", "PNG", "WEBP"}
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 MAX_PIXELS = 60_000_000
@@ -223,23 +226,38 @@ class EcommerceMediaLibrary:
         query: Dict[str, Any] = {"account_id": account_id, "site_slug": slug}
         if kind:
             query["kind"] = kind
+        else:
+            query["kind"] = {"$in": sorted(SITE_LIBRARY_KINDS)}
         docs = await self.media.find(query).sort("created_at", -1).limit(MAX_MEDIA_PER_SITE).to_list(MAX_MEDIA_PER_SITE)
         return [self.public_item(doc, in_use=doc["_id"] in in_use) for doc in docs]
 
-    async def count(self, account_id: str, slug: str) -> int:
-        return await self.media.count_documents({"account_id": account_id, "site_slug": slug})
+    async def count(self, account_id: str, slug: str, *, kind: Optional[str] = None) -> int:
+        query: Dict[str, Any] = {"account_id": account_id, "site_slug": slug}
+        if kind:
+            query["kind"] = kind
+        else:
+            query["kind"] = {"$in": sorted(SITE_LIBRARY_KINDS)}
+        return await self.media.count_documents(query)
 
-    async def upload(self, account_id: str, slug: str, *, data: Any, kind: str, alt: Any, author_id: str) -> Dict[str, Any]:
+    async def upload_bytes(
+        self,
+        account_id: str,
+        slug: str,
+        *,
+        raw: bytes,
+        kind: str,
+        alt: Any = "",
+        author_id: str = "system",
+    ) -> Dict[str, Any]:
         alt_text = normalize_alt(alt)
         if kind not in MEDIA_KINDS:
             raise MediaServiceError(422, "media_kind", "Type de média inconnu.")
-        raw = decode_upload(data)
         processed = process_image(raw, kind)
         existing = await self.media.find_one({"account_id": account_id, "site_slug": slug, "content_hash": processed.content_hash, "kind": kind})
         if existing:
             # Même fichier envoyé deux fois : le média existant est réutilisé.
             return existing
-        if await self.count(account_id, slug) >= MAX_MEDIA_PER_SITE:
+        if kind in SITE_LIBRARY_KINDS and await self.count(account_id, slug) >= MAX_MEDIA_PER_SITE:
             raise MediaServiceError(409, "media_limit", f"La bibliothèque contient déjà {MAX_MEDIA_PER_SITE} images. Supprimez une image inutilisée.")
         media_id = f"med_{secrets.token_hex(12)}"
         now = self.clock()
@@ -266,6 +284,12 @@ class EcommerceMediaLibrary:
                 await self.files.delete_one({"_id": file_id})
             raise
         return doc
+
+    async def upload(self, account_id: str, slug: str, *, data: Any, kind: str, alt: Any, author_id: str) -> Dict[str, Any]:
+        if kind not in MEDIA_KINDS:
+            raise MediaServiceError(422, "media_kind", "Type de média inconnu.")
+        raw = decode_upload(data)
+        return await self.upload_bytes(account_id, slug, raw=raw, kind=kind, alt=alt, author_id=author_id)
 
     async def update_alt(self, account_id: str, slug: str, media_id: str, alt: Any) -> Dict[str, Any]:
         alt_text = normalize_alt(alt)

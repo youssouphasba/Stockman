@@ -1608,8 +1608,8 @@
           "d": "Consultez l'évolution des prix d'achat et de vente de chaque produit pour optimiser vos marges."
         },
         "f8": {
-          "t": "Import en masse",
-          "d": "Dans Produits, appuyez sur « Ajouter un produit » quand l’écran affiche « Aucun produit », ou ouvrez « Ajouter » en haut de la liste. Sélectionnez « Import texte » pour coller votre liste et laisser l’IA repérer les produits, ou « Import CSV » pour charger un fichier CSV ou Excel."
+          "t": "Import en masse et depuis un site web",
+          "d": "Dans Produits, appuyez sur « Ajouter un produit » quand l’écran affiche « Aucun produit », ou ouvrez « Ajouter » en haut de la liste. Choisissez « Ajouter à partir de mon site » (Shopify, WooCommerce ou site structuré, avec catégories, variantes, photos et collections), « Import texte » pour coller votre liste, ou « Import CSV » pour charger un fichier CSV ou Excel."
         },
         "f9": {
           "t": "Scan par Lot",
@@ -6112,7 +6112,12 @@
       "products_supplied": "Produits fournis",
       "payment_conditions": "Conditions de paiement",
       "delivery_delay": "Délai de livraison",
-      "balance_due": "Solde dû"
+      "balance_due": "Solde dû",
+      "compare_at_price": "Prix barré",
+      "subcategory": "Sous-catégorie",
+      "weight_kg": "Poids (kg)",
+      "option3_name": "Option 3 (nom)",
+      "option3_value": "Option 3 (valeur)"
     },
     "kind_expenses": "Des dépenses",
     "expenses_ready": "Dépenses à reprendre : {{count}}",
@@ -6140,7 +6145,22 @@
     "done_products_updated": "{{count}} produit(s) mis à jour",
     "done_customers_updated": "{{count}} client(s) mis à jour",
     "undo_suppliers_kept": "{{count}} fournisseur(s) utilisé(s) depuis ont été conservés.",
-    "undo_restored": "{{products}} produit(s) et {{customers}} client(s) restaurés."
+    "undo_restored": "{{products}} produit(s) et {{customers}} client(s) restaurés.",
+    "website_menu_label": "Ajouter à partir de mon site",
+    "website_menu_hint": "Importe produits, catégories, variantes, photos et collections.",
+    "website_card_title": "Importer depuis un site web",
+    "website_card_hint": "Shopify, WooCommerce ou site structuré : produits, catégories, variantes, photos et collections.",
+    "website_title": "Importer depuis mon site web",
+    "website_intro": "Fonctionne avec Shopify, WooCommerce et la plupart des sites structurés (Schema.org). Les produits, catégories, variantes, photos (jusqu’à 10) et collections alimentent directement votre stock.",
+    "website_url_label": "Adresse du site web",
+    "website_default_qty": "Quantité initiale (produits en stock)",
+    "website_owner_confirm": "Je confirme être propriétaire de ce site ou autorisé à importer son catalogue.",
+    "website_analyze_button": "Analyser mon site",
+    "website_analyzing_title": "Analyse de votre site en cours…",
+    "done_categories": "Catégories créées : {{count}}",
+    "done_collections": "Collections e-commerce créées : {{count}}",
+    "done_images": "Photos rapatriées dans votre boutique : {{count}}",
+    "undo_collections_restored": "Collections e-commerce restaurées."
   },
   "catalog_labels": {
     "alimentation": "Alimentation",
@@ -6342,8 +6362,8 @@
         "d": "Chaque carte ou ligne vous aide à repérer l'urgence : rupture si la quantité est à zéro, stock bas sous le seuil, surstock si la quantité devient trop élevée, stock normal si tout est équilibré."
       },
       "s5": {
-        "t": "Reprendre vos données",
-        "d": "Vous venez d'un autre logiciel, d'un fichier Excel ou d'un cahier ? Ouvrez Ajouter > Reprendre mes données : l'IA lit votre fichier (Excel, CSV, PDF ou photo), retrouve vos produits, vos clients et leurs dettes, votre historique de ventes et vos dépenses, et vous montre un aperçu avant tout enregistrement. Un import peut être annulé pendant 30 jours."
+        "t": "Reprendre vos données ou importer votre site",
+        "d": "Vous venez d’un autre logiciel, d’un fichier Excel, d’un cahier ou d’un site web existant ? Ouvrez Ajouter > Reprendre mes données ou Ajouter à partir de mon site : Stockman lit vos fichiers (Excel, CSV, PDF ou photo) ou analyse votre site (Shopify, WooCommerce, Schema.org) et vous montre un aperçu des produits, catégories, variantes, photos et collections avant tout enregistrement. Un import peut être annulé pendant 30 jours."
       },
       "s6": {
         "t": "Créer ou modifier une fiche produit",
@@ -6358,8 +6378,8 @@
         "d": "Les actions rapides servent à enregistrer une entrée, une sortie, une correction ou un autre mouvement simple. Lors d'une entrée, vous pouvez renseigner le prix d'achat unitaire réellement payé pour mettre à jour automatiquement le CMP. Utilisez-les pour les livraisons, les pertes, la casse ou une correction d'inventaire."
       },
       "s9": {
-        "t": "Importer plusieurs produits d'un coup",
-        "d": "Dans Produits, ouvrez le menu « Ajouter » en haut de la liste. Quand l'écran affiche « Aucun produit », le bouton « Ajouter un produit » ouvre le même menu. Choisissez « Import texte » pour coller une liste issue d'un message, d'un bon ou d'une note. Vérifiez ensuite les produits créés. Choisissez « Import CSV » pour charger un fichier CSV ou Excel, puis vérifiez l'aperçu avant de valider. Les unités comme kg, g, L ou ml peuvent être reprises automatiquement si elles sont bien indiquées. Un même code-barres ne peut pas être utilisé par deux produits dans la même boutique."
+        "t": "Importer plusieurs produits d’un coup",
+        "d": "Dans Produits, ouvrez le menu « Ajouter » en haut de la liste. Quand l’écran affiche « Aucun produit », le bouton « Ajouter un produit » ouvre le même menu. Choisissez « Ajouter à partir de mon site » pour importer automatiquement un catalogue existant dans votre stock (catégories, variantes, photos copiées en WebP et collections), « Import texte » pour coller une liste issue d’un message ou d’une note, ou « Import CSV » pour charger un fichier CSV ou Excel. Les unités comme kg, g, L ou ml sont reprises automatiquement si elles sont bien indiquées. Un même code-barres ne peut pas être utilisé par deux produits dans la même boutique."
       },
       "s10": {
         "t": "Utiliser le scan par lot",

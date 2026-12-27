@@ -13,6 +13,7 @@ import {
     Download,
     Edit2,
     FileUp,
+    Globe,
     Loader2,
     Mic,
     MicOff,
@@ -35,6 +36,7 @@ import {
     MigrationKind,
     MigrationReport,
     MigrationTable,
+    WebsiteImportJob,
 } from '../services/api';
 
 type Props = {
@@ -42,6 +44,8 @@ type Props = {
     onClose: () => void;
     onImported?: () => void;
     initialFiles?: File[];
+    initialMode?: 'home' | 'website';
+    initialWebsiteUrl?: string;
     adminTarget?: MigrationAdminTarget;
 };
 
@@ -51,9 +55,10 @@ const ACCEPTED_FILES = '.xlsx,.xlsm,.xlsb,.xls,.ods,.csv,.tsv,.txt,.pdf,image/*'
 
 const FIELDS: Record<Exclude<MigrationKind, 'ignore'>, string[]> = {
     products: [
-        'name', 'sku', 'barcode', 'quantity', 'purchase_price', 'selling_price',
-        'category_name', 'unit', 'min_stock', 'tax_rate', 'plu_code', 'image_url',
-        'variant_name', 'option1_name', 'option1_value', 'option2_name', 'option2_value', 'description',
+        'name', 'sku', 'barcode', 'quantity', 'purchase_price', 'selling_price', 'compare_at_price',
+        'category_name', 'subcategory', 'unit', 'weight_kg', 'min_stock', 'tax_rate', 'plu_code', 'image_url',
+        'variant_name', 'option1_name', 'option1_value', 'option2_name', 'option2_value',
+        'option3_name', 'option3_value', 'description',
     ],
     suppliers: ['name', 'phone', 'email', 'address', 'contact_name', 'products_supplied', 'payment_conditions', 'delivery_delay', 'balance_due', 'notes'],
     customers: ['name', 'phone', 'email', 'address', 'debt', 'debt_date', 'credit_balance', 'loyalty_points', 'category', 'notes'],
@@ -123,7 +128,7 @@ const EXPORT_GUIDES = [
     },
 ];
 
-export default function DataMigrationModal({ isOpen, onClose, onImported, initialFiles, adminTarget }: Props) {
+export default function DataMigrationModal({ isOpen, onClose, onImported, initialFiles, initialMode = 'home', initialWebsiteUrl = '', adminTarget }: Props) {
     const { t, i18n } = useTranslation();
     const { confirm: confirmDialog, notify } = useFeedback();
     const { formatCurrency } = useDateFormatter();
@@ -131,6 +136,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
     const mediaRecorderRef = useRef<MediaRecorder | null>(null);
     const audioChunksRef = useRef<Blob[]>([]);
     const autoAnalyzedRef = useRef(false);
+    const websitePollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
     const [step, setStep] = useState<Step>('home');
     const [queuedFiles, setQueuedFiles] = useState<File[]>([]);
@@ -159,6 +165,25 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
     const [freeText, setFreeText] = useState('');
     const [isRecording, setIsRecording] = useState(false);
     const [isTranscribing, setIsTranscribing] = useState(false);
+
+    // Import automatique depuis un site web externe
+    const [showWebsitePanel, setShowWebsitePanel] = useState(false);
+    const [websiteUrl, setWebsiteUrl] = useState('');
+    const [websiteDefaultQty, setWebsiteDefaultQty] = useState('1');
+    const [websiteCreateCollections, setWebsiteCreateCollections] = useState(true);
+    const [websitePreserveStock, setWebsitePreserveStock] = useState(true);
+    const [websiteOwnerConfirmed, setWebsiteOwnerConfirmed] = useState(false);
+    const [websiteStarting, setWebsiteStarting] = useState(false);
+    const [websiteJob, setWebsiteJob] = useState<WebsiteImportJob | null>(null);
+    const [websiteError, setWebsiteError] = useState<string | null>(null);
+    const [websiteBlocked, setWebsiteBlocked] = useState(false);
+
+    const stopWebsitePolling = useCallback(() => {
+        if (websitePollRef.current) {
+            clearInterval(websitePollRef.current);
+            websitePollRef.current = null;
+        }
+    }, []);
 
     const money = (amount?: number) => formatCurrency(amount || 0);
     const categoryName = (category: string) => t(`accounting.expenses_categories.${category}`, { defaultValue: category });
@@ -204,8 +229,10 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
     useEffect(() => {
         if (!isOpen) {
             autoAnalyzedRef.current = false;
+            stopWebsitePolling();
             return;
         }
+        stopWebsitePolling();
         setStep('home');
         setQueuedFiles([]);
         setDraft(null);
@@ -221,23 +248,35 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
         setError(null);
         setShowTextPanel(false);
         setFreeText('');
+        setShowWebsitePanel(initialMode === 'website' && !adminTarget);
+        setWebsiteUrl(initialWebsiteUrl || '');
+        setWebsiteDefaultQty('1');
+        setWebsiteCreateCollections(true);
+        setWebsitePreserveStock(true);
+        setWebsiteOwnerConfirmed(false);
+        setWebsiteStarting(false);
+        setWebsiteJob(null);
+        setWebsiteError(null);
+        setWebsiteBlocked(false);
         void loadBatches();
         if (initialFiles && initialFiles.length > 0 && !autoAnalyzedRef.current) {
             autoAnalyzedRef.current = true;
             void analyze(initialFiles);
         }
-    }, [isOpen, loadBatches, initialFiles, analyze]);
+    }, [isOpen, loadBatches, initialFiles, initialMode, initialWebsiteUrl, adminTarget, analyze, stopWebsitePolling]);
 
     useEffect(() => {
         return () => {
+            stopWebsitePolling();
             if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
                 mediaRecorderRef.current.stop();
             }
         };
-    }, []);
+    }, [stopWebsitePolling]);
 
     const close = () => {
-        if (step === 'analyzing' || step === 'importing' || appendingFiles) return;
+        if ((step === 'analyzing' && !websiteJob) || step === 'importing' || appendingFiles) return;
+        stopWebsitePolling();
         if (imported) onImported?.();
         onClose();
     };
@@ -437,9 +476,92 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
         }
     };
 
+    const pollWebsiteJob = useCallback((jobId: string) => {
+        stopWebsitePolling();
+        const check = async () => {
+            try {
+                const job = await dataMigration.getWebsiteJob(jobId);
+                setWebsiteJob(job);
+                if (job.status === 'completed' && job.draft) {
+                    stopWebsitePolling();
+                    setDraft(job.draft);
+                    setShowWebsitePanel(false);
+                    setWebsiteJob(null);
+                    setEditingTable(null);
+                    setEditingRow(null);
+                    setAddingRowTable(null);
+                    setExpandedTables({});
+                    setErrorsOnlyTables({});
+                    setExtraRowsByTable({});
+                    setStep('review');
+                } else if (job.status === 'failed') {
+                    stopWebsitePolling();
+                    setWebsiteError(job.error || "L'analyse de ce site n'a pas abouti.");
+                    setWebsiteBlocked(Boolean(job.blocked));
+                    setWebsiteJob(null);
+                    setShowWebsitePanel(true);
+                    setStep('home');
+                }
+            } catch (err: any) {
+                stopWebsitePolling();
+                setWebsiteError(err?.message || "Impossible de suivre l'analyse du site.");
+                setWebsiteBlocked(false);
+                setWebsiteJob(null);
+                setShowWebsitePanel(true);
+                setStep('home');
+            }
+        };
+        void check();
+        websitePollRef.current = setInterval(() => void check(), 2000);
+    }, [stopWebsitePolling]);
+
+    const startWebsiteImport = async () => {
+        const trimmedUrl = websiteUrl.trim();
+        if (!trimmedUrl) {
+            setWebsiteError('Saisissez l’adresse de votre site web (exemple : https://maboutique.com).');
+            setWebsiteBlocked(false);
+            return;
+        }
+        if (!websiteOwnerConfirmed) {
+            setWebsiteError('Confirmez que vous êtes propriétaire ou autorisé à importer les produits de ce site.');
+            setWebsiteBlocked(false);
+            return;
+        }
+        const parsedQty = Number(websiteDefaultQty.replace(',', '.'));
+        const defaultQty = Number.isFinite(parsedQty) && parsedQty >= 0 ? parsedQty : 1;
+        setWebsiteStarting(true);
+        setWebsiteError(null);
+        setWebsiteBlocked(false);
+        try {
+            const started = await dataMigration.analyzeWebsite({
+                url: trimmedUrl,
+                default_in_stock_qty: defaultQty,
+                default_out_of_stock_qty: 0,
+                create_collections: websiteCreateCollections,
+                preserve_stock_on_update: websitePreserveStock,
+                duplicate_mode: 'skip',
+                owner_confirmed: true,
+                draft_id: step === 'review' && draft ? draft.draft_id : undefined,
+            });
+            setWebsiteJob({
+                job_id: started.job_id,
+                status: 'running',
+                source_url: started.normalized_url,
+                stage: 'Connexion au site…',
+            });
+            setStep('analyzing');
+            pollWebsiteJob(started.job_id);
+        } catch (err: any) {
+            setWebsiteError(err?.message || "Impossible de lancer l'analyse de ce site.");
+            setWebsiteBlocked(false);
+        } finally {
+            setWebsiteStarting(false);
+        }
+    };
+
     const changeOption = async (
         table: MigrationTable,
-        options: { duplicate_mode?: 'skip' | 'update'; import_negative_debt_as_credit?: boolean },
+        options: { duplicate_mode?: 'skip' | 'update'; preserve_stock_on_update?: boolean; import_negative_debt_as_credit?: boolean },
     ) => {
         if (!draft) return;
         setBusyTable(table.index);
@@ -583,6 +705,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                 result.products_kept ? t('data_migration.undo_kept', { count: result.products_kept }) : '',
                 result.customers_kept ? t('data_migration.undo_customers_kept', { count: result.customers_kept }) : '',
                 result.suppliers_kept ? t('data_migration.undo_suppliers_kept', { count: result.suppliers_kept }) : '',
+                result.collections_restored ? t('data_migration.undo_collections_restored', { defaultValue: 'Collections e-commerce restaurées.' }) : '',
             ].filter(Boolean).join(' '), 'success');
             void loadBatches();
         } catch (err: any) {
@@ -642,19 +765,166 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
         </div>
     );
 
+    const renderWebsitePanel = () => (
+        <div className="space-y-3 rounded-2xl border border-sky-400/30 bg-sky-500/[0.06] p-4">
+            <div className="flex items-start justify-between gap-2">
+                <div>
+                    <p className="flex items-center gap-2 text-sm font-bold text-white">
+                        <Globe size={16} className="text-sky-400" />
+                        {t('data_migration.website_title', { defaultValue: 'Importer depuis mon site web' })}
+                    </p>
+                    <p className="mt-1 text-xs leading-5 text-slate-300">
+                        {t('data_migration.website_intro', {
+                            defaultValue: 'Fonctionne avec Shopify, WooCommerce et la plupart des sites structurés (Schema.org). Les produits, catégories, variantes, photos (jusqu’à 10) et collections alimentent directement votre stock.',
+                        })}
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    onClick={() => setShowWebsitePanel(false)}
+                    className="text-slate-400 hover:text-white"
+                    aria-label="Fermer"
+                >
+                    <X size={16} />
+                </button>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-[1fr_140px]">
+                <label className="block text-xs font-bold text-slate-300">
+                    {t('data_migration.website_url_label', { defaultValue: 'Adresse du site web' })}
+                    <input
+                        type="url"
+                        value={websiteUrl}
+                        onChange={(e) => setWebsiteUrl(e.target.value)}
+                        placeholder="https://maboutique.com"
+                        className="mt-1 w-full rounded-xl border border-white/15 bg-slate-950/60 px-3 py-2 text-sm font-normal text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+                    />
+                </label>
+                <label className="block text-xs font-bold text-slate-300">
+                    {t('data_migration.website_default_qty', { defaultValue: 'Qté en stock' })}
+                    <input
+                        type="number"
+                        min={0}
+                        step="1"
+                        value={websiteDefaultQty}
+                        onChange={(e) => setWebsiteDefaultQty(e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-white/15 bg-slate-950/60 px-3 py-2 text-sm font-normal text-white focus:border-sky-400 focus:outline-none"
+                    />
+                </label>
+            </div>
+            <p className="text-[11px] leading-4 text-slate-400">
+                La plupart des sites ne publient pas les quantités exactes. Les articles indiqués « en stock » recevront cette quantité initiale (ajustable avant l’import ou en inventaire).
+            </p>
+            <div className="space-y-2 text-xs text-slate-200">
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+                    <span>Créer aussi les collections e-commerce</span>
+                    <input
+                        type="checkbox"
+                        checked={websiteCreateCollections}
+                        onChange={(e) => setWebsiteCreateCollections(e.target.checked)}
+                        className="h-4 w-4 accent-primary"
+                    />
+                </label>
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+                    <span>Ne pas écraser les quantités déjà en stock lors d’une mise à jour</span>
+                    <input
+                        type="checkbox"
+                        checked={websitePreserveStock}
+                        onChange={(e) => setWebsitePreserveStock(e.target.checked)}
+                        className="h-4 w-4 accent-primary"
+                    />
+                </label>
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+                    <input
+                        type="checkbox"
+                        checked={websiteOwnerConfirmed}
+                        onChange={(e) => setWebsiteOwnerConfirmed(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 accent-primary"
+                    />
+                    <span className="leading-4">
+                        {t('data_migration.website_owner_confirm', {
+                            defaultValue: 'Je confirme être propriétaire de ce site ou autorisé à importer son catalogue.',
+                        })}
+                    </span>
+                </label>
+            </div>
+            {websiteError && (
+                <div className={`space-y-2 rounded-xl border p-3 text-xs ${websiteBlocked ? 'border-amber-400/40 bg-amber-500/10 text-amber-200' : 'border-rose-500/30 bg-rose-500/10 text-rose-200'}`}>
+                    <div className="flex items-start gap-2">
+                        <AlertCircle size={15} className="mt-0.5 shrink-0" />
+                        <span>{websiteError}</span>
+                    </div>
+                    {websiteBlocked && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setShowWebsitePanel(false);
+                                fileInput.current?.click();
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-500/20 px-2.5 py-1 font-bold text-amber-100 hover:bg-amber-500/30"
+                        >
+                            <FileUp size={13} /> Importer un fichier CSV / Excel à la place
+                        </button>
+                    )}
+                </div>
+            )}
+            <div className="flex justify-end gap-2">
+                <Button variant="secondary" size="sm" onClick={() => setShowWebsitePanel(false)}>
+                    {t('common.cancel')}
+                </Button>
+                <Button
+                    size="sm"
+                    loading={websiteStarting}
+                    disabled={websiteStarting || !websiteUrl.trim() || !websiteOwnerConfirmed}
+                    onClick={() => void startWebsiteImport()}
+                >
+                    <Globe size={15} />
+                    {t('data_migration.website_analyze_button', { defaultValue: 'Analyser mon site' })}
+                </Button>
+            </div>
+        </div>
+    );
+
     const renderHome = () => (
         <div className="space-y-4">
-            <p className="text-sm leading-relaxed text-slate-300">{t('data_migration.intro')}</p>
-            <ul className="space-y-1.5">
-                {['tip_export', 'tip_notebook', 'tip_safe'].map((key) => (
-                    <li key={key} className="flex items-start gap-2 text-sm text-slate-200">
-                        <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-400" />
-                        <span>{t(`data_migration.${key}`)}</span>
-                    </li>
-                ))}
-            </ul>
+            {showWebsitePanel && !adminTarget && renderWebsitePanel()}
+
+            {!showWebsitePanel && (
+                <>
+                    <p className="text-sm leading-relaxed text-slate-300">{t('data_migration.intro')}</p>
+                    <ul className="space-y-1.5">
+                        {['tip_export', 'tip_notebook', 'tip_safe'].map((key) => (
+                            <li key={key} className="flex items-start gap-2 text-sm text-slate-200">
+                                <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-400" />
+                                <span>{t(`data_migration.${key}`)}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </>
+            )}
 
             <input ref={fileInput} type="file" multiple accept={ACCEPTED_FILES} className="hidden" onChange={onFileChosen} />
+
+            {!adminTarget && !showWebsitePanel && (
+                <button
+                    type="button"
+                    onClick={() => {
+                        setWebsiteError(null);
+                        setWebsiteBlocked(false);
+                        setShowWebsitePanel(true);
+                    }}
+                    className="flex w-full items-center gap-3 rounded-2xl border border-sky-400/35 bg-sky-500/[0.08] p-4 text-left transition-colors hover:bg-sky-500/[0.14]"
+                >
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/20 text-sky-300">
+                        <Globe size={20} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-white">{t('data_migration.website_card_title', { defaultValue: 'Importer depuis un site web' })}</p>
+                        <p className="mt-0.5 text-xs text-slate-300">
+                            {t('data_migration.website_card_hint', { defaultValue: 'Shopify, WooCommerce ou site structuré : produits, catégories, variantes, photos et collections.' })}
+                        </p>
+                    </div>
+                </button>
+            )}
 
             {queuedFiles.length > 0 && (
                 <div className="space-y-2 rounded-2xl border border-primary/30 bg-primary/5 p-4">
@@ -944,28 +1214,41 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                         {renderSummary(table)}
 
                         {(table.kind === 'products' || table.kind === 'customers') && (
-                            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-black/20 p-2.5">
-                                <span className="text-[11px] font-bold text-slate-400">Doublons :</span>
-                                {(['skip', 'update'] as const).map((mode) => (
-                                    <button
-                                        key={mode}
-                                        type="button"
-                                        onClick={() => void changeOption(table, { duplicate_mode: mode })}
-                                        className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${dupMode === mode ? 'bg-primary text-white' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
-                                    >
-                                        {mode === 'skip' ? 'Ignorer les doublons' : 'Mettre à jour les existants'}
-                                    </button>
-                                ))}
-                                {table.kind === 'products' && (
-                                    <button
-                                        type="button"
-                                        disabled={enriching}
-                                        onClick={() => void enrichBarcodes(table)}
-                                        className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-bold text-primary hover:bg-primary/20 disabled:opacity-50"
-                                    >
-                                        {enriching ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
-                                        Enrichir par codes-barres
-                                    </button>
+                            <div className="space-y-2 rounded-xl border border-white/10 bg-black/20 p-2.5">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="text-[11px] font-bold text-slate-400">Doublons :</span>
+                                    {(['skip', 'update'] as const).map((mode) => (
+                                        <button
+                                            key={mode}
+                                            type="button"
+                                            onClick={() => void changeOption(table, { duplicate_mode: mode })}
+                                            className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${dupMode === mode ? 'bg-primary text-white' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
+                                        >
+                                            {mode === 'skip' ? 'Ignorer les doublons' : 'Mettre à jour les existants'}
+                                        </button>
+                                    ))}
+                                    {table.kind === 'products' && (
+                                        <button
+                                            type="button"
+                                            disabled={enriching}
+                                            onClick={() => void enrichBarcodes(table)}
+                                            className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-bold text-primary hover:bg-primary/20 disabled:opacity-50"
+                                        >
+                                            {enriching ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+                                            Enrichir par codes-barres
+                                        </button>
+                                    )}
+                                </div>
+                                {table.kind === 'products' && dupMode === 'update' && (
+                                    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-sky-400/20 bg-sky-500/5 px-2.5 py-1.5 text-xs text-slate-200">
+                                        <span>Ne pas écraser les quantités en stock</span>
+                                        <input
+                                            type="checkbox"
+                                            checked={Boolean(table.preserve_stock_on_update)}
+                                            onChange={(e) => void changeOption(table, { preserve_stock_on_update: e.target.checked })}
+                                            className="h-4 w-4 accent-primary"
+                                        />
+                                    </label>
                                 )}
                             </div>
                         )}
@@ -1149,6 +1432,21 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
         <div className="space-y-4">
             <input ref={fileInput} type="file" multiple accept={ACCEPTED_FILES} className="hidden" onChange={onFileChosen} />
             <p className="text-sm text-slate-300">{t('data_migration.review_intro', { file: draft?.file_name })}</p>
+            {!!draft?.website_source_url && (
+                <div className="flex items-start gap-2 rounded-xl border border-sky-400/30 bg-sky-500/10 p-3 text-xs text-sky-100">
+                    <Globe size={15} className="mt-0.5 shrink-0 text-sky-300" />
+                    <div className="space-y-0.5">
+                        <p className="font-bold">
+                            Source : {draft.website_source_url}
+                            {draft.website_platform ? ` (${draft.website_platform === 'shopify' ? 'Shopify' : draft.website_platform === 'woocommerce' ? 'WooCommerce' : 'Site structuré'})` : ''}
+                        </p>
+                        <p className="text-sky-200/90">
+                            Les photos seront copiées durablement dans votre bibliothèque Stockman (WebP) lors de la validation.
+                            {draft.website_collections_count ? ` ${draft.website_collections_count} collection(s) e-commerce détectée(s).` : ''}
+                        </p>
+                    </div>
+                </div>
+            )}
             {!!draft?.warnings?.length && (
                 <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
                     <AlertCircle size={16} className="mt-0.5 shrink-0" />
@@ -1182,6 +1480,9 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
             <div className="space-y-1">
                 {!!report?.products_created && <p className="text-sm font-bold text-white">{t('data_migration.done_products', { count: report.products_created })}</p>}
                 {!!report?.products_updated && <p className="text-sm font-bold text-sky-300">{t('data_migration.done_products_updated', { count: report.products_updated })}</p>}
+                {!!report?.categories_created && <p className="text-xs font-semibold text-emerald-300">{t('data_migration.done_categories', { count: report.categories_created, defaultValue: `${report.categories_created} catégorie(s) créée(s)` })}</p>}
+                {!!report?.collections_created && <p className="text-xs font-semibold text-sky-300">{t('data_migration.done_collections', { count: report.collections_created, defaultValue: `${report.collections_created} collection(s) e-commerce créée(s)` })}</p>}
+                {!!report?.images_repatriated && <p className="text-xs font-semibold text-slate-200">{t('data_migration.done_images', { count: report.images_repatriated, defaultValue: `${report.images_repatriated} photo(s) rapatriée(s) dans votre boutique` })}</p>}
                 {!!report?.suppliers_created && <p className="text-sm font-bold text-white">{t('data_migration.done_suppliers', { count: report.suppliers_created })}</p>}
                 {!!report?.customers_created && (
                     <p className="text-sm font-bold text-white">{t('data_migration.done_customers', { count: report.customers_created, debtors: report.debtors || 0, amount: money(report.debt_total) })}</p>
@@ -1226,7 +1527,38 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                 </div>
             )}
             {step === 'home' && renderHome()}
-            {step === 'analyzing' && renderWaiting(t('data_migration.analyzing_title'), t('data_migration.analyzing_body'))}
+            {step === 'analyzing' && (
+                websiteJob ? (
+                    <div className="flex flex-col items-center gap-3 py-10 text-center">
+                        <Loader2 size={32} className="animate-spin text-sky-400" />
+                        <p className="font-bold text-white">{t('data_migration.website_analyzing_title', { defaultValue: 'Analyse de votre site en cours…' })}</p>
+                        <p className="text-sm text-sky-200">{websiteJob.stage || 'Connexion au site…'}</p>
+                        {websiteJob.platform && (
+                            <span className="rounded-full border border-sky-400/30 bg-sky-500/10 px-3 py-0.5 text-xs font-bold text-sky-300">
+                                {websiteJob.platform === 'shopify' ? 'Shopify' : websiteJob.platform === 'woocommerce' ? 'WooCommerce' : 'Site structuré'}
+                            </span>
+                        )}
+                        {(websiteJob.discovered || 0) > 0 && (
+                            <p className="text-xs text-slate-400">
+                                {websiteJob.extracted || 0} produit(s) lu(s) · {websiteJob.discovered} détecté(s)
+                            </p>
+                        )}
+                        <p className="text-xs text-slate-500">{websiteJob.source_url}</p>
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                                stopWebsitePolling();
+                                setWebsiteJob(null);
+                                setShowWebsitePanel(true);
+                                setStep('home');
+                            }}
+                        >
+                            Revenir
+                        </Button>
+                    </div>
+                ) : renderWaiting(t('data_migration.analyzing_title'), t('data_migration.analyzing_body'))
+            )}
             {step === 'review' && renderReview()}
             {step === 'importing' && renderWaiting(t('data_migration.importing_title'), t('data_migration.importing_body_web'))}
             {step === 'report' && renderReport()}
