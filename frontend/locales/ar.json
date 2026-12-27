@@ -667,7 +667,14 @@
       "restaurantOnboardingSubtitle": "سيتم تنظيم مساحة عملك حول القائمة والطاولات والحجوزات والمطبخ والصندوق.",
       "restaurantOnboardingItem1": "- إعداد القائمة وربط وصفات الخدمة",
       "restaurantOnboardingItem2": "- استخدام التدفق الكامل: طاولة ← مطبخ ← خدمة ← دفع",
-      "restaurantOnboardingItem3": "- الحصول على أدلة وأسئلة شائعة خاصة بالمطاعم"
+      "restaurantOnboardingItem3": "- الحصول على أدلة وأسئلة شائعة خاصة بالمطاعم",
+      "hasWebsiteQuestion": "هل لديك موقع على الانترنت؟",
+      "websiteUrlLabel": "موقعك الإلكتروني URL",
+      "websiteUrlPlaceholder": "https://myshop.com",
+      "websitePrepHint": "(ستوكمان) بدأ في إعداد منتجاتك وفئاتك، متغيرات، صور ومجمعات في الخلفية بمجرد أن تُسجل، لا شيء يُنقذ حتى تؤكد ذلك.",
+      "freeSiteTitle": "(ستوكمان) يعطيك هذا الموقع المجاني",
+      "freeSiteBody": "متزامنة آلياً مع أسهمك و مصممة على بعض النقرات بمجرد أن يتم إنشاء حسابك",
+      "errorWebsiteUrl": "أدخل موقعك أو اختار \"لا\""
     },
     "verifyPhone": {
       "title": "التحقق",
@@ -6073,7 +6080,29 @@
       "email": "البريد الإلكتروني",
       "debt": "الدين",
       "debt_date": "تاريخ الدين",
-      "notes": "ملاحظات"
+      "notes": "ملاحظات",
+      "barcode": "بركود (بالان)",
+      "image_url": "التصوير (اليوران)",
+      "tax_rate": "ضريبة القيمة المضافة (%)",
+      "plu_code": "PLU code",
+      "variant_name": "البديل",
+      "option1_name": "الخيار 1 (الاسم)",
+      "option1_value": "الخيار 1 (القيمة)",
+      "option2_name": "الخيار 2 (الاسم)",
+      "option2_value": "الخيار 2 (القيمة)",
+      "loyalty_points": "نقاط الولاء",
+      "credit_balance": "الائتمان المخزن",
+      "address": "العنوان",
+      "contact_name": "تواصل",
+      "products_supplied": "المنتجات الموردة",
+      "payment_conditions": "شروط الدفع",
+      "delivery_delay": "مدة التوصيل",
+      "balance_due": "الرصيد المستحق",
+      "compare_at_price": "السعر المقارن",
+      "subcategory": "الفئة الفرعية",
+      "weight_kg": "الوزن (كغ)",
+      "option3_name": "الخيار 3 (الاسم)",
+      "option3_value": "الخيار 3 (القيمة)"
     },
     "kind_expenses": "مصروفات",
     "expenses_ready": "مصروفات سيتم نقلها: {{count}}",
@@ -6088,7 +6117,39 @@
     "customers_rules": "يظهر كل دين منقول في حساب العميل («دين منقول») وفي المستحقات في المحاسبة. تُربط المبيعات المنقولة بالعملاء الذين يحملون الاسم نفسه.",
     "done_customers": "عملاء تم إنشاؤهم: {{count}}، منهم {{debtors}} عليهم دين ({{amount}} إجمالًا)",
     "done_sales_linked": "مبيعات مربوطة بعميل: {{count}}",
-    "undo_customers_kept": "عملاء محتفظ بهم لأنهم اشتروا أو سددوا منذ ذلك الحين: {{count}}."
+    "undo_customers_kept": "عملاء محتفظ بهم لأنهم اشتروا أو سددوا منذ ذلك الحين: {{count}}.",
+    "kind_suppliers": "الموردون",
+    "suppliers_ready": "مزود (مورد) {{count}} جاهز",
+    "suppliers_skipped": "{{count}} Doplicate(s)",
+    "suppliers_balance": "Opening balance due: {{amount}}",
+    "products_to_update": "{{count}} product(s) to update",
+    "customers_to_update": "زبون (زبائن) من طراز {{count}}",
+    "variants_count": "{{count}} variant(s) grouped",
+    "credit_total": "أرصدة مخزن العملاء المستوردة: {{amount}}",
+    "done_suppliers": "مورد (مورد) {{count}} مضاف",
+    "done_products_updated": "{{count}} product(s) updated",
+    "done_customers_updated": "زبون (زبائن) من طراز {{count}}",
+    "undo_suppliers_kept": "{{count}} suppliers(s) used since import were kept.",
+    "undo_restored": "واستعيدت شركة {{products}} (منتجات) وشركة {{customers}} (زبائن)",
+    "website_menu_label": "أضف من موقعي",
+    "website_menu_hint": "منتجات وفئات ومتغيرات وصور ومجموعات استيراد.",
+    "website_card_title": "استيراد من موقع شبكي",
+    "website_card_hint": "Shopify, WooCommerce or structured website: products, categories, variants, photos and collections.",
+    "website_title": "استيراد من موقعي",
+    "website_intro": "تعمل مع التخزين، وو كومرتشي، ومعظم المواقع الشبكية المنظمة (Schema.org)، والمنتجات، وفئات، والمتغيرات، والصور (حتى 10) والمجموعات تدخل مباشرة إلى مخزونكم.",
+    "website_url_label": "الموقع الشبكي URL",
+    "website_default_qty": "الكمية الأولية (الأصناف المخزونة)",
+    "website_owner_confirm": "أُؤكّدُ بأنّني أَمتلكُ هذا الموقعِ أَو مُخوّل لاستيراد فهرسِه.",
+    "website_analyze_button": "حلّل موقعي",
+    "website_analyzing_title": "تحليل موقعك",
+    "done_categories": "المواضع المنشأة: {{count}}",
+    "done_collections": "مجموعات التجارة الإلكترونية المنشأة: {{count}}",
+    "done_images": "Photos imported into your store: {{count}}",
+    "undo_collections_restored": "جمعيات التجارة الإلكترونية عادت.",
+    "signup_prep_running": "إعداد كتالوجك في الخلفية...",
+    "signup_prep_ready": "فهرسكم جاهز",
+    "signup_prep_action": "الاستعراض والاستيراد",
+    "signup_prep_fix": "Fix URL/ CSV"
   },
   "catalog_labels": {
     "alimentation": "المواد الغذائية",
@@ -7199,6 +7260,14 @@
       "f3": {
         "t": "سجل المبيعات",
         "d": "في أسفل الشاشة (للمتاجر): تُقيَّد كل عملية بيع وكل إلغاء بطريقة غير قابلة للتعديل، مرقّمة ومتسلسلة. وتُغلق الأيام والشهور والسنوات المنتهية تلقائيًا؛ ويتحقق زر «التحقق من السلامة» من السجل، بينما يتيح «الأرشيف» تنزيل أي فترة مغلقة."
+      },
+      "f4": {
+        "t": "FEC &quot; SYSCOHADA accounting exports",
+        "d": "(د) تُحمّل مجلات مزدوجة الدخول متوازنة تماماً (ديبيت = الائتمان) بوصفها المجلة الفرنسية لمؤسسة DGFiP FEC (18 عموداً) أو SYSCOHADA المنقحة (3-sheet Excel workbook أو CSV لغرب/Central Africa) وتُستبعد تلقائياً تذاكر التدريب ومدفوعات الديون الملغاة."
+      },
+      "f5": {
+        "t": "Factur-X hybrid e-invoicing (EN 16931)",
+        "d": "تحميل أي فواتير متزامنة أو مذكرة ائتمانية على أنها &quot; فاكتور - إكس &quot; (PDF/A-3) مع تركيبة من طراز XSD-EN 16931  factur-xxml) وأوصت أعلام التحقق من مدى استعدادها بملء الحقول B2B دون نسيج بيانات."
       }
     },
     "alerts": {
@@ -7294,6 +7363,20 @@
       "f4": {
         "t": "ميزات الذكاء الاصطناعي حسب الباقة",
         "d": "تعتمد بعض ميزات الذكاء الاصطناعي على باقتك. يظل الملخص اليومي محدودًا بمرة واحدة يوميًا، بينما تعتمد ميزات مثل اكتشاف حالات الشذوذ أو اقتراح الأسعار أو إنشاء الأوصاف على الباقة النشطة."
+      }
+    },
+    "pos": {
+      "f_scale": {
+        "t": "قراء الباركود &quot; الأوزان/الأسعار &quot;",
+        "d": "في ستينغز ستور معدات مراقبة، بطاقتان منفصلتان اسمحوا لكم أن تتحولوا إلى قارئ بلويتووث الخاص بكم عن طريق عدم التخلف عند المغادرة )دون فتح لوحة المفاتيح على أندرويد( وقراءة الأوتوماتيكية للوزن/العلامات على نطاق السعر )الفترات الجاهزة للاستخدام وجهاز اختبار الحي؛ قواعد متقدمة تتراوح بين ٢٠ و ٢٩ وقواعد EAN-13 لا تزال قابلة للتصف(."
+      },
+      "f_thermal": {
+        "t": "دفتر نقدي متلقي",
+        "d": ":: إنشاء طابعة من عيار 58 مم أو 80 مم (Standard, Bluetooth or Wi-Fi/Network على متن متنقل؛ وطبعة من طراز PC، أو كابل مباشر من طراز USB، أو ميناء متسلسل، أو شبكة محلية على شبكة الإنترنت) ودرج نقدي في إطار نظام &quot; ستينغز &quot; ، وسجلت أماكن تقنية (الترميز، وورق الورق، ورمز &quot; RJ11 &quot; دبوس &quot; )."
+      },
+      "f_tap_to_pay": {
+        "t": "مدفوعات لا تتصل بالهاتف الذكي (خطة الدفع)",
+        "d": "وفي فرنسا واليوروزون، تقبلان بطاقات غير متصلة، وأتعاب وأجور غوغل باي على هاتفكم الأندرويدي NFC الذي لا يوجد فيه أي محطة للأجهزة اللاسلكية و 0/شهر، باستخدام حسابكم للوصلات (0 في المائة من رسوم ستوكمان)، ويمكن للقارئ في ستينغز أو غير قابل للاختبار أو يختبرها، ويوافق على استحقاقات دعم شركة &quot; إي بيهول &quot; دون اتصال مستقل من المدفوعات على الإنترنت."
       }
     }
   },

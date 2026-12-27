@@ -667,7 +667,14 @@
       "restaurantOnboardingSubtitle": "Twoja przestrzeń robocza zostanie zorganizowana wokół menu, stolików, rezerwacji, kuchni i kasy.",
       "restaurantOnboardingItem1": "- Twórz menu i powiązuj receptury obsługi",
       "restaurantOnboardingItem2": "- Korzystaj z pełnego przepływu stolik -> kuchnia -> obsługa -> płatność",
-      "restaurantOnboardingItem3": "- Korzystaj z przewodników i FAQ dedykowanych gastronomii"
+      "restaurantOnboardingItem3": "- Korzystaj z przewodników i FAQ dedykowanych gastronomii",
+      "hasWebsiteQuestion": "Masz już stronę internetową ?",
+      "websiteUrlLabel": "Adres strony internetowej",
+      "websiteUrlPlaceholder": "httpsdependingmyshop.com",
+      "websitePrepHint": "Stockman zaczyna przygotowywać swoje produkty, produkty, odmiany, zdjęcia i kolekcje w tle, jak tylko się zarejestrujesz. Nic nie jest zapisywane, dopóki nie potwierdzisz.",
+      "freeSiteTitle": "Stockman daje ci darmową stronę internetową!",
+      "freeSiteBody": "Automatycznie synchronizowane z akcjami i dostosowywane w kilka kliknięć, jak tylko konto zostanie utworzone.",
+      "errorWebsiteUrl": "Wprowadź adres URL strony lub wybierz parametr Nomination."
     },
     "verifyPhone": {
       "title": "Verification",
@@ -6073,7 +6080,29 @@
       "email": "E-mail",
       "debt": "Dług",
       "debt_date": "Data długu",
-      "notes": "Notatki"
+      "notes": "Notatki",
+      "barcode": "Kod kreskowy SIGEON )",
+      "image_url": "Image OSTATECZNY )",
+      "tax_rate": "VAT )",
+      "plu_code": "Kod PLU",
+      "variant_name": "Wariant",
+      "option1_name": "Wariant 1 Nazwa ( -y )",
+      "option1_value": "Wariant 1 - wartość szacunkowa )",
+      "option2_name": "Wariant 2 Nazwa )",
+      "option2_value": "Wariant 2 : wartość zadowalająca )",
+      "loyalty_points": "Punkty lojalnościowe",
+      "credit_balance": "Kredyt na sprzedaż",
+      "address": "Adres",
+      "contact_name": "Kontakt",
+      "products_supplied": "Produkty dostarczane",
+      "payment_conditions": "Warunki płatności",
+      "delivery_delay": "Czas dostawy",
+      "balance_due": "Saldo należne",
+      "compare_at_price": "Kompare- w cenie",
+      "subcategory": "Podkategoria",
+      "weight_kg": "Masa ciała",
+      "option3_name": "Wariant 3 - nazwa )",
+      "option3_value": "Wariant 3 : wartość zadowalająca )"
     },
     "kind_expenses": "Wydatki",
     "expenses_ready": "Wydatki do przeniesienia: {{count}}",
@@ -6088,7 +6117,39 @@
     "customers_rules": "Każdy przeniesiony dług pojawia się na koncie klienta („Przeniesiony dług”) i w należnościach w księgowości. Przeniesiona sprzedaż jest łączona z klientami o tej samej nazwie.",
     "done_customers": "Utworzeni klienci: {{count}}, w tym {{debtors}} z długiem (łącznie {{amount}})",
     "done_sales_linked": "Sprzedaże powiązane z klientem: {{count}}",
-    "undo_customers_kept": "Klienci zachowani, ponieważ od tego czasu kupowali lub płacili: {{count}}."
+    "undo_customers_kept": "Klienci zachowani, ponieważ od tego czasu kupowali lub płacili: {{count}}.",
+    "kind_suppliers": "Dostawcy",
+    "suppliers_ready": "{{count}} sumlierhafts ) gotowy",
+    "suppliers_skipped": "{{count}} duplikatements) pominięty",
+    "suppliers_balance": "Pojedynczy bilans otwarcia : {{amount}}",
+    "products_to_update": "Produkty {{count}} ) do aktualizacji",
+    "customers_to_update": "{{count}} customerdoss) do aktualizacji",
+    "variants_count": "{{count}} variants ) zgrupowany",
+    "credit_total": "Przyznane kredyty ze sklepu klienta : {{amount}}",
+    "done_suppliers": "{{count}} sumlierhafts ) dodany",
+    "done_products_updated": "{{count}} productproviders ) zaktualizowany",
+    "done_customers_updated": "{{count}} customerpropris) zaktualizowany",
+    "undo_suppliers_kept": "{{count}} sumplierhagen ) stosowany od czasu przywozu były kept .",
+    "undo_restored": "{{products}} productdoss) i {{customers}} customerdoss) restored.",
+    "website_menu_label": "Dodaj do mojej strony internetowej",
+    "website_menu_hint": "Importuj produkty, produkty, odmiany, zdjęcia i kolekcje.",
+    "website_card_title": "Import ze strony internetowej",
+    "website_card_hint": "Shopify, WooCommerce lub zorganizowana strona internetowa: produkty, produkty, odmiany, zdjęcia i kolekcje.",
+    "website_title": "Importuj z mojej strony internetowej",
+    "website_intro": "Współpracuje z firmą Shopify, WooCommerce i najbardziej ustrukturyzowanymi witrynami internetowym.orghates. Producenci, firmy, odmiany, zdjęcia do 10 ) i kolekcje idą prosto do waszych zapasów.",
+    "website_url_label": "Adres strony internetowej",
+    "website_default_qty": "Początkowa ilość ICEM @-@ zapasowe )",
+    "website_owner_confirm": "Potwierdzam, że jestem właścicielem tej strony internetowej lub jestem upoważniony do importowania jej katalogów.",
+    "website_analyze_button": "Analiza mojej strony internetowej",
+    "website_analyzing_title": "Analizując swoją stronę internetową",
+    "done_categories": "Kategorie : {{count}}",
+    "done_collections": "Kolekcje e @-@ commerce created: {{count}}",
+    "done_images": "Zdjęcia importowane do sklepu : {{count}}",
+    "undo_collections_restored": "Kolekcje e @-@ commerce restored.",
+    "signup_prep_running": "Przygotowanie katalogu w tle",
+    "signup_prep_ready": "Twój katalog jest gotowy !",
+    "signup_prep_action": "Przegląd i przywóz",
+    "signup_prep_fix": "Napraw URL / CSV"
   },
   "catalog_labels": {
     "alimentation": "Żywność",
@@ -7199,6 +7260,14 @@
       "f3": {
         "t": "Rejestr sprzedaży",
         "d": "Na dole ekranu (dla firm handlowych): każda sprzedaż i każde anulowanie są zapisywane w sposób niezmienny, numerowane i powiązane łańcuchowo. Zakończone dni, miesiące i lata zamykają się automatycznie; opcja Sprawdź integralność weryfikuje rejestr, a Archiwum pobiera zamknięty okres."
+      },
+      "f4": {
+        "t": "FEC YOU SYSCOHADA księgowy eksport",
+        "d": "Pobierz ściśle wyważone dzienniki dwustopniowe Debit = Kredyt ) jako francuski DGFiP FEC 18 kolumn ) lub SYSCOHADA poprawiony arkusz Excel skoroszyt lub CSV dla Westmingham Central Africaity . Bilety szkoleniowe i anulowane płatności zadłużenia są wyłączone automatycznie ."
+      },
+      "f5": {
+        "t": "Factur- X hybrydowy e @-@ fakturowanie IN 16931)",
+        "d": "Pobierz dowolną zsynchronizowaną fakturę lub notę kredytową jako Factur- X PDFTION A-3 z zatwierdzoną przez XSD- EN 16931 factur- x.xml osadzoną na deskach . Flagi kontroli gotowości zalecały wypełnienie pól B2B bez tworzenia danych ."
       }
     },
     "alerts": {
@@ -7294,6 +7363,20 @@
       "f4": {
         "t": "Funkcje AI według planu",
         "d": "Wybrane funkcje AI zależą od Twojego pakietu. Codzienne podsumowanie pozostaje ograniczone do jednego dziennie, natomiast funkcje takie jak wykrywanie anomalii, sugerowanie cen czy generowanie opisów zależą od aktywnego planu."
+      }
+    },
+    "pos": {
+      "f_scale": {
+        "t": "Czytnik kodów kreskowych Waga cenowa Waga",
+        "d": "W Ustawienia → Przechowywanie → Hardwarek Checkout , dwie oddzielne karty pozwalają włączyć czytnik Bluetooth USBhout domyślnie przy zameldowaniu bez otwierania klawiatury na ekranie Androida ) i automatyczny wskaźnik wagi skali cen czytania presets readreadread- to- use i live tester ; zaawansowany prefiks 20InstantBooking.com 29 zasad i Ean @-@ 13 Digital check stay falksleration ."
+      },
+      "f_thermal": {
+        "t": "Drukarka odbiorcza w szufladzie z gotówką",
+        "d": "Ustaw swoją drukarkę 58 mm lub 80 mm Standard , Bluetooth lub Wi- Fibration Network na telefon komórkowy ; Printery PC , bezpośredni kabel USB , port szeregowy lub sieci lokalnej na stronie ) i szuflady pieniężne w ramach Ustawienia → Sklep → Hardware. Ustawienia techniczne accomending. portportport, papier , kod QR , RJ11 pin) są umieszczane w opcji zaawansowanej. każde ręczne otwarcie szuflady jest rejestrowane w dzienniku gotówki ."
+      },
+      "f_tap_to_pay": {
+        "t": "Bezdotykowe płatności na smartfonie TlTap do Pay )",
+        "d": "We Francji i strefie euro EURRelations , akceptuj karty bezstykowe , Apple Pay i Google Pay prawo na telefonie NFC Android bez terminala sprzętowego i 0 miesięcy , za pomocą konta Stripe Connect Relaks 0% Stockman feelin.Enable , wyłączyć lub przetestować czytnik w Ustawienia → Sklep → Sprzęt Checkout bez styczności z płatnościami online . Obsługa iPhone aktywuje się jak tylko Apple zatwierdza bezpłatny Tap do wypłaty uprawnień ."
       }
     }
   },

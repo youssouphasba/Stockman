@@ -667,7 +667,14 @@
       "restaurantOnboardingSubtitle": "Tu espacio se organizará en torno a carta, mesas, reservas, cocina y caja.",
       "restaurantOnboardingItem1": "- Crear la carta y vincular las recetas de servicio",
       "restaurantOnboardingItem2": "- Usar el flujo completo mesa -> cocina -> servicio -> pago",
-      "restaurantOnboardingItem3": "- Obtener guías y preguntas frecuentes específicas de restauración"
+      "restaurantOnboardingItem3": "- Obtener guías y preguntas frecuentes específicas de restauración",
+      "hasWebsiteQuestion": "¿Ya tienes un sitio web?",
+      "websiteUrlLabel": "Su sitio web URL",
+      "websiteUrlPlaceholder": "https://myshop.com",
+      "websitePrepHint": "Stockman comienza a preparar sus productos, categorías, variantes, fotos y colecciones en el fondo tan pronto como usted se inscriba. Nada se guarda hasta que usted confirme.",
+      "freeSiteTitle": "Stockman te da este sitio web gratuito!",
+      "freeSiteBody": "Se sincroniza automáticamente con su stock y personalizable en unos pocos clics tan pronto como se crea su cuenta.",
+      "errorWebsiteUrl": "Introduzca su URL del sitio web o seleccione \"No\"."
     },
     "verifyPhone": {
       "title": "Verificación",
@@ -6073,7 +6080,29 @@
       "email": "Correo electrónico",
       "debt": "Deuda",
       "debt_date": "Fecha de la deuda",
-      "notes": "Notas"
+      "notes": "Notas",
+      "barcode": "Código de barra (EAN)",
+      "image_url": "Imagen (URL)",
+      "tax_rate": "IVA (%)",
+      "plu_code": "PLU code",
+      "variant_name": "Variante",
+      "option1_name": "Opción 1 (nombre)",
+      "option1_value": "Opción 1 (valor)",
+      "option2_name": "Opción 2 (nombre)",
+      "option2_value": "Opción 2 (valor)",
+      "loyalty_points": "Puntos de fidelidad",
+      "credit_balance": "Crédito de la tienda",
+      "address": "Dirección",
+      "contact_name": "Contacto",
+      "products_supplied": "Productos suministrados",
+      "payment_conditions": "Condiciones de pago",
+      "delivery_delay": "Plazo de entrega",
+      "balance_due": "Saldo",
+      "compare_at_price": "Compara-a precio",
+      "subcategory": "Subcategoría",
+      "weight_kg": "Peso (kg)",
+      "option3_name": "Opción 3 (nombre)",
+      "option3_value": "Opción 3 (valor)"
     },
     "kind_expenses": "Gastos",
     "expenses_ready": "Gastos que se recuperarán: {{count}}",
@@ -6088,7 +6117,39 @@
     "customers_rules": "Cada deuda recuperada aparece en la cuenta del cliente («Deuda recuperada») y en las cuentas por cobrar de la Contabilidad. Las ventas recuperadas se vinculan a los clientes del mismo nombre.",
     "done_customers": "Clientes creados: {{count}}, de ellos {{debtors}} con deuda ({{amount}} en total)",
     "done_sales_linked": "Ventas vinculadas a un cliente: {{count}}",
-    "undo_customers_kept": "Clientes conservados porque han comprado o pagado desde entonces: {{count}}."
+    "undo_customers_kept": "Clientes conservados porque han comprado o pagado desde entonces: {{count}}.",
+    "kind_suppliers": "Proveedores",
+    "suppliers_ready": "{{count}} proveedor(s) listo",
+    "suppliers_skipped": "{{count}} duplicado(s) saltado",
+    "suppliers_balance": "Saldo de apertura: {{amount}}",
+    "products_to_update": "{{count}} producto(s) para actualizar",
+    "customers_to_update": "{{count}} cliente(s) para actualizar",
+    "variants_count": "{{count}} variante(s) grouped",
+    "credit_total": "Créditos de la tienda de clientes importados: {{amount}}",
+    "done_suppliers": "{{count}} proveedor(s) añadido",
+    "done_products_updated": "Producto(s) {{count}} actualizado",
+    "done_customers_updated": "{{count}} cliente(s) actualizado",
+    "undo_suppliers_kept": "{{count}} proveedor(s) utilizado desde que se mantenía la importación.",
+    "undo_restored": "{{products}} producto(s) y {{customers}} cliente(s) restaurado.",
+    "website_menu_label": "Añadir desde mi sitio web",
+    "website_menu_hint": "Importar productos, categorías, variantes, fotos y colecciones.",
+    "website_card_title": "Importación de un sitio web",
+    "website_card_hint": "Shopify, WooCommerce o sitio web estructurado: productos, categorías, variantes, fotos y colecciones.",
+    "website_title": "Importación de mi sitio web",
+    "website_intro": "Funciona con Shopify, WooCommerce y sitios web más estructurados (Schema.org). Productos, categorías, variantes, fotos (hasta 10) y colecciones van directamente a su stock.",
+    "website_url_label": "Sitio web",
+    "website_default_qty": "Cantidad inicial (artículos en existencia)",
+    "website_owner_confirm": "Confirmo que tengo este sitio web o estoy autorizado a importar su catálogo.",
+    "website_analyze_button": "Analizar mi sitio web",
+    "website_analyzing_title": "Analizando su sitio web...",
+    "done_categories": "Categorías creadas: {{count}}",
+    "done_collections": "Colección de comercio electrónico creadas: {{count}}",
+    "done_images": "Fotos importadas en su tienda: {{count}}",
+    "undo_collections_restored": "Recopilaciones de comercio electrónico restauradas.",
+    "signup_prep_running": "Preparando su catálogo en el fondo...",
+    "signup_prep_ready": "¡Tu catálogo está listo!",
+    "signup_prep_action": "Examen e importación",
+    "signup_prep_fix": "Corregir URL / CSV"
   },
   "catalog_labels": {
     "alimentation": "Alimentación",
@@ -7199,6 +7260,14 @@
       "f3": {
         "t": "Registro de ventas",
         "d": "En la parte inferior de la pantalla (comercios): cada venta y cada anulación se registran de forma inalterable, numeradas y encadenadas. Los días, meses y años finalizados se cierran automáticamente; Verificar integridad comprueba el registro y Archivo descarga un periodo cerrado."
+      },
+      "f4": {
+        "t": "Exportaciones de contabilidad FEC &quot; SYSCOHADA",
+        "d": "Descargar revistas de doble entrada estrictamente equilibradas (Debit = Credit) como DGFiP FEC francés (18 columnas) o SYSCOHADA Revisada (3 hojas de cálculo Excel o CSV para África Occidental/Central). Los boletos de capacitación y los pagos de deuda cancelados se excluyen automáticamente."
+      },
+      "f5": {
+        "t": "Factur-X híbrido de facturación electrónica (EN 16931)",
+        "d": "Descargue cualquier factura sincronizada o nota de crédito como Factur-X (PDF/A-3 con validación de XSD EN 16931 factur-x.xml embebido). Una bandera de verificación de disponibilidad recomienda los campos B2B para rellenar sin fabricar datos."
       }
     },
     "alerts": {
@@ -7294,6 +7363,20 @@
       "f4": {
         "t": "Funciones de IA según el plan",
         "d": "Algunas funciones de IA dependen de tu plan. El resumen diario sigue limitado a una vez al día, mientras que funciones como la detección de anomalías, la sugerencia de precios o la generación de descripciones dependen del plan activo."
+      }
+    },
+    "pos": {
+      "f_scale": {
+        "t": "Lector de código de barras &amp; escalas de peso/precio",
+        "d": "En Ajustes → Tienda → Herramienta de salida, dos tarjetas separadas le permiten encender su lector USB/Bluetooth por defecto en el checkout (sin abrir el teclado en pantalla en Android) y lectura automática de etiquetas de escala de peso/precio (predeterminados de uso y equipo en vivo; prefijo avanzado 20–29 reglas y EAN-13 check digit stay collapsible)."
+      },
+      "f_thermal": {
+        "t": "Receipt printer &quot; cajón de caja",
+        "d": "Configura tu impresora de 58 mm o 80 mm (Standard, Bluetooth o Wi-Fi/Network en móvil; impresora PC, cable USB directo, puerto serie o red local en la web) y cajón de caja en Configuración → Tienda → Herraje de salida. Ajustes técnicos (encodificación, puerto de red, corte de papel, código QR, pin RJ11) se almacenan bajo Opciones avanzadas. Cada apertura de cajo manual se registra en el registro de caja."
+      },
+      "f_tap_to_pay": {
+        "t": "Pagos sin contacto en smartphone (Tap to Pay)",
+        "d": "En Francia y la Eurozona (EUR), acepta tarjetas sin contacto, Apple Pay y Google Pay directamente en su teléfono Android NFC sin terminal de hardware y 0 €/mes, utilizando su cuenta de Stripe Connect (0% de cuota de Stockman). Habilitar, deshabilitar o probar el lector en Ajustes → Tienda → Herramienta de salida &quot; sin contacto independiente de pagos en línea. El soporte para iPhone se activa tan pronto como Apple apruebe el derecho gratuito de Tap to Pay."
       }
     }
   },
