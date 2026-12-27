@@ -7890,5 +7890,152 @@
     "invoices_title": "Faktury",
     "settings_title": "Ustawienia",
     "edit_supplier": "Edytuj kartotekę dostawcy"
+  },
+  "shared": {
+    "restaurant": {
+      "kitchen_stations": {
+        "dishes": "Dania",
+        "starters": "Przystawki",
+        "grill": "Grill",
+        "desserts": "Desery",
+        "drinks": "Napoje"
+      },
+      "table_zones": {
+        "dining_room": "Sala",
+        "terrace": "Taras",
+        "vip": "VIP",
+        "bar": "Bar",
+        "counter": "Lada"
+      },
+      "table_shapes": {
+        "square": "Kwadratowa",
+        "round": "Okrągła",
+        "rect": "Prostokątna"
+      },
+      "table_status": {
+        "free": "Wolny",
+        "occupied": "Zajęty",
+        "bill_requested": "Poproszono o rachunek",
+        "reserved": "Zarezerwowany",
+        "cleaning": "Sprzątanie"
+      },
+      "food_profiles": {
+        "restaurant": "Sala, plan stolików, rezerwacje, kuchnia (15 min), dzielony rachunek i karty techniczne",
+        "fast_food": "Szybka lada, bilet #01, zestawy/sosy, kuchnia 7 min, alerty zapasów i e-commerce",
+        "boulangerie": "Wypieki i produkcja, zapas składników i terminy, szybka sprzedaż przy ladzie i klienci/kredyt",
+        "traiteur": "Zamówienia i dostawy, klienci/faktury, karty techniczne, zapasy, alerty i pracownia (30 min)"
+      },
+      "staff_roles": {
+        "waiter": {
+          "label": "Kelner",
+          "description": "Przyjmowanie zamówień, stoliki, śledzenie kuchni i rezerwacje"
+        },
+        "cashier": {
+          "label": "Kasjer",
+          "description": "Inkaso, dzielony rachunek, klienci i rabaty"
+        },
+        "kitchen": {
+          "label": "Kucharz",
+          "description": "Ekran kuchni (KDS), przygotowanie i śledzenie zapasów"
+        },
+        "manager": {
+          "label": "Menedżer",
+          "description": "Pełny dostęp do punktu sprzedaży, kuchni, zapasów i księgowości"
+        }
+      },
+      "payment_methods": {
+        "cash": "Gotówka",
+        "card": "Karta",
+        "wave": "Wave",
+        "orange_money": "Orange Money",
+        "credit": "Kredyt"
+      },
+      "expense_categories": {
+        "ingredients": {
+          "label": "Rynek i składniki",
+          "example": "Warzywa, mięso, ryby, przyprawy"
+        },
+        "gas": {
+          "label": "Gaz i paliwo",
+          "example": "Butle gazowe, węgiel"
+        },
+        "electricity": {
+          "label": "Elektryczność",
+          "example": "Rachunek Senelec / elektryczność"
+        },
+        "water": {
+          "label": "Woda",
+          "example": "Rachunek za wodę"
+        },
+        "rent": {
+          "label": "Czynsz",
+          "example": "Czynsz lokalu restauracji"
+        },
+        "salaries": {
+          "label": "Wynagrodzenia i dodatki",
+          "example": "Zespół, kelnerzy, pracownicy dniówkowi"
+        },
+        "delivery_commissions": {
+          "label": "Prowizje dostaw",
+          "example": "Koszty kurierów lub platform"
+        },
+        "payment_fees": {
+          "label": "Opłaty Wave / Orange Money",
+          "example": "Prowizje płatności mobilnych"
+        },
+        "waste": {
+          "label": "Straty i stłuczenie żywności",
+          "example": "Przeterminowane produkty, nieudane dania"
+        },
+        "maintenance": {
+          "label": "Konserwacja i sprzęt",
+          "example": "Sprzątanie, naprawy kuchni"
+        },
+        "transport": {
+          "label": "Transport i zakupy",
+          "example": "Zakupy na rynku, paliwo"
+        },
+        "other": {
+          "label": "Inne koszty",
+          "example": "Różne koszty lokalu"
+        }
+      },
+      "subscription": {
+        "starter": {
+          "stores_label": "1 lokal",
+          "users_label": "Właściciel + do 3 operatorów PIN",
+          "features": {
+            "0": "Pełna aplikacja mobilna restauracji (1 lokal)",
+            "1": "Zespół wliczony: do 3 operatorów imię/rola/PIN bez e-maila, przełączanie PIN",
+            "2": "Sala, stoliki, rezerwacje i kuchnia (KDS) na telefonie",
+            "3": "Menu, zestawy, dodatki, karty techniczne i braki 86",
+            "4": "Inkaso gotówkowe, Wave/Orange Money jeśli skonfigurowane (Senegal), paragon WhatsApp i zamknięcie Z",
+            "5": "Dostęp web tylko do odczytu"
+          }
+        },
+        "pro": {
+          "stores_label": "2 lokale",
+          "users_label": "Do 5 pracowników + właściciel",
+          "features": {
+            "0": "Cały Starter + 2 lokale",
+            "1": "Do 5 kont zespołu (Kelner, Kasjer, Kucharz, Menedżer)",
+            "2": "Szybki kod PIN (Sala, Kuchnia, Rezerwacje, Kasa) i uprawnienia do wyboru",
+            "3": "Alerty składników, klienci i kredyty oraz śledzenie Food Cost %",
+            "4": "Dostęp web tylko do odczytu (telefon pełny)"
+          }
+        },
+        "enterprise": {
+          "stores_label": "Nieograniczone lokale",
+          "users_label": "Nieograniczony zespół",
+          "features": {
+            "0": "Nieograniczone lokale i zespół",
+            "1": "Pełna usługa i zarządzanie web z zapisem (Kasa, KDS, Plan sali)",
+            "2": "Dzielony rachunek, powiązane zamknięcia Z, księgowość i pełne raporty",
+            "3": "Dostawcy składników, zamawianie online i klienci/kredyty",
+            "4": "Dedykowane wsparcie priorytetowe"
+          }
+        }
+      }
+    }
   }
 }

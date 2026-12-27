@@ -7890,5 +7890,152 @@
     "invoices_title": "Faturas",
     "settings_title": "Definições",
     "edit_supplier": "Editar a ficha do fornecedor"
+  },
+  "shared": {
+    "restaurant": {
+      "kitchen_stations": {
+        "dishes": "Pratos",
+        "starters": "Entradas",
+        "grill": "Grelhados",
+        "desserts": "Sobremesas",
+        "drinks": "Bebidas"
+      },
+      "table_zones": {
+        "dining_room": "Sala",
+        "terrace": "Terraço",
+        "vip": "VIP",
+        "bar": "Bar",
+        "counter": "Balcão"
+      },
+      "table_shapes": {
+        "square": "Quadrada",
+        "round": "Redonda",
+        "rect": "Retangular"
+      },
+      "table_status": {
+        "free": "Livre",
+        "occupied": "Ocupada",
+        "bill_requested": "Conta pedida",
+        "reserved": "Reservada",
+        "cleaning": "Limpeza"
+      },
+      "food_profiles": {
+        "restaurant": "Sala, plano de mesas, reservas, cozinha (15 min), conta partilhada e fichas técnicas",
+        "fast_food": "Balcão rápido, ticket #01, menus/molhos, cozinha 7 min, alertas de stock e e-commerce",
+        "boulangerie": "Fornadas e produção, stock de matérias e validades, venda rápida ao balcão e clientes/créditos",
+        "traiteur": "Encomendas e entregas, clientes/faturas, fichas técnicas, stock, alertas e oficina (30 min)"
+      },
+      "staff_roles": {
+        "waiter": {
+          "label": "Empregado de mesa",
+          "description": "Receção de encomendas, mesas, seguimento da cozinha e reservas"
+        },
+        "cashier": {
+          "label": "Caixa",
+          "description": "Recebimento, conta partilhada, clientes e descontos"
+        },
+        "kitchen": {
+          "label": "Cozinheiro",
+          "description": "Ecrã de cozinha (KDS), preparação e seguimento de stock"
+        },
+        "manager": {
+          "label": "Gerente",
+          "description": "Accesso completo ao ponto de venda, cozinha, stock e contabilidade"
+        }
+      },
+      "payment_methods": {
+        "cash": "Numerário",
+        "card": "Cartão",
+        "wave": "Wave",
+        "orange_money": "Orange Money",
+        "credit": "Conta pendente"
+      },
+      "expense_categories": {
+        "ingredients": {
+          "label": "Mercado e ingredientes",
+          "example": "Legumes, carne, peixe, especiarias"
+        },
+        "gas": {
+          "label": "Gás e combustível",
+          "example": "Botijas de gás, carvão"
+        },
+        "electricity": {
+          "label": "Eletricidade",
+          "example": "Fatura Senelec / eletricidade"
+        },
+        "water": {
+          "label": "Água",
+          "example": "Fatura da água"
+        },
+        "rent": {
+          "label": "Renda",
+          "example": "Renda do local do restaurante"
+        },
+        "salaries": {
+          "label": "Salários e extras",
+          "example": "Equipa, empregados, diaristas"
+        },
+        "delivery_commissions": {
+          "label": "Comissões de entrega",
+          "example": "Custos de estafetas ou plataformas"
+        },
+        "payment_fees": {
+          "label": "Custos Wave / Orange Money",
+          "example": "Comissões de pagamentos móveis"
+        },
+        "waste": {
+          "label": "Perdas e quebra alimentar",
+          "example": "Produtos expirados, pratos falhados"
+        },
+        "maintenance": {
+          "label": "Manutenção e material",
+          "example": "Limpeza, reparações da cozinha"
+        },
+        "transport": {
+          "label": "Transporte e recados",
+          "example": "Compras no mercado, combustível"
+        },
+        "other": {
+          "label": "Outros custos",
+          "example": "Diversos do estabelecimento"
+        }
+      },
+      "subscription": {
+        "starter": {
+          "stores_label": "1 estabelecimento",
+          "users_label": "Proprietário + até 3 operadores PIN",
+          "features": {
+            "0": "Aplicação móvel de restauração completa (1 estabelecimento)",
+            "1": "Equipa incluída: até 3 operadores nome/função/PIN sem e-mail, troca por PIN",
+            "2": "Sala, mesas, reservas e cozinha (KDS) no telemóvel",
+            "3": "Menu, menus, suplementos, fichas técnicas e ruptura 86",
+            "4": "Recebimento em numerário, Wave/Orange Money se configurados (Senegal), recibo WhatsApp e fecho Z",
+            "5": "Acesso web apenas em consulta"
+          }
+        },
+        "pro": {
+          "stores_label": "2 estabelecimentos",
+          "users_label": "Até 5 funcionários + proprietário",
+          "features": {
+            "0": "Tudo Starter + 2 estabelecimentos",
+            "1": "Até 5 contas de equipa (Empregado, Caixa, Cozinheiro, Gerente)",
+            "2": "Código PIN rápido (Sala, Cozinha, Reservas, Caixa) e permissões à escolha",
+            "3": "Alertas de ingredientes, clientes e contas pendentes e seguimento Food Cost %",
+            "4": "Acesso web apenas em consulta (telemóvel completo)"
+          }
+        },
+        "enterprise": {
+          "stores_label": "Estabelecimentos ilimitados",
+          "users_label": "Equipa ilimitada",
+          "features": {
+            "0": "Estabelecimentos e equipa ilimitados",
+            "1": "Serviço e gestão web completos com escrita (Caixa, KDS, Plano de sala)",
+            "2": "Conta partilhada, fechos Z encadeados, contabilidade e relatórios completos",
+            "3": "Fornecedores de ingredientes, encomenda online e clientes/contas pendentes",
+            "4": "Suporte prioritário dedicado"
+          }
+        }
+      }
+    }
   }
 }
