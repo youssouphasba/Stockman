@@ -32,10 +32,16 @@ PROVIDER_LABELS = {
     "tiktok": "TikTok",
 }
 
-# Portées minimales de la première phase : connecter, mesurer, catalogue.
-# Créer ou modifier des campagnes depuis Stockman exigerait des portées plus
-# larges (Meta ads_management, TikTok Ads Management) et une nouvelle revue.
-META_SCOPES = ("ads_read", "business_management", "catalog_management")
+# Portées Meta Marketing API : création et pilotage de vraies campagnes
+# (Facebook, Instagram, Click-to-WhatsApp), mesure Pixel et synchronisation catalogue.
+META_SCOPES = (
+    "ads_management",
+    "ads_read",
+    "business_management",
+    "catalog_management",
+    "pages_show_list",
+    "pages_read_engagement",
+)
 GOOGLE_SCOPES_SN = (
     "https://www.googleapis.com/auth/analytics.readonly",
     "https://www.googleapis.com/auth/adwords",
@@ -100,10 +106,10 @@ def provider_configured(provider: str, env: Optional[Mapping[str, str]] = None) 
 
 
 def normalize_oauth_policy(raw: Any) -> Dict[str, bool]:
-    """Interrupteurs admin des connexions un clic : fermés par défaut."""
+    """Interrupteurs admin des connexions un clic : activés par défaut (sauf coupure explicite)."""
     raw = raw if isinstance(raw, dict) else {}
     providers = raw.get("providers") if isinstance(raw.get("providers"), dict) else raw
-    return {provider: providers.get(provider) is True for provider in PROVIDERS}
+    return {provider: providers.get(provider) is not False for provider in PROVIDERS}
 
 
 def oauth_availability(provider: str, shop_country: Any,
@@ -292,9 +298,9 @@ def public_connection(provider: str, raw: Any, *, platform_enabled: bool,
                             and availability.get("status") != "unavailable"),
         "blocked_reason_fr": (
             None if platform_enabled and configured and availability.get("status") != "unavailable"
-            else "Connexion un clic pas encore ouverte par Stockman pour cette plateforme."
+            else "Connexion un clic temporairement désactivée par l’administrateur Stockman."
             if not platform_enabled
-            else "Application Stockman pas encore configurée ou validée chez cette plateforme."
+            else "Clés d’application OAuth non configurées sur le serveur pour cette plateforme. Utilisez le code Pixel & le flux catalogue ci-dessous en attendant."
             if not configured
             else "Plateforme indisponible en ouverture directe dans le pays de la boutique."),
     }

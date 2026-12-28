@@ -78,27 +78,51 @@ def test_senegal_google_youtube_without_shopping_and_no_tiktok():
     expect_error(draft_data(provider="snap", objective="sales"), "unknown_provider")
 
 
-def test_api_creation_closed_without_write_permissions():
-    # Connexion actuelle Meta : ads_read seulement, pas ads_management.
-    connection = {"status": "connected", "selected": {"ad_account": "123"},
-                   "granted_scopes": ["ads_read", "business_management"]}
+def test_api_creation_ready_on_meta_when_connected_with_page_and_permissions():
+    # Sans Page Facebook ou sans ads_management : pas encore prêt.
+    connection_incomplete = {
+        "status": "connected",
+        "selected": {"ad_account": "123"},
+        "granted_scopes": ["ads_read", "business_management"],
+    }
     state = campaigns.api_creation_state(
-        "facebook", connection, platform_enabled=True, configured=True)
+        "facebook", connection_incomplete, platform_enabled=True, configured=True)
     assert state["can_create_api"] is False
-    assert state["status"] == "closed_permissions"
+    assert state["status"] == "needs_setup"
     assert state["required_permission"] == "ads_management"
-    assert any("ads_management" in reason for reason in state["reasons_fr"])
-    assert any("ads_management" in reason for reason in state["reasons_en"])
-    # Même avec la permission écrite dans le jeton, cette phase reste fermée :
-    # l'ouverture exige la validation plateforme, jamais un simple scope.
-    granted = {**connection, "granted_scopes": ["ads_management"]}
-    assert campaigns.api_creation_state(
-        "facebook", granted, platform_enabled=True, configured=True)["can_create_api"] is False
-    # Non connecté : raisons explicites, pas de bouton mort.
+
+    # Avec Compte pub + Page Facebook + ads_management : lancement direct ouvert sur Meta !
+    ready_conn = {
+        "status": "connected",
+        "selected": {"ad_account": "123", "page": "page_99", "pixel": "777888"},
+        "granted_scopes": ["ads_management", "ads_read", "pages_show_list"],
+    }
+    ready_state = campaigns.api_creation_state(
+        "facebook", ready_conn, platform_enabled=True, configured=True)
+    assert ready_state["can_create_api"] is True
+    assert ready_state["status"] == "ready"
+
+    # Construction des payloads Meta Graph API (XOF sans centimes vs EUR x100)
+    sn_draft = build(draft_data(budget_amount=5000, headline="Sac cuir", primary_text="Stock limité"))
+    payloads_sn = campaigns.build_meta_graph_payloads(
+        sn_draft, ready_conn["selected"], activate_now=True, whatsapp_phone="+221 77 123 45 67")
+    assert payloads_sn["act_id"] == "act_123"
+    assert payloads_sn["status"] == "ACTIVE"
+    assert payloads_sn["adset"]["daily_budget"] == 5000  # XOF : offset 1
+    assert payloads_sn["creative"]["object_story_spec"]["link_data"]["call_to_action"]["type"] == "WHATSAPP_MESSAGE"
+
+    fr_draft = build(draft_data(provider="instagram", objective="sales", budget_amount=15, target_countries=["FR"]), country="FR")
+    payloads_fr = campaigns.build_meta_graph_payloads(
+        fr_draft, ready_conn["selected"], activate_now=False)
+    assert payloads_fr["status"] == "PAUSED"
+    assert payloads_fr["adset"]["daily_budget"] == 1500  # EUR : centimes x100
+    assert payloads_fr["campaign"]["objective"] == "OUTCOME_SALES"
+
+    # Google : toujours mode Pixel + Catalogue + ouverture gestionnaire pour le moment.
     closed = campaigns.api_creation_state(
         "google", None, platform_enabled=False, configured=False)
-    assert closed["can_create_api"] is False and len(closed["reasons_fr"]) >= 3
-    # WhatsApp : export et partage seulement.
+    assert closed["can_create_api"] is False
+    # WhatsApp : partage direct.
     whatsapp = campaigns.api_creation_state(
         "whatsapp", None, platform_enabled=False, configured=False)
     assert whatsapp["status"] == "export_only"
@@ -134,7 +158,7 @@ def test_options_view_french_english_and_availability():
     assert by_provider["facebook"]["availability"]["status"] in {"available", "limited"}
     assert by_provider["whatsapp"]["availability"]["status"] == "available"
     assert "aucun montant" in options["note_fr"]
-    assert "no amount" in options["note_en"]
+    assert "no suggested amount" in options["note_en"]
     for item in options["providers"]:
         assert item["label_fr"] and item["label_en"]
         assert all(objective["fr"] and objective["en"]

@@ -1,209 +1,661 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Share, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, Image, Linking, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../contexts/ThemeContext';
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
 import { ecommerce } from '../services/api';
-import i18n from '../services/i18n';
 
 type Props = {
   canEdit: boolean;
   onFeedback: (message: string, tone?: 'success' | 'error') => void;
+  onOpenConnections?: () => void;
 };
 
-// Campagnes publicitaires guidées : brouillon préparé dans Stockman (produit,
-// objectif, budget saisi par le commerçant, durée, zone), puis exporté ou
-// ouvert dans la plateforme où il paie directement. Aucun budget proposé,
-// aucune création par API tant que les permissions ne sont pas accordées.
-export default function AdsCampaignsCard({ canEdit, onFeedback }: Props) {
+export default function AdsCampaignsCard({ canEdit, onFeedback, onOpenConnections }: Props) {
   const { colors } = useTheme();
   const [data, setData] = useState<any>(null);
   const [busy, setBusy] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [actionId, setActionId] = useState<string | null>(null);
+  const [showComposer, setShowComposer] = useState(true);
   const [form, setForm] = useState({
-    provider: 'facebook', objective: 'whatsapp_messages', product_id: '',
-    budget_amount: '', budget_type: 'daily', duration_days: '',
-    target_countries: '', target_city: '',
+    provider: 'facebook',
+    objective: 'whatsapp_messages',
+    product_id: '',
+    headline: '',
+    primary_text: '',
+    budget_amount: '',
+    budget_type: 'daily',
+    duration_days: '7',
+    target_countries: '',
+    target_city: '',
   });
 
   const load = useCallback(async () => {
     try {
       const result = await ecommerce.getAdsCampaigns();
       setData(result);
-      setForm((current) => ({
-        ...current,
-        product_id: current.product_id || result.products?.[0]?.product_id || '',
-        target_countries: current.target_countries || result.options?.country_code || '',
-      }));
+      setForm((current) => {
+        const firstProd = result.products?.[0];
+        const nextProdId = current.product_id || firstProd?.product_id || '';
+        const matchedProd = (result.products || []).find((p: any) => p.product_id === nextProdId) || firstProd;
+        return {
+          ...current,
+          product_id: nextProdId,
+          headline: current.headline || (matchedProd?.name ? String(matchedProd.name).slice(0, 80) : ''),
+          target_countries: current.target_countries || result.options?.country_code || 'FR',
+        };
+      });
     } catch (error: any) {
-      onFeedback(error?.message || i18n.t('ads_campaigns.campagnes_guidees_indisponibles', { defaultValue: "Campagnes guidées indisponibles." }), 'error');
+      onFeedback(error?.message || 'Publicités indisponibles.', 'error');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => { void load(); }, [load]);
 
-  const label = { color: colors.text, fontSize: FontSize.sm, fontWeight: '600' as const };
-  const muted = { color: colors.textMuted, fontSize: FontSize.sm, lineHeight: 20 };
+  const providers = useMemo(() => data?.options?.providers || [], [data]);
+  const provider = useMemo(
+    () => providers.find((item: any) => item.provider === form.provider) || providers[0],
+    [providers, form.provider],
+  );
+  const selectedProduct = useMemo(
+    () => (data?.products || []).find((item: any) => item.product_id === form.product_id) || data?.products?.[0] || null,
+    [data, form.product_id],
+  );
+
+  const label = { color: colors.text, fontSize: FontSize.sm, fontWeight: '700' as const };
+  const muted = { color: colors.textMuted, fontSize: FontSize.xs, lineHeight: 18 };
   const input = {
-    borderWidth: 1, borderColor: colors.border, borderRadius: BorderRadius.md,
-    padding: Spacing.sm, color: colors.text, backgroundColor: colors.card, marginTop: Spacing.xs,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: BorderRadius.md,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 10,
+    color: colors.text,
+    backgroundColor: colors.card,
+    marginTop: 4,
+    fontSize: FontSize.sm,
   };
   const button = {
-    minHeight: 44, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.border,
-    alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: Spacing.md,
+    minHeight: 42,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    paddingHorizontal: Spacing.md,
+    flexDirection: 'row' as const,
+    gap: 6,
   };
 
   if (!data) {
     return (
-      <View style={{ padding: Spacing.md, alignItems: 'center' }}>
+      <View style={{ padding: Spacing.md, alignItems: 'center', gap: Spacing.xs }}>
         <ActivityIndicator color={colors.primary} />
-        <Text style={[muted, { marginTop: Spacing.sm }]}>{i18n.t('ads_campaigns.chargement_des_campagnes_guidees', { defaultValue: "Chargement des campagnes guidées…" }) }</Text>
+        <Text style={muted}>Chargement de votre espace publicitaire…</Text>
       </View>
     );
   }
 
-  const providers = data.options?.providers || [];
-  const provider = providers.find((item: any) => item.provider === form.provider) || providers[0];
-  const patch = (values: Partial<typeof form>) => setForm((current) => ({ ...current, ...values }));
-
-  const choice = (selected: boolean, text: string, onPress: () => void, disabled = false, hint?: string) => (
-    <TouchableOpacity key={text} accessibilityRole="button" accessibilityState={{ selected, disabled }}
-      disabled={disabled || !canEdit} onPress={onPress}
-      style={[button, selected && { backgroundColor: colors.primary, borderColor: colors.primary },
-        { opacity: disabled ? 0.5 : 1, alignItems: 'flex-start' as const, paddingVertical: Spacing.sm }]}>
-      <Text style={{ color: selected ? '#fff' : colors.text, fontWeight: '700' }}>{text}</Text>
-      {hint ? <Text style={{ color: selected ? '#fff' : colors.textMuted, fontSize: FontSize.sm, marginTop: 2 }}>{hint}</Text> : null}
-    </TouchableOpacity>
-  );
   const isWhatsApp = form.provider === 'whatsapp';
+  const isMetaChannel = form.provider === 'facebook' || form.provider === 'instagram';
+  const canPublishMetaDirect = Boolean(isMetaChannel && provider?.api_creation?.can_create_api);
   const budgetValue = Number(form.budget_amount.replace(',', '.')) || 0;
   const durationValue = Number(form.duration_days) || 0;
   const totalBudget = form.budget_type === 'daily' ? budgetValue * durationValue : budgetValue;
+  const hasPublishedMeta = (data.drafts || []).some((d: any) => Boolean(d.meta_campaign_id));
 
-  const create = async () => {
+  const patch = (values: Partial<typeof form>) => setForm((current) => ({ ...current, ...values }));
+
+  const handleGenerateAiCopy = async () => {
+    if (!form.product_id || aiBusy) return;
+    setAiBusy(true);
+    try {
+      const res = await ecommerce.generateAdsCopy({
+        product_id: form.product_id,
+        provider: form.provider,
+        objective: form.objective,
+      });
+      patch({
+        headline: res.headline || form.headline,
+        primary_text: res.primary_text || form.primary_text,
+      });
+      onFeedback('Texte publicitaire généré à partir de votre produit.');
+    } catch (error: any) {
+      onFeedback(error?.message || 'Impossible de générer le texte.', 'error');
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  const saveAndPublish = async (mode: 'draft' | 'meta_active' | 'meta_paused') => {
+    if (!form.product_id) {
+      onFeedback('Choisissez un produit publié de votre boutique.', 'error');
+      return;
+    }
     if (!isWhatsApp && !form.budget_amount.trim()) {
-      onFeedback(i18n.t('ads_campaigns.saisissez_votre_budget_stockman_ne_propose_aucun_montant', { defaultValue: "Saisissez votre budget : Stockman ne propose aucun montant à votre place." }), 'error');
+      onFeedback('Indiquez votre budget pour cette campagne.', 'error');
       return;
     }
     if (!isWhatsApp && !form.duration_days.trim()) {
-      onFeedback(i18n.t('ads_campaigns.saisissez_la_duree_de_la_campagne_en_jours', { defaultValue: "Saisissez la durée de la campagne, en jours." }), 'error');
+      onFeedback('Choisissez la durée de diffusion.', 'error');
       return;
     }
     setBusy(true);
     try {
-      await ecommerce.createAdsCampaignDraft({
-        provider: form.provider, objective: form.objective, product_id: form.product_id,
-        budget_amount: Number(form.budget_amount.replace(',', '.')),
-        budget_type: form.budget_type, duration_days: Number(form.duration_days),
+      const created = await ecommerce.createAdsCampaignDraft({
+        provider: form.provider,
+        objective: form.objective,
+        product_id: form.product_id,
+        headline: form.headline.trim() || null,
+        primary_text: form.primary_text.trim() || null,
+        budget_amount: isWhatsApp ? 0 : Number(form.budget_amount.replace(',', '.')),
+        budget_type: isWhatsApp ? 'total' : form.budget_type,
+        duration_days: isWhatsApp ? 1 : Number(form.duration_days),
         target_countries: form.target_countries.split(/[,\s]+/).filter(Boolean),
         target_city: form.target_city.trim() || null,
       });
-      onFeedback(i18n.t('ads_campaigns.brouillon_enregistre_rien_nest_depense_ouvrez_la_platefo', { defaultValue: "Brouillon enregistré. Rien n’est dépensé : ouvrez la plateforme pour créer la campagne avec votre compte." }));
+
+      if (mode === 'meta_active' || mode === 'meta_paused') {
+        const activateNow = mode === 'meta_active';
+        await ecommerce.publishMetaCampaign(created.draft_id, activateNow);
+        onFeedback(activateNow ? 'Publicité lancée en direct sur Meta Ads.' : 'Campagne créée en pause dans Meta Ads.');
+      } else if (isWhatsApp && created.open_url) {
+        void Linking.openURL(created.open_url);
+        onFeedback('Annonce prête sur WhatsApp.');
+      } else {
+        onFeedback('Campagne enregistrée.');
+      }
       await load();
     } catch (error: any) {
-      onFeedback(error?.message || i18n.t('ads_campaigns.brouillon_impossible_a_enregistrer', { defaultValue: "Brouillon impossible à enregistrer." }), 'error');
-    } finally { setBusy(false); }
+      onFeedback(error?.message || 'Impossible de créer la campagne.', 'error');
+    } finally {
+      setBusy(false);
+    }
   };
+
+  const toggleMetaStatus = async (draft: any) => {
+    if (!draft.meta_campaign_id || actionId) return;
+    const nextStatus = draft.status === 'active' ? 'PAUSED' : 'ACTIVE';
+    setActionId(draft.draft_id);
+    try {
+      await ecommerce.setMetaCampaignStatus(draft.draft_id, nextStatus);
+      onFeedback(nextStatus === 'ACTIVE' ? 'Campagne relancée sur Meta.' : 'Campagne mise en pause sur Meta.');
+      await load();
+    } catch (error: any) {
+      onFeedback(error?.message || 'Impossible de modifier le statut.', 'error');
+    } finally {
+      setActionId(null);
+    }
+  };
+
+  const removeCampaign = (draft: any) => {
+    Alert.alert(
+      'Supprimer cette campagne ?',
+      draft.meta_campaign_id
+        ? `« ${draft.name} » sera d’abord mise en pause sur Meta avant suppression.`
+        : `Supprimer « ${draft.name} » ?`,
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Supprimer',
+          style: 'destructive',
+          onPress: () => void (async () => {
+            setActionId(draft.draft_id);
+            try {
+              await ecommerce.deleteAdsCampaignDraft(draft.draft_id);
+              onFeedback('Campagne supprimée.');
+              await load();
+            } catch (error: any) {
+              onFeedback(error?.message || 'Suppression impossible.', 'error');
+            } finally {
+              setActionId(null);
+            }
+          })(),
+        },
+      ],
+    );
+  };
+
+  const syncInsights = async () => {
+    if (syncBusy) return;
+    setSyncBusy(true);
+    try {
+      const res = await ecommerce.syncMetaCampaignInsights();
+      setData((prev: any) => (prev ? { ...prev, drafts: res.drafts } : prev));
+      onFeedback(`Statistiques Meta actualisées (${res.synced}).`);
+    } catch (error: any) {
+      onFeedback(error?.message || 'Actualisation impossible.', 'error');
+    } finally {
+      setSyncBusy(false);
+    }
+  };
+
+  const countryOptions = data.options?.country_code === 'SN'
+    ? [{ code: 'SN', label: 'Sénégal' }, { code: 'CI', label: 'Côte d’Ivoire' }, { code: 'FR', label: 'France' }]
+    : [{ code: 'FR', label: 'France' }, { code: 'BE', label: 'Belgique' }, { code: 'SN', label: 'Sénégal' }];
 
   return (
     <View style={{ gap: Spacing.md }}>
-      <Text style={[label, { fontSize: FontSize.md }]}>{i18n.t('ads_campaigns.preparer_une_campagne', { defaultValue: "Préparer une campagne" }) }</Text>
-      <Text style={muted}>{data.options?.note_fr}</Text>
-
-      <Text style={muted}>{i18n.t('ads_campaigns.1_ou_vos_clients_vous_voient', { defaultValue: "1. Où vos clients vous voient ?" }) }</Text>
-      <View style={{ gap: Spacing.xs }}>
-        {providers.map((item: any) => choice(
-          form.provider === item.provider,
-          item.availability?.status === 'unavailable' ? i18n.t('ads_campaigns.plateforme_indisponible_ici', { platform: item.label_fr, defaultValue: "{{platform}} (indisponible ici)" }) : item.label_fr,
-          () => patch({ provider: item.provider, objective: item.objectives?.[0]?.id || '' }),
-          item.availability?.status === 'unavailable', item.consequence_fr,
-        ))}
-      </View>
-      <Text style={muted}>{i18n.t('ads_campaigns.2_que_voulez_vous', { defaultValue: "2. Que voulez-vous ?" }) }</Text>
-      <View style={{ gap: Spacing.xs }}>
-        {(provider?.objectives || []).map((item: any) => choice(
-          form.objective === item.id, item.fr, () => patch({ objective: item.id })))}
-      </View>
-      <Text style={muted}>{i18n.t('ads_campaigns.3_quel_produit', { defaultValue: "3. Quel produit ?" }) }</Text>
-      <View style={{ gap: Spacing.xs }}>
-        {(data.products || []).slice(0, 20).map((item: any) => choice(
-          form.product_id === item.product_id,
-          `${item.name}${item.available ? '' : ' (rupture)'}`,
-          () => patch({ product_id: item.product_id })))}
-      </View>
-
-      {!isWhatsApp ? (<>
-      <Text style={muted}>4. Votre budget, payé directement à {provider?.label_fr} *</Text>
-      <TextInput value={form.budget_amount} editable={canEdit} keyboardType="decimal-pad"
-        placeholder={i18n.t('ads_campaigns.montant_saisi_par_vous', { defaultValue: "Montant saisi par vous" })} placeholderTextColor={colors.textMuted}
-        onChangeText={(value) => patch({ budget_amount: value })} style={input} />
-      <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
-        {choice(form.budget_type === 'daily', i18n.t('ads_campaigns.par_jour', { defaultValue: "Par jour" }), () => patch({ budget_type: 'daily' }))}
-        {choice(form.budget_type === 'total', i18n.t('ads_campaigns.total_campagne', { defaultValue: "Total campagne" }), () => patch({ budget_type: 'total' }))}
-      </View>
-      <Text style={muted}>{i18n.t('ads_campaigns.pendant_combien_de_temps', { defaultValue: "Pendant combien de temps ?" }) }</Text>
-      <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
-        {[3, 7, 14, 30].map((days) => choice(form.duration_days === String(days),
-          i18n.t('ads_campaigns.jours', { count: days, defaultValue: "{{count}} jours" }), () => patch({ duration_days: String(days) })))}
-      </View>
-      {totalBudget > 0 && durationValue > 0 ? (
-        <Text style={label}>Au total : {totalBudget} pour {durationValue} jour(s), payé à {provider?.label_fr}.</Text>
-      ) : null}
-      </>) : (
-        <Text style={muted}>{i18n.t('ads_campaigns.aucun_budget_vous_partagez_le_produit_le_client_vous_ecr', { defaultValue: "Aucun budget : vous partagez le produit, le client vous écrit sur WhatsApp." }) }</Text>
-      )}
-      <Text style={muted}>{isWhatsApp ? '4' : '5'}. Où sont vos clients ?</Text>
-      <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
-        {[{ code: 'SN', label: i18n.t('ads_campaigns.senegal', { defaultValue: "Sénégal" }) }, { code: 'FR', label: 'France' }].map((country) => {
-          const selected = form.target_countries.split(/[,\s]+/).includes(country.code);
-          return choice(selected, country.label, () => patch({
-            target_countries: selected
-              ? form.target_countries.split(/[,\s]+/).filter((code) => code && code !== country.code).join(',')
-              : [form.target_countries, country.code].filter(Boolean).join(','),
-          }));
-        })}
-      </View>
-      <Text style={muted}>{i18n.t('ads_campaigns.ville_facultative', { defaultValue: "Ville (facultative)" }) }</Text>
-      <TextInput value={form.target_city} editable={canEdit}
-        onChangeText={(value) => patch({ target_city: value })} style={input} />
-
-      {provider?.availability?.note_fr ? <Text style={muted}>{provider.availability.note_fr}</Text> : null}
-      {provider?.api_creation && !provider.api_creation.can_create_api ? (
-        <View style={{ gap: Spacing.xs, borderWidth: 1, borderColor: colors.border, borderRadius: BorderRadius.md, padding: Spacing.md }}>
-          <Text style={label}>À la fin : brouillon prêt à ouvrir dans {provider?.label_fr}. Vous créez et payez là-bas, rien n’est dépensé ici.</Text>
-          {(provider.api_creation.reasons_fr || []).map((reason: string) => (
-            <Text key={reason} style={muted}>{reason}</Text>
-          ))}
-        </View>
-      ) : null}
-
-      <TouchableOpacity accessibilityRole="button" disabled={!canEdit || busy || !form.product_id}
-        style={[button, { backgroundColor: colors.primary, borderColor: colors.primary }]}
-        onPress={() => void create()}>
-        <Text style={{ color: '#fff', fontWeight: '800' }}>Préparer mon brouillon {provider?.label_fr}</Text>
-      </TouchableOpacity>
-
-      {(data.drafts || []).map((draft: any) => (
-        <View key={draft.draft_id} style={{ gap: Spacing.xs, borderWidth: 1, borderColor: colors.border, borderRadius: BorderRadius.md, padding: Spacing.md }}>
-          <Text style={label}>{draft.name}</Text>
-          <Text style={muted}>
-            {draft.provider_label_fr} · {draft.product_name} · budget {draft.budget_amount} {draft.currency}
-            {draft.budget_type === 'daily' ? i18n.t('ads_campaigns.par_jour_2', { defaultValue: "par jour" }) : i18n.t('enterprise_screen.au_total', { defaultValue: "au total" })} · {draft.duration_days} jour(s)
-            du {draft.start_date} au {draft.end_date} · zone {(draft.target_countries || []).join(', ')}
+      {isMetaChannel && (
+        <View style={{
+          padding: Spacing.md,
+          borderRadius: BorderRadius.md,
+          borderWidth: 1,
+          borderColor: canPublishMetaDirect ? (colors.success || '#10b981') + '55' : colors.info + '55',
+          backgroundColor: canPublishMetaDirect ? (colors.success || '#10b981') + '12' : colors.info + '12',
+          gap: 6,
+        }}>
+          <Text style={label}>
+            {canPublishMetaDirect
+              ? 'Meta Ads connecté · Lancement direct actif'
+              : 'Connectez Meta pour publier et piloter en 1 clic'}
           </Text>
-          <Text style={muted}>Lien du produit : {draft.destination_url}</Text>
-          <TouchableOpacity accessibilityRole="button" style={button}
-            onPress={() => void Share.share({ message: `${draft.name}\n${draft.destination_url}` })}>
-            <Text style={{ color: colors.text, fontWeight: '700' }}>{i18n.t('ads_campaigns.partager_le_brouillon', { defaultValue: "Partager le brouillon" }) }</Text>
-          </TouchableOpacity>
-          {draft.open_url ? (
-            <TouchableOpacity accessibilityRole="button"
-              style={[button, { backgroundColor: colors.primary, borderColor: colors.primary }]}
-              onPress={() => void Linking.openURL(draft.open_url)}>
-              <Text style={{ color: '#fff', fontWeight: '800' }}>Ouvrir {draft.provider_label_fr}</Text>
+          <Text style={muted}>
+            {canPublishMetaDirect
+              ? 'Vos publicités Facebook & Instagram sont créées directement sur votre compte Meta.'
+              : (provider?.api_creation?.reasons_fr?.[0] || 'Sélectionnez votre compte publicitaire et votre Page Facebook dans Comptes & Pixels.')}
+          </Text>
+          {!canPublishMetaDirect && onOpenConnections ? (
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={onOpenConnections}
+              style={[button, { backgroundColor: colors.primary, borderColor: colors.primary, alignSelf: 'flex-start', minHeight: 36, marginTop: 4 }]}
+            >
+              <Text style={{ color: '#fff', fontSize: FontSize.xs, fontWeight: '800' }}>Comptes & Pixels</Text>
             </TouchableOpacity>
           ) : null}
         </View>
-      ))}
+      )}
+
+      {/* Créateur */}
+      <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: BorderRadius.lg || BorderRadius.md, padding: Spacing.md, gap: Spacing.sm }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text style={[label, { fontSize: FontSize.md }]}>Nouvelle publicité</Text>
+          {(data.drafts || []).length > 0 ? (
+            <TouchableOpacity onPress={() => setShowComposer((v) => !v)}>
+              <Text style={{ color: colors.primary, fontSize: FontSize.xs, fontWeight: '700' }}>
+                {showComposer ? 'Réduire' : 'Déplier'}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        {showComposer ? (
+          <View style={{ gap: Spacing.sm }}>
+            <Text style={muted}>1. Canal de diffusion</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {providers.map((item: any) => {
+                const selected = form.provider === item.provider;
+                const unavailable = item.availability?.status === 'unavailable';
+                return (
+                  <TouchableOpacity
+                    key={item.provider}
+                    disabled={!canEdit || unavailable}
+                    onPress={() => patch({ provider: item.provider, objective: item.objectives?.[0]?.id || '' })}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      borderRadius: BorderRadius.md,
+                      borderWidth: 1,
+                      borderColor: selected ? colors.primary : colors.border,
+                      backgroundColor: selected ? colors.primary : colors.card,
+                      opacity: unavailable ? 0.4 : 1,
+                    }}
+                  >
+                    <Text style={{ color: selected ? '#fff' : colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>
+                      {item.label_fr}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <Text style={muted}>2. Objectif</Text>
+            <View style={{ gap: 6 }}>
+              {(provider?.objectives || []).map((item: any) => {
+                const selected = form.objective === item.id;
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    disabled={!canEdit}
+                    onPress={() => patch({ objective: item.id })}
+                    style={[button, { justifyContent: 'flex-start' }, selected && { backgroundColor: colors.primary + '18', borderColor: colors.primary }]}
+                  >
+                    <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={16} color={selected ? colors.primary : colors.textMuted} />
+                    <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>{item.fr}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <Text style={muted}>3. Produit à promouvoir</Text>
+            <View style={{ gap: 6 }}>
+              {(data.products || []).slice(0, 12).map((item: any) => {
+                const selected = form.product_id === item.product_id;
+                return (
+                  <TouchableOpacity
+                    key={item.product_id}
+                    disabled={!canEdit}
+                    onPress={() => patch({ product_id: item.product_id, headline: String(item.name || '').slice(0, 80) })}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: 8,
+                      borderRadius: BorderRadius.md,
+                      borderWidth: 1,
+                      borderColor: selected ? colors.primary : colors.border,
+                      backgroundColor: selected ? colors.primary + '14' : colors.card,
+                    }}
+                  >
+                    {item.image ? (
+                      <Image source={{ uri: item.image }} style={{ width: 38, height: 38, borderRadius: 8, backgroundColor: colors.border }} />
+                    ) : (
+                      <View style={{ width: 38, height: 38, borderRadius: 8, backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' }}>
+                        <Ionicons name="pricetag-outline" size={16} color={colors.textMuted} />
+                      </View>
+                    )}
+                    <View style={{ flex: 1 }}>
+                      <Text numberOfLines={1} style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>
+                        {item.name}{item.available ? '' : ' (rupture)'}
+                      </Text>
+                      <Text style={muted}>{item.selling_price}</Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* Texte de l'annonce + IA */}
+            <View style={{ padding: Spacing.sm, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.border, gap: 8 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={label}>4. Texte de l’annonce</Text>
+                <TouchableOpacity
+                  disabled={!canEdit || !form.product_id || aiBusy}
+                  onPress={() => void handleGenerateAiCopy()}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: colors.primary + '18' }}
+                >
+                  <Ionicons name="sparkles-outline" size={14} color={colors.primary} />
+                  <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '800' }}>
+                    {aiBusy ? 'Rédaction…' : 'Rédiger avec l’IA'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+              <TextInput
+                value={form.headline}
+                editable={canEdit}
+                maxLength={120}
+                placeholder={selectedProduct?.name || 'Titre accrocheur'}
+                placeholderTextColor={colors.textMuted}
+                onChangeText={(v) => patch({ headline: v })}
+                style={input}
+              />
+              <TextInput
+                value={form.primary_text}
+                editable={canEdit}
+                multiline
+                maxLength={1000}
+                placeholder="Texte principal de votre publicité…"
+                placeholderTextColor={colors.textMuted}
+                onChangeText={(v) => patch({ primary_text: v })}
+                style={[input, { minHeight: 72, textAlignVertical: 'top' }]}
+              />
+            </View>
+
+            {!isWhatsApp ? (
+              <>
+                <Text style={muted}>5. Budget ({provider?.label_fr}) *</Text>
+                <TextInput
+                  value={form.budget_amount}
+                  editable={canEdit}
+                  keyboardType="decimal-pad"
+                  placeholder="Ex. 5000 ou 15"
+                  placeholderTextColor={colors.textMuted}
+                  onChangeText={(value) => patch({ budget_amount: value })}
+                  style={input}
+                />
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  {([
+                    { id: 'daily', label: 'Par jour' },
+                    { id: 'total', label: 'Total campagne' },
+                  ] as const).map((b) => (
+                    <TouchableOpacity
+                      key={b.id}
+                      onPress={() => patch({ budget_type: b.id })}
+                      style={[button, { flex: 1 }, form.budget_type === b.id && { backgroundColor: colors.primary, borderColor: colors.primary }]}
+                    >
+                      <Text style={{ color: form.budget_type === b.id ? '#fff' : colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>{b.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                <Text style={muted}>Durée de diffusion</Text>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  {[3, 7, 14, 30].map((days) => {
+                    const active = form.duration_days === String(days);
+                    return (
+                      <TouchableOpacity
+                        key={days}
+                        onPress={() => patch({ duration_days: String(days) })}
+                        style={[button, { flex: 1, paddingHorizontal: 0 }, active && { backgroundColor: colors.primary, borderColor: colors.primary }]}
+                      >
+                        <Text style={{ color: active ? '#fff' : colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>{days} j</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {totalBudget > 0 && durationValue > 0 ? (
+                  <Text style={muted}>
+                    Total sur {durationValue} j : {totalBudget.toLocaleString()} (payé directement à {provider?.label_fr}).
+                  </Text>
+                ) : null}
+              </>
+            ) : null}
+
+            <Text style={muted}>Pays ciblés</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {countryOptions.map((country) => {
+                const selected = form.target_countries.split(/[,\s]+/).includes(country.code);
+                return (
+                  <TouchableOpacity
+                    key={country.code}
+                    onPress={() => patch({
+                      target_countries: selected
+                        ? form.target_countries.split(/[,\s]+/).filter((c) => c && c !== country.code).join(',')
+                        : [form.target_countries, country.code].filter(Boolean).join(','),
+                    })}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      borderRadius: BorderRadius.md,
+                      borderWidth: 1,
+                      borderColor: selected ? colors.primary : colors.border,
+                      backgroundColor: selected ? colors.primary : colors.card,
+                    }}
+                  >
+                    <Text style={{ color: selected ? '#fff' : colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>
+                      {country.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <TextInput
+              value={form.target_city}
+              editable={canEdit}
+              placeholder="Ville (facultatif, ex. Dakar, Paris…)"
+              placeholderTextColor={colors.textMuted}
+              onChangeText={(value) => patch({ target_city: value })}
+              style={input}
+            />
+
+            {canPublishMetaDirect ? (
+              <View style={{ gap: 8, marginTop: 4 }}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  disabled={!canEdit || busy || !form.product_id}
+                  style={[button, { backgroundColor: colors.primary, borderColor: colors.primary, minHeight: 48 }]}
+                  onPress={() => void saveAndPublish('meta_active')}
+                >
+                  <Ionicons name="rocket-outline" size={18} color="#fff" />
+                  <Text style={{ color: '#fff', fontWeight: '800' }}>
+                    {busy ? 'Publication sur Meta…' : `Lancer sur ${provider?.label_fr}`}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  disabled={!canEdit || busy || !form.product_id}
+                  style={button}
+                  onPress={() => void saveAndPublish('meta_paused')}
+                >
+                  <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>Créer en pause sur Meta</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <TouchableOpacity
+                accessibilityRole="button"
+                disabled={!canEdit || busy || !form.product_id}
+                style={[button, { backgroundColor: colors.primary, borderColor: colors.primary, minHeight: 48, marginTop: 4 }]}
+                onPress={() => void saveAndPublish('draft')}
+              >
+                <Ionicons name={isWhatsApp ? 'logo-whatsapp' : 'checkmark-circle-outline'} size={18} color="#fff" />
+                <Text style={{ color: '#fff', fontWeight: '800' }}>
+                  {busy
+                    ? 'Enregistrement…'
+                    : isWhatsApp
+                      ? 'Partager sur WhatsApp'
+                      : `Enregistrer la campagne ${provider?.label_fr}`}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        ) : null}
+      </View>
+
+      {/* Liste des campagnes */}
+      {(data.drafts || []).length > 0 ? (
+        <View style={{ gap: Spacing.sm }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={label}>Mes campagnes ({data.drafts.length})</Text>
+            {hasPublishedMeta ? (
+              <TouchableOpacity disabled={syncBusy} onPress={() => void syncInsights()} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Ionicons name="refresh-outline" size={15} color={colors.primary} />
+                <Text style={{ color: colors.primary, fontSize: FontSize.xs, fontWeight: '700' }}>
+                  {syncBusy ? 'Actualisation…' : 'Actualiser stats Meta'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+
+          {(data.drafts || []).map((draft: any) => {
+            const isRowBusy = actionId === draft.draft_id;
+            const isPublishedMeta = Boolean(draft.meta_campaign_id);
+            const canPublishDraftNow = !isPublishedMeta && (draft.provider === 'facebook' || draft.provider === 'instagram') && draft.api_creation?.can_create_api;
+            const statusColor = draft.status === 'active'
+              ? (colors.success || '#10b981')
+              : draft.status === 'paused'
+                ? colors.warning
+                : colors.textMuted;
+            const statusLabel = draft.status === 'active' ? 'Active' : draft.status === 'paused' ? 'En pause' : 'Prête';
+
+            return (
+              <View key={draft.draft_id} style={{ borderWidth: 1, borderColor: colors.border, borderRadius: BorderRadius.md, padding: Spacing.md, gap: 8 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={label} numberOfLines={1}>{draft.name}</Text>
+                    <Text style={muted}>
+                      {draft.provider_label_fr} · {draft.product_name}
+                      {draft.provider !== 'whatsapp' ? ` · ${draft.budget_amount} ${draft.currency}${draft.budget_type === 'daily' ? '/j' : ''} · ${draft.duration_days} j` : ''}
+                    </Text>
+                  </View>
+                  <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: statusColor + '20' }}>
+                    <Text style={{ color: statusColor, fontSize: 11, fontWeight: '800' }}>{statusLabel}</Text>
+                  </View>
+                </View>
+
+                {draft.meta_insights ? (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: colors.border }}>
+                    <View style={{ flex: 1, minWidth: 90 }}>
+                      <Text style={muted}>Dépensé</Text>
+                      <Text style={label}>{draft.meta_insights.spend} {draft.currency}</Text>
+                    </View>
+                    <View style={{ flex: 1, minWidth: 90 }}>
+                      <Text style={muted}>Impressions</Text>
+                      <Text style={label}>{draft.meta_insights.impressions}</Text>
+                    </View>
+                    <View style={{ flex: 1, minWidth: 70 }}>
+                      <Text style={muted}>Clics</Text>
+                      <Text style={label}>{draft.meta_insights.clicks}</Text>
+                    </View>
+                  </View>
+                ) : null}
+
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {isPublishedMeta && canEdit ? (
+                    <TouchableOpacity
+                      disabled={isRowBusy}
+                      onPress={() => void toggleMetaStatus(draft)}
+                      style={[button, { flex: 1, minHeight: 38 }]}
+                    >
+                      <Ionicons name={draft.status === 'active' ? 'pause-outline' : 'play-outline'} size={15} color={colors.text} />
+                      <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>
+                        {draft.status === 'active' ? 'Pause' : 'Relancer'}
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+
+                  {canPublishDraftNow && canEdit ? (
+                    <TouchableOpacity
+                      disabled={isRowBusy}
+                      onPress={() => void (async () => {
+                        setActionId(draft.draft_id);
+                        try {
+                          await ecommerce.publishMetaCampaign(draft.draft_id, true);
+                          onFeedback('Campagne publiée sur Meta.');
+                          await load();
+                        } catch (error: any) {
+                          onFeedback(error?.message || 'Publication impossible.', 'error');
+                        } finally {
+                          setActionId(null);
+                        }
+                      })()}
+                      style={[button, { flex: 1, minHeight: 38, backgroundColor: colors.primary, borderColor: colors.primary }]}
+                    >
+                      <Ionicons name="rocket-outline" size={15} color="#fff" />
+                      <Text style={{ color: '#fff', fontSize: FontSize.xs, fontWeight: '800' }}>Publier sur Meta</Text>
+                    </TouchableOpacity>
+                  ) : null}
+
+                  {draft.open_url ? (
+                    <TouchableOpacity
+                      onPress={() => void Linking.openURL(draft.open_url)}
+                      style={[button, { minHeight: 38 }]}
+                    >
+                      <Ionicons name="open-outline" size={15} color={colors.text} />
+                      <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>Ouvrir</Text>
+                    </TouchableOpacity>
+                  ) : null}
+
+                  {canEdit ? (
+                    <TouchableOpacity
+                      disabled={isRowBusy}
+                      onPress={() => removeCampaign(draft)}
+                      style={[button, { minHeight: 38, paddingHorizontal: 10 }]}
+                    >
+                      <Ionicons name="trash-outline" size={15} color={colors.danger || '#ef4444'} />
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
     </View>
   );
 }

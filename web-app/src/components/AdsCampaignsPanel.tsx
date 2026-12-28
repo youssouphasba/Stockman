@@ -1,252 +1,697 @@
 'use client';
 
-// Campagnes publicitaires guidées : le commerçant prépare son brouillon
-// (produit, objectif, budget saisi par lui, durée, zone), puis l'exporte ou
-// l'ouvre dans la plateforme où il paie directement. Aucun budget proposé,
-// aucune création par API tant que les permissions ne sont pas accordées.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ExternalLink, Pause, Play, RefreshCw, Rocket, Share2, Sparkles, Trash2 } from 'lucide-react';
 import { ecommerce as ecommerceApi } from '../services/api';
-import { trWeb } from '../lib/webText';
+import { useFeedback } from './ui/Feedback';
 import { useTranslation } from 'react-i18next';
 
 type Props = {
     canEdit: boolean;
     onNotice: (tone: 'success' | 'error', message: string) => void;
+    onOpenConnections?: () => void;
 };
 
-const inputClass = 'w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none focus:border-primary';
+const inputClass = 'w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white outline-none focus:border-primary';
 
-export default function AdsCampaignsPanel({ canEdit, onNotice }: Props) {
+export default function AdsCampaignsPanel({ canEdit, onNotice, onOpenConnections }: Props) {
     useTranslation();
+    const { confirm: confirmDialog } = useFeedback();
     const [data, setData] = useState<any>(null);
     const [busy, setBusy] = useState(false);
+    const [aiBusy, setAiBusy] = useState(false);
+    const [syncBusy, setSyncBusy] = useState(false);
+    const [actionId, setActionId] = useState<string | null>(null);
+    const [showComposer, setShowComposer] = useState(true);
     const [form, setForm] = useState({
-        provider: 'facebook', objective: 'whatsapp_messages', product_id: '',
-        name: '', budget_amount: '', budget_type: 'daily', duration_days: '',
-        start_date: '', target_countries: '', target_city: '',
+        provider: 'facebook',
+        objective: 'whatsapp_messages',
+        product_id: '',
+        name: '',
+        headline: '',
+        primary_text: '',
+        budget_amount: '',
+        budget_type: 'daily',
+        duration_days: '7',
+        start_date: '',
+        target_countries: '',
+        target_city: '',
     });
 
     const load = useCallback(async () => {
         try {
             const result = await ecommerceApi.getAdsCampaigns();
             setData(result);
-            setForm((current) => ({
-                ...current,
-                product_id: current.product_id || result.products?.[0]?.product_id || '',
-                target_countries: current.target_countries || result.options?.country_code || '',
-            }));
+            if ((result.drafts || []).length > 0) {
+                setShowComposer((prev) => prev);
+            }
+            setForm((current) => {
+                const firstProd = result.products?.[0];
+                const nextProdId = current.product_id || firstProd?.product_id || '';
+                const matchedProd = (result.products || []).find((p: any) => p.product_id === nextProdId) || firstProd;
+                return {
+                    ...current,
+                    product_id: nextProdId,
+                    headline: current.headline || (matchedProd?.name ? String(matchedProd.name).slice(0, 80) : ''),
+                    target_countries: current.target_countries || result.options?.country_code || 'FR',
+                };
+            });
         } catch (error: any) {
-            onNotice('error', error?.message || trWeb('web_text.campagnes_guidees_indisponibles_536649', 'Campagnes guidées indisponibles.'));
+            onNotice('error', error?.message || 'Publicités indisponibles pour le moment.');
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     useEffect(() => { void load(); }, [load]);
 
-    if (!data) return <p className="text-sm text-slate-300">{trWeb('web_text.chargement_des_campagnes_guidees_47e3cd', 'Chargement des campagnes guidées…')}</p>;
+    const providers = useMemo(() => data?.options?.providers || [], [data]);
+    const provider = useMemo(
+        () => providers.find((item: any) => item.provider === form.provider) || providers[0],
+        [providers, form.provider],
+    );
+    const selectedProduct = useMemo(
+        () => (data?.products || []).find((item: any) => item.product_id === form.product_id) || data?.products?.[0] || null,
+        [data, form.product_id],
+    );
 
-    const providers = data.options?.providers || [];
+    if (!data) {
+        return <p className="py-6 text-center text-sm text-slate-400">Chargement de votre espace publicitaire…</p>;
+    }
+
     const isWhatsApp = form.provider === 'whatsapp';
+    const isMetaChannel = form.provider === 'facebook' || form.provider === 'instagram';
+    const canPublishMetaDirect = Boolean(isMetaChannel && provider?.api_creation?.can_create_api);
     const budgetValue = Number(form.budget_amount.replace(',', '.')) || 0;
     const durationValue = Number(form.duration_days) || 0;
     const totalBudget = form.budget_type === 'daily' ? budgetValue * durationValue : budgetValue;
-    const provider = providers.find((item: any) => item.provider === form.provider) || providers[0];
+    const hasPublishedMeta = (data.drafts || []).some((d: any) => Boolean(d.meta_campaign_id));
+
     const patch = (values: Partial<typeof form>) => setForm((current) => ({ ...current, ...values }));
 
-    const create = async () => {
+    const handleProductChange = (productId: string) => {
+        const prod = (data.products || []).find((p: any) => p.product_id === productId);
+        patch({
+            product_id: productId,
+            headline: prod?.name ? String(prod.name).slice(0, 80) : form.headline,
+        });
+    };
+
+    const handleGenerateAiCopy = async () => {
+        if (!form.product_id || aiBusy) return;
+        setAiBusy(true);
+        try {
+            const res = await ecommerceApi.generateAdsCopy({
+                product_id: form.product_id,
+                provider: form.provider,
+                objective: form.objective,
+            });
+            patch({
+                headline: res.headline || form.headline,
+                primary_text: res.primary_text || form.primary_text,
+            });
+            onNotice('success', 'Texte publicitaire généré à partir de votre produit.');
+        } catch (error: any) {
+            onNotice('error', error?.message || 'Impossible de générer le texte publicitaire.');
+        } finally {
+            setAiBusy(false);
+        }
+    };
+
+    const saveAndOptionallyPublish = async (mode: 'draft' | 'meta_active' | 'meta_paused') => {
+        if (!form.product_id) {
+            onNotice('error', 'Choisissez un produit publié de votre boutique.');
+            return;
+        }
         if (!isWhatsApp && !form.budget_amount.trim()) {
-            onNotice('error', trWeb('web_text.saisissez_votre_budget_stockman_ne_propose_baa5e7', 'Saisissez votre budget : Stockman ne propose aucun montant à votre place.'));
+            onNotice('error', 'Indiquez votre budget pour cette campagne.');
             return;
         }
         if (!isWhatsApp && !form.duration_days.trim()) {
-            onNotice('error', trWeb('web_text.saisissez_la_duree_de_la_campagne_0fec53', 'Saisissez la durée de la campagne, en jours.'));
+            onNotice('error', 'Choisissez la durée de diffusion.');
             return;
         }
         setBusy(true);
         try {
-            await ecommerceApi.createAdsCampaignDraft({
+            const created = await ecommerceApi.createAdsCampaignDraft({
                 provider: form.provider,
                 objective: form.objective,
                 product_id: form.product_id,
                 name: form.name.trim() || null,
-                budget_amount: Number(form.budget_amount.replace(',', '.')),
-                budget_type: form.budget_type,
-                duration_days: Number(form.duration_days),
+                headline: form.headline.trim() || null,
+                primary_text: form.primary_text.trim() || null,
+                budget_amount: isWhatsApp ? 0 : Number(form.budget_amount.replace(',', '.')),
+                budget_type: isWhatsApp ? 'total' : form.budget_type,
+                duration_days: isWhatsApp ? 1 : Number(form.duration_days),
                 start_date: form.start_date || null,
                 target_countries: form.target_countries.split(/[,\s]+/).filter(Boolean),
                 target_city: form.target_city.trim() || null,
             });
-            onNotice('success', trWeb('web_text.brouillon_de_campagne_enregistre_rien_n_f43418', 'Brouillon de campagne enregistré. Rien n’est dépensé : exportez-le ou ouvrez la plateforme pour le créer avec votre compte.'));
+
+            if (mode === 'meta_active' || mode === 'meta_paused') {
+                const activateNow = mode === 'meta_active';
+                await ecommerceApi.publishMetaCampaign(created.draft_id, activateNow);
+                onNotice(
+                    'success',
+                    activateNow
+                        ? 'Publicité lancée en direct sur Meta Ads.'
+                        : 'Campagne créée en pause dans votre compte Meta Ads.',
+                );
+            } else if (isWhatsApp && created.open_url) {
+                window.open(created.open_url, '_blank', 'noopener,noreferrer');
+                onNotice('success', 'Lien produit prêt à partager sur WhatsApp.');
+            } else {
+                onNotice('success', 'Campagne enregistrée.');
+            }
             await load();
         } catch (error: any) {
-            onNotice('error', error?.message || trWeb('web_text.brouillon_impossible_a_enregistrer_0f781d', 'Brouillon impossible à enregistrer.'));
-        } finally { setBusy(false); }
-    };
-
-    const download = async (draft: any) => {
-        try {
-            const exported = await ecommerceApi.exportAdsCampaignDraft(draft.draft_id, 'json');
-            const blob = new Blob([JSON.stringify(exported, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `${draft.draft_id}.json`;
-            link.click();
-            URL.revokeObjectURL(url);
-        } catch (error: any) {
-            onNotice('error', error?.message || 'Export impossible.');
+            onNotice('error', error?.message || 'Impossible de créer la campagne.');
+        } finally {
+            setBusy(false);
         }
     };
 
-    return (
-        <section aria-label={trWeb('web_text.campagnes_publicitaires_guidees_316814', 'Campagnes publicitaires guidées')} className="space-y-3">
-            <h4 className="text-sm font-black uppercase tracking-widest text-white">{trWeb('web_text.preparer_une_campagne_b21599', 'Préparer une campagne')}</h4>
-            <p className="text-sm leading-6 text-slate-300">{data.options?.note_fr}</p>
-            <p className="text-sm leading-6 text-slate-300">
-                {trWeb('web_text.a_la_fin_stockman_prepare_un_45f500', 'À la fin, Stockman prépare un brouillon prêt : vous le créez sur la plateforme choisie, avec votre budget payé directement là-bas. Rien n’est dépensé ici.')} </p>
+    const toggleMetaStatus = async (draft: any) => {
+        if (!draft.meta_campaign_id || actionId) return;
+        const nextStatus = draft.status === 'active' ? 'PAUSED' : 'ACTIVE';
+        setActionId(draft.draft_id);
+        try {
+            await ecommerceApi.setMetaCampaignStatus(draft.draft_id, nextStatus);
+            onNotice('success', nextStatus === 'ACTIVE' ? 'Campagne relancée sur Meta.' : 'Campagne mise en pause sur Meta.');
+            await load();
+        } catch (error: any) {
+            onNotice('error', error?.message || 'Impossible de modifier le statut Meta.');
+        } finally {
+            setActionId(null);
+        }
+    };
 
-            <div className="text-sm text-slate-300">
-                <p className="mb-2">{trWeb('web_text.1_ou_vos_clients_vous_voient_973464', '1. Où vos clients vous voient ?')}</p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                    {providers.map((item: any) => {
-                        const selected = form.provider === item.provider;
-                        const unavailable = item.availability?.status === 'unavailable';
-                        return (
-                            <button key={item.provider} type="button" aria-pressed={selected}
-                                disabled={!canEdit || unavailable}
-                                onClick={() => patch({ provider: item.provider, objective: item.objectives?.[0]?.id || '' })}
-                                className={selected ? 'rounded-2xl bg-primary px-4 py-3 text-left text-white disabled:opacity-50' : 'rounded-2xl border border-white/15 px-4 py-3 text-left text-white disabled:opacity-50'}>
-                                <span className="font-black">{item.label_fr}{unavailable ? trWeb('web_text.indisponible_ici_dc994c', '(indisponible ici)') : ''}</span>
-                                <span className="mt-1 block text-sm leading-5 opacity-90">{item.consequence_fr}</span>
-                            </button>
-                        );
-                    })}
-                </div>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-                <label className="text-sm text-slate-300">
-                    {trWeb('web_text.2_que_voulez_vous_1c1e50', '2. Que voulez-vous ?')} <select value={form.objective} disabled={!canEdit} className={`${inputClass} mt-1`}
-                        onChange={(event) => patch({ objective: event.target.value })}>
-                        {(provider?.objectives || []).map((item: any) => (
-                            <option key={item.id} value={item.id}>{item.fr}</option>
-                        ))}
-                    </select>
-                </label>
-                <label className="text-sm text-slate-300">
-                    {trWeb('web_text.3_quel_produit_fc5e6c', '3. Quel produit ?')} <select value={form.product_id} disabled={!canEdit} className={`${inputClass} mt-1`}
-                        onChange={(event) => patch({ product_id: event.target.value })}>
-                        {(data.products || []).map((item: any) => (
-                            <option key={item.product_id} value={item.product_id}>
-                                {item.name}{item.available ? '' : ' (rupture)'}
-                            </option>
-                        ))}
-                    </select>
-                </label>
-                <label className="text-sm text-slate-300">
-                    {trWeb('web_text.nom_de_la_campagne_facultatif_0b4236', 'Nom de la campagne (facultatif)')} <input value={form.name} disabled={!canEdit} className={`${inputClass} mt-1`}
-                        onChange={(event) => patch({ name: event.target.value })} />
-                </label>
-                {!isWhatsApp && (<>
-                <label className="text-sm text-slate-300">
-                    {trWeb('web_text.4_votre_budget_paye_directement_a_348757', '4. Votre budget, payé directement à')} {provider?.label_fr} *
-                    <input value={form.budget_amount} disabled={!canEdit} inputMode="decimal"
-                        placeholder={trWeb('web_text.montant_saisi_par_vous_32ee2d', 'Montant saisi par vous')} className={`${inputClass} mt-1`}
-                        onChange={(event) => patch({ budget_amount: event.target.value })} />
-                </label>
-                <label className="text-sm text-slate-300">
-                    {trWeb('web_text.budget_par_jour_ou_total_9b4c92', 'Budget par jour ou total ?')} <select value={form.budget_type} disabled={!canEdit} className={`${inputClass} mt-1`}
-                        onChange={(event) => patch({ budget_type: event.target.value })}>
-                        <option value="daily">{trWeb('web_text.par_jour_ea5afc', 'Par jour')}</option>
-                        <option value="total">{trWeb('web_text.pour_toute_la_campagne_c7886a', 'Pour toute la campagne')}</option>
-                    </select>
-                </label>
-                <div className="text-sm text-slate-300">
-                    {trWeb('web_text.pendant_combien_de_temps_917fed', 'Pendant combien de temps ?')} <div className="mt-1 flex flex-wrap gap-2">
-                        {[3, 7, 14, 30].map((days) => (
-                            <button key={days} type="button" aria-pressed={form.duration_days === String(days)}
-                                disabled={!canEdit} onClick={() => patch({ duration_days: String(days) })}
-                                className={form.duration_days === String(days) ? 'min-h-11 rounded-xl bg-primary px-4 py-2.5 font-black text-white disabled:opacity-50' : 'min-h-11 rounded-xl border border-white/15 px-4 py-2.5 font-bold text-white disabled:opacity-50'}>
-                                {days} {trWeb('web_text.jours_6abe3d', 'jours')} </button>
-                        ))}
+    const publishExistingToMeta = async (draft: any, activateNow: boolean) => {
+        if (actionId) return;
+        setActionId(draft.draft_id);
+        try {
+            await ecommerceApi.publishMetaCampaign(draft.draft_id, activateNow);
+            onNotice('success', activateNow ? 'Campagne publiée et activée sur Meta.' : 'Campagne envoyée en pause sur Meta.');
+            await load();
+        } catch (error: any) {
+            onNotice('error', error?.message || 'Publication Meta impossible.');
+        } finally {
+            setActionId(null);
+        }
+    };
+
+    const removeCampaign = async (draft: any) => {
+        if (!(await confirmDialog(`Supprimer « ${draft.name} » ?${draft.meta_campaign_id ? ' Elle sera d’abord mise en pause sur Meta.' : ''}`))) return;
+        setActionId(draft.draft_id);
+        try {
+            await ecommerceApi.deleteAdsCampaignDraft(draft.draft_id);
+            onNotice('success', 'Campagne supprimée.');
+            await load();
+        } catch (error: any) {
+            onNotice('error', error?.message || 'Suppression impossible.');
+        } finally {
+            setActionId(null);
+        }
+    };
+
+    const syncInsights = async () => {
+        if (syncBusy) return;
+        setSyncBusy(true);
+        try {
+            const res = await ecommerceApi.syncMetaCampaignInsights();
+            setData((prev: any) => (prev ? { ...prev, drafts: res.drafts } : prev));
+            onNotice('success', `Statistiques Meta actualisées (${res.synced} campagne(s)).`);
+        } catch (error: any) {
+            onNotice('error', error?.message || 'Actualisation Meta impossible.');
+        } finally {
+            setSyncBusy(false);
+        }
+    };
+
+    const countryOptions = data.options?.country_code === 'SN'
+        ? [{ code: 'SN', label: 'Sénégal' }, { code: 'CI', label: 'Côte d’Ivoire' }, { code: 'FR', label: 'France' }]
+        : [{ code: 'FR', label: 'France' }, { code: 'BE', label: 'Belgique' }, { code: 'SN', label: 'Sénégal' }];
+
+    return (
+        <section aria-label="Création et suivi de publicités" className="space-y-5">
+            {/* En-tête de statut Meta */}
+            {isMetaChannel && (
+                <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 ${
+                    canPublishMetaDirect
+                        ? 'border-emerald-400/30 bg-emerald-500/[0.08]'
+                        : 'border-sky-400/30 bg-sky-500/[0.07]'
+                }`}>
+                    <div className="min-w-0 flex-1">
+                        <p className="text-sm font-black text-white">
+                            {canPublishMetaDirect
+                                ? 'Meta Ads connecté · Lancement direct actif'
+                                : 'Connectez Meta pour publier et piloter en 1 clic'}
+                        </p>
+                        <p className="mt-0.5 text-xs leading-5 text-slate-300">
+                            {canPublishMetaDirect
+                                ? 'Vos publicités Facebook & Instagram sont créées directement sur votre compte Meta et facturées par Meta.'
+                                : (provider?.api_creation?.reasons_fr?.[0] || 'Sélectionnez votre compte publicitaire et votre Page Facebook dans Comptes & Pixels.')}
+                        </p>
                     </div>
-                    {totalBudget > 0 && durationValue > 0 && (
-                        <p className="mt-2 font-bold text-white">{trWeb('web_text.au_total_ce518c', 'Au total :')} {totalBudget} {trWeb('web_text.pour_03c988', 'pour')} {durationValue} {trWeb('web_text.jour_s_paye_a_de4723', 'jour(s), payé à')} {provider?.label_fr}.</p>
+                    {!canPublishMetaDirect && onOpenConnections && (
+                        <button
+                            type="button"
+                            onClick={onOpenConnections}
+                            className="shrink-0 rounded-xl bg-primary px-3.5 py-2 text-xs font-black text-white hover:bg-primary/90"
+                        >
+                            Comptes & Pixels
+                        </button>
                     )}
                 </div>
-                </>)}
-                {isWhatsApp && (
-                    <p className="text-sm leading-6 text-slate-300">{trWeb('web_text.aucun_budget_vous_partagez_le_produit_c6fcb3', 'Aucun budget : vous partagez le produit, le client vous écrit sur WhatsApp.')}</p>
-                )}
-                <label className="text-sm text-slate-300">
-                    {trWeb('web_text.date_de_debut_facultative_d6c5e9', 'Date de début (facultative)')} <input type="date" value={form.start_date} disabled={!canEdit}
-                        className={`${inputClass} mt-1`}
-                        onChange={(event) => patch({ start_date: event.target.value })} />
-                </label>
-                <div className="text-sm text-slate-300">
-                    {trWeb('web_text.ou_sont_vos_clients_c7c53e', 'Où sont vos clients ? *')} <div className="mt-1 flex flex-wrap gap-2">
-                        {[{ code: 'SN', label: trWeb('web_text.senegal_9b1c59', 'Sénégal') }, { code: 'FR', label: 'France' }].map((country) => {
-                            const selected = form.target_countries.split(/[,\s]+/).includes(country.code);
-                            return (
-                                <button key={country.code} type="button" aria-pressed={selected} disabled={!canEdit}
-                                    onClick={() => patch({
-                                        target_countries: selected
-                                            ? form.target_countries.split(/[,\s]+/).filter((code) => code && code !== country.code).join(',')
-                                            : [form.target_countries, country.code].filter(Boolean).join(','),
+            )}
+
+            {/* Créateur de campagne */}
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+                <div className="flex items-center justify-between gap-3">
+                    <div>
+                        <h4 className="text-sm font-black text-white">Nouvelle publicité</h4>
+                        <p className="mt-0.5 text-xs text-slate-400">
+                            Choisissez un produit en stock, rédigez l’annonce et lancez la diffusion.
+                        </p>
+                    </div>
+                    {(data.drafts || []).length > 0 && (
+                        <button
+                            type="button"
+                            onClick={() => setShowComposer((v) => !v)}
+                            className="text-xs font-bold text-primary hover:underline"
+                        >
+                            {showComposer ? 'Réduire' : 'Déplier'}
+                        </button>
+                    )}
+                </div>
+
+                {showComposer && (
+                    <div className="mt-4 space-y-4">
+                        {/* 1. Canal */}
+                        <div>
+                            <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">1. Canal de diffusion</p>
+                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                                {providers.map((item: any) => {
+                                    const selected = form.provider === item.provider;
+                                    const unavailable = item.availability?.status === 'unavailable';
+                                    return (
+                                        <button
+                                            key={item.provider}
+                                            type="button"
+                                            aria-pressed={selected}
+                                            disabled={!canEdit || unavailable}
+                                            onClick={() => patch({ provider: item.provider, objective: item.objectives?.[0]?.id || '' })}
+                                            className={`rounded-xl border p-3 text-left transition-colors disabled:opacity-40 ${
+                                                selected
+                                                    ? 'border-primary bg-primary/15 text-white'
+                                                    : 'border-white/10 bg-white/[0.02] text-slate-200 hover:bg-white/[0.06]'
+                                            }`}
+                                        >
+                                            <div className="flex items-center justify-between gap-1">
+                                                <span className="text-xs font-black">{item.label_fr}</span>
+                                                {(item.provider === 'facebook' || item.provider === 'instagram') && item.api_creation?.can_create_api && (
+                                                    <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">Direct</span>
+                                                )}
+                                            </div>
+                                            <span className="mt-1 line-clamp-2 block text-[11px] leading-4 text-slate-400">
+                                                {unavailable ? 'Indisponible dans votre pays' : item.consequence_fr}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        {/* 2. Produit & Objectif */}
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <label className="text-xs font-bold text-slate-300">
+                                2. Produit à mettre en avant
+                                <select
+                                    value={form.product_id}
+                                    disabled={!canEdit}
+                                    className={`${inputClass} mt-1.5`}
+                                    onChange={(e) => handleProductChange(e.target.value)}
+                                >
+                                    {(data.products || []).length === 0 && <option value="">Aucun produit publié</option>}
+                                    {(data.products || []).map((item: any) => (
+                                        <option key={item.product_id} value={item.product_id}>
+                                            {item.name} — {item.selling_price} {data.drafts?.[0]?.currency || ''}{item.available ? '' : ' (rupture)'}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+
+                            <label className="text-xs font-bold text-slate-300">
+                                3. Objectif
+                                <select
+                                    value={form.objective}
+                                    disabled={!canEdit}
+                                    className={`${inputClass} mt-1.5`}
+                                    onChange={(e) => patch({ objective: e.target.value })}
+                                >
+                                    {(provider?.objectives || []).map((item: any) => (
+                                        <option key={item.id} value={item.id}>{item.fr}</option>
+                                    ))}
+                                </select>
+                            </label>
+                        </div>
+
+                        {/* 3. Contenu de l'annonce + IA + Aperçu */}
+                        <div className="grid gap-4 rounded-2xl border border-white/10 bg-slate-950/50 p-4 lg:grid-cols-[1.2fr_0.8fr]">
+                            <div className="space-y-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400">4. Texte de l’annonce</p>
+                                    <button
+                                        type="button"
+                                        disabled={!canEdit || !form.product_id || aiBusy}
+                                        onClick={() => void handleGenerateAiCopy()}
+                                        className="inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary/25 disabled:opacity-50"
+                                    >
+                                        <Sparkles size={13} />
+                                        {aiBusy ? 'Rédaction…' : 'Rédiger avec l’IA'}
+                                    </button>
+                                </div>
+                                <label className="block text-xs text-slate-300">
+                                    Accroche (titre)
+                                    <input
+                                        value={form.headline}
+                                        disabled={!canEdit}
+                                        maxLength={120}
+                                        placeholder={selectedProduct?.name || 'Titre court et accrocheur'}
+                                        onChange={(e) => patch({ headline: e.target.value })}
+                                        className={`${inputClass} mt-1`}
+                                    />
+                                </label>
+                                <label className="block text-xs text-slate-300">
+                                    Texte principal
+                                    <textarea
+                                        rows={3}
+                                        value={form.primary_text}
+                                        disabled={!canEdit}
+                                        maxLength={1000}
+                                        placeholder="Présentez votre produit et donnez envie de commander…"
+                                        onChange={(e) => patch({ primary_text: e.target.value })}
+                                        className={`${inputClass} mt-1 resize-none`}
+                                    />
+                                </label>
+                            </div>
+
+                            {/* Aperçu carte sponsorisée */}
+                            <div className="flex flex-col justify-between rounded-2xl border border-white/10 bg-white/[0.04] p-3.5">
+                                <div className="space-y-2.5">
+                                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                                        <span className="font-bold text-white">{provider?.label_fr} · Sponsorisé</span>
+                                        <span>Aperçu</span>
+                                    </div>
+                                    <p className="line-clamp-3 whitespace-pre-line text-xs leading-5 text-slate-200">
+                                        {form.primary_text.trim() || (selectedProduct ? `Découvrez ${selectedProduct.name}. Commandez dès maintenant.` : 'Votre texte publicitaire apparaîtra ici.')}
+                                    </p>
+                                    {selectedProduct?.image ? (
+                                        <img
+                                            src={selectedProduct.image}
+                                            alt={selectedProduct.name}
+                                            className="aspect-[16/10] w-full rounded-xl object-cover bg-slate-900"
+                                        />
+                                    ) : (
+                                        <div className="flex aspect-[16/10] w-full items-center justify-center rounded-xl bg-slate-900 text-xs text-slate-500">
+                                            Photo du produit
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/10 pt-2.5">
+                                    <p className="truncate text-xs font-black text-white">
+                                        {form.headline.trim() || selectedProduct?.name || 'Titre du produit'}
+                                    </p>
+                                    <span className="shrink-0 rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white">
+                                        {form.objective === 'whatsapp_messages' ? 'WhatsApp' : 'Acheter'}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* 4. Budget, durée et ciblage */}
+                        {!isWhatsApp && (
+                            <div className="grid gap-3 sm:grid-cols-3">
+                                <label className="text-xs font-bold text-slate-300">
+                                    5. Budget ({provider?.label_fr}) *
+                                    <input
+                                        value={form.budget_amount}
+                                        disabled={!canEdit}
+                                        inputMode="decimal"
+                                        placeholder="Ex. 5000 ou 15"
+                                        onChange={(e) => patch({ budget_amount: e.target.value })}
+                                        className={`${inputClass} mt-1.5`}
+                                    />
+                                </label>
+                                <label className="text-xs font-bold text-slate-300">
+                                    Type de budget
+                                    <select
+                                        value={form.budget_type}
+                                        disabled={!canEdit}
+                                        onChange={(e) => patch({ budget_type: e.target.value })}
+                                        className={`${inputClass} mt-1.5`}
+                                    >
+                                        <option value="daily">Par jour</option>
+                                        <option value="total">Budget total</option>
+                                    </select>
+                                </label>
+                                <div className="text-xs font-bold text-slate-300">
+                                    Durée
+                                    <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+                                        {[3, 7, 14, 30].map((days) => (
+                                            <button
+                                                key={days}
+                                                type="button"
+                                                disabled={!canEdit}
+                                                onClick={() => patch({ duration_days: String(days) })}
+                                                className={`rounded-xl border py-2 text-xs font-bold ${
+                                                    form.duration_days === String(days)
+                                                        ? 'border-primary bg-primary text-white'
+                                                        : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                                                }`}
+                                            >
+                                                {days} j
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {!isWhatsApp && totalBudget > 0 && durationValue > 0 && (
+                            <p className="text-xs text-slate-300">
+                                Budget estimé sur {durationValue} jour(s) : <strong className="text-white">{totalBudget.toLocaleString()}</strong> (facturé directement par {provider?.label_fr}, 0 % de frais Stockman).
+                            </p>
+                        )}
+
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="text-xs font-bold text-slate-300">
+                                Pays ciblés *
+                                <div className="mt-1.5 flex flex-wrap gap-2">
+                                    {countryOptions.map((country) => {
+                                        const selected = form.target_countries.split(/[,\s]+/).includes(country.code);
+                                        return (
+                                            <button
+                                                key={country.code}
+                                                type="button"
+                                                disabled={!canEdit}
+                                                onClick={() => patch({
+                                                    target_countries: selected
+                                                        ? form.target_countries.split(/[,\s]+/).filter((c) => c && c !== country.code).join(',')
+                                                        : [form.target_countries, country.code].filter(Boolean).join(','),
+                                                })}
+                                                className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                                                    selected
+                                                        ? 'border-primary bg-primary/20 text-white'
+                                                        : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                                                }`}
+                                            >
+                                                {country.label}
+                                            </button>
+                                        );
                                     })}
-                                    className={selected ? 'min-h-11 rounded-xl bg-primary px-4 py-2.5 text-sm font-black text-white disabled:opacity-50' : 'min-h-11 rounded-xl border border-white/15 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50'}>
-                                    {country.label}
+                                </div>
+                            </div>
+                            <label className="text-xs font-bold text-slate-300">
+                                Ville (facultatif)
+                                <input
+                                    value={form.target_city}
+                                    disabled={!canEdit}
+                                    placeholder="Ex. Dakar, Paris, Lyon…"
+                                    onChange={(e) => patch({ target_city: e.target.value })}
+                                    className={`${inputClass} mt-1.5`}
+                                />
+                            </label>
+                        </div>
+
+                        {/* Boutons d'action */}
+                        <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                            {canPublishMetaDirect ? (
+                                <>
+                                    <button
+                                        type="button"
+                                        disabled={!canEdit || busy || !form.product_id}
+                                        onClick={() => void saveAndOptionallyPublish('meta_active')}
+                                        className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-primary px-5 py-2.5 text-sm font-black text-white hover:bg-primary/90 disabled:opacity-50"
+                                    >
+                                        <Rocket size={16} />
+                                        {busy ? 'Publication sur Meta…' : `Lancer la publicité sur ${provider?.label_fr}`}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={!canEdit || busy || !form.product_id}
+                                        onClick={() => void saveAndOptionallyPublish('meta_paused')}
+                                        className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/10 disabled:opacity-50"
+                                    >
+                                        Créer en pause sur Meta
+                                    </button>
+                                </>
+                            ) : isWhatsApp ? (
+                                <button
+                                    type="button"
+                                    disabled={!canEdit || busy || !form.product_id}
+                                    onClick={() => void saveAndOptionallyPublish('draft')}
+                                    className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-emerald-600 px-5 py-2.5 text-sm font-black text-white hover:bg-emerald-500 disabled:opacity-50"
+                                >
+                                    <Share2 size={16} />
+                                    {busy ? 'Préparation…' : 'Partager l’annonce sur WhatsApp'}
                                 </button>
+                            ) : (
+                                <button
+                                    type="button"
+                                    disabled={!canEdit || busy || !form.product_id}
+                                    onClick={() => void saveAndOptionallyPublish('draft')}
+                                    className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-primary px-5 py-2.5 text-sm font-black text-white hover:bg-primary/90 disabled:opacity-50"
+                                >
+                                    {busy ? 'Enregistrement…' : `Enregistrer la campagne ${provider?.label_fr}`}
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                )}
+            </div>
+
+            {/* Liste des campagnes */}
+            {(data.drafts || []).length > 0 && (
+                <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="text-sm font-black text-white">Mes campagnes ({data.drafts.length})</h4>
+                        {hasPublishedMeta && (
+                            <button
+                                type="button"
+                                disabled={syncBusy}
+                                onClick={() => void syncInsights()}
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/10 disabled:opacity-50"
+                            >
+                                <RefreshCw size={13} className={syncBusy ? 'animate-spin' : ''} />
+                                Actualiser les performances Meta
+                            </button>
+                        )}
+                    </div>
+
+                    <div className="space-y-3">
+                        {(data.drafts || []).map((draft: any) => {
+                            const isRowBusy = actionId === draft.draft_id;
+                            const isPublishedMeta = Boolean(draft.meta_campaign_id);
+                            const canPublishDraftNow = !isPublishedMeta && (draft.provider === 'facebook' || draft.provider === 'instagram') && draft.api_creation?.can_create_api;
+                            const badge = draft.status === 'active'
+                                ? { label: 'Active', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30' }
+                                : draft.status === 'paused'
+                                    ? { label: 'En pause', cls: 'bg-amber-500/20 text-amber-200 border-amber-400/30' }
+                                    : { label: 'Prête', cls: 'bg-white/10 text-slate-300 border-white/15' };
+
+                            return (
+                                <div key={draft.draft_id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                                    <div className="flex flex-wrap items-start justify-between gap-2">
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <p className="truncate text-sm font-black text-white">{draft.name}</p>
+                                                <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${badge.cls}`}>
+                                                    {badge.label}
+                                                </span>
+                                                <span className="text-xs font-semibold text-slate-400">
+                                                    {draft.provider_label_fr}
+                                                </span>
+                                            </div>
+                                            <p className="mt-1 text-xs text-slate-300">
+                                                {draft.product_name}
+                                                {draft.provider !== 'whatsapp' && (
+                                                    <> · {draft.budget_amount} {draft.currency}{draft.budget_type === 'daily' ? '/jour' : ' total'} · {draft.duration_days} j ({(draft.target_countries || []).join(', ')}{draft.target_city ? ` · ${draft.target_city}` : ''})</>
+                                                )}
+                                            </p>
+                                        </div>
+
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            {isPublishedMeta && canEdit && (
+                                                <button
+                                                    type="button"
+                                                    disabled={isRowBusy}
+                                                    onClick={() => void toggleMetaStatus(draft)}
+                                                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/10 disabled:opacity-50"
+                                                >
+                                                    {draft.status === 'active' ? <Pause size={13} /> : <Play size={13} />}
+                                                    {draft.status === 'active' ? 'Pause' : 'Relancer'}
+                                                </button>
+                                            )}
+                                            {canPublishDraftNow && canEdit && (
+                                                <button
+                                                    type="button"
+                                                    disabled={isRowBusy}
+                                                    onClick={() => void publishExistingToMeta(draft, true)}
+                                                    className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-xs font-black text-white hover:bg-primary/90 disabled:opacity-50"
+                                                >
+                                                    <Rocket size={13} />Publier sur Meta
+                                                </button>
+                                            )}
+                                            {draft.open_url && (
+                                                <a
+                                                    href={draft.open_url}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-white/10"
+                                                >
+                                                    <ExternalLink size={13} />Ouvrir
+                                                </a>
+                                            )}
+                                            {canEdit && (
+                                                <button
+                                                    type="button"
+                                                    disabled={isRowBusy}
+                                                    onClick={() => void removeCampaign(draft)}
+                                                    aria-label="Supprimer la campagne"
+                                                    className="rounded-xl p-1.5 text-slate-400 hover:bg-rose-500/15 hover:text-rose-300 disabled:opacity-50"
+                                                >
+                                                    <Trash2 size={15} />
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {draft.meta_insights && (
+                                        <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/10 pt-3 sm:grid-cols-4">
+                                            <div className="rounded-xl bg-slate-950/60 px-3 py-2">
+                                                <p className="text-[10px] font-bold uppercase text-slate-400">Dépensé</p>
+                                                <p className="text-sm font-black text-white">{draft.meta_insights.spend} {draft.currency}</p>
+                                            </div>
+                                            <div className="rounded-xl bg-slate-950/60 px-3 py-2">
+                                                <p className="text-[10px] font-bold uppercase text-slate-400">Impressions</p>
+                                                <p className="text-sm font-black text-white">{Number(draft.meta_insights.impressions || 0).toLocaleString()}</p>
+                                            </div>
+                                            <div className="rounded-xl bg-slate-950/60 px-3 py-2">
+                                                <p className="text-[10px] font-bold uppercase text-slate-400">Clics</p>
+                                                <p className="text-sm font-black text-white">{Number(draft.meta_insights.clicks || 0).toLocaleString()}</p>
+                                            </div>
+                                            <div className="rounded-xl bg-slate-950/60 px-3 py-2">
+                                                <p className="text-[10px] font-bold uppercase text-slate-400">Coût / clic</p>
+                                                <p className="text-sm font-black text-white">{Number(draft.meta_insights.cpc || 0).toFixed(2)} {draft.currency}</p>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
                             );
                         })}
                     </div>
                 </div>
-                <label className="text-sm text-slate-300">
-                    Ville (facultative)
-                    <input value={form.target_city} disabled={!canEdit}
-                        className={`${inputClass} mt-1`}
-                        onChange={(event) => patch({ target_city: event.target.value })} />
-                </label>
-            </div>
-
-            {provider?.availability?.note_fr && (
-                <p className="text-sm leading-6 text-slate-300">{provider.availability.note_fr}</p>
             )}
-            {provider?.api_creation && !provider.api_creation.can_create_api && (
-                <div className="rounded-2xl border border-amber-300/30 bg-amber-300/10 p-4 text-sm leading-6 text-amber-100">
-                    <p className="font-bold">{trWeb('web_text.a_la_fin_brouillon_pret_a_d6775d', 'À la fin : brouillon prêt à ouvrir dans')} {provider?.label_fr}{trWeb('web_text.vous_creez_et_payez_la_bas_58730e', '. Vous créez et payez là-bas, rien n’est dépensé ici.')}</p>
-                    {(provider.api_creation.reasons_fr || []).map((reason: string) => (
-                        <p key={reason} className="mt-1">{reason}</p>
-                    ))}
-                </div>
-            )}
-
-            <button type="button" disabled={!canEdit || busy || !form.product_id} onClick={() => void create()}
-                className="rounded-2xl border border-white/15 px-5 py-3 font-black text-white disabled:opacity-50">
-                {trWeb('web_text.preparer_mon_brouillon_0d2e58', 'Préparer mon brouillon')} {provider?.label_fr}
-            </button>
-
-            {(data.drafts || []).map((draft: any) => (
-                <div key={draft.draft_id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-6 text-slate-300">
-                    <p className="font-black text-white">{draft.name}</p>
-                    <p>
-                        {draft.provider_label_fr} · {draft.product_name} · budget {draft.budget_amount} {draft.currency}
-                        {draft.budget_type === 'daily' ? ' par jour' : ' au total'} · {draft.duration_days} {trWeb('web_text.jour_s_du_86812b', 'jour(s) du')} {draft.start_date} {trWeb('web_text.au_f09516', 'au')} {draft.end_date} · zone {(draft.target_countries || []).join(', ')}
-                        {draft.target_city ? ` (${draft.target_city})` : ''}
-                    </p>
-                    <p className="break-all">{trWeb('web_text.lien_du_produit_d46462', 'Lien du produit :')} {draft.destination_url}</p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                        <button type="button" onClick={() => void download(draft)}
-                            className="rounded-xl border border-white/15 px-4 py-2 font-bold text-white">
-                            {trWeb('web_text.exporter_le_brouillon_afa864', 'Exporter le brouillon')} </button>
-                        {draft.open_url && (
-                            <a href={draft.open_url} target="_blank" rel="noreferrer"
-                                className="rounded-xl bg-primary px-4 py-2 font-black text-white">
-                                {trWeb('web_text.ouvrir_42c077', 'Ouvrir')} {draft.provider_label_fr}
-                            </a>
-                        )}
-                    </div>
-                </div>
-            ))}
         </section>
     );
 }

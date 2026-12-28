@@ -2843,6 +2843,11 @@ export const ecommerce = {
     getAdsCampaigns: (q = '') => request<any>(`/ecommerce/marketing/campaigns${q ? `?q=${encodeURIComponent(q)}` : ''}`),
     createAdsCampaignDraft: (data: any) => request<any>('/ecommerce/marketing/campaigns', { method: 'POST', body: data }),
     exportAdsCampaignDraft: (draftId: string, format: string) => request<any>(`/ecommerce/marketing/campaigns/${encodeURIComponent(draftId)}/export?format=${format}`),
+    generateAdsCopy: (data: { product_id: string; provider?: string; objective?: string }) => request<{ headline: string; primary_text: string; source: string }>('/ecommerce/marketing/campaigns/ai-copy', { method: 'POST', body: data }),
+    publishMetaCampaign: (draftId: string, activateNow = false) => request<any>(`/ecommerce/marketing/campaigns/${encodeURIComponent(draftId)}/publish-meta`, { method: 'POST', body: { activate_now: activateNow } }),
+    setMetaCampaignStatus: (draftId: string, status: 'ACTIVE' | 'PAUSED') => request<any>(`/ecommerce/marketing/campaigns/${encodeURIComponent(draftId)}/meta-status`, { method: 'POST', body: { status } }),
+    syncMetaCampaignInsights: () => request<{ synced: number; drafts: any[] }>('/ecommerce/marketing/campaigns/sync-meta-insights', { method: 'POST' }),
+    deleteAdsCampaignDraft: (draftId: string) => request<{ deleted: boolean }>(`/ecommerce/marketing/campaigns/${encodeURIComponent(draftId)}`, { method: 'DELETE' }),
     getStats: (days = 30) =>
         request<EcommerceStats>(`/ecommerce/stats?days=${days}`),
     listOrders: (status?: string, skip = 0, limit = 50) => {

@@ -19,9 +19,9 @@ ENV = {
 }
 
 
-def test_policy_closed_by_default_and_configured_without_secrets():
-    assert a.normalize_oauth_policy(None) == {"meta": False, "google": False, "tiktok": False}
-    assert a.normalize_oauth_policy({"providers": {"meta": True}})["meta"] is True
+def test_policy_enabled_by_default_and_can_be_disabled():
+    assert a.normalize_oauth_policy(None) == {"meta": True, "google": True, "tiktok": True}
+    assert a.normalize_oauth_policy({"providers": {"meta": False}})["meta"] is False
     assert a.provider_configured("meta", ENV) is True
     assert a.provider_configured("meta", {}) is False
 
@@ -30,8 +30,10 @@ def test_authorization_urls_scopes_pkce_and_country():
     meta = a.authorization_url("meta", state="state-1", api_public_base_url="https://api.example",
                                shop_country="SN", env=ENV)
     query = parse_qs(urlparse(meta).query)
-    assert query["scope"] == ["ads_read,business_management,catalog_management"]
-    assert "ads_management" not in meta
+    assert query["scope"] == [
+        "ads_management,ads_read,business_management,catalog_management,pages_show_list,pages_read_engagement"
+    ]
+    assert "ads_management" in meta
     assert query["redirect_uri"][0].endswith("/connections/meta/callback")
 
     pkce = a.pkce_pair()
@@ -93,7 +95,7 @@ def test_public_connection_hides_tokens_and_blocks_unavailable():
         "meta", None, platform_enabled=False, configured=True,
         availability=m.channel_availability("meta", "FR"))
     assert closed["can_connect"] is False
-    assert "pas encore ouverte" in closed["blocked_reason_fr"]
+    assert "désactivée" in closed["blocked_reason_fr"]
 
 
 def test_selection_only_discovered_assets_and_pixel_mapping():

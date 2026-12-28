@@ -267,15 +267,26 @@ def validate_draft(data: Mapping[str, Any], *, shop_country: Any,
         + urlencode({"utm_source": provider, "utm_medium": "cpc" if provider != "whatsapp" else "share",
                      "utm_campaign": slug}))
     total_budget = budget * duration if budget_type == "daily" else budget
+    headline = str(data.get("headline") or "").strip()[:120] or product_name[:120]
+    default_copy = (
+        f"Découvrez {product_name}"
+        + (f" à {int(product['selling_price']) if float(product.get('selling_price') or 0).is_integer() else product.get('selling_price')} {currency}" if product.get("selling_price") else "")
+        + ". Commandez dès maintenant — stock limité."
+    )
+    primary_text = str(data.get("primary_text") or "").strip()[:1000] or default_copy
+    product_image = str(product.get("image") or product.get("image_url") or data.get("product_image") or "").strip()[:600] or None
     return {
         "draft_id": f"adcamp_{secrets.token_hex(8)}",
         "status": "draft",
         "provider": provider,
         "objective": objective,
         "name": name,
+        "headline": headline,
+        "primary_text": primary_text,
         "product_id": product_id,
         "product_name": product_name,
         "product_price": product.get("selling_price"),
+        "product_image": product_image,
         "budget_amount": budget,
         "budget_type": budget_type,
         "budget_total": total_budget,
@@ -291,77 +302,229 @@ def validate_draft(data: Mapping[str, Any], *, shop_country: Any,
     }
 
 
+# Devises sans sous-unités (offset=1) dans l'API Meta Ads (vs centimes x100 pour EUR, USD…).
+ZERO_DECIMAL_META_CURRENCIES = {
+    "BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "MGA",
+    "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF",
+}
+
+
+def meta_minor_units(amount: float, currency: str) -> int:
+    cur = str(currency or "XOF").strip().upper()
+    factor = 1 if cur in ZERO_DECIMAL_META_CURRENCIES else 100
+    return max(1, int(round(float(amount) * factor)))
+
+
 def api_creation_state(provider: str, connection: Optional[Mapping[str, Any]],
                        *, platform_enabled: bool, configured: bool) -> Dict[str, Any]:
-    """État de la création par API : fermé tant que tout n'est pas accordé.
+    """État de la création directe par API.
 
-    Même quand les permissions seront accordées, la création démarrera en
-    pause chez la plateforme ; dans cette phase, elle n'est jamais ouverte.
+    Sur Meta (Facebook & Instagram), la publication directe par API est ouverte
+    dès que le compte Meta est connecté avec `ads_management`, un compte
+    publicitaire (`ad_account`) et une Page Facebook (`page`).
     """
     reasons_fr: List[str] = []
     reasons_en: List[str] = []
+    conn_provider = CONNECTION_PROVIDER.get(provider)
     if provider == "whatsapp":
-        reasons_fr.append("WhatsApp se partage par lien, sans création de campagne par API.")
-        reasons_en.append("WhatsApp is shared by link; there is no API campaign creation.")
+        reasons_fr.append("Partage direct du produit sur WhatsApp, sans compte publicitaire requis.")
+        reasons_en.append("Direct WhatsApp product share, no ad account required.")
         return {"can_create_api": False, "status": "export_only",
                 "reasons_fr": reasons_fr, "reasons_en": reasons_en}
     if not platform_enabled:
-        reasons_fr.append("Stockman n'a pas encore ouvert les connexions de cette plateforme.")
-        reasons_en.append("Stockman has not opened connections for this platform yet.")
+        reasons_fr.append("Les connexions publicitaires de cette plateforme sont désactivées.")
+        reasons_en.append("Ad connections for this platform are disabled.")
     if not configured:
-        reasons_fr.append("L'application Stockman n'est pas encore validée chez cette plateforme.")
-        reasons_en.append("The Stockman app is not approved by this platform yet.")
+        reasons_fr.append("Les clés OAuth de cette plateforme ne sont pas encore configurées sur le serveur.")
+        reasons_en.append("OAuth app credentials for this platform are not configured on the server yet.")
     raw = connection if isinstance(connection, Mapping) else {}
     if raw.get("status") != "connected":
-        reasons_fr.append("Connectez d'abord votre compte publicitaire.")
-        reasons_en.append("Connect your ad account first.")
+        reasons_fr.append("Connectez d'abord votre compte publicitaire dans l'onglet Comptes & Pixels.")
+        reasons_en.append("Connect your ad account first in Accounts & Pixels.")
     selected = raw.get("selected") if isinstance(raw.get("selected"), Mapping) else {}
-    account_key = "google_ads_account" if CONNECTION_PROVIDER.get(provider) == "google" else "ad_account"
+    account_key = "google_ads_account" if conn_provider == "google" else "ad_account"
     if not selected.get(account_key):
-        reasons_fr.append("Choisissez le compte publicitaire à utiliser.")
-        reasons_en.append("Choose the ad account to use.")
+        reasons_fr.append("Sélectionnez le compte publicitaire à utiliser.")
+        reasons_en.append("Select the ad account to use.")
+    if conn_provider == "meta" and not selected.get("page"):
+        reasons_fr.append("Sélectionnez la Page Facebook qui diffusera vos publicités.")
+        reasons_en.append("Select the Facebook Page that will publish your ads.")
     granted = [str(item) for item in (raw.get("granted_scopes") or [])]
     permission = WRITE_PERMISSION.get(provider)
-    if permission and permission not in granted:
+    if permission and granted and permission not in granted:
         reasons_fr.append(
-            f"La permission d'écriture « {permission} » n'est pas accordée : "
-            "la connexion actuelle sert à mesurer et au catalogue, pas à créer des campagnes.")
+            f"Reconnectez votre compte pour accorder la permission « {permission} » nécessaire au lancement direct.")
         reasons_en.append(
-            f"The write permission “{permission}” is not granted: the current "
-            "connection covers measurement and catalog, not campaign creation.")
-    if CONNECTION_PROVIDER.get(provider) == "google":
+            f"Reconnect your account to grant the “{permission}” permission required for direct publishing.")
+    elif permission and not granted and raw.get("status") != "connected":
+        reasons_fr.append(f"Permission requise : {permission}.")
+        reasons_en.append(f"Required permission: {permission}.")
+
+    if conn_provider == "meta":
+        has_perm = (not permission) or (permission in granted)
+        if (platform_enabled and configured and raw.get("status") == "connected"
+                and selected.get("ad_account") and selected.get("page") and has_perm):
+            return {
+                "can_create_api": True,
+                "status": "ready",
+                "required_permission": permission,
+                "reasons_fr": [],
+                "reasons_en": [],
+            }
+        return {
+            "can_create_api": False,
+            "status": "needs_setup",
+            "required_permission": permission,
+            "reasons_fr": reasons_fr,
+            "reasons_en": reasons_en,
+        }
+
+    if conn_provider in {"google", "tiktok"}:
         reasons_fr.append(
-            "L'accès Google Ads API de production doit aussi être approuvé pour Stockman "
-            "avant toute création ; Google Shopping n'est pas proposé au Sénégal.")
+            "Le lancement direct par API est actif sur Meta (Facebook & Instagram). "
+            "Pour Google et TikTok, Stockman synchronise votre Pixel, votre catalogue et vos ventes attribuées, puis ouvre le gestionnaire d'annonces.")
         reasons_en.append(
-            "Production Google Ads API access must also be approved for Stockman "
-            "before any creation; Google Shopping is not offered in Senegal.")
-    reasons_fr.append(
-        "En attendant, exportez le brouillon ou ouvrez la plateforme : vous y créez "
-        "la campagne avec votre budget, payé directement à la plateforme.")
-    reasons_en.append(
-        "Meanwhile, export the draft or open the platform: you create the campaign "
-        "there with your budget, paid directly to the platform.")
+            "Direct API campaign launch is live on Meta (Facebook & Instagram). "
+            "For Google and TikTok, Stockman syncs your Pixel, catalog and attributed sales, then opens Ads Manager.")
     return {"can_create_api": False, "status": "closed_permissions",
             "required_permission": permission,
             "reasons_fr": reasons_fr, "reasons_en": reasons_en}
 
 
+def build_meta_graph_payloads(
+    draft: Mapping[str, Any],
+    selected: Mapping[str, Any],
+    *,
+    activate_now: bool = False,
+    whatsapp_phone: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Construit les payloads officiels Meta Marketing API (Campaign, AdSet, AdCreative, Ad)."""
+    raw_account = str(selected.get("ad_account") or "").strip()
+    if not raw_account:
+        raise CampaignDraftError(409, "meta_ad_account_missing", "Sélectionnez d'abord un compte publicitaire Meta.")
+    act_id = raw_account if raw_account.startswith("act_") else f"act_{raw_account}"
+    page_id = str(selected.get("page") or "").strip()
+    if not page_id:
+        raise CampaignDraftError(409, "meta_page_missing", "Sélectionnez d'abord une Page Facebook dans Comptes & Pixels.")
+
+    status_value = "ACTIVE" if activate_now else "PAUSED"
+    objective = str(draft.get("objective") or "website_traffic")
+    pixel_id = str(selected.get("pixel") or "").strip() or None
+    ig_actor_id = str(selected.get("instagram_account") or "").strip() or None
+    provider = str(draft.get("provider") or "facebook")
+
+    if objective == "sales" and pixel_id:
+        meta_objective = "OUTCOME_SALES"
+        optimization_goal = "OFFSITE_CONVERSIONS"
+    else:
+        meta_objective = "OUTCOME_TRAFFIC"
+        optimization_goal = "LINK_CLICKS"
+
+    campaign_payload: Dict[str, Any] = {
+        "name": str(draft.get("name") or "Campagne Stockman")[:150],
+        "objective": meta_objective,
+        "status": status_value,
+        "special_ad_categories": [],
+    }
+
+    minor_budget = meta_minor_units(float(draft.get("budget_amount") or 0), str(draft.get("currency") or "XOF"))
+    budget_type = str(draft.get("budget_type") or "daily")
+    start_iso = f"{draft.get('start_date')}T00:00:00+0000"
+    end_iso = f"{draft.get('end_date')}T23:59:59+0000"
+
+    targeting: Dict[str, Any] = {
+        "geo_locations": {"countries": list(draft.get("target_countries") or ["FR"])},
+    }
+    if provider == "instagram":
+        targeting["publisher_platforms"] = ["instagram"]
+    elif provider == "facebook":
+        targeting["publisher_platforms"] = ["facebook", "instagram"]
+
+    adset_payload: Dict[str, Any] = {
+        "name": f"{draft.get('name') or 'Campagne'} — Ensemble"[:150],
+        "billing_event": "IMPRESSIONS",
+        "optimization_goal": optimization_goal,
+        "bid_strategy": "LOWEST_COST_WITHOUT_CAP",
+        "targeting": targeting,
+        "start_time": start_iso,
+        "status": status_value,
+    }
+    if budget_type == "total":
+        adset_payload["lifetime_budget"] = minor_budget
+        adset_payload["end_time"] = end_iso
+    else:
+        adset_payload["daily_budget"] = minor_budget
+        if int(draft.get("duration_days") or 0) > 0:
+            adset_payload["end_time"] = end_iso
+
+    if meta_objective == "OUTCOME_SALES" and pixel_id:
+        adset_payload["promoted_object"] = {
+            "pixel_id": pixel_id,
+            "custom_event_type": "PURCHASE",
+        }
+
+    destination_url = str(draft.get("destination_url") or "")
+    cta_type = "SHOP_NOW"
+    if objective == "whatsapp_messages" and whatsapp_phone:
+        digits = re.sub(r"[^\d]", "", whatsapp_phone)
+        if digits:
+            msg = f"Bonjour, je suis intéressé(e) par {draft.get('product_name') or 'votre produit'} : {destination_url}"
+            destination_url = f"https://wa.me/{digits}?text={quote(msg)}"
+            cta_type = "WHATSAPP_MESSAGE"
+
+    link_data: Dict[str, Any] = {
+        "link": destination_url,
+        "message": str(draft.get("primary_text") or draft.get("product_name") or ""),
+        "name": str(draft.get("headline") or draft.get("product_name") or "")[:120],
+        "call_to_action": {
+            "type": cta_type,
+            "value": {"link": destination_url},
+        },
+    }
+    product_image = str(draft.get("product_image") or "").strip()
+    if product_image.startswith("https://") or product_image.startswith("http://"):
+        link_data["picture"] = product_image
+
+    story_spec: Dict[str, Any] = {
+        "page_id": page_id,
+        "link_data": link_data,
+    }
+    if ig_actor_id:
+        story_spec["instagram_actor_id"] = ig_actor_id
+
+    creative_payload: Dict[str, Any] = {
+        "name": f"{draft.get('name') or 'Campagne'} — Créa"[:150],
+        "object_story_spec": story_spec,
+    }
+
+    return {
+        "act_id": act_id,
+        "status": status_value,
+        "campaign": campaign_payload,
+        "adset": adset_payload,
+        "creative": creative_payload,
+    }
+
+
 def draft_view(draft: Mapping[str, Any], api_state: Mapping[str, Any]) -> Dict[str, Any]:
-    """Vue commerçant d'un brouillon, avec ses actions réelles (export, ouverture)."""
+    """Vue commerçant d'une campagne (brouillon ou publiée sur Meta)."""
     provider = LEGACY_PROVIDERS.get(str(draft.get("provider") or ""),
                                     str(draft.get("provider") or ""))
     open_url = PLATFORM_OPEN_URLS.get(provider)
     if provider == "whatsapp":
-        text = (f"{draft.get('product_name')} : {draft.get('destination_url')}")
+        msg = draft.get("primary_text") or draft.get("product_name")
+        text = f"{msg}\n{draft.get('destination_url')}"
         open_url = f"https://wa.me/?text={quote(text)}"
     return {
         "provider": provider,
         **{key: draft.get(key) for key in (
-            "draft_id", "status", "objective", "name", "product_id",
-            "product_name", "product_price", "budget_amount", "budget_type",
-            "budget_total", "currency", "duration_days", "start_date", "end_date",
-            "target_countries", "target_city", "destination_url", "created_at")},
+            "draft_id", "status", "objective", "name", "headline", "primary_text",
+            "product_id", "product_name", "product_price", "product_image",
+            "budget_amount", "budget_type", "budget_total", "currency",
+            "duration_days", "start_date", "end_date",
+            "target_countries", "target_city", "destination_url", "created_at",
+            "meta_campaign_id", "meta_adset_id", "meta_creative_id", "meta_ad_id",
+            "meta_status", "published_at", "meta_insights", "last_error")},
         "provider_label_fr": PROVIDER_LABELS.get(provider, {}).get("fr", provider),
         "provider_label_en": PROVIDER_LABELS.get(provider, {}).get("en", provider),
         "open_url": open_url,
@@ -434,11 +597,7 @@ def options_view(shop_country: Any, api_states: Mapping[str, Any]) -> Dict[str, 
         })
     return {"country_code": country or None, "verified_at": VERIFIED_AT,
             "providers": providers,
-            "note_fr": ("Choisissez où vos clients vous voient. À la fin, Stockman prépare "
-                        "un brouillon prêt : vous le créez sur la plateforme choisie, avec "
-                        "votre budget payé directement là-bas. Rien n'est dépensé ici et "
-                        "Stockman ne propose aucun montant."),
-            "note_en": ("Choose where customers see you. At the end, Stockman prepares a "
-                        "ready draft: you create it on the chosen platform, with your "
-                        "budget paid directly there. Nothing is spent here and Stockman "
-                        "suggests no amount.")}
+            "note_fr": ("Créez et pilotez vos publicités directement depuis Stockman sur Facebook & Instagram (compte Meta connecté), "
+                        "ou partagez en 1 clic sur WhatsApp. Votre budget est payé directement à la plateforme, sans aucun montant imposé."),
+            "note_en": ("Create and manage your ads directly from Stockman on Facebook & Instagram (connected Meta account), "
+                        "or share in 1 click on WhatsApp. Your budget is paid directly to the platform, with no suggested amount.")}
