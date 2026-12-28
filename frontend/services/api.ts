@@ -1345,6 +1345,8 @@ export const ecommerce = {
       request<any>(`/ecommerce/marketing/connections/${encodeURIComponent(provider)}/selection`, { method: 'PUT', body: { selected } }),
   disconnectAdsConnection: (provider: string) =>
       request<any>(`/ecommerce/marketing/connections/${encodeURIComponent(provider)}`, { method: 'DELETE' }),
+  syncMetaCatalog: () =>
+      request<{ synced: boolean; meta_feed_id?: string | null; catalog_synced_at?: string }>('/ecommerce/marketing/connections/meta/sync-catalog', { method: 'POST' }),
   getAdsCampaigns: (q = '') => request<any>(`/ecommerce/marketing/campaigns${q ? `?q=${encodeURIComponent(q)}` : ''}`),
   createAdsCampaignDraft: (data: any) => request<any>('/ecommerce/marketing/campaigns', { method: 'POST', body: data }),
   exportAdsCampaignDraft: (draftId: string, format: string) => request<any>(`/ecommerce/marketing/campaigns/${encodeURIComponent(draftId)}/export?format=${format}`),

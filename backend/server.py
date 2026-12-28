@@ -28890,9 +28890,79 @@ async def admin_ads_connections(admin: User = Depends(require_admin_access)):
             provider, get_api_public_base_url())
             for provider in ecommerce_ads_connections.PROVIDERS},
         "verified_at": ecommerce_ads_connections.VERIFIED_AT,
-        "note_fr": ("Fermé par défaut. Ouvrir seulement après validation de l'application "
-                    "Stockman par la plateforme et pose des variables serveur."),
+        "note_fr": ("Activé par défaut dès que les variables serveur sont configurées. "
+                    "Vous pouvez couper une plateforme à tout moment depuis cet écran."),
     }
+
+
+@api_router.post("/ecommerce/marketing/connections/meta/sync-catalog")
+async def sync_meta_catalog_feed(request: Request, user: User = Depends(require_auth)):
+    """Connecte automatiquement le flux catalogue Stockman au catalogue Meta sélectionné."""
+    account_doc = await get_marketing_account(user, write=True, request=request)
+    connections = account_doc.get("ecommerce_ads_connections") or {}
+    meta_conn = connections.get("meta") if isinstance(connections, dict) else None
+    if not isinstance(meta_conn, dict) or meta_conn.get("status") != "connected" or not meta_conn.get("sealed_access_token"):
+        raise HTTPException(status_code=409, detail="Connectez d'abord votre compte Meta.")
+    selected = meta_conn.get("selected") or {}
+    catalog_id = str(selected.get("catalog") or "").strip()
+    if not catalog_id:
+        raise HTTPException(status_code=409, detail="Sélectionnez d'abord un Catalogue produits Meta dans Comptes & Pixels.")
+
+    feeds = marketing_feed_urls(account_doc)
+    feed_url = feeds.get("meta")
+    if not feed_url:
+        raise HTTPException(status_code=422, detail="Flux catalogue indisponible pour cette boutique.")
+
+    try:
+        box = ecommerce_ads_connections.SecretBox()
+        access_token = box.open(meta_conn["sealed_access_token"])
+        version = (os.environ.get("META_GRAPH_VERSION") or "v22.0").strip().lstrip("/")
+        base = f"https://graph.facebook.com/{version}"
+        headers = {"Authorization": f"Bearer {access_token}"}
+
+        existing_feed_id = str(meta_conn.get("meta_feed_id") or "").strip()
+        if existing_feed_id:
+            await ads_http(
+                "POST",
+                f"{base}/{existing_feed_id}/uploads",
+                json={"url": feed_url},
+                headers=headers,
+            )
+            feed_id = existing_feed_id
+        else:
+            res = await ads_http(
+                "POST",
+                f"{base}/{catalog_id}/product_feeds",
+                json={
+                    "name": "Stockman Catalogue",
+                    "schedule": {"interval": "HOURLY", "url": feed_url, "hour": 0},
+                },
+                headers=headers,
+            )
+            feed_id = str(res.get("id") or "").strip()
+            if feed_id:
+                try:
+                    await ads_http(
+                        "POST",
+                        f"{base}/{feed_id}/uploads",
+                        json={"url": feed_url},
+                        headers=headers,
+                    )
+                except Exception:
+                    pass
+    except ecommerce_ads_connections.AdsConnectionError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    await db.business_accounts.update_one(
+        {"account_id": account_doc["account_id"]},
+        {"$set": {
+            "ecommerce_ads_connections.meta.meta_feed_id": feed_id or None,
+            "ecommerce_ads_connections.meta.catalog_synced_at": now_iso,
+            "updated_at": datetime.now(timezone.utc),
+        }},
+    )
+    return {"synced": True, "meta_feed_id": feed_id or None, "catalog_synced_at": now_iso}
 
 
 @api_router.put("/admin/marketing/ads-connections")

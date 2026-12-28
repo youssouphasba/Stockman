@@ -313,6 +313,20 @@ export default function MarketingSettingsCard({ canEdit, onFeedback }: Props) {
                           </TouchableOpacity>
                         ) : null}
 
+                        {connection.provider === 'meta' && connection.status === 'connected' && Boolean(chosen.catalog) ? (
+                          <TouchableOpacity
+                            accessibilityRole="button"
+                            disabled={!canEdit || busy}
+                            style={button}
+                            onPress={() => void act(
+                              () => ecommerce.syncMetaCatalog(),
+                              'Catalogue synchronisé avec Meta (mise à jour horaire automatique).',
+                            )}
+                          >
+                            <Text style={{ color: colors.text, fontWeight: '800', fontSize: FontSize.xs }}>Synchroniser mon catalogue sur Meta</Text>
+                          </TouchableOpacity>
+                        ) : null}
+
                         {types.map((type) => (
                           <View key={type} style={{ gap: 6 }}>
                             <Text style={muted}>{ASSET_LABELS[type] || type}</Text>

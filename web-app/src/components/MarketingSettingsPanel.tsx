@@ -287,6 +287,20 @@ export default function MarketingSettingsPanel({ canEdit, readOnlyMessage, onNot
                                                             </button>
                                                         )}
 
+                                                        {connection.provider === 'meta' && connection.status === 'connected' && Boolean(chosen.catalog) && (
+                                                            <button
+                                                                type="button"
+                                                                disabled={!canEdit || busy}
+                                                                onClick={() => void act(
+                                                                    () => ecommerceApi.syncMetaCatalog(),
+                                                                    'Catalogue synchronisé avec Meta (mise à jour horaire automatique).',
+                                                                )}
+                                                                className={secondaryClass}
+                                                            >
+                                                                Synchroniser mon catalogue sur Meta
+                                                            </button>
+                                                        )}
+
                                                         {connection.status !== 'not_connected' && (
                                                             <button
                                                                 type="button"
