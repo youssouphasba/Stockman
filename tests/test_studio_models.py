@@ -346,6 +346,17 @@ class StudioPreviewEnrichTests(unittest.TestCase):
         enrich_preview_payload(payload, model_category="restaurant")
         self.assertTrue(all(product["image"] == "https://example.test/p.jpg" for product in payload["products"]))
 
+    def test_eight_real_out_of_stock_products_prevent_demo_fallback(self):
+        real = [
+            {"product_id": f"oos-{i}", "name": f"Article {i}", "image": "https://example.test/p.jpg", "quantity": 0, "available": False}
+            for i in range(STUDIO_PREVIEW_MIN_REAL_PRODUCTS)
+        ]
+        supplemented = supplement_preview_products(real, model_category="bambinerie", currency="XOF")
+        self.assertEqual(supplemented["demo_products"]["source"], "real_only")
+        self.assertEqual(supplemented["demo_products"]["demo_count"], 0)
+        self.assertEqual(supplemented["demo_products"]["real_count"], STUDIO_PREVIEW_MIN_REAL_PRODUCTS)
+        self.assertTrue(all(not p.get("is_demo") for p in supplemented["products"]))
+
 
 class StudioFourTypesReworkTests(unittest.TestCase):
     """Refonte électronique, épicerie, mode, bambinerie au niveau prototype."""

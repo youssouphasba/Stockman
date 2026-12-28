@@ -285,6 +285,104 @@ const BulkEditProductRow = React.memo(function BulkEditProductRow({
 const MOBILE_PRODUCTS_FOCUS_TTL_MS = 60_000;
 const MOBILE_PRODUCTS_INSIGHTS_DELAY_MS = 1_500;
 
+function getProductThumbnailUri(rawPath?: string | null): string | undefined {
+  if (!rawPath) return undefined;
+  let full = uploads.getFullUrl(rawPath) || rawPath;
+  if (!full) return undefined;
+  if (/\/api\/public\/ecommerce\/media\/med_[0-9a-f]{24}\/960\.webp$/i.test(full)) {
+    full = full.replace(/\/960\.webp$/i, '/480.webp');
+  } else if (full.includes('/api/public/ecommerce/') && full.includes('/image?') && !/[?&]w=/.test(full)) {
+    full = `${full}&w=320`;
+  }
+  return full;
+}
+
+const CompactProductRow = React.memo(function CompactProductRow({
+  product,
+  isSelected,
+  isSelectionMode,
+  isRestaurant,
+  stockColor,
+  statusLabel,
+  formattedPrice,
+  formattedQuantity,
+  tapHint,
+  thumbnailUri,
+  primaryColor,
+  textMutedColor,
+  styles,
+  onPressProduct,
+}: {
+  product: Product;
+  isSelected: boolean;
+  isSelectionMode: boolean;
+  isRestaurant: boolean;
+  stockColor: string;
+  statusLabel: string;
+  formattedPrice: string;
+  formattedQuantity: string;
+  tapHint: string;
+  thumbnailUri?: string;
+  primaryColor: string;
+  textMutedColor: string;
+  styles: ReturnType<typeof getStyles>;
+  onPressProduct: (product: Product) => void;
+}) {
+  return (
+    <TouchableOpacity
+      style={[
+        styles.productSimpleCard,
+        isSelectionMode && isSelected && { borderColor: primaryColor, borderWidth: 1 },
+      ]}
+      onPress={() => onPressProduct(product)}
+      activeOpacity={0.85}
+    >
+      {isSelectionMode && (
+        <View style={styles.selectionIndicator}>
+          <Ionicons
+            name={isSelected ? 'checkbox' : 'square-outline'}
+            size={24}
+            color={isSelected ? primaryColor : textMutedColor}
+          />
+        </View>
+      )}
+      <View style={styles.productSimpleImageBox}>
+        {thumbnailUri ? (
+          <Image
+            source={{ uri: thumbnailUri }}
+            resizeMethod="resize"
+            fadeDuration={0}
+            style={styles.productSimpleImage}
+          />
+        ) : (
+          <Ionicons name={isRestaurant ? 'restaurant-outline' : 'cube-outline'} size={24} color={textMutedColor} />
+        )}
+      </View>
+      <View style={styles.productSimpleInfo}>
+        <Text style={styles.productSimpleName} numberOfLines={2}>{product.name}</Text>
+        <Text style={styles.productSimpleHint} numberOfLines={1}>
+          {tapHint}
+        </Text>
+        {!isRestaurant && (
+          <Text style={[styles.productSimpleState, { color: stockColor }]} numberOfLines={1}>
+            {statusLabel}
+          </Text>
+        )}
+      </View>
+      <View style={styles.productSimpleMeta}>
+        <Text style={styles.productSimplePrice} numberOfLines={1}>{formattedPrice}</Text>
+        {!isRestaurant && (
+          <View style={[styles.productSimpleStockBadge, { backgroundColor: stockColor + '18' }]}>
+            <Text style={[styles.productSimpleStockText, { color: stockColor }]} numberOfLines={1}>
+              {formattedQuantity}
+            </Text>
+          </View>
+        )}
+      </View>
+    </TouchableOpacity>
+  );
+});
+
 export default function ProductsScreen() {
   const { user } = useAuth();
   const catalogScope = JSON.stringify([user?.user_id, user?.active_store_id]);
@@ -296,7 +394,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
   const PRODUCTS_PAGE_SIZE = 100;
   const { t, i18n } = useTranslation();
   const { colors, glassStyle } = useTheme();
-  const styles = getStyles(colors, glassStyle);
+  const styles = useMemo(() => getStyles(colors, glassStyle), [colors, glassStyle]);
 
   if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
     UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -1984,6 +2082,52 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     () => recipeList.filter((recipe) => recipe.recipe_type !== 'prep'),
     [recipeList]
   );
+
+  const totalStockValue = useMemo(
+    () => (Array.isArray(productList) ? productList.reduce((sum, p) => sum + (p.quantity * p.purchase_price), 0) : 0),
+    [productList],
+  );
+
+  const selectionModeRef = useRef(isSelectionMode);
+  selectionModeRef.current = isSelectionMode;
+  const toggleSelectionRef = useRef(toggleSelection);
+  toggleSelectionRef.current = toggleSelection;
+  const handleCompactProductPress = useCallback((product: Product) => {
+    if (selectionModeRef.current) {
+      toggleSelectionRef.current(product.product_id);
+      return;
+    }
+    setSelectedProduct(product);
+    setExpandedProductId(product.product_id);
+  }, []);
+
+  const listExtraData = useMemo(() => ({
+    isSelectionMode,
+    selectedProductIds,
+    expandedProductId,
+    isInventoryMode,
+    inventoryValues,
+    forecastData,
+    seasonalityMap,
+    correlationsMap,
+    supplierLinksByProduct,
+    locationList,
+    trackedDeleteJob,
+    bulkDeleteProcessedCount,
+  }), [
+    isSelectionMode,
+    selectedProductIds,
+    expandedProductId,
+    isInventoryMode,
+    inventoryValues,
+    forecastData,
+    seasonalityMap,
+    correlationsMap,
+    supplierLinksByProduct,
+    locationList,
+    trackedDeleteJob,
+    bulkDeleteProcessedCount,
+  ]);
 
   const activeProductControlCount = useMemo(() => {
     let count = 0;
@@ -4335,7 +4479,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
               <View style={styles.valuationInfo}>
                 <Text style={styles.valuationLabel}>{t('products.total_stock_value_label')}</Text>
                 <Text style={styles.valuationValue}>
-                  {formatUserCurrency(Array.isArray(productList) ? productList.reduce((sum, p) => sum + (p.quantity * p.purchase_price), 0) : 0, user)}
+                  {formatUserCurrency(totalStockValue, user)}
                 </Text>
               </View>
               <View style={styles.valuationBadge}>
@@ -4448,7 +4592,12 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
       >
         <View style={styles.quickProductImageBox}>
           {product.image ? (
-            <Image source={{ uri: uploads.getFullUrl(product.image) || product.image }} style={styles.quickProductImage} />
+            <Image
+              source={{ uri: getProductThumbnailUri(product.image) }}
+              resizeMethod="resize"
+              fadeDuration={0}
+              style={styles.quickProductImage}
+            />
           ) : (
             <Ionicons name={isRestaurant ? 'restaurant-outline' : 'cube-outline'} size={24} color={colors.textMuted} />
           )}
@@ -4483,59 +4632,22 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
 
     if (!isInventoryMode && !isExpanded) {
       return (
-        <TouchableOpacity
-          style={[
-            styles.productSimpleCard,
-            isSelectionMode && selectedProductIds.has(product.product_id) && { borderColor: colors.primary, borderWidth: 1 },
-          ]}
-          onPress={() => {
-            if (isSelectionMode) {
-              toggleSelection(product.product_id);
-              return;
-            }
-            setSelectedProduct(product);
-            setExpandedProductId(product.product_id);
-          }}
-          activeOpacity={0.85}
-        >
-          {isSelectionMode && (
-            <View style={styles.selectionIndicator}>
-              <Ionicons
-                name={selectedProductIds.has(product.product_id) ? "checkbox" : "square-outline"}
-                size={24}
-                color={selectedProductIds.has(product.product_id) ? colors.primary : colors.textMuted}
-              />
-            </View>
-          )}
-          <View style={styles.productSimpleImageBox}>
-            {product.image ? (
-              <Image source={{ uri: uploads.getFullUrl(product.image) || product.image }} style={styles.productSimpleImage} />
-            ) : (
-              <Ionicons name={isRestaurant ? 'restaurant-outline' : 'cube-outline'} size={24} color={colors.textMuted} />
-            )}
-          </View>
-          <View style={styles.productSimpleInfo}>
-            <Text style={styles.productSimpleName} numberOfLines={2}>{product.name}</Text>
-            <Text style={styles.productSimpleHint} numberOfLines={1}>
-              {t('products.tap_for_details', 'Appuyer pour détails')}
-            </Text>
-            {!isRestaurant && (
-              <Text style={[styles.productSimpleState, { color: stockColor }]} numberOfLines={1}>
-                {getStatusLabel(product)}
-              </Text>
-            )}
-          </View>
-          <View style={styles.productSimpleMeta}>
-            <Text style={styles.productSimplePrice} numberOfLines={1}>{formatUserCurrency(product.selling_price, user)}</Text>
-            {!isRestaurant && (
-              <View style={[styles.productSimpleStockBadge, { backgroundColor: stockColor + '18' }]}>
-                <Text style={[styles.productSimpleStockText, { color: stockColor }]} numberOfLines={1}>
-                  {formatMeasurementQuantity(product.quantity, product.display_unit || product.unit)}
-                </Text>
-              </View>
-            )}
-          </View>
-        </TouchableOpacity>
+        <CompactProductRow
+          product={product}
+          isSelected={selectedProductIds.has(product.product_id)}
+          isSelectionMode={isSelectionMode}
+          isRestaurant={isRestaurant}
+          stockColor={stockColor}
+          statusLabel={isRestaurant ? '' : getStatusLabel(product)}
+          formattedPrice={formatUserCurrency(product.selling_price, user)}
+          formattedQuantity={isRestaurant ? '' : formatMeasurementQuantity(product.quantity, product.display_unit || product.unit)}
+          tapHint={t('products.tap_for_details', 'Appuyer pour détails')}
+          thumbnailUri={getProductThumbnailUri(product.image)}
+          primaryColor={colors.primary}
+          textMutedColor={colors.textMuted}
+          styles={styles}
+          onPressProduct={handleCompactProductPress}
+        />
       );
     }
 
@@ -4557,7 +4669,12 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
         <View style={styles.productHeader}>
           <View>
             {product.image ? (
-              <Image source={{ uri: uploads.getFullUrl(product.image) || product.image }} style={styles.productThumb} />
+              <Image
+                source={{ uri: getProductThumbnailUri(product.image) }}
+                resizeMethod="resize"
+                fadeDuration={0}
+                style={styles.productThumb}
+              />
             ) : (
               <View style={[styles.productThumb, { justifyContent: 'center', alignItems: 'center' }]}>
                 <Ionicons name="image-outline" size={24} color={colors.textMuted} />
@@ -4881,28 +4998,17 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
         ListHeaderComponent={renderProductsHeader()}
         ListEmptyComponent={renderProductsEmptyState}
         ListFooterComponent={renderProductsFooter}
-        initialNumToRender={10}
+        initialNumToRender={12}
         maxToRenderPerBatch={8}
-        windowSize={7}
+        windowSize={5}
         updateCellsBatchingPeriod={50}
-        removeClippedSubviews={false}
+        removeClippedSubviews={Platform.OS === 'android'}
         keyboardShouldPersistTaps="handled"
         onScrollToIndexFailed={(info) => {
           const offset = Math.max(0, info.averageItemLength * info.index);
           setTimeout(() => productListRef.current?.scrollToOffset({ offset, animated: true }), 250);
         }}
-        extraData={{
-          isSelectionMode,
-          selectedProductIds,
-          inventoryValues,
-          forecastData,
-          seasonalityMap,
-          correlationsMap,
-          supplierLinksByProduct,
-          locationList,
-          trackedDeleteJob,
-          bulkDeleteProcessedCount,
-        }}
+        extraData={listExtraData}
         contentContainerStyle={[
           styles.content,
           isSelectionMode && styles.contentWithSelectionToolbar,

@@ -54,6 +54,8 @@ export default function BoxtalSettingsPanel({ canEdit, readOnlyMessage, onNotice
     const [showAllCosts, setShowAllCosts] = useState(false);
     const mountedRef = useRef(true);
     const draftReadyRef = useRef(false);
+    const onStatusChangeRef = useRef(onStatusChange);
+    onStatusChangeRef.current = onStatusChange;
     // Pilote sandbox : interrupteur global fermé, mais boutique test autorisée à se
     // connecter en test uniquement (aucune étiquette réelle).
     const sandboxPilot = Boolean(status?.sandbox_pilot) && status?.platform_enabled === false;
@@ -67,12 +69,12 @@ export default function BoxtalSettingsPanel({ canEdit, readOnlyMessage, onNotice
         if (!mountedRef.current) return;
         setStatus(next);
         setLoadError(false);
-        onStatusChange?.(next);
+        onStatusChangeRef.current?.(next);
         if (resetDraft || !draftReadyRef.current) {
             setDraft(boxtalDraftFromStatus(next));
             draftReadyRef.current = true;
         }
-    }, [onStatusChange]);
+    }, []);
 
     const load = useCallback(async () => {
         try {

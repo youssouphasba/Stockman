@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { applyWebLanguage, SUPPORTED_WEB_LANGUAGES } from '../services/i18n';
 import {
     AlertCircle,
+    ArrowLeft,
     Bell,
     BookOpen,
     Bot,
@@ -307,7 +308,7 @@ type EcommerceStepId = 'products' | 'collections-policies' | 'appearance' | 'seo
 
 // Rubrique repliable des réglages du site : le résumé indique l'état actuel sans avoir à l'ouvrir.
 // Le contenu n'est monté qu'à la première ouverture, puis reste monté pour ne perdre aucune saisie.
-function EcommerceStep({ stepId, icon, title, summary, incomplete = false, guide, open, onToggle, children }: {
+function EcommerceStep({ stepId, icon, title, summary, incomplete = false, guide, open, hidden = false, onToggle, children }: {
     stepId: EcommerceStepId;
     icon: React.ReactNode;
     title: string;
@@ -315,21 +316,41 @@ function EcommerceStep({ stepId, icon, title, summary, incomplete = false, guide
     incomplete?: boolean;
     guide?: { todo: string; where: string; impact: string };
     open: boolean;
+    hidden?: boolean;
     onToggle: () => void;
     children: React.ReactNode;
 }) {
     const [mounted, setMounted] = useState(open);
     if (open && !mounted) setMounted(true);
     return (
-        <div id={`ecommerce-step-${stepId}`} className="scroll-mt-6 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">
-            <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-white/[0.05]">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">{icon}</span>
-                <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-black text-white">{title}</span>
-                    <span className={`mt-0.5 block truncate text-sm ${incomplete ? 'text-amber-300' : 'text-slate-400'}`}>{summary}</span>
-                </span>
-                <ChevronDown size={18} className={`shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
-            </button>
+        <div id={`ecommerce-step-${stepId}`} className={hidden ? 'hidden' : 'scroll-mt-6 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]'}>
+            {open ? (
+                <div className="space-y-3 px-5 py-4">
+                    <button
+                        type="button"
+                        onClick={onToggle}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline"
+                    >
+                        <ArrowLeft size={14} aria-hidden="true" /> Toutes les rubriques
+                    </button>
+                    <div className="flex items-center gap-4">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">{icon}</span>
+                        <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-black text-white">{title}</span>
+                            <span className={`mt-0.5 block truncate text-sm ${incomplete ? 'text-amber-300' : 'text-slate-400'}`}>{summary}</span>
+                        </span>
+                    </div>
+                </div>
+            ) : (
+                <button type="button" onClick={onToggle} aria-expanded={false} className="flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-white/[0.05]">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">{icon}</span>
+                    <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-black text-white">{title}</span>
+                        <span className={`mt-0.5 block truncate text-sm ${incomplete ? 'text-amber-300' : 'text-slate-400'}`}>{summary}</span>
+                    </span>
+                    <ChevronRight size={18} className="shrink-0 text-slate-400" aria-hidden="true" />
+                </button>
+            )}
             {mounted ? <div className={open ? 'space-y-5 border-t border-white/10 p-5' : 'hidden'}>
                 {guide ? <p className="text-sm text-slate-400">{guide.todo} Visible : {guide.where}</p> : null}
                 {children}
@@ -391,6 +412,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
     const [siteUrlCopied, setSiteUrlCopied] = useState(false);
     const [ecommerceDraft, setEcommerceDraft] = useState<any>({});
     const [ecommerceStep, setEcommerceStep] = useState<EcommerceStepId | null>(null);
+    const [ecommercePaymentTab, setEcommercePaymentTab] = useState<'online' | 'offline'>('online');
     // État Stripe Connect relu par le panneau carte ; il nourrit le résumé de l'étape Paiement.
     const [stripeStatus, setStripeStatus] = useState<StripeConnectStatus | null>(null);
     // Livraison Boxtal connectée, complète et activée : l'étape livraison est alors validée,
@@ -538,6 +560,9 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
     const ecommercePaymentSummary = ecommercePaymentParts.length
         ? ecommercePaymentParts.join(', ')
         : (ecommerceDraft.payment_instructions || '').trim() ? 'Consignes de paiement renseignées' : '';
+    const stripeFirst = ecommerceSite?.stripe_connect_eligible !== false;
+    const hasMobileMoney = ecommerceSite?.mobile_money_available !== false;
+    const hasPrimaryPaymentTab = stripeFirst || hasMobileMoney;
     const toggleEcommerceStep = (step: EcommerceStepId) => setEcommerceStep((current) => (current === step ? null : step));
     const visibleModules = MODULE_OPTIONS.filter((item) => (item.showFor === 'all' || ['restaurant', 'traiteur'].includes(sector)) && (item.key !== 'suppliers' || suppliersModuleOn));
 
@@ -548,6 +573,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
         if (new URLSearchParams(window.location.search).has('stripe_connect')) {
             setRequestedTab('ecommerce');
             setEcommerceStep('payment');
+            setEcommercePaymentTab('online');
         }
     }, []);
 
@@ -1263,7 +1289,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     <p className="mt-1 text-sm text-slate-300">{trWeb('web_text.les_resumes_ci_dessous_montrent_vos_1b942f', 'Les résumés ci-dessous montrent vos modifications, pas encore l’état en ligne. « Mettre en ligne / hors ligne » les enregistre aussi.')}</p>
                                 </div>
                             )}
-                            {ecommerceSite.readiness && (
+                            {ecommerceStep === null && ecommerceSite.readiness && (
                                 <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5" aria-label={trWeb('web_text.prete_a_vendre_2d2246', 'Prête à vendre')}>
                                     <p className="text-sm font-black text-white">
                                         {ecommerceSite.readiness.ready
@@ -1296,6 +1322,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     summary={`${ecommerceDraft.show_out_of_stock_products ? 'ruptures affichées' : 'ruptures masquées'} · ${ecommerceDraft.show_stock_quantity !== false ? 'stock affiché' : 'stock masqué'}`}
                                     guide={{ todo: trWeb('web_text.choisissez_ce_que_vos_clients_voient_632298', 'Choisissez ce que vos clients voient.'), where: "Page boutique et fiches produits.", impact: trWeb('web_text.evite_les_commandes_de_produits_indisponibles_dc2949', 'Évite les commandes de produits indisponibles.') }}
                                     open={ecommerceStep === 'products'}
+                                    hidden={ecommerceStep !== null && ecommerceStep !== 'products'}
                                     onToggle={() => toggleEcommerceStep('products')}
                                 >
                                     {storeList.length > 1 ? (
@@ -1348,6 +1375,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     summary={ecommerceSite.model_name ? trWeb('web_text.modele_5f1ffe', 'Modèle {{v0}}', { v0: (ecommerceSite.model_name) }) : trWeb('web_text.modele_couleurs_textes_et_images_d91242', 'Modèle, couleurs, textes et images')}
                                     guide={{ todo: trWeb('web_text.personnalisez_modele_couleurs_et_textes_c6569e', 'Personnalisez modèle, couleurs et textes.'), where: "Page d'accueil de votre boutique.", impact: trWeb('web_text.une_boutique_claire_inspire_confiance_b6f8f6', 'Une boutique claire inspire confiance.') }}
                                     open={ecommerceStep === 'appearance'}
+                                    hidden={ecommerceStep !== null && ecommerceStep !== 'appearance'}
                                     onToggle={() => toggleEcommerceStep('appearance')}
                                 >
                                     <EcommerceAppearancePanel
@@ -1372,6 +1400,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     incomplete={ecommerceContactCount === 0}
                                     guide={{ todo: trWeb('web_text.ajoutez_e_mail_telephone_et_adresse_ace5d5', 'Ajoutez e-mail, téléphone et adresse.'), where: "Pied de page et page contact.", impact: trWeb('web_text.vos_clients_peuvent_vous_joindre_a1012a', 'Vos clients peuvent vous joindre.') }}
                                     open={ecommerceStep === 'contact'}
+                                    hidden={ecommerceStep !== null && ecommerceStep !== 'contact'}
                                     onToggle={() => toggleEcommerceStep('contact')}
                                 >
                                     <div className="grid gap-4 md:grid-cols-2">
@@ -1398,6 +1427,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     incomplete={!boxtalReady && !ecommerceSite?.boxtal_delivery && !(ecommerceDraft.delivery_info || '').trim()}
                                     guide={{ todo: trWeb('web_text.indiquez_zones_delais_et_frais_1c3ad0', 'Indiquez zones, délais et frais.'), where: "Panier et commande.", impact: trWeb('web_text.moins_de_questions_et_d_abandons_8d2ca8', 'Moins de questions et d\'abandons.') }}
                                     open={ecommerceStep === 'delivery'}
+                                    hidden={ecommerceStep !== null && ecommerceStep !== 'delivery'}
                                     onToggle={() => toggleEcommerceStep('delivery')}
                                 >
                                     <Field label={trWeb('web_text.consignes_de_livraison_c1ae1b', 'Consignes de livraison')} hint={trWeb('web_text.zones_desservies_retrait_delais_et_frais_71325e', 'Zones desservies, retrait, délais et frais.')}>
@@ -1429,6 +1459,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     summary="Codes et remises de votre boutique"
                                     guide={{ todo: trWeb('web_text.creez_un_code_ou_une_remise_66518c', 'Créez un code ou une remise automatique.'), where: "Panier de vos clients.", impact: trWeb('web_text.donner_envie_d_acheter_sans_baisser_035394', 'Donner envie d\'acheter, sans baisser tous vos prix.') }}
                                     open={ecommerceStep === 'promotions'}
+                                    hidden={ecommerceStep !== null && ecommerceStep !== 'promotions'}
                                     onToggle={() => toggleEcommerceStep('promotions')}
                                 >
                                     <ShippingPromotionsPanel
@@ -1447,13 +1478,48 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     incomplete={!ecommercePaymentSummary || (stripeEligible && !stripeCardAvailable && ecommerceWallets.length === 0 && !(ecommerceDraft.payment_instructions || '').trim())}
                                     guide={{ todo: trWeb('web_text.activez_les_moyens_que_vous_acceptez_40b9e1', 'Activez les moyens que vous acceptez.'), where: "Étape de paiement de la commande.", impact: trWeb('web_text.vos_clients_paient_sans_vous_appeler_f6432b', 'Vos clients paient sans vous appeler.') }}
                                     open={ecommerceStep === 'payment'}
+                                    hidden={ecommerceStep !== null && ecommerceStep !== 'payment'}
                                     onToggle={() => toggleEcommerceStep('payment')}
                                 >
-                                    <EcommercePaymentSettings draft={ecommerceDraft} mobileMoneyAvailable={ecommerceSite?.mobile_money_available} wavePlatformEnabled={ecommerceSite?.wave_platform_enabled} orangeMoneyPlatformEnabled={ecommerceSite?.orange_money_platform_enabled} onChange={(patch) => setEcommerceDraft((draft: any) => ({ ...draft, ...patch }))} />
-                                    <StripeConnectPanel
-                                        onStatusChange={setStripeStatus}
-                                        onNotice={(tone, message) => setBanner({ tone, message })}
-                                    />
+                                    {hasPrimaryPaymentTab && (
+                                        <div role="tablist" className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/10 bg-white/[0.04] p-1">
+                                            <button
+                                                type="button"
+                                                role="tab"
+                                                aria-selected={ecommercePaymentTab === 'online'}
+                                                onClick={() => setEcommercePaymentTab('online')}
+                                                className={`rounded-xl px-3 py-2 text-xs font-bold transition-colors ${ecommercePaymentTab === 'online' ? 'bg-primary text-white' : 'text-slate-300 hover:bg-white/[0.06]'}`}
+                                            >
+                                                {stripeFirst ? 'Carte (Stripe)' : 'Mobile Money'}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                role="tab"
+                                                aria-selected={ecommercePaymentTab === 'offline'}
+                                                onClick={() => setEcommercePaymentTab('offline')}
+                                                className={`rounded-xl px-3 py-2 text-xs font-bold transition-colors ${ecommercePaymentTab === 'offline' ? 'bg-primary text-white' : 'text-slate-300 hover:bg-white/[0.06]'}`}
+                                            >
+                                                Livraison & stock
+                                            </button>
+                                        </div>
+                                    )}
+                                    {stripeFirst && (
+                                        <div className={ecommercePaymentTab === 'online' ? 'space-y-4' : 'hidden'}>
+                                            <StripeConnectPanel
+                                                initialStripeFees={ecommerceSite?.stripe_fees}
+                                                onStatusChange={setStripeStatus}
+                                                onNotice={(tone, message) => setBanner({ tone, message })}
+                                            />
+                                        </div>
+                                    )}
+                                    {hasMobileMoney && (
+                                        <div className={ecommercePaymentTab === 'online' ? 'space-y-4' : 'hidden'}>
+                                            <EcommercePaymentSettings mode="wallets" draft={ecommerceDraft} mobileMoneyAvailable={ecommerceSite?.mobile_money_available} wavePlatformEnabled={ecommerceSite?.wave_platform_enabled} orangeMoneyPlatformEnabled={ecommerceSite?.orange_money_platform_enabled} onChange={(patch) => setEcommerceDraft((draft: any) => ({ ...draft, ...patch }))} />
+                                        </div>
+                                    )}
+                                    <div className={!hasPrimaryPaymentTab || ecommercePaymentTab === 'offline' ? 'space-y-4' : 'hidden'}>
+                                        <EcommercePaymentSettings mode="options" draft={ecommerceDraft} mobileMoneyAvailable={ecommerceSite?.mobile_money_available} wavePlatformEnabled={ecommerceSite?.wave_platform_enabled} orangeMoneyPlatformEnabled={ecommerceSite?.orange_money_platform_enabled} onChange={(patch) => setEcommerceDraft((draft: any) => ({ ...draft, ...patch }))} />
+                                    </div>
                                 </EcommerceStep>
 
 <EcommerceStep
@@ -1463,6 +1529,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     summary={ecommerceSite.custom_domain ? `${ecommerceSite.custom_domain}${ecommerceSite.domain_status === 'verified' ? '' : ' · en attente d’activation'}` : 'Adresse Stockman'}
                                     guide={{ todo: trWeb('web_text.gardez_l_adresse_stockman_ou_connectez_8b6d66', 'Gardez l\'adresse Stockman ou connectez votre domaine.'), where: "Adresse que vous partagez à vos clients.", impact: trWeb('web_text.votre_marque_facile_a_retenir_307a8c', 'Votre marque, facile à retenir.') }}
                                     open={ecommerceStep === 'domain'}
+                                    hidden={ecommerceStep !== null && ecommerceStep !== 'domain'}
                                     onToggle={() => toggleEcommerceStep('domain')}
                                 >
                                     <EcommerceDomainPanel
@@ -1485,6 +1552,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     summary="Optionnel · à créer si utile"
                                     guide={{ todo: trWeb('web_text.regroupez_vos_produits_ecrivez_vos_conditions_2d1897', 'Regroupez vos produits ; écrivez vos conditions.'), where: "Menu, pages collections, pied de page.", impact: trWeb('web_text.navigation_claire_regles_visibles_avant_la_469e22', 'Navigation claire, règles visibles avant la commande.') }}
                                     open={ecommerceStep === 'collections-policies'}
+                                    hidden={ecommerceStep !== null && ecommerceStep !== 'collections-policies'}
                                     onToggle={() => toggleEcommerceStep('collections-policies')}
                                 >
                                     <CollectionsPoliciesPanel
@@ -1501,6 +1569,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     summary="Comptes et avis à régler"
                                     guide={{ todo: trWeb('web_text.activez_les_comptes_moderez_les_avis_72333a', 'Activez les comptes ; modérez les avis.'), where: "Compte client et fiches produits.", impact: trWeb('web_text.fidelite_et_confiance_avis_sous_votre_919761', 'Fidélité et confiance, avis sous votre contrôle.') }}
                                     open={ecommerceStep === 'customer-accounts'}
+                                    hidden={ecommerceStep !== null && ecommerceStep !== 'customer-accounts'}
                                     onToggle={() => toggleEcommerceStep('customer-accounts')}
                                 >
                                     <CustomerAccountsPanel
@@ -1517,6 +1586,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     summary={(ecommerceDraft.seo_title || '').trim() || (ecommerceDraft.seo_description || '').trim() ? trWeb('web_text.personnalise_8504df', 'Personnalisé') : trWeb('web_text.automatique_rien_a_faire_d0295d', 'Automatique · rien à faire')}
                                     guide={{ todo: trWeb('web_text.laissez_en_automatique_ou_personnalisez_1c182c', 'Laissez en automatique ou personnalisez.'), where: "Google et aperçus WhatsApp/Facebook.", impact: trWeb('web_text.votre_boutique_est_plus_facile_a_7de70a', 'Votre boutique est plus facile à trouver.') }}
                                     open={ecommerceStep === 'seo'}
+                                    hidden={ecommerceStep !== null && ecommerceStep !== 'seo'}
                                     onToggle={() => toggleEcommerceStep('seo')}
                                 >
                                     <p className="text-sm leading-6 text-slate-400">{trWeb('web_text.vide_automatique_depuis_votre_boutique_remplisse_c3cecd', 'Vide = automatique depuis votre boutique. Remplissez seulement pour personnaliser.')}</p>
@@ -1541,6 +1611,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     title="Marketing & suivi"
                                     summary="Optionnel · vos comptes publicitaires"
                                     open={ecommerceStep === 'marketing'}
+                                    hidden={ecommerceStep !== null && ecommerceStep !== 'marketing'}
                                     onToggle={() => toggleEcommerceStep('marketing')}
                                 >
                                     <MarketingSettingsPanel

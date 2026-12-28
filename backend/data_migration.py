@@ -3193,6 +3193,14 @@ async def get_draft(db, draft_id: str, owner_id: str) -> Dict[str, Any]:
     return await _rehydrate_draft_rows(db, draft)
 
 
+def _is_website_table(table: Dict[str, Any], draft: Optional[Dict[str, Any]] = None) -> bool:
+    return (
+        table.get("method") == "website"
+        or str(table.get("detected_source") or "").startswith("website_")
+        or bool((draft or {}).get("website_source_url"))
+    )
+
+
 async def change_table_kind(db, draft: Dict[str, Any], index: int, kind: str, model: Any = None) -> Dict[str, Any]:
     if kind not in KINDS:
         raise ValueError("Type de tableau inconnu")
@@ -3200,8 +3208,15 @@ async def change_table_kind(db, draft: Dict[str, Any], index: int, kind: str, mo
     if not 0 <= index < len(tables):
         raise ValueError("Tableau introuvable")
     table = tables[index]
+    is_website = _is_website_table(table, draft)
+    if is_website and kind not in (KIND_PRODUCTS, KIND_IGNORE):
+        raise ValueError("Un catalogue importé depuis un site web contient uniquement des produits.")
     mapping: Dict[str, str] = {}
-    if kind in DATA_KINDS:
+    next_method = table.get("method") if kind != KIND_IGNORE else None
+    if is_website and kind == KIND_PRODUCTS:
+        mapping = {col: col for col in table["columns"] if col in PRODUCT_ALIASES}
+        next_method = "website"
+    elif kind in DATA_KINDS:
         mapping = mapping_for_kind(table["columns"], kind)
         if table.get("method") == "ai_document":
             mapping = {field: field for field in table["columns"] if field in ALIASES_BY_KIND[kind]}
@@ -3212,11 +3227,16 @@ async def change_table_kind(db, draft: Dict[str, Any], index: int, kind: str, mo
                     mapping = result["mapping"]
             except Exception as exc:
                 logger.warning("Association IA des colonnes impossible : %s", exc)
-    table.update({"kind": kind, "mapping": mapping, "method": table.get("method") if kind != KIND_IGNORE else None})
+    table.update({"kind": kind, "mapping": mapping, "method": next_method})
     category_map = await ensure_expense_categories(db, table, model)
     await db.migration_drafts.update_one(
         {"draft_id": draft["draft_id"]},
-        {"$set": {f"tables.{index}.kind": kind, f"tables.{index}.mapping": mapping, f"tables.{index}.category_map": category_map}},
+        {"$set": {
+            f"tables.{index}.kind": kind,
+            f"tables.{index}.mapping": mapping,
+            f"tables.{index}.method": next_method,
+            f"tables.{index}.category_map": category_map,
+        }},
     )
     return await summarize_table(db, table, draft["owner_id"], draft["store_id"])
 
@@ -3226,6 +3246,8 @@ async def change_table_mapping(db, draft: Dict[str, Any], index: int, mapping: D
     if not 0 <= index < len(tables):
         raise ValueError("Tableau introuvable")
     table = tables[index]
+    if table.get("method") == "website" or str(table.get("detected_source") or "").startswith("website_"):
+        return await summarize_table(db, table, draft["owner_id"], draft["store_id"])
     allowed = ALIASES_BY_KIND.get(table["kind"]) or {}
     columns = set(table["columns"])
     cleaned = {field: column for field, column in (mapping or {}).items() if field in allowed and column in columns}

@@ -2146,9 +2146,9 @@ export type MigrationTable = {
     index: number;
     name: string;
     kind: MigrationKind;
-    method?: 'rules' | 'ai' | 'ai_document' | null;
+    method?: 'rules' | 'ai' | 'ai_document' | 'website' | null;
     confidence: number;
-    detected_source?: { id?: string; key?: string; label?: string } | null;
+    detected_source?: { id?: string; key?: string; label?: string } | string | null;
     duplicate_mode?: 'skip' | 'update';
     preserve_stock_on_update?: boolean;
     import_negative_debt_as_credit?: boolean;

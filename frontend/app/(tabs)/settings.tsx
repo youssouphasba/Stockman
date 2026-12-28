@@ -14,6 +14,7 @@ import {
   useWindowDimensions,
   DeviceEventEmitter,
   Linking,
+  BackHandler,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -429,6 +430,7 @@ export default function SettingsScreen() {
   const [starterSection, setStarterSection] = useState<StarterSettingsGroup | null>(null);
   const [showDocumentOptions, setShowDocumentOptions] = useState(false);
   const [ecommerceStep, setEcommerceStep] = useState<EcommerceStepId | null>(null);
+  const [ecommercePaymentTab, setEcommercePaymentTab] = useState<'online' | 'offline'>('online');
   // Livraison Boxtal connectée, complète et activée : l'étape livraison est alors validée,
   // même sans consignes de livraison écrites.
   const [boxtalReady, setBoxtalReady] = useState(false);
@@ -613,7 +615,17 @@ export default function SettingsScreen() {
   // Boutique en ligne → Paiement, où la carte resynchronise le statut.
   useEffect(() => {
     if (params.stripe_connect) setEcommerceStep('payment');
+    if (params.stripe_connect) setEcommercePaymentTab('online');
   }, [params.stripe_connect]);
+
+  useEffect(() => {
+    if (!ecommerceStep) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setEcommerceStep(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [ecommerceStep]);
 
   const changeStarterSection = useCallback((section: StarterSettingsGroup | null) => {
     setStarterSection(section);
@@ -624,7 +636,10 @@ export default function SettingsScreen() {
   const navigation = useNavigation();
   useEffect(() => {
     return (navigation as any).addListener('tabPress', () => {
-      if (navigation.isFocused()) changeStarterSection(null);
+      if (navigation.isFocused()) {
+        setEcommerceStep(null);
+        changeStarterSection(null);
+      }
     });
   }, [navigation, changeStarterSection]);
 
@@ -637,9 +652,9 @@ export default function SettingsScreen() {
     setShowBillingOptions(false);
   }, [user?.user_id, usesGroupedSettings, usesManagedSettings]);
 
-  function showFeedback(message: string, tone: 'success' | 'error' = 'success') {
+  const showFeedback = useCallback((message: string, tone: 'success' | 'error' = 'success') => {
     setFeedback({ tone, message });
-  }
+  }, []);
 
   function handleTogglePin() {
     if (!isPinSet) {
@@ -1172,18 +1187,21 @@ export default function SettingsScreen() {
     ? `${ecommercePaymentParts.join(', ')}${ecommerceDraft.pay_on_delivery === true ? t('settings_screen.a_la_livraison') : ''}`
     : (ecommerceDraft.payment_instructions || '').trim() ? t('settings_screen.consignes_de_paiement_renseignees') : '';
   const ecommerceFieldLabel = { color: colors.text, fontSize: FontSize.sm, fontWeight: '600' as const, marginTop: Spacing.xs };
-  const toggleEcommerceStep = (step: EcommerceStepId) => setEcommerceStep((current) => (current === step ? null : step));
+  const stripeFirst = ecommerceSite?.stripe_connect_eligible !== false;
+  const hasMobileMoney = ecommerceSite?.mobile_money_available !== false;
+  const hasPrimaryPaymentTab = stripeFirst || hasMobileMoney;
+  const toggleEcommerceStep = (step: EcommerceStepId) => {
+    setEcommerceStep((current) => {
+      const next = current === step ? null : step;
+      if (next !== null) {
+        setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), 0);
+      }
+      return next;
+    });
+  };
   const openAndScrollToEcommerceStep = (step: EcommerceStepId) => {
     setEcommerceStep(step);
-    setTimeout(() => {
-      const stepY = ecommerceStepYRef.current[step];
-      if (typeof stepY === 'number') {
-        scrollRef.current?.scrollTo({
-          y: Math.max(0, ecommerceSectionYRef.current + stepY + 40),
-          animated: true,
-        });
-      }
-    }, 120);
+    setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), 40);
   };
 
   const ecommercePublicUrl = publicShopUrl(ecommerceSite);
@@ -1618,6 +1636,7 @@ export default function SettingsScreen() {
             </TouchableOpacity>
           </View>}
           {currentStore && ecommerceSite && <>
+          {ecommerceStep === null && (<>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md }}>
             <View style={[styles.statusDot, { backgroundColor: ecommerceSite.enabled ? colors.success : colors.textMuted }]} />
             <View style={{ flex: 1, minWidth: 0 }}>
@@ -1697,6 +1716,7 @@ export default function SettingsScreen() {
               )}
             </View>
           )}
+          </>)}
 
           {ecommerceDirty && (
             <View accessibilityRole="alert" style={{ marginBottom: Spacing.md, padding: Spacing.md, gap: Spacing.sm, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.primary + '40', backgroundColor: colors.primary + '12' }}>
@@ -1721,6 +1741,7 @@ export default function SettingsScreen() {
             icon="pricetags-outline"
             guide={{ todo: "Choisissez ce que vos clients voient.", where: "Page boutique et fiches produits.", impact: "Évite les commandes de produits indisponibles." }}
             open={ecommerceStep === 'products'}
+            hidden={ecommerceStep !== null && ecommerceStep !== 'products'}
             onLayout={(e) => { ecommerceStepYRef.current.products = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('products')}
             styles={styles}
@@ -1783,6 +1804,7 @@ export default function SettingsScreen() {
             icon="color-palette-outline"
             guide={{ todo: "Personnalisez modèle, couleurs et textes.", where: "Page d'accueil de votre boutique.", impact: "Une boutique claire inspire confiance." }}
             open={ecommerceStep === 'appearance'}
+            hidden={ecommerceStep !== null && ecommerceStep !== 'appearance'}
             onLayout={(e) => { ecommerceStepYRef.current.appearance = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('appearance')}
             styles={styles}
@@ -1810,6 +1832,7 @@ export default function SettingsScreen() {
             icon="call-outline"
             guide={{ todo: "Ajoutez e-mail, téléphone et adresse.", where: "Pied de page et page contact.", impact: "Vos clients peuvent vous joindre." }}
             open={ecommerceStep === 'contact'}
+            hidden={ecommerceStep !== null && ecommerceStep !== 'contact'}
             onLayout={(e) => { ecommerceStepYRef.current.contact = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('contact')}
             styles={styles}
@@ -1864,6 +1887,7 @@ export default function SettingsScreen() {
             icon="bicycle-outline"
             guide={{ todo: "Indiquez zones, délais et frais.", where: "Panier et commande.", impact: "Moins de questions et d'abandons." }}
             open={ecommerceStep === 'delivery'}
+            hidden={ecommerceStep !== null && ecommerceStep !== 'delivery'}
             onLayout={(e) => { ecommerceStepYRef.current.delivery = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('delivery')}
             styles={styles}
@@ -1890,6 +1914,7 @@ export default function SettingsScreen() {
             icon="pricetag-outline"
             guide={{ todo: "Créez un code ou une remise.", where: "Panier et commande du client.", impact: "Donne une raison d'acheter maintenant." }}
             open={ecommerceStep === 'promotions'}
+            hidden={ecommerceStep !== null && ecommerceStep !== 'promotions'}
             onLayout={(e) => { ecommerceStepYRef.current.promotions = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('promotions')}
             styles={styles}
@@ -1905,17 +1930,73 @@ export default function SettingsScreen() {
             icon="wallet-outline"
             guide={{ todo: "Activez les moyens que vous acceptez.", where: "Étape de paiement de la commande.", impact: "Vos clients paient sans vous appeler." }}
             open={ecommerceStep === 'payment'}
+            hidden={ecommerceStep !== null && ecommerceStep !== 'payment'}
             onLayout={(e) => { ecommerceStepYRef.current.payment = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('payment')}
             styles={styles}
             colors={colors}
           >
-            <EcommercePaymentCard draft={ecommerceDraft} mobileMoneyAvailable={ecommerceSite?.mobile_money_available} wavePlatformEnabled={ecommerceSite?.wave_platform_enabled} orangeMoneyPlatformEnabled={ecommerceSite?.orange_money_platform_enabled} canEdit={canManageStoreSettings} styles={styles} onChange={(patch) => setEcommerceDraft((draft: any) => ({ ...draft, ...patch }))} />
-            <StripeConnectCard
-              canEdit={canManageStoreSettings}
-              styles={styles}
-              onFeedback={showFeedback}
-            />
+            {hasPrimaryPaymentTab && (
+              <View
+                accessibilityRole="tablist"
+                style={{ flexDirection: 'row', gap: 6, padding: 4, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glass }}
+              >
+                <TouchableOpacity
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: ecommercePaymentTab === 'online' }}
+                  onPress={() => setEcommercePaymentTab('online')}
+                  style={{
+                    flex: 1,
+                    minHeight: 38,
+                    borderRadius: BorderRadius.sm,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    paddingHorizontal: 10,
+                    backgroundColor: ecommercePaymentTab === 'online' ? colors.primary : 'transparent',
+                  }}
+                >
+                  <Text numberOfLines={1} style={{ fontSize: FontSize.xs, fontWeight: '700', color: ecommercePaymentTab === 'online' ? '#fff' : colors.text }}>
+                    {stripeFirst ? t('ecommerce_payment.tab_stripe') : t('ecommerce_payment.tab_mobile_money')}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: ecommercePaymentTab === 'offline' }}
+                  onPress={() => setEcommercePaymentTab('offline')}
+                  style={{
+                    flex: 1,
+                    minHeight: 38,
+                    borderRadius: BorderRadius.sm,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    paddingHorizontal: 10,
+                    backgroundColor: ecommercePaymentTab === 'offline' ? colors.primary : 'transparent',
+                  }}
+                >
+                  <Text numberOfLines={1} style={{ fontSize: FontSize.xs, fontWeight: '700', color: ecommercePaymentTab === 'offline' ? '#fff' : colors.text }}>
+                    {t('ecommerce_payment.tab_offline')}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+            {stripeFirst && (
+              <View style={ecommercePaymentTab === 'online' ? undefined : { display: 'none' }}>
+                <StripeConnectCard
+                  initialStripeFees={ecommerceSite?.stripe_fees}
+                  canEdit={canManageStoreSettings}
+                  styles={styles}
+                  onFeedback={showFeedback}
+                />
+              </View>
+            )}
+            {hasMobileMoney && (
+              <View style={ecommercePaymentTab === 'online' ? undefined : { display: 'none' }}>
+                <EcommercePaymentCard mode="wallets" draft={ecommerceDraft} mobileMoneyAvailable={ecommerceSite?.mobile_money_available} wavePlatformEnabled={ecommerceSite?.wave_platform_enabled} orangeMoneyPlatformEnabled={ecommerceSite?.orange_money_platform_enabled} canEdit={canManageStoreSettings} styles={styles} onChange={(patch) => setEcommerceDraft((draft: any) => ({ ...draft, ...patch }))} />
+              </View>
+            )}
+            <View style={!hasPrimaryPaymentTab || ecommercePaymentTab === 'offline' ? undefined : { display: 'none' }}>
+              <EcommercePaymentCard mode="options" draft={ecommerceDraft} mobileMoneyAvailable={ecommerceSite?.mobile_money_available} wavePlatformEnabled={ecommerceSite?.wave_platform_enabled} orangeMoneyPlatformEnabled={ecommerceSite?.orange_money_platform_enabled} canEdit={canManageStoreSettings} styles={styles} onChange={(patch) => setEcommerceDraft((draft: any) => ({ ...draft, ...patch }))} />
+            </View>
           </EcommerceStep>
 
 <EcommerceStep
@@ -1924,6 +2005,7 @@ export default function SettingsScreen() {
             icon="link-outline"
             guide={{ todo: "Gardez votre adresse Stockman gratuite ou connectez votre propre nom de domaine.", where: "en haut de votre boutique en ligne et dans les liens partagés.", impact: "Votre marque, facile à retenir." }}
             open={ecommerceStep === 'domain'}
+            hidden={ecommerceStep !== null && ecommerceStep !== 'domain'}
             onLayout={(e) => { ecommerceStepYRef.current.domain = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('domain')}
             styles={styles}
@@ -1938,6 +2020,7 @@ export default function SettingsScreen() {
             icon="albums-outline"
             guide={{ todo: "Regroupez vos produits ; écrivez vos conditions.", where: "Menu, pages collections, pied de page.", impact: "Navigation claire, règles visibles avant la commande." }}
             open={ecommerceStep === 'collections-policies'}
+            hidden={ecommerceStep !== null && ecommerceStep !== 'collections-policies'}
             onLayout={(e) => { ecommerceStepYRef.current['collections-policies'] = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('collections-policies')}
             styles={styles}
@@ -1952,6 +2035,7 @@ export default function SettingsScreen() {
             icon="people-outline"
             guide={{ todo: "Activez les comptes ; modérez les avis.", where: "Compte client et fiches produits.", impact: "Fidélité et confiance, avis sous votre contrôle." }}
             open={ecommerceStep === 'customer-accounts'}
+            hidden={ecommerceStep !== null && ecommerceStep !== 'customer-accounts'}
             onLayout={(e) => { ecommerceStepYRef.current['customer-accounts'] = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('customer-accounts')}
             styles={styles}
@@ -1966,6 +2050,7 @@ export default function SettingsScreen() {
             icon="search-outline"
             guide={{ todo: "Laissez en automatique ou personnalisez.", where: "Google et aperçus WhatsApp/Facebook.", impact: "Votre boutique est plus facile à trouver." }}
             open={ecommerceStep === 'seo'}
+            hidden={ecommerceStep !== null && ecommerceStep !== 'seo'}
             onLayout={(e) => { ecommerceStepYRef.current.seo = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('seo')}
             styles={styles}
@@ -2006,6 +2091,7 @@ export default function SettingsScreen() {
             summary="Optionnel · vos comptes publicitaires"
             icon="megaphone-outline"
             open={ecommerceStep === 'marketing'}
+            hidden={ecommerceStep !== null && ecommerceStep !== 'marketing'}
             onLayout={(e) => { ecommerceStepYRef.current.marketing = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('marketing')}
             styles={styles}

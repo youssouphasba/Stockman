@@ -38,38 +38,59 @@ export default function CollectionsPoliciesCard({ canEdit, styles, onFeedback }:
   const [savedCollections, setSavedCollections] = useState('[]');
   const [savedPolicies, setSavedPolicies] = useState('');
   const searchTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const onFeedbackRef = useRef(onFeedback);
+  onFeedbackRef.current = onFeedback;
+  const tRef = useRef(t);
+  tRef.current = t;
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError(false);
     try {
-      const [collectionsResult, policiesResult, categoriesResult] = await Promise.all([
+      const [collectionsResult, policiesResult] = await Promise.all([
         ecommerce.getCollections(),
         ecommerce.getPolicies(),
-        categoriesApi.list().catch(() => []),
       ]);
+      if (!mountedRef.current) return;
       const loaded = normalizeCollections(collectionsResult.collections);
       setCollections(loaded);
       setSavedCollections(JSON.stringify(loaded));
       const loadedPolicies = normalizePolicies(policiesResult.policies);
       setPolicies(loadedPolicies);
       setSavedPolicies(JSON.stringify(loadedPolicies));
-      setCatalogCategories((categoriesResult || []).filter((item: any) => item?.category_id && item?.name));
+      setLoading(false);
+      // Catégories et noms de produits chargés en arrière-plan pour ne pas bloquer l'affichage.
+      categoriesApi.list()
+        .then((categoriesResult) => {
+          if (!mountedRef.current) return;
+          setCatalogCategories((categoriesResult || []).filter((item: any) => item?.category_id && item?.name));
+        })
+        .catch(() => undefined);
       const wanted = [...new Set(loaded.flatMap((item) => item.product_ids))];
       if (wanted.length) {
-        const found = await Promise.all(wanted.slice(0, 100).map((id) =>
-          productsApi.get(id).then((product: any) => [id, product?.name || id] as const).catch(() => [id, id] as const)));
-        setProductNames(Object.fromEntries(found));
+        Promise.all(wanted.slice(0, 100).map((id) =>
+          productsApi.get(id).then((product: any) => [id, product?.name || id] as const).catch(() => [id, id] as const)))
+          .then((found) => {
+            if (!mountedRef.current) return;
+            setProductNames(Object.fromEntries(found));
+          })
+          .catch(() => undefined);
       }
     } catch {
+      if (!mountedRef.current) return;
       // Échec de chargement : on ne montre pas des listes vides enregistrables
       // par-dessus les données du serveur.
       setLoadError(true);
-      onFeedback(t('collections_policies.load_error'), 'error');
-    } finally {
       setLoading(false);
+      onFeedbackRef.current(tRef.current('collections_policies.load_error'), 'error');
     }
-  }, [onFeedback, t]);
+  }, []);
 
   useEffect(() => { void load(); }, [load]);
 

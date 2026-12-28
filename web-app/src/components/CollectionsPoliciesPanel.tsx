@@ -75,38 +75,58 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
     const [openCollectionId, setOpenCollectionId] = useState<string | null>(null);
     const [draft, setDraft] = useState<ShopCollection | null>(null);
     const searchTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+    const onNoticeRef = useRef(onNotice);
+    onNoticeRef.current = onNotice;
+    const tRef = useRef(t);
+    tRef.current = t;
+    const mountedRef = useRef(true);
+
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => { mountedRef.current = false; };
+    }, []);
 
     const load = useCallback(async () => {
         setLoading(true);
         setLoadError(false);
         try {
-            const [collectionsResult, policiesResult, categoriesResult] = await Promise.all([
+            const [collectionsResult, policiesResult] = await Promise.all([
                 ecommerceApi.getCollections(),
                 ecommerceApi.getPolicies(),
-                categoriesApi.list().catch(() => []),
             ]);
+            if (!mountedRef.current) return;
             const loaded = normalizeCollections(collectionsResult.collections);
             setCollections(loaded);
             setSavedCollections(JSON.stringify(loaded));
             const loadedPolicies = normalizePolicies(policiesResult.policies);
             setPolicies(loadedPolicies);
             setSavedPolicies(JSON.stringify(loadedPolicies));
-            setCatalogCategories((categoriesResult || []).filter((item: any) => item?.category_id && item?.name));
-            // Noms des produits déjà choisis, pour les afficher sans recherche.
+            setLoading(false);
+            // Catégories et noms des produits déjà choisis chargés en arrière-plan.
+            categoriesApi.list()
+                .then((categoriesResult) => {
+                    if (!mountedRef.current) return;
+                    setCatalogCategories((categoriesResult || []).filter((item: any) => item?.category_id && item?.name));
+                })
+                .catch(() => undefined);
             const wanted = [...new Set(loaded.flatMap((item) => item.product_ids))];
             if (wanted.length) {
-                const found = await Promise.all(wanted.slice(0, 100).map((id) =>
-                    productsApi.get(id).then((product: any) => [id, product?.name || id] as const).catch(() => [id, id] as const)));
-                setProductNames(Object.fromEntries(found));
+                Promise.all(wanted.slice(0, 100).map((id) =>
+                    productsApi.get(id).then((product: any) => [id, product?.name || id] as const).catch(() => [id, id] as const)))
+                    .then((found) => {
+                        if (!mountedRef.current) return;
+                        setProductNames(Object.fromEntries(found));
+                    })
+                    .catch(() => undefined);
             }
         } catch {
+            if (!mountedRef.current) return;
             // Échec de chargement : jamais de listes vides enregistrables par-dessus le serveur.
             setLoadError(true);
-            onNotice('error', t('collections_policies.load_error'));
-        } finally {
             setLoading(false);
+            onNoticeRef.current('error', tRef.current('collections_policies.load_error'));
         }
-    }, [onNotice, t]);
+    }, []);
 
     useEffect(() => { void load(); }, [load]);
 

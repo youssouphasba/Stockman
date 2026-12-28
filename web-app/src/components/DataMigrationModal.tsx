@@ -17,6 +17,7 @@ import {
     Loader2,
     Mic,
     MicOff,
+    Package,
     Plus,
     Sparkles,
     Table2,
@@ -533,7 +534,8 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
             setWebsiteBlocked(false);
             return;
         }
-        const parsedQty = Number(websiteDefaultQty.replace(',', '.'));
+        const trimmedQty = websiteDefaultQty.trim().replace(',', '.');
+        const parsedQty = trimmedQty === '' ? 1 : Number(trimmedQty);
         const defaultQty = Number.isFinite(parsedQty) && parsedQty >= 0 ? parsedQty : 1;
         setWebsiteStarting(true);
         setWebsiteError(null);
@@ -721,7 +723,10 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
         }
     };
 
+    const isWebsiteDraft = Boolean(draft?.website_source_url)
+        || (draft?.tables || []).some((tb) => tb.method === 'website' || (typeof tb.detected_source === 'string' && tb.detected_source.startsWith('website_')));
     const importable = (draft?.tables || []).filter((table) => table.kind !== 'ignore');
+    const totalProductsAction = importable.reduce((acc, tb) => acc + (tb.products_ready || 0) + (tb.products_to_update || 0), 0);
     const canImport = importable.length > 0
         && importable.every((table) => table.missing_fields.length === 0)
         && importable.some((table) =>
@@ -816,7 +821,13 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                 </label>
             </div>
             <p className="text-[11px] leading-4 text-slate-400">
-                {trWeb('web_text.la_plupart_des_sites_ne_publient_6cf665', 'La plupart des sites ne publient pas les quantités exactes. Les articles indiqués « en stock » recevront cette quantité initiale (ajustable avant l’import ou en inventaire).')} </p>
+                {trWeb('web_text.la_plupart_des_sites_ne_publient_6cf665', 'La plupart des sites ne publient pas les quantités exactes. Les articles indiqués « en stock » recevront cette quantité initiale (ajustable avant l’import ou en inventaire).')}
+            </p>
+            {websiteDefaultQty.trim() === '0' && (
+                <p className="text-[11px] font-semibold leading-4 text-amber-300">
+                    Avec 0, tous les produits seront importés en rupture de stock (et masqués par défaut sur votre boutique en ligne).
+                </p>
+            )}
             <div className="space-y-2 text-xs text-slate-200">
                 <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
                     <span>{trWeb('web_text.creer_aussi_les_collections_e_commerce_6de832', 'Créer aussi les collections e-commerce')}</span>
@@ -1060,12 +1071,22 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
             );
         }
         if (table.kind === 'products') {
+            const allPreviewOutOfStock = table.preview.length > 0 && table.preview.every((row) => {
+                const rawQty = String(row.quantity ?? '').trim().replace(',', '.');
+                return rawQty !== '' && Number.isFinite(Number(rawQty)) && Number(rawQty) <= 0;
+            });
             return (
                 <div className="space-y-1">
                     <p className="text-sm font-bold text-white">{t('data_migration.products_ready', { count: table.products_ready || 0 })}</p>
                     {!!table.products_to_update && <p className="text-xs font-semibold text-sky-300">{t('data_migration.products_to_update', { count: table.products_to_update })}</p>}
                     {!!table.variants_count && <p className={meta}>{t('data_migration.variants_count', { count: table.variants_count })}</p>}
                     {!!table.products_skipped && <p className={meta}>{t('data_migration.products_skipped', { count: table.products_skipped })}</p>}
+                    {allPreviewOutOfStock && (
+                        <div className="mt-2 flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 p-2.5 text-xs text-amber-200">
+                            <AlertCircle size={14} className="mt-0.5 shrink-0" />
+                            <span>Ces articles ont une quantité à 0 : ils apparaîtront en rupture de stock tant que vous n’aurez pas saisi vos quantités.</span>
+                        </div>
+                    )}
                 </div>
             );
         }
@@ -1163,41 +1184,64 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
         const isExpanded = Boolean(expandedTables[table.index]);
         const visibleRows = isExpanded ? baseRows : baseRows.slice(0, PREVIEW_INITIAL_LIMIT);
         const dupMode = table.duplicate_mode || 'skip';
+        const isWebsiteTable = table.method === 'website'
+            || (typeof table.detected_source === 'string' && table.detected_source.startsWith('website_'))
+            || Boolean(draft?.website_source_url);
+        const detectedLabel = typeof table.detected_source === 'object' && table.detected_source?.label
+            ? table.detected_source.label
+            : null;
 
         return (
             <div key={table.index} className="space-y-3 rounded-2xl border border-white/10 bg-white/5 p-4">
                 <div className="flex flex-wrap items-center gap-2">
-                    <Table2 size={18} className="text-primary" />
+                    {isWebsiteTable ? <Globe size={18} className="text-primary" /> : <Table2 size={18} className="text-primary" />}
                     <p className="min-w-0 flex-1 truncate font-semibold text-white">{table.name}</p>
-                    {table.detected_source?.label && (
+                    {detectedLabel && (
                         <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
-                            {trWeb('web_text.export_f3e4fa', 'Export')} {table.detected_source.label}
+                            {trWeb('web_text.export_f3e4fa', 'Export')} {detectedLabel}
                         </span>
                     )}
                     <span className="text-xs text-slate-400">{t('data_migration.rows', { count: table.row_count })}</span>
                 </div>
 
-                <div>
-                    <p className="mb-2 text-xs font-bold text-slate-400">{t('data_migration.kind_question')}</p>
-                    <div className="flex flex-wrap gap-2">
-                        {KINDS.map((kind) => (
+                {isWebsiteTable ? (
+                    table.kind !== 'products' ? (
+                        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+                            <AlertCircle size={15} className="shrink-0" />
+                            <span className="flex-1">Ce catalogue provient de votre site web : il contient uniquement des produits.</span>
                             <button
-                                key={kind}
                                 type="button"
                                 disabled={busy}
-                                onClick={() => void changeKind(table, kind)}
-                                className={`rounded-full border px-3 py-1.5 text-sm transition-colors ${table.kind === kind ? 'border-primary bg-primary font-bold text-white' : 'border-white/10 text-slate-200 hover:bg-white/10'}`}
+                                onClick={() => void changeKind(table, 'products')}
+                                className="rounded-full border border-primary bg-primary px-3 py-1 text-xs font-bold text-white"
                             >
-                                {t(`data_migration.kind_${kind}`)}
+                                Rétablir en produits
                             </button>
-                        ))}
+                        </div>
+                    ) : null
+                ) : (
+                    <div>
+                        <p className="mb-2 text-xs font-bold text-slate-400">{t('data_migration.kind_question')}</p>
+                        <div className="flex flex-wrap gap-2">
+                            {KINDS.map((kind) => (
+                                <button
+                                    key={kind}
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => void changeKind(table, kind)}
+                                    className={`rounded-full border px-3 py-1.5 text-sm transition-colors ${table.kind === kind ? 'border-primary bg-primary font-bold text-white' : 'border-white/10 text-slate-200 hover:bg-white/10'}`}
+                                >
+                                    {t(`data_migration.kind_${kind}`)}
+                                </button>
+                            ))}
+                        </div>
+                        {(table.method === 'ai' || table.method === 'ai_document') && (
+                            <p className="mt-2 flex items-center gap-1 text-xs font-semibold text-primary">
+                                <Sparkles size={12} /> {t(table.method === 'ai' ? 'data_migration.recognized_ai' : 'data_migration.read_by_ai')}
+                            </p>
+                        )}
                     </div>
-                    {(table.method === 'ai' || table.method === 'ai_document') && (
-                        <p className="mt-2 flex items-center gap-1 text-xs font-semibold text-primary">
-                            <Sparkles size={12} /> {t(table.method === 'ai' ? 'data_migration.recognized_ai' : 'data_migration.read_by_ai')}
-                        </p>
-                    )}
-                </div>
+                )}
 
                 {!!table.note && table.kind !== 'ignore' && (
                     <div className="flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-xs text-amber-200">
@@ -1287,31 +1331,35 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                             </div>
                         )}
 
-                        <button type="button" onClick={() => setEditingTable(editing ? null : table.index)} className="flex items-center gap-1 text-sm font-semibold text-primary">
-                            {editing ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                            {editing ? t('data_migration.hide_columns') : t('data_migration.check_columns')}
-                        </button>
-                        {editing && (
-                            <div className="grid gap-3 sm:grid-cols-2">
-                                {fields.map((field) => (
-                                    <label key={field} className="block text-xs font-bold text-slate-400">
-                                        {fieldLabel(field)}
-                                        <select
-                                            value={table.mapping[field] || ''}
-                                            disabled={table.method === 'ai_document'}
-                                            onChange={(event) => void changeColumn(table, field, event.target.value)}
-                                            className="mt-1 w-full rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm font-normal text-white"
-                                        >
-                                            <option value="">{t('data_migration.no_column')}</option>
-                                            {table.columns.map((column) => (
-                                                <option key={column} value={column}>
-                                                    {table.method === 'ai_document' ? fieldLabel(column) : column}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </label>
-                                ))}
-                            </div>
+                        {!isWebsiteTable && (
+                            <>
+                                <button type="button" onClick={() => setEditingTable(editing ? null : table.index)} className="flex items-center gap-1 text-sm font-semibold text-primary">
+                                    {editing ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                                    {editing ? t('data_migration.hide_columns') : t('data_migration.check_columns')}
+                                </button>
+                                {editing && (
+                                    <div className="grid gap-3 sm:grid-cols-2">
+                                        {fields.map((field) => (
+                                            <label key={field} className="block text-xs font-bold text-slate-400">
+                                                {fieldLabel(field)}
+                                                <select
+                                                    value={table.mapping[field] || ''}
+                                                    disabled={table.method === 'ai_document'}
+                                                    onChange={(event) => void changeColumn(table, field, event.target.value)}
+                                                    className="mt-1 w-full rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm font-normal text-white"
+                                                >
+                                                    <option value="">{t('data_migration.no_column')}</option>
+                                                    {table.columns.map((column) => (
+                                                        <option key={column} value={column}>
+                                                            {table.method === 'ai_document' ? fieldLabel(column) : column}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </label>
+                                        ))}
+                                    </div>
+                                )}
+                            </>
                         )}
 
                         <div className="space-y-2.5 pt-1">
@@ -1342,54 +1390,136 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                                 {visibleRows.map(({ row_index, values, error: rowError, line }) => {
                                     const isEditingThis = editingRow?.tableIndex === table.index && editingRow?.rowIndex === row_index;
                                     const filled = fields.filter((field) => values[field]);
+                                    const imgUrl = (values.image_url || '').trim();
+                                    const hasHttpImage = imgUrl.startsWith('http://') || imgUrl.startsWith('https://');
+                                    const variantLabel = values.variant_name || [values.option1_value, values.option2_value, values.option3_value].filter(Boolean).join(' / ');
+                                    const rawQtyStr = (values.quantity ?? '').trim();
+                                    const hasQty = rawQtyStr !== '';
+                                    const qtyNum = hasQty ? Number(rawQtyStr.replace(',', '.')) : NaN;
+                                    const isOutOfStock = hasQty && Number.isFinite(qtyNum) && qtyNum <= 0;
                                     return (
                                         <div key={`${errorsOnly ? 'err' : 'all'}-${row_index}`} className={`rounded-xl border p-3 space-y-2 ${rowError ? 'border-amber-500/30 bg-amber-500/5' : 'border-white/10 bg-slate-900/50'}`}>
-                                            <div className="flex items-start justify-between gap-2">
-                                                <div className="min-w-0 flex-1 space-y-1">
-                                                    {rowError && (
-                                                        <p className="text-[11px] font-semibold text-amber-300">
-                                                            Ligne {line} : {rowError}
-                                                        </p>
-                                                    )}
-                                                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                                                        {filled.map((field) => (
-                                                            <span key={field} className="text-slate-300">
-                                                                <span className="text-slate-500">{fieldLabel(field)} : </span>
-                                                                <span className="font-semibold text-white">{values[field]}</span>
-                                                            </span>
-                                                        ))}
+                                            {rowError && (
+                                                <p className="text-[11px] font-semibold text-amber-300">
+                                                    Ligne {line} : {rowError}
+                                                </p>
+                                            )}
+                                            {table.kind === 'products' && !isEditingThis ? (
+                                                <div className="flex items-start gap-3">
+                                                    <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-white/5">
+                                                        {hasHttpImage ? (
+                                                            <img src={imgUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+                                                        ) : (
+                                                            <Package size={18} className="text-slate-500" />
+                                                        )}
+                                                    </div>
+                                                    <div className="min-w-0 flex-1 space-y-1">
+                                                        <div className="flex items-start justify-between gap-2">
+                                                            <p className="line-clamp-2 text-sm font-semibold text-white">
+                                                                {values.name || `Produit #${row_index + 1}`}
+                                                            </p>
+                                                            <div className="flex shrink-0 items-center gap-2">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        setAddingRowTable(null);
+                                                                        setEditingRow({ tableIndex: table.index, rowIndex: row_index });
+                                                                        setEditingValues({ ...values });
+                                                                    }}
+                                                                    className="text-slate-400 hover:text-primary"
+                                                                    aria-label="Modifier cette ligne"
+                                                                >
+                                                                    <Edit2 size={14} />
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => void deleteRow(table.index, row_index)}
+                                                                    className="text-slate-400 hover:text-rose-400"
+                                                                    aria-label="Retirer cette ligne"
+                                                                >
+                                                                    <Trash2 size={14} />
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                        <div className="flex flex-wrap gap-1.5 text-[11px]">
+                                                            {!!values.selling_price && (
+                                                                <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-slate-200">
+                                                                    Prix : <strong className="text-white">{values.selling_price}</strong>
+                                                                </span>
+                                                            )}
+                                                            {hasQty && (
+                                                                <span className={`rounded-md border px-2 py-0.5 font-semibold ${isOutOfStock ? 'border-amber-400/40 bg-amber-500/10 text-amber-300' : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'}`}>
+                                                                    {isOutOfStock ? 'Rupture (0)' : `Stock : ${rawQtyStr}`}
+                                                                </span>
+                                                            )}
+                                                            {!!values.category_name && (
+                                                                <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-slate-200">
+                                                                    {values.category_name}
+                                                                </span>
+                                                            )}
+                                                            {!!variantLabel && (
+                                                                <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-slate-200">
+                                                                    {variantLabel}
+                                                                </span>
+                                                            )}
+                                                            {!!values.sku && (
+                                                                <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-slate-300">
+                                                                    Réf. : {values.sku}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        {!!values.description && (
+                                                            <p className="line-clamp-2 text-[11px] leading-4 text-slate-400">
+                                                                {values.description}
+                                                            </p>
+                                                        )}
                                                     </div>
                                                 </div>
-                                                <div className="flex shrink-0 items-center gap-2">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => {
-                                                            setAddingRowTable(null);
-                                                            setEditingRow({ tableIndex: table.index, rowIndex: row_index });
-                                                            setEditingValues({ ...values });
-                                                        }}
-                                                        className="text-slate-400 hover:text-primary"
-                                                        aria-label={trWeb('web_text.modifier_cette_ligne_390d3b', 'Modifier cette ligne')}
-                                                    >
-                                                        <Edit2 size={14} />
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => void deleteRow(table.index, row_index)}
-                                                        className="text-slate-400 hover:text-rose-400"
-                                                        aria-label={trWeb('web_text.retirer_cette_ligne_8206f6', 'Retirer cette ligne')}
-                                                    >
-                                                        <Trash2 size={14} />
-                                                    </button>
-                                                </div>
-                                            </div>
-                                            {isEditingThis && renderRowForm(
-                                                editableFields,
-                                                editingValues,
-                                                (field, val) => setEditingValues((prev) => ({ ...prev, [field]: val })),
-                                                () => void saveRowEdit(table.index, row_index),
-                                                () => setEditingRow(null),
-                                                'Enregistrer',
+                                            ) : (
+                                                <>
+                                                    <div className="flex items-start justify-between gap-2">
+                                                        <div className="min-w-0 flex-1 space-y-1">
+                                                            <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                                                                {filled.map((field) => (
+                                                                    <span key={field} className="text-slate-300">
+                                                                        <span className="text-slate-500">{fieldLabel(field)} : </span>
+                                                                        <span className="font-semibold text-white">{values[field]}</span>
+                                                                    </span>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                        <div className="flex shrink-0 items-center gap-2">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setAddingRowTable(null);
+                                                                    setEditingRow({ tableIndex: table.index, rowIndex: row_index });
+                                                                    setEditingValues({ ...values });
+                                                                }}
+                                                                className="text-slate-400 hover:text-primary"
+                                                                aria-label={trWeb('web_text.modifier_cette_ligne_390d3b', 'Modifier cette ligne')}
+                                                            >
+                                                                <Edit2 size={14} />
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => void deleteRow(table.index, row_index)}
+                                                                className="text-slate-400 hover:text-rose-400"
+                                                                aria-label={trWeb('web_text.retirer_cette_ligne_8206f6', 'Retirer cette ligne')}
+                                                            >
+                                                                <Trash2 size={14} />
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                    {isEditingThis && renderRowForm(
+                                                        editableFields,
+                                                        editingValues,
+                                                        (field, val) => setEditingValues((prev) => ({ ...prev, [field]: val })),
+                                                        () => void saveRowEdit(table.index, row_index),
+                                                        () => setEditingRow(null),
+                                                        'Enregistrer',
+                                                    )}
+                                                </>
                                             )}
                                         </div>
                                     );
@@ -1451,16 +1581,19 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                 </div>
             )}
             {(draft?.tables || []).map(renderTable)}
-            <div className="grid gap-2 sm:grid-cols-2">
-                <Button variant="secondary" className="w-full" loading={appendingFiles} onClick={() => fileInput.current?.click()}>
-                    <Plus size={16} /> {trWeb('web_text.ajouter_des_fichiers_photos_7c98cf', 'Ajouter des fichiers / photos')} </Button>
-                <Button variant="secondary" className="w-full" onClick={() => setShowTextPanel((v) => !v)}>
-                    <Mic size={16} /> {trWeb('web_text.ajouter_du_texte_dictee_26f8ef', 'Ajouter du texte / dictée')} </Button>
-            </div>
-            {showTextPanel && renderTextPanel()}
-            <Button className="w-full" disabled={!canImport} onClick={() => void runImport()}>{t('data_migration.import_button')}</Button>
-            <p className="text-center text-xs text-slate-500">{t('data_migration.undo_hint_web')}</p>
-            <Button variant="secondary" className="w-full" onClick={() => setStep('home')}>{t('data_migration.other_file')}</Button>
+            {!isWebsiteDraft && (
+                <>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                        <Button variant="secondary" className="w-full" loading={appendingFiles} onClick={() => fileInput.current?.click()}>
+                            <Plus size={16} /> {trWeb('web_text.ajouter_des_fichiers_photos_7c98cf', 'Ajouter des fichiers / photos')}
+                        </Button>
+                        <Button variant="secondary" className="w-full" onClick={() => setShowTextPanel((v) => !v)}>
+                            <Mic size={16} /> {trWeb('web_text.ajouter_du_texte_dictee_26f8ef', 'Ajouter du texte / dictée')}
+                        </Button>
+                    </div>
+                    {showTextPanel && renderTextPanel()}
+                </>
+            )}
         </div>
     );
 
@@ -1511,7 +1644,27 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
         : t('data_migration.title');
 
     return (
-        <Modal isOpen={isOpen} onClose={() => void requestClose()} title={modalTitle} maxWidth="2xl">
+        <Modal
+            isOpen={isOpen}
+            onClose={() => void requestClose()}
+            title={modalTitle}
+            maxWidth="2xl"
+            footer={step === 'review' ? (
+                <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-center gap-3">
+                        <Button variant="secondary" size="sm" onClick={() => setStep('home')}>
+                            {isWebsiteDraft ? 'Changer de site' : t('data_migration.other_file')}
+                        </Button>
+                        <span className="text-xs text-slate-400">Annulable pendant 30 jours.</span>
+                    </div>
+                    <Button disabled={!canImport} onClick={() => void runImport()}>
+                        {isWebsiteDraft && totalProductsAction > 0
+                            ? `Importer (${totalProductsAction} produit${totalProductsAction > 1 ? 's' : ''})`
+                            : t('data_migration.import_button')}
+                    </Button>
+                </div>
+            ) : undefined}
+        >
             {adminTarget && (
                 <div className="mb-4 rounded-xl border border-primary/30 bg-primary/10 px-3.5 py-2.5 text-xs text-slate-200">
                     {trWeb('web_text.mode_concierge_admin_les_donnees_seront_ae8b05', 'Mode concierge admin : les données seront importées dans')}{' '}

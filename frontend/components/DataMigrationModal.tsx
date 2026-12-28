@@ -5,6 +5,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  ScrollView,
   StyleSheet,
   Switch,
   Text,
@@ -600,7 +601,8 @@ export default function DataMigrationModal({ visible, onClose, onImported, initi
       setWebsiteBlocked(false);
       return;
     }
-    const parsedQty = Number(websiteDefaultQty.replace(',', '.'));
+    const trimmedQty = websiteDefaultQty.trim().replace(',', '.');
+    const parsedQty = trimmedQty === '' ? 1 : Number(trimmedQty);
     const defaultQty = Number.isFinite(parsedQty) && parsedQty >= 0 ? parsedQty : 1;
     setWebsiteStarting(true);
     setWebsiteError(null);
@@ -812,7 +814,10 @@ export default function DataMigrationModal({ visible, onClose, onImported, initi
     );
   }
 
+  const isWebsiteDraft = Boolean(draft?.website_source_url)
+    || (draft?.tables || []).some((tb) => tb.method === 'website' || (typeof tb.detected_source === 'string' && tb.detected_source.startsWith('website_')));
   const importableTables = (draft?.tables || []).filter((table) => table.kind !== 'ignore');
+  const totalProductsAction = importableTables.reduce((acc, tb) => acc + (tb.products_ready || 0) + (tb.products_to_update || 0), 0);
   const canImport = importableTables.length > 0
     && importableTables.every((table) => table.missing_fields.length === 0)
     && importableTables.some((table) =>
@@ -914,6 +919,11 @@ export default function DataMigrationModal({ visible, onClose, onImported, initi
         <Text style={styles.meta}>
           La plupart des sites ne publient pas les quantités exactes. Vous pourrez ajuster chaque quantité avant l’import.
         </Text>
+        {websiteDefaultQty.trim() === '0' && (
+          <Text style={[styles.meta, { color: colors.warning, fontWeight: '600' }]}>
+            Avec 0, tous les produits seront importés en rupture de stock (et masqués par défaut sur votre boutique en ligne).
+          </Text>
+        )}
       </View>
       <View style={[styles.switchRow, { backgroundColor: colors.bgMid, borderColor: colors.divider }]}>
         <Text style={[styles.meta, styles.flex, { color: colors.text, marginTop: 0 }]}>
@@ -1218,34 +1228,66 @@ export default function DataMigrationModal({ visible, onClose, onImported, initi
     const isExpanded = Boolean(expandedTables[table.index]);
     const visibleRows = isExpanded ? baseRows : baseRows.slice(0, PREVIEW_INITIAL_LIMIT);
     const dupMode = table.duplicate_mode || 'skip';
+    const isWebsiteTable = table.method === 'website'
+      || (typeof table.detected_source === 'string' && table.detected_source.startsWith('website_'))
+      || Boolean(draft?.website_source_url);
+    const detectedLabel = typeof table.detected_source === 'object' && table.detected_source?.label
+      ? table.detected_source.label
+      : null;
+    const allPreviewOutOfStock = table.kind === 'products'
+      && table.preview.length > 0
+      && table.preview.every((row) => {
+        const rawQty = String(row.quantity ?? '').trim().replace(',', '.');
+        return rawQty !== '' && Number.isFinite(Number(rawQty)) && Number(rawQty) <= 0;
+      });
 
     return (
       <View key={table.index} style={styles.tableCard}>
         <View style={styles.tableHeader}>
-          <Ionicons name="grid-outline" size={18} color={colors.primary} />
+          <Ionicons name={isWebsiteTable ? 'globe-outline' : 'grid-outline'} size={18} color={colors.primary} />
           <Text style={[styles.cardTitle, styles.flex]} numberOfLines={1}>{table.name}</Text>
           <Text style={styles.meta}>{t('data_migration.rows', { count: table.row_count })}</Text>
         </View>
-        {table.detected_source?.label ? (
+        {detectedLabel ? (
           <View style={styles.sourceBadge}>
             <Ionicons name="checkmark-done-outline" size={13} color={colors.success} />
-            <Text style={styles.sourceBadgeText}>Export {table.detected_source.label} détecté</Text>
+            <Text style={styles.sourceBadgeText}>Export {detectedLabel} détecté</Text>
           </View>
         ) : null}
 
-        <Text style={styles.label}>{t('data_migration.kind_question')}</Text>
-        <View style={styles.row}>
-          {(['products', 'suppliers', 'customers', 'sales', 'expenses', 'ignore'] as MigrationKind[]).map((kind) => (
-            <TouchableOpacity
-              key={kind}
-              disabled={busy}
-              onPress={() => void changeKind(table, kind)}
-              style={[styles.chip, table.kind === kind && styles.chipActive]}
-            >
-              <Text style={[styles.chipText, table.kind === kind && styles.chipTextActive]}>{t(`data_migration.kind_${kind}`)}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        {isWebsiteTable ? (
+          table.kind !== 'products' ? (
+            <View style={[styles.warningBox, { alignItems: 'center' }]}>
+              <Ionicons name="alert-circle-outline" size={18} color={colors.warning} />
+              <Text style={[styles.tipText, { color: colors.warning, fontSize: FontSize.xs }]}>
+                Ce catalogue provient de votre site web : il contient uniquement des produits.
+              </Text>
+              <TouchableOpacity
+                disabled={busy}
+                onPress={() => void changeKind(table, 'products')}
+                style={[styles.smallChip, styles.chipActive]}
+              >
+                <Text style={[styles.smallChipText, styles.chipTextActive]}>Rétablir en produits</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null
+        ) : (
+          <>
+            <Text style={styles.label}>{t('data_migration.kind_question')}</Text>
+            <View style={styles.row}>
+              {(['products', 'suppliers', 'customers', 'sales', 'expenses', 'ignore'] as MigrationKind[]).map((kind) => (
+                <TouchableOpacity
+                  key={kind}
+                  disabled={busy}
+                  onPress={() => void changeKind(table, kind)}
+                  style={[styles.chip, table.kind === kind && styles.chipActive]}
+                >
+                  <Text style={[styles.chipText, table.kind === kind && styles.chipTextActive]}>{t(`data_migration.kind_${kind}`)}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </>
+        )}
         {table.method === 'ai' || table.method === 'ai_document' ? (
           <Text style={styles.aiBadge}>
             <Ionicons name="sparkles" size={12} color={colors.primary} /> {t(table.method === 'ai' ? 'data_migration.recognized_ai' : 'data_migration.read_by_ai')}
@@ -1311,6 +1353,14 @@ export default function DataMigrationModal({ visible, onClose, onImported, initi
                 {!!table.products_to_update && <Text style={[styles.meta, { color: colors.info }]}>{t('data_migration.products_to_update', { count: table.products_to_update })}</Text>}
                 {!!table.variants_count && <Text style={styles.meta}>{t('data_migration.variants_count', { count: table.variants_count })}</Text>}
                 {!!table.products_skipped && <Text style={styles.meta}>{t('data_migration.products_skipped', { count: table.products_skipped })}</Text>}
+                {allPreviewOutOfStock && (
+                  <View style={[styles.warningBox, { marginTop: 6 }]}>
+                    <Ionicons name="alert-circle-outline" size={16} color={colors.warning} />
+                    <Text style={[styles.tipText, { color: colors.warning, fontSize: FontSize.xs }]}>
+                      Ces articles ont une quantité à 0 : ils apparaîtront en rupture de stock tant que vous n’aurez pas saisi vos quantités.
+                    </Text>
+                  </View>
+                )}
               </View>
             ) : (
               <View style={styles.summary}>
@@ -1412,33 +1462,37 @@ export default function DataMigrationModal({ visible, onClose, onImported, initi
               </View>
             )}
 
-            <TouchableOpacity onPress={() => setEditingTable(editingCols ? null : table.index)} style={styles.linkRow}>
-              <Ionicons name={editingCols ? 'chevron-up' : 'options-outline'} size={16} color={colors.primary} />
-              <Text style={styles.linkText}>{editingCols ? t('data_migration.hide_columns') : t('data_migration.check_columns')}</Text>
-            </TouchableOpacity>
+            {!isWebsiteTable && (
+              <>
+                <TouchableOpacity onPress={() => setEditingTable(editingCols ? null : table.index)} style={styles.linkRow}>
+                  <Ionicons name={editingCols ? 'chevron-up' : 'options-outline'} size={16} color={colors.primary} />
+                  <Text style={styles.linkText}>{editingCols ? t('data_migration.hide_columns') : t('data_migration.check_columns')}</Text>
+                </TouchableOpacity>
 
-            {editingCols && fields.map((field) => (
-              <View key={field} style={styles.fieldBlock}>
-                <Text style={styles.label}>{fieldLabel(field)}</Text>
-                <View style={styles.wrap}>
-                  <TouchableOpacity onPress={() => void changeColumn(table, field, null)} style={[styles.smallChip, !table.mapping[field] && styles.chipActive]}>
-                    <Text style={[styles.smallChipText, !table.mapping[field] && styles.chipTextActive]}>{t('data_migration.no_column')}</Text>
-                  </TouchableOpacity>
-                  {table.columns.map((column) => (
-                    <TouchableOpacity
-                      key={column}
-                      disabled={table.method === 'ai_document'}
-                      onPress={() => void changeColumn(table, field, column)}
-                      style={[styles.smallChip, table.mapping[field] === column && styles.chipActive]}
-                    >
-                      <Text style={[styles.smallChipText, table.mapping[field] === column && styles.chipTextActive]} numberOfLines={1}>
-                        {table.method === 'ai_document' ? fieldLabel(column) : column}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
-            ))}
+                {editingCols && fields.map((field) => (
+                  <View key={field} style={styles.fieldBlock}>
+                    <Text style={styles.label}>{fieldLabel(field)}</Text>
+                    <View style={styles.wrap}>
+                      <TouchableOpacity onPress={() => void changeColumn(table, field, null)} style={[styles.smallChip, !table.mapping[field] && styles.chipActive]}>
+                        <Text style={[styles.smallChipText, !table.mapping[field] && styles.chipTextActive]}>{t('data_migration.no_column')}</Text>
+                      </TouchableOpacity>
+                      {table.columns.map((column) => (
+                        <TouchableOpacity
+                          key={column}
+                          disabled={table.method === 'ai_document'}
+                          onPress={() => void changeColumn(table, field, column)}
+                          style={[styles.smallChip, table.mapping[field] === column && styles.chipActive]}
+                        >
+                          <Text style={[styles.smallChipText, table.mapping[field] === column && styles.chipTextActive]} numberOfLines={1}>
+                            {table.method === 'ai_document' ? fieldLabel(column) : column}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </View>
+                ))}
+              </>
+            )}
 
             <View style={styles.previewSection}>
               <View style={styles.previewHeaderRow}>
@@ -1465,51 +1519,136 @@ export default function DataMigrationModal({ visible, onClose, onImported, initi
               {visibleRows.map(({ row_index, values, error: rowError, line }) => {
                 const isEditingThis = editingRow?.tableIndex === table.index && editingRow?.rowIndex === row_index;
                 const detailFields = fields.filter((field) => values[field]);
+                const imgUri = (values.image_url || '').trim();
+                const hasHttpImage = imgUri.startsWith('http://') || imgUri.startsWith('https://');
+                const variantLabel = values.variant_name || [values.option1_value, values.option2_value, values.option3_value].filter(Boolean).join(' / ');
+                const rawQtyStr = (values.quantity ?? '').trim();
+                const hasQty = rawQtyStr !== '';
+                const qtyNum = hasQty ? Number(rawQtyStr.replace(',', '.')) : NaN;
+                const isOutOfStock = hasQty && Number.isFinite(qtyNum) && qtyNum <= 0;
                 return (
                   <View key={`${errorsOnly ? 'err' : 'all'}-${row_index}`} style={[styles.itemCard, rowError ? { borderColor: colors.warning } : null]}>
                     {rowError ? (
                       <Text style={[styles.meta, { color: colors.warning, fontWeight: '600' }]}>Ligne {line} : {rowError}</Text>
                     ) : null}
-                    <View style={styles.itemCardHead}>
-                      <Text style={styles.itemCardTitle} numberOfLines={2}>
-                        {getRowTitle(table.kind as Exclude<MigrationKind, 'ignore'>, values, row_index)}
-                      </Text>
-                      <View style={styles.itemCardActions}>
-                        <TouchableOpacity
-                          onPress={() => startEditRow(table.index, row_index, values)}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                          accessibilityLabel="Modifier cette ligne"
-                        >
-                          <Ionicons name="create-outline" size={18} color={colors.primary} />
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          onPress={() => confirmDeleteRow(table.index, row_index)}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                          accessibilityLabel="Retirer cette ligne"
-                        >
-                          <Ionicons name="trash-outline" size={18} color={colors.danger} />
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-
-                    {isEditingThis ? (
-                      renderRowEditor(
-                        editableFields,
-                        editingValues,
-                        (field, val) => setEditingValues((prev) => ({ ...prev, [field]: val })),
-                        () => void saveRowEdit(table.index, row_index),
-                        () => setEditingRow(null),
-                        'Enregistrer',
-                      )
-                    ) : (
-                      <View style={styles.itemPillGrid}>
-                        {detailFields.map((field) => (
-                          <View key={field} style={styles.itemPill}>
-                            <Text style={styles.itemPillLabel}>{fieldLabel(field)} : </Text>
-                            <Text style={styles.itemPillValue}>{values[field]}</Text>
+                    {table.kind === 'products' && !isEditingThis ? (
+                      <View style={{ flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start' }}>
+                        <View style={styles.productPreviewThumbBox}>
+                          {hasHttpImage ? (
+                            <Image
+                              source={{ uri: imgUri }}
+                              resizeMethod="resize"
+                              fadeDuration={0}
+                              style={styles.productPreviewThumb}
+                            />
+                          ) : (
+                            <Ionicons name="cube-outline" size={20} color={colors.textMuted} />
+                          )}
+                        </View>
+                        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                          <View style={styles.itemCardHead}>
+                            <Text style={styles.itemCardTitle} numberOfLines={2}>
+                              {getRowTitle('products', values, row_index)}
+                            </Text>
+                            <View style={styles.itemCardActions}>
+                              <TouchableOpacity
+                                onPress={() => startEditRow(table.index, row_index, values)}
+                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                accessibilityLabel="Modifier cette ligne"
+                              >
+                                <Ionicons name="create-outline" size={18} color={colors.primary} />
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                onPress={() => confirmDeleteRow(table.index, row_index)}
+                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                accessibilityLabel="Retirer cette ligne"
+                              >
+                                <Ionicons name="trash-outline" size={18} color={colors.danger} />
+                              </TouchableOpacity>
+                            </View>
                           </View>
-                        ))}
+                          <View style={styles.itemPillGrid}>
+                            {!!values.selling_price && (
+                              <View style={styles.itemPill}>
+                                <Text style={styles.itemPillLabel}>Prix : </Text>
+                                <Text style={styles.itemPillValue}>{values.selling_price}</Text>
+                              </View>
+                            )}
+                            {hasQty && (
+                              <View style={[styles.itemPill, { borderColor: isOutOfStock ? colors.warning + '66' : colors.success + '55', backgroundColor: isOutOfStock ? colors.warning + '14' : colors.success + '12' }]}>
+                                <Text style={[styles.itemPillValue, { color: isOutOfStock ? colors.warning : colors.success }]}>
+                                  {isOutOfStock ? 'Rupture (0)' : `Stock : ${rawQtyStr}`}
+                                </Text>
+                              </View>
+                            )}
+                            {!!values.category_name && (
+                              <View style={styles.itemPill}>
+                                <Text style={styles.itemPillValue} numberOfLines={1}>{values.category_name}</Text>
+                              </View>
+                            )}
+                            {!!variantLabel && (
+                              <View style={styles.itemPill}>
+                                <Text style={styles.itemPillValue} numberOfLines={1}>{variantLabel}</Text>
+                              </View>
+                            )}
+                            {!!values.sku && (
+                              <View style={styles.itemPill}>
+                                <Text style={styles.itemPillLabel}>Réf. : </Text>
+                                <Text style={styles.itemPillValue} numberOfLines={1}>{values.sku}</Text>
+                              </View>
+                            )}
+                          </View>
+                          {!!values.description && (
+                            <Text style={[styles.meta, { marginTop: 0 }]} numberOfLines={2}>
+                              {values.description}
+                            </Text>
+                          )}
+                        </View>
                       </View>
+                    ) : (
+                      <>
+                        <View style={styles.itemCardHead}>
+                          <Text style={styles.itemCardTitle} numberOfLines={2}>
+                            {getRowTitle(table.kind as Exclude<MigrationKind, 'ignore'>, values, row_index)}
+                          </Text>
+                          <View style={styles.itemCardActions}>
+                            <TouchableOpacity
+                              onPress={() => startEditRow(table.index, row_index, values)}
+                              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                              accessibilityLabel="Modifier cette ligne"
+                            >
+                              <Ionicons name="create-outline" size={18} color={colors.primary} />
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={() => confirmDeleteRow(table.index, row_index)}
+                              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                              accessibilityLabel="Retirer cette ligne"
+                            >
+                              <Ionicons name="trash-outline" size={18} color={colors.danger} />
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+
+                        {isEditingThis ? (
+                          renderRowEditor(
+                            editableFields,
+                            editingValues,
+                            (field, val) => setEditingValues((prev) => ({ ...prev, [field]: val })),
+                            () => void saveRowEdit(table.index, row_index),
+                            () => setEditingRow(null),
+                            'Enregistrer',
+                          )
+                        ) : (
+                          <View style={styles.itemPillGrid}>
+                            {detailFields.map((field) => (
+                              <View key={field} style={styles.itemPill}>
+                                <Text style={styles.itemPillLabel}>{fieldLabel(field)} : </Text>
+                                <Text style={styles.itemPillValue}>{values[field]}</Text>
+                              </View>
+                            ))}
+                          </View>
+                        )}
+                      </>
                     )}
                   </View>
                 );
@@ -1571,36 +1710,31 @@ export default function DataMigrationModal({ visible, onClose, onImported, initi
       )}
       {(draft?.tables || []).map(renderTable)}
 
-      <View style={[styles.row, { marginBottom: Spacing.xs }]}>
-        <TouchableOpacity style={[styles.secondaryButton, styles.flex]} disabled={appendingFiles} onPress={() => void takePhoto(false)}>
-          <Ionicons name="images-outline" size={18} color={colors.primary} />
-          <Text style={styles.secondaryText}>+ Photos</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.secondaryButton, styles.flex]} disabled={appendingFiles} onPress={() => void pickFile()}>
-          <Ionicons name="document-attach-outline" size={18} color={colors.primary} />
-          <Text style={styles.secondaryText}>+ Fichier</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.secondaryButton, styles.flex]} disabled={appendingFiles} onPress={() => setShowTextPanel((v) => !v)}>
-          <Ionicons name="mic-outline" size={18} color={colors.primary} />
-          <Text style={styles.secondaryText}>+ Texte</Text>
-        </TouchableOpacity>
-      </View>
-      {showTextPanel && renderTextPanel()}
-      {appendingFiles && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 6 }}>
-          <ActivityIndicator size="small" color={colors.primary} />
-          <Text style={styles.meta}>Analyse des documents supplémentaires…</Text>
-        </View>
+      {!isWebsiteDraft && (
+        <>
+          <View style={[styles.row, { marginBottom: Spacing.xs }]}>
+            <TouchableOpacity style={[styles.secondaryButton, styles.flex]} disabled={appendingFiles} onPress={() => void takePhoto(false)}>
+              <Ionicons name="images-outline" size={18} color={colors.primary} />
+              <Text style={styles.secondaryText}>+ Photos</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.secondaryButton, styles.flex]} disabled={appendingFiles} onPress={() => void pickFile()}>
+              <Ionicons name="document-attach-outline" size={18} color={colors.primary} />
+              <Text style={styles.secondaryText}>+ Fichier</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.secondaryButton, styles.flex]} disabled={appendingFiles} onPress={() => setShowTextPanel((v) => !v)}>
+              <Ionicons name="mic-outline" size={18} color={colors.primary} />
+              <Text style={styles.secondaryText}>+ Texte</Text>
+            </TouchableOpacity>
+          </View>
+          {showTextPanel && renderTextPanel()}
+          {appendingFiles && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 6 }}>
+              <ActivityIndicator size="small" color={colors.primary} />
+              <Text style={styles.meta}>Analyse des documents supplémentaires…</Text>
+            </View>
+          )}
+        </>
       )}
-
-      <TouchableOpacity style={[styles.primaryButton, !canImport && styles.disabled]} disabled={!canImport} onPress={() => void runImport()}>
-        <Ionicons name="cloud-download-outline" size={20} color="#fff" />
-        <Text style={styles.primaryText}>{t('data_migration.import_button')}</Text>
-      </TouchableOpacity>
-      <Text style={styles.hint}>{t('data_migration.undo_hint')}</Text>
-      <TouchableOpacity style={styles.secondaryButton} onPress={() => setStep('home')}>
-        <Text style={styles.secondaryText}>{t('data_migration.other_file')}</Text>
-      </TouchableOpacity>
     </>
   );
 
@@ -1663,50 +1797,83 @@ export default function DataMigrationModal({ visible, onClose, onImported, initi
   if (!visible) return null;
 
   return (
-    <KeyboardAwareModal visible={visible} onClose={confirmClose} backgroundColor={colors.bgMid} maxHeightRatio={0.95}>
-      <View style={styles.header}>
-        <Text style={styles.title}>{t('data_migration.title')}</Text>
-        <TouchableOpacity onPress={confirmClose} disabled={step === 'analyzing' || step === 'importing' || appendingFiles} accessibilityLabel={t('common.close')}>
-          <Ionicons name="close" size={24} color={colors.text} />
-        </TouchableOpacity>
-      </View>
-      {step === 'home' && renderHome()}
-      {step === 'analyzing' && (
-        websiteJob ? (
-          <View style={styles.waiting}>
-            <ActivityIndicator size="large" color={colors.info} />
-            <Text style={styles.waitingTitle}>{t('data_migration.website_analyzing_title', 'Analyse de votre site en cours…')}</Text>
-            <Text style={[styles.meta, { color: colors.info, fontWeight: '600' }]}>{websiteJob.stage || 'Connexion au site…'}</Text>
-            {websiteJob.platform ? (
-              <View style={[styles.sourceBadge, { borderColor: colors.info + '50', backgroundColor: colors.info + '18' }]}>
-                <Text style={[styles.sourceBadgeText, { color: colors.info }]}>
-                  {websiteJob.platform === 'shopify' ? 'Shopify' : websiteJob.platform === 'woocommerce' ? 'WooCommerce' : 'Site structuré'}
+    <KeyboardAwareModal visible={visible} onClose={confirmClose} backgroundColor={colors.bgMid} maxHeightRatio={0.95} scroll={step !== 'review'}>
+      <View style={step === 'review' ? { flex: 1 } : undefined}>
+        <View style={styles.header}>
+          <Text style={styles.title}>{t('data_migration.title')}</Text>
+          <TouchableOpacity onPress={confirmClose} disabled={step === 'analyzing' || step === 'importing' || appendingFiles} accessibilityLabel={t('common.close')}>
+            <Ionicons name="close" size={24} color={colors.text} />
+          </TouchableOpacity>
+        </View>
+        {step === 'home' && renderHome()}
+        {step === 'analyzing' && (
+          websiteJob ? (
+            <View style={styles.waiting}>
+              <ActivityIndicator size="large" color={colors.info} />
+              <Text style={styles.waitingTitle}>{t('data_migration.website_analyzing_title', 'Analyse de votre site en cours…')}</Text>
+              <Text style={[styles.meta, { color: colors.info, fontWeight: '600' }]}>{websiteJob.stage || 'Connexion au site…'}</Text>
+              {websiteJob.platform ? (
+                <View style={[styles.sourceBadge, { borderColor: colors.info + '50', backgroundColor: colors.info + '18' }]}>
+                  <Text style={[styles.sourceBadgeText, { color: colors.info }]}>
+                    {websiteJob.platform === 'shopify' ? 'Shopify' : websiteJob.platform === 'woocommerce' ? 'WooCommerce' : 'Site structuré'}
+                  </Text>
+                </View>
+              ) : null}
+              {(websiteJob.discovered || 0) > 0 && (
+                <Text style={styles.meta}>
+                  {websiteJob.extracted || 0} produit(s) lu(s) · {websiteJob.discovered} détecté(s)
                 </Text>
-              </View>
-            ) : null}
-            {(websiteJob.discovered || 0) > 0 && (
-              <Text style={styles.meta}>
-                {websiteJob.extracted || 0} produit(s) lu(s) · {websiteJob.discovered} détecté(s)
-              </Text>
-            )}
-            <Text style={styles.hint}>{websiteJob.source_url}</Text>
-            <TouchableOpacity
-              style={[styles.secondaryButton, { paddingHorizontal: Spacing.lg }]}
-              onPress={() => {
-                stopWebsitePolling();
-                setWebsiteJob(null);
-                setShowWebsitePanel(true);
-                setStep('home');
-              }}
+              )}
+              <Text style={styles.hint}>{websiteJob.source_url}</Text>
+              <TouchableOpacity
+                style={[styles.secondaryButton, { paddingHorizontal: Spacing.lg }]}
+                onPress={() => {
+                  stopWebsitePolling();
+                  setWebsiteJob(null);
+                  setShowWebsitePanel(true);
+                  setStep('home');
+                }}
+              >
+                <Text style={styles.secondaryText}>Revenir</Text>
+              </TouchableOpacity>
+            </View>
+          ) : renderWaiting(t('data_migration.analyzing_title'), t('data_migration.analyzing_body'))
+        )}
+        {step === 'review' && (
+          <>
+            <ScrollView
+              style={{ flex: 1 }}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ paddingBottom: Spacing.md }}
             >
-              <Text style={styles.secondaryText}>Revenir</Text>
-            </TouchableOpacity>
-          </View>
-        ) : renderWaiting(t('data_migration.analyzing_title'), t('data_migration.analyzing_body'))
-      )}
-      {step === 'review' && renderReview()}
-      {step === 'importing' && renderWaiting(t('data_migration.importing_title'), t('data_migration.importing_body'))}
-      {step === 'report' && renderReport()}
+              {renderReview()}
+            </ScrollView>
+            <View style={styles.reviewFooter}>
+              <TouchableOpacity style={[styles.primaryButton, { marginTop: 0 }, !canImport && styles.disabled]} disabled={!canImport} onPress={() => void runImport()}>
+                <Ionicons name="cloud-download-outline" size={20} color="#fff" />
+                <Text style={styles.primaryText}>
+                  {isWebsiteDraft && totalProductsAction > 0
+                    ? `Importer (${totalProductsAction} produit${totalProductsAction > 1 ? 's' : ''})`
+                    : t('data_migration.import_button')}
+                </Text>
+              </TouchableOpacity>
+              <View style={styles.reviewFooterMetaRow}>
+                <Text style={[styles.meta, styles.flex, { marginTop: 0 }]} numberOfLines={2}>
+                  Annulable pendant 30 jours.
+                </Text>
+                <TouchableOpacity onPress={() => setStep('home')} style={styles.reviewFooterChangeBtn}>
+                  <Text style={[styles.secondaryText, { fontSize: FontSize.xs }]}>
+                    {isWebsiteDraft ? 'Changer de site' : t('data_migration.other_file')}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </>
+        )}
+        {step === 'importing' && renderWaiting(t('data_migration.importing_title'), t('data_migration.importing_body'))}
+        {step === 'report' && renderReport()}
+      </View>
     </KeyboardAwareModal>
   );
 }
@@ -1902,6 +2069,39 @@ const getStyles = (colors: any) => StyleSheet.create({
   },
   itemPillLabel: { fontSize: FontSize.xs, color: colors.textMuted },
   itemPillValue: { fontSize: FontSize.xs, fontWeight: '600', color: colors.text },
+  productPreviewThumbBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 8,
+    backgroundColor: colors.bgLight,
+    borderWidth: 1,
+    borderColor: colors.divider,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    flexShrink: 0,
+  },
+  productPreviewThumb: { width: '100%', height: '100%', resizeMode: 'cover' },
+  reviewFooter: {
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+    paddingTop: Spacing.sm,
+    gap: 6,
+    backgroundColor: colors.bgMid,
+  },
+  reviewFooterMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  reviewFooterChangeBtn: {
+    paddingVertical: 4,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    borderColor: colors.primary + '66',
+  },
   editorBox: {
     marginTop: 6,
     padding: Spacing.sm,

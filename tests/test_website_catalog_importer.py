@@ -727,6 +727,99 @@ class SignupWebsiteOnboardingTests(unittest.IsolatedAsyncioTestCase):
             await server.dismiss_website_import_job("wimp_run", user=user)
             self.assertIsNone((await server.get_latest_website_import_job(user=user))["job"])
 
+    async def test_website_table_blocks_kind_switch_to_customers_and_protects_mapping(self):
+        fake_db = _DistinctFakeDatabase()
+        cols = ["handle", "name", "selling_price", "quantity", "image_url"]
+        draft = {
+            "draft_id": "mig_web_guard",
+            "owner_id": "u1",
+            "store_id": "st1",
+            "website_source_url": "https://shop.example",
+            "tables": [{
+                "index": 0,
+                "name": "Catalogue shop.example",
+                "columns": cols,
+                "rows": [{"handle": "p1", "name": "Body bébé", "selling_price": 10, "quantity": 1, "image_url": ""}],
+                "kind": "products",
+                "mapping": {c: c for c in cols},
+                "method": "website",
+                "detected_source": "website_woocommerce",
+                "duplicate_mode": "skip",
+                "preserve_stock_on_update": False,
+                "import_negative_debt_as_credit": False,
+            }],
+        }
+        await fake_db.migration_drafts.insert_one(draft)
+
+        # Basculer vers clients ou dépenses doit être refusé
+        for forbidden in ("customers", "expenses", "sales", "suppliers"):
+            with self.assertRaises(ValueError):
+                await mig.change_table_kind(fake_db, draft, 0, forbidden)
+
+        # Modifier le mapping manuellement ne doit rien casser
+        summary_after_map = await mig.change_table_mapping(fake_db, draft, 0, {"name": "quantity"})
+        self.assertEqual(summary_after_map["mapping"], {c: c for c in cols})
+
+        # Rétablir en produits (même après une ancienne bascule) restaure mapping 1:1 et method='website'
+        draft["tables"][0]["kind"] = "customers"
+        draft["tables"][0]["mapping"] = {"name": "name"}
+        restored = await mig.change_table_kind(fake_db, draft, 0, "products")
+        self.assertEqual(restored["kind"], "products")
+        self.assertEqual(restored["method"], "website")
+        self.assertEqual(restored["mapping"], {c: c for c in cols})
+
+    def test_sitemap_accepts_www_variant_and_semantic_html_fallback(self):
+        urls = [
+            "https://www.boutique.example/product/101",
+            "https://www.boutique.example/contact",
+            "https://autre-site.example/product/999",
+        ]
+        candidates = wci._filter_candidate_urls(urls, "https://boutique.example", 20)
+        self.assertEqual(candidates, ["https://www.boutique.example/product/101"])
+
+        html_in_stock = b"""
+        <html><head><meta property="og:title" content="Casque Studio - Ma Boutique"></head>
+        <body>
+          <div class="gallery">
+            <img class="thumbnail-image" data-image="/uploads/casque-1.jpg" src="/uploads/casque-1.jpg">
+            <img class="thumbnail-image" data-image="/uploads/casque-2.jpg" src="/uploads/casque-2.jpg">
+          </div>
+          <h1 class="product-title-detail">Casque Studio Pro</h1>
+          <span class="old-price">55 000 FCFA</span>
+          <p class="product-price-detail">45 000 FCFA</p>
+          <div class="product-description-detail"><h3>Description</h3><p>Audio haute fid\xc3\xa9lit\xc3\xa9.</p></div>
+          <span class="meta-value-detail stock-status in-stock">En Stock (3 unit\xc3\xa9s)</span>
+        </body></html>
+        """
+        rows = wci.parse_product_from_html(
+            "https://www.boutique.example/product/101",
+            html_in_stock,
+            default_in_stock_qty=1.0,
+            default_out_of_stock_qty=0.0,
+        )
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row["name"], "Casque Studio Pro")
+        self.assertEqual(row["selling_price"], 45000.0)
+        self.assertEqual(row["compare_at_price"], 55000.0)
+        self.assertEqual(row["quantity"], 3.0)
+        self.assertEqual(row["image_url"], "https://www.boutique.example/uploads/casque-1.jpg")
+        self.assertEqual(len(row["gallery_urls"].split("|")), 2)
+        self.assertIn("Audio haute fidélité.", row["description"])
+
+        html_oos = html_in_stock.replace(
+            b"stock-status in-stock\">En Stock (3 unit\xc3\xa9s)",
+            b"stock-status out-of-stock\">Rupture de stock",
+        )
+        rows_oos = wci.parse_product_from_html(
+            "https://www.boutique.example/product/102",
+            html_oos,
+            default_in_stock_qty=5.0,
+            default_out_of_stock_qty=0.0,
+        )
+        self.assertEqual(len(rows_oos), 1)
+        self.assertEqual(rows_oos[0]["quantity"], 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -4206,7 +4206,9 @@
     "method_platform_disabled": "Disabled by Stockman.",
     "method_pending": "Switched on, waiting for Stripe activation: your customers do not see it yet.",
     "method_warning_sepa_debit": "Confirmation takes several days: the order only becomes “paid” after Stripe confirms, and a debit can still be rejected afterwards. Do not ship before confirmation.",
-    "method_warning_klarna": "Klarna costs much more than card: Stripe deducts its fees from each order. Only switch it on if your customers ask for it."
+    "method_warning_klarna": "Klarna costs much more than card: Stripe deducts its fees from each order. Only switch it on if your customers ask for it.",
+    "details_toggle": "Stripe fees & terms",
+    "details_hide": "Hide details"
   },
   "guide": {
     "orders": {
@@ -5173,7 +5175,7 @@
     "off": "Off",
     "none": "None",
     "shipping_enabled": "Offer my own shipping to customers",
-    "shipping_help": "Zones by country, region, city or postal code prefix: the most specific zone wins (postal code and city before country). Flat, weight-based (weight entered on each product) or cart-based rates. Free shipping only exists if you enter a threshold. Works alongside Boxtal and Denkma: the customer chooses.",
+    "shipping_help": "Zones by country, region, city or postal code (most specific wins). Flat, weight-based or cart-based rates. Works alongside your connected carriers.",
     "zone_name": "Zone name",
     "remove_zone": "Remove zone",
     "countries": "Countries (codes, comma separated)",

@@ -5,7 +5,7 @@
 // forfait, au poids ou selon le panier, franco saisi, retrait et livraison
 // locale distincts, codes et remises automatiques jugés par le serveur.
 // Sections repliées avec résumé, comme le reste des réglages boutique.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loader2, Plus, Trash2 } from 'lucide-react';
 import { categories as categoriesApi, ecommerce as ecommerceApi, products as productsApi } from '../services/api';
@@ -118,38 +118,77 @@ export default function ShippingPromotionsPanel({ canEdit, readOnlyMessage, onNo
     const [saving, setSaving] = useState<string | null>(null);
     const [productChoices, setProductChoices] = useState<Array<{ id: string; name: string }>>([]);
     const [categoryChoices, setCategoryChoices] = useState<Array<{ id: string; name: string }>>([]);
+    const onNoticeRef = useRef(onNotice);
+    onNoticeRef.current = onNotice;
+    const tRef = useRef(t);
+    tRef.current = t;
+    const mountedRef = useRef(true);
+    const catalogLoadedRef = useRef(false);
+
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => { mountedRef.current = false; };
+    }, []);
 
     const load = useCallback(async () => {
         setLoading(true);
         setLoadError(false);
         try {
-            const [shipping, promos, promoStats] = await Promise.all([
-                ecommerceApi.getShippingSettings(),
-                ecommerceApi.getPromotions(),
-                ecommerceApi.getPromotionStats().catch(() => null),
-            ]);
-            const loadedSettings = { ...emptyShippingSettings(), ...(shipping.settings || {}) };
-            setSettings(loadedSettings);
-            setSavedSettings(JSON.stringify(loadedSettings));
-            setPromotions(promos.promotions || []);
-            setSavedPromotions(JSON.stringify(promos.promotions || []));
-            setStats(promoStats);
-            const [productList, categoryList] = await Promise.all([
-                productsApi.list(undefined, 0, 200).catch(() => null),
-                categoriesApi.list().catch(() => []),
-            ]);
+            if (section === 'shipping') {
+                const shipping = await ecommerceApi.getShippingSettings();
+                if (!mountedRef.current) return;
+                const loadedSettings = { ...emptyShippingSettings(), ...(shipping.settings || {}) };
+                setSettings(loadedSettings);
+                setSavedSettings(JSON.stringify(loadedSettings));
+            } else if (section === 'promotions') {
+                const promos = await ecommerceApi.getPromotions();
+                if (!mountedRef.current) return;
+                setPromotions(promos.promotions || []);
+                setSavedPromotions(JSON.stringify(promos.promotions || []));
+                ecommerceApi.getPromotionStats()
+                    .then((promoStats) => { if (mountedRef.current) setStats(promoStats); })
+                    .catch(() => null);
+            } else {
+                const [shipping, promos] = await Promise.all([
+                    ecommerceApi.getShippingSettings(),
+                    ecommerceApi.getPromotions(),
+                ]);
+                if (!mountedRef.current) return;
+                const loadedSettings = { ...emptyShippingSettings(), ...(shipping.settings || {}) };
+                setSettings(loadedSettings);
+                setSavedSettings(JSON.stringify(loadedSettings));
+                setPromotions(promos.promotions || []);
+                setSavedPromotions(JSON.stringify(promos.promotions || []));
+                ecommerceApi.getPromotionStats()
+                    .then((promoStats) => { if (mountedRef.current) setStats(promoStats); })
+                    .catch(() => null);
+            }
+        } catch {
+            if (!mountedRef.current) return;
+            setLoadError(true);
+            onNoticeRef.current('error', tRef.current('shipping_promos.load_error'));
+        } finally {
+            if (mountedRef.current) setLoading(false);
+        }
+    }, [section]);
+
+    useEffect(() => { void load(); }, [load]);
+
+    // Produits et catégories chargés seulement quand au moins une promotion existe,
+    // en arrière-plan pour ne jamais bloquer l'affichage initial.
+    useEffect(() => {
+        if (section === 'shipping' || promotions.length === 0 || catalogLoadedRef.current) return;
+        catalogLoadedRef.current = true;
+        Promise.all([
+            productsApi.list(undefined, 0, 200).catch(() => null),
+            categoriesApi.list().catch(() => []),
+        ]).then(([productList, categoryList]) => {
+            if (!mountedRef.current) return;
             const items = Array.isArray(productList) ? productList : (productList?.items || []);
             setProductChoices(items.map((item: any) => ({ id: item.product_id, name: item.name })).filter((item: any) => item.id && item.name));
             setCategoryChoices((categoryList || []).map((item: any) => ({ id: item.category_id, name: item.name })).filter((item: any) => item.id && item.name));
-        } catch {
-            setLoadError(true);
-            onNotice('error', t('shipping_promos.load_error'));
-        } finally {
-            setLoading(false);
-        }
-    }, [onNotice, t]);
-
-    useEffect(() => { void load(); }, [load]);
+        }).catch(() => undefined);
+    }, [section, promotions.length]);
 
     async function saveShipping() {
         setSaving('shipping');
@@ -158,9 +197,9 @@ export default function ShippingPromotionsPanel({ canEdit, readOnlyMessage, onNo
             const saved = { ...emptyShippingSettings(), ...(result.settings || {}) };
             setSettings(saved);
             setSavedSettings(JSON.stringify(saved));
-            onNotice('success', t('shipping_promos.shipping_saved'));
+            onNoticeRef.current('success', tRef.current('shipping_promos.shipping_saved'));
         } catch (error: any) {
-            onNotice('error', error?.message || t('shipping_promos.save_error'));
+            onNoticeRef.current('error', error?.message || tRef.current('shipping_promos.save_error'));
         } finally {
             setSaving(null);
         }
@@ -172,10 +211,12 @@ export default function ShippingPromotionsPanel({ canEdit, readOnlyMessage, onNo
             const result = await ecommerceApi.updatePromotions(promotions);
             setPromotions(result.promotions || []);
             setSavedPromotions(JSON.stringify(result.promotions || []));
-            onNotice('success', t('shipping_promos.promotions_saved'));
-            void load();
+            onNoticeRef.current('success', tRef.current('shipping_promos.promotions_saved'));
+            ecommerceApi.getPromotionStats()
+                .then((promoStats) => { if (mountedRef.current) setStats(promoStats); })
+                .catch(() => null);
         } catch (error: any) {
-            onNotice('error', error?.message || t('shipping_promos.save_error'));
+            onNoticeRef.current('error', error?.message || tRef.current('shipping_promos.save_error'));
         } finally {
             setSaving(null);
         }

@@ -58,7 +58,7 @@ function Input({ label, hint, value, onChange, disabled, type = 'text', placehol
     );
 }
 
-export default function EcommercePaymentSettings({ draft, onChange, disabled = false, mobileMoneyAvailable, wavePlatformEnabled, orangeMoneyPlatformEnabled }: {
+export default function EcommercePaymentSettings({ draft, onChange, disabled = false, mobileMoneyAvailable, wavePlatformEnabled, orangeMoneyPlatformEnabled, mode = 'all' }: {
     // Faux hors du Sénégal : Wave et Orange Money ne sont pas proposés à cette boutique.
     mobileMoneyAvailable?: boolean;
     wavePlatformEnabled?: boolean;
@@ -66,6 +66,7 @@ export default function EcommercePaymentSettings({ draft, onChange, disabled = f
     draft: PaymentDraft;
     onChange: (patch: Partial<PaymentDraft>) => void;
     disabled?: boolean;
+    mode?: 'all' | 'wallets' | 'options';
 }) {
     useTranslation();
     const [waveConnected, setWaveConnected] = useState(false);
@@ -74,18 +75,22 @@ export default function EcommercePaymentSettings({ draft, onChange, disabled = f
     const showWave = mobileMoneyAvailable !== false && wavePlatformEnabled !== false;
     const showOrange = mobileMoneyAvailable !== false && orangeMoneyPlatformEnabled !== false;
     const mobileMoney = showWave || showOrange;
+    const showWalletsBlock = mode !== 'options' && mobileMoney;
+    const showOptionsBlock = mode !== 'wallets';
     return (
         <section className="flex flex-col gap-4 rounded-3xl border border-white/10 bg-white/[0.02] p-5" aria-labelledby="payment-settings-title">
             <div>
-                <h3 id="payment-settings-title" className="text-base font-black text-white">{trWeb('web_text.paiement_des_commandes_2ba9e2', 'Paiement des commandes')}</h3>
-                <p className="mt-1 text-sm leading-6 text-slate-400">
-                    {mobileMoney
-                        ? trWeb('web_text.vos_clients_vous_paient_directement_en_b63ee7', 'Vos clients vous paient directement, en une seule fois, articles et livraison compris. Indiquez le compte sur lequel ils doivent payer : la boutique leur affiche le numéro et le montant exact, et vous confirmez « Paiement reçu » dans la commande.')
-                        : trWeb('web_text.vos_clients_vous_paient_directement_ecrivez_d35c3d', 'Vos clients vous paient directement. Écrivez ci-dessous comment vous payer : ils le lisent avant de commander, et vous confirmez « Paiement reçu » dans la commande. Wave et Orange Money sont proposés aux boutiques du Sénégal.')}
-                </p>
+                <h3 id="payment-settings-title" className="text-base font-black text-white">
+                    {mode === 'wallets' ? 'Wave et Orange Money' : mobileMoney ? 'Paiement Mobile Money' : 'Livraison et stock'}
+                </h3>
+                {showWalletsBlock && (
+                    <p className="mt-1 text-sm leading-6 text-slate-400">
+                        Vos clients vous paient directement ; vous confirmez ensuite « Paiement reçu ».
+                    </p>
+                )}
             </div>
 
-            {showWave && <Wallet title={trWeb('web_text.wave_a24d60', 'Wave')} active={wave}>
+            {showWalletsBlock && showWave && <Wallet title={trWeb('web_text.wave_a24d60', 'Wave')} active={wave}>
                 <Input label={trWeb('web_text.votre_numero_wave_08252b', 'Votre numéro Wave')} type="tel" placeholder="77 123 45 67" value={draft.wave_phone || ''} onChange={(value) => onChange({ wave_phone: value })} disabled={disabled} />
                 <Input label={trWeb('web_text.nom_affiche_dans_wave_4f0e3a', 'Nom affiché dans Wave')} hint={trWeb('web_text.le_client_verifie_ce_nom_avant_e30a8f', 'Le client vérifie ce nom avant de payer.')} value={draft.wave_name || ''} onChange={(value) => onChange({ wave_name: value })} disabled={disabled} />
                 <div className="md:col-span-2">
@@ -94,7 +99,7 @@ export default function EcommercePaymentSettings({ draft, onChange, disabled = f
                 <WaveConnectionSettings disabled={disabled} onStatusChange={setWaveConnected} />
             </Wallet>}
 
-            {showOrange && <Wallet title={trWeb('web_text.orange_money_578246', 'Orange Money')} active={orange}>
+            {showWalletsBlock && showOrange && <Wallet title={trWeb('web_text.orange_money_578246', 'Orange Money')} active={orange}>
                 <Input label={trWeb('web_text.votre_numero_orange_money_d5568b', 'Votre numéro Orange Money')} type="tel" placeholder="77 123 45 67" value={draft.orange_money_phone || ''} onChange={(value) => onChange({ orange_money_phone: value })} disabled={disabled} />
                 <Input label={trWeb('web_text.nom_affiche_dans_orange_money_ef9011', 'Nom affiché dans Orange Money')} hint={trWeb('web_text.le_client_verifie_ce_nom_avant_e30a8f', 'Le client vérifie ce nom avant de payer.')} value={draft.orange_money_name || ''} onChange={(value) => onChange({ orange_money_name: value })} disabled={disabled} />
                 <div className="md:col-span-2">
@@ -109,39 +114,59 @@ export default function EcommercePaymentSettings({ draft, onChange, disabled = f
                 </div>
             </Wallet>}
 
-            <label className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                <input type="checkbox" checked={draft.pay_on_delivery === true} disabled={disabled} onChange={(event) => onChange({ pay_on_delivery: event.target.checked })} className="mt-1 h-4 w-4 rounded border-white/20 bg-white/10" />
-                <span>
-                    <span className="block text-sm font-black text-white">{trWeb('web_text.accepter_le_paiement_a_la_livraison_f6026d', 'Accepter le paiement à la livraison')}</span>
-                    <span className="mt-1 block text-sm leading-6 text-slate-400">
-                        {trWeb('web_text.seulement_si_vous_l_activez_le_bca03d', 'Seulement si vous l\'activez : le client peut vous payer à la réception, à domicile ou au retrait en boutique. Jamais en point relais ni avec Denkma, où personne n\'encaisse pour vous : ces commandes se paient avant le départ avec vos autres moyens.')} </span>
-                </span>
-            </label>
+            {showOptionsBlock && (
+                <>
+                    <div className="flex flex-col gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                        <label className="flex items-center justify-between gap-4">
+                            <span>
+                                <span className="block text-sm font-black text-white">{trWeb('web_text.accepter_le_paiement_a_la_livraison_f6026d', 'Accepter le paiement à la livraison')}</span>
+                                <span className="mt-0.5 block text-xs leading-5 text-slate-400">
+                                    {mobileMoney
+                                        ? 'À domicile ou au retrait en boutique (hors point relais et Denkma).'
+                                        : 'À domicile ou au retrait en boutique (hors point relais).'}
+                                </span>
+                            </span>
+                            <input type="checkbox" checked={draft.pay_on_delivery === true} disabled={disabled} onChange={(event) => onChange({ pay_on_delivery: event.target.checked })} className="h-4 w-4 shrink-0 rounded border-white/20 bg-white/10" />
+                        </label>
 
-            <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                <label className="flex items-start gap-3">
-                    <input type="checkbox" checked={draft.reservation_enabled !== false} disabled={disabled} onChange={(event) => onChange({ reservation_enabled: event.target.checked })} className="mt-1 h-4 w-4 rounded border-white/20 bg-white/10" />
-                    <span>
-                        <span className="block text-sm font-black text-white">{trWeb('web_text.reserver_le_stock_des_la_commande_4c2509', 'Réserver le stock dès la commande')}</span>
-                        <span className="mt-1 block text-sm leading-6 text-slate-400">{trWeb('web_text.les_articles_sont_mis_de_cote_ea71c6', 'Les articles sont mis de côté pour le client dès sa commande : ils ne sont plus vendables en caisse ni sur la boutique, et deux clients ne peuvent pas prendre le même dernier article.')}</span>
-                    </span>
-                </label>
-                {draft.reservation_enabled !== false && (
+                        <div className="h-px bg-white/10" />
+
+                        <label className="flex items-center justify-between gap-4">
+                            <span>
+                                <span className="block text-sm font-black text-white">{trWeb('web_text.reserver_le_stock_des_la_commande_4c2509', 'Réserver le stock dès la commande')}</span>
+                                <span className="mt-0.5 block text-xs leading-5 text-slate-400">Bloque les articles jusqu&apos;au paiement.</span>
+                            </span>
+                            <input type="checkbox" checked={draft.reservation_enabled !== false} disabled={disabled} onChange={(event) => onChange({ reservation_enabled: event.target.checked })} className="h-4 w-4 shrink-0 rounded border-white/20 bg-white/10" />
+                        </label>
+
+                        {draft.reservation_enabled !== false && (
+                            <div className="space-y-2 pt-1">
+                                <div className="flex items-center justify-between gap-4">
+                                    <span>
+                                        <span className="block text-sm font-semibold text-white">Annulation si impayé</span>
+                                        {!mobileMoney && <span className="block text-xs text-slate-400">2 h max par carte Stripe.</span>}
+                                    </span>
+                                    <label className="flex shrink-0 items-center gap-2">
+                                        <input type="number" min={1} max={168} step={1} value={draft.unpaid_expiry_hours ?? 24} disabled={disabled}
+                                            onChange={(event) => onChange({ unpaid_expiry_hours: Math.max(1, Math.min(168, parseInt(event.target.value, 10) || 24)) })}
+                                            className={`${inputClass} w-20 text-center`} />
+                                        <span className="text-sm font-semibold text-slate-300">h</span>
+                                    </label>
+                                </div>
+                                <details className="text-xs leading-5 text-slate-400">
+                                    <summary className="cursor-pointer font-bold text-primary">En savoir plus</summary>
+                                    <p className="mt-1.5">Passé ce délai, la commande impayée est annulée et le stock remis en vente (2 h max par carte Stripe). Les commandes confirmées, annoncées payées ou payables à la livraison n&apos;expirent pas.</p>
+                                </details>
+                            </div>
+                        )}
+                    </div>
+
                     <label className="flex flex-col gap-1.5">
-                        <span className="text-xs font-semibold text-slate-300">{trWeb('web_text.delai_de_paiement_avant_annulation_heures_008faf', 'Délai de paiement avant annulation (heures)')}</span>
-                        <input type="number" min={1} max={168} step={1} value={draft.unpaid_expiry_hours ?? 24} disabled={disabled}
-                            onChange={(event) => onChange({ unpaid_expiry_hours: Math.max(1, Math.min(168, parseInt(event.target.value, 10) || 24)) })}
-                            className={inputClass} />
-                        <span className="text-xs leading-5 text-slate-500">{trWeb('web_text.passe_ce_delai_sans_paiement_confirme_711f4c', 'Passé ce délai sans paiement confirmé, la commande est annulée et le stock remis en vente. Le paiement à la livraison, un paiement annoncé par le client et une commande que vous avez confirmée n’expirent pas. En ligne par Stripe, le délai est de 2 heures maximum.')}</span>
+                        <span className="text-sm font-semibold text-white">Consignes de paiement (facultatif)</span>
+                        <textarea value={draft.payment_instructions || ''} disabled={disabled} placeholder="Ex. virement bancaire, espèces au retrait en boutique…" onChange={(event) => onChange({ payment_instructions: event.target.value })} rows={3} className={`${inputClass} resize-none`} />
                     </label>
-                )}
-            </div>
-
-            <label className="flex flex-col gap-1.5">
-                <span className="text-sm font-semibold text-white">{mobileMoney ? trWeb('web_text.autres_consignes_de_paiement_facultatif_3edde8', 'Autres consignes de paiement (facultatif)') : trWeb('web_text.consignes_de_paiement_c6288d', 'Consignes de paiement')}</span>
-                <span className="text-xs leading-5 text-slate-500">{trWeb('web_text.exemple_virement_especes_au_retrait_en_aedbbc', 'Exemple : virement, espèces au retrait en boutique, délai de paiement.')}</span>
-                <textarea value={draft.payment_instructions || ''} disabled={disabled} onChange={(event) => onChange({ payment_instructions: event.target.value })} rows={3} className={`${inputClass} resize-none`} />
-            </label>
+                </>
+            )}
         </section>
     );
 }

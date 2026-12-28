@@ -825,8 +825,13 @@ def _parse_sitemap_xml(content: bytes) -> Tuple[List[str], List[str]]:
     return pages, child_sitemaps
 
 
+def _host_key(hostname: Optional[str]) -> str:
+    host = (hostname or "").lower().rstrip(".")
+    return host[4:] if host.startswith("www.") else host
+
+
 def _filter_candidate_urls(urls: Sequence[str], origin: str, limit: int) -> List[str]:
-    base_host = (urlparse(origin).hostname or "").lower()
+    base_host_key = _host_key(urlparse(origin).hostname)
     prioritized: List[str] = []
     fallback: List[str] = []
     seen: Set[str] = set()
@@ -835,7 +840,7 @@ def _filter_candidate_urls(urls: Sequence[str], origin: str, limit: int) -> List
         if not abs_u or abs_u in seen:
             continue
         parsed = urlparse(abs_u)
-        if (parsed.hostname or "").lower() != base_host:
+        if _host_key(parsed.hostname) != base_host_key:
             continue
         path = parsed.path or "/"
         if STATIC_ASSET_RE.search(path) or NON_PRODUCT_PATH_RE.search(path):
@@ -931,7 +936,14 @@ def parse_product_from_html(
 ) -> List[Dict[str, Any]]:
     """Extrait un ou plusieurs produits (ou variantes) d'une page HTML via JSON-LD puis OpenGraph."""
     try:
-        doc = lxml_html.fromstring(raw_html)
+        if isinstance(raw_html, (bytes, bytearray)):
+            try:
+                html_text = bytes(raw_html).decode("utf-8")
+            except UnicodeDecodeError:
+                html_text = bytes(raw_html).decode("latin-1", errors="replace")
+            doc = lxml_html.fromstring(html_text)
+        else:
+            doc = lxml_html.fromstring(raw_html)
     except Exception:
         return []
 
@@ -1085,7 +1097,173 @@ def parse_product_from_html(
             "unit": "pièce",
             "online_status": "online",
         }]
-    return []
+
+    # 4. Repli HTML sémantique (sites sur mesure sans JSON-LD ni balises og:price)
+    return _extract_semantic_html_product(
+        doc, page_url, handle, meta, cat_from_bc, subcat_from_bc,
+        default_in_stock_qty=default_in_stock_qty,
+        default_out_of_stock_qty=default_out_of_stock_qty,
+    )
+
+
+CURRENCY_PRICE_RE = re.compile(
+    r"(\d[\d\s\u00a0\u202f.,]{0,18})\s*(?:FCFA|F\s*CFA|XOF|XAF|EUR|€|USD|\$|GBP|£|MAD|DH|TND|CHF|CAD)"
+    r"|(?:€|EUR|\$|USD|£|GBP)\s*(\d[\d\s\u00a0\u202f.,]{0,18})",
+    re.IGNORECASE,
+)
+OLD_PRICE_CLASS_RE = re.compile(r"(?:old|compare|strike|was|crossed|before|original|promo-old|regular-price)", re.IGNORECASE)
+PRICE_CLASS_RE = re.compile(r"(?:product[-_]?price|price[-_]?detail|\bprice\b|\bprix\b)", re.IGNORECASE)
+OUT_OF_STOCK_RE = re.compile(r"(?:rupture|épuisé|epuise|out[\s_-]*of[\s_-]*stock|sold[\s_-]*out|indisponible|unavailable)", re.IGNORECASE)
+EXPLICIT_IN_STOCK_QTY_RE = re.compile(r"en\s+stock\s*\(\s*(\d+)\s*(?:unit|pi[eè]ce|article|dispo|\))", re.IGNORECASE)
+
+
+def _extract_semantic_html_product(
+    doc: Any,
+    page_url: str,
+    handle: str,
+    meta: Mapping[str, str],
+    cat_from_bc: str,
+    subcat_from_bc: str,
+    *,
+    default_in_stock_qty: float,
+    default_out_of_stock_qty: float,
+) -> List[Dict[str, Any]]:
+    """Repli HTML sémantique pour les fiches produits sans JSON-LD ni balises og:price."""
+    path = urlparse(page_url).path or ""
+    if not PRODUCT_HINT_RE.search(path):
+        return []
+
+    name = ""
+    h1_nodes = doc.xpath("//h1")
+    for h1 in h1_nodes:
+        candidate = " ".join(html_to_text(h1.text_content()).split()).strip()
+        if candidate and len(candidate) >= 2:
+            name = candidate
+            break
+    if not name:
+        og_title = html_to_text(meta.get("og:title"))
+        name = re.split(r"\s+[-|–—]\s+", og_title)[0].strip() if og_title else ""
+    if not name:
+        return []
+
+    selling_price: Optional[float] = None
+    compare_at_price: Optional[float] = None
+    price_nodes = doc.xpath(
+        "//*[contains(translate(@class,'PRICEPRIX','priceprix'),'price') "
+        "or contains(translate(@class,'PRICEPRIX','priceprix'),'prix')]"
+    )
+    for node in price_nodes:
+        cls = str(node.get("class") or "")
+        if not PRICE_CLASS_RE.search(cls):
+            continue
+        raw_text = " ".join(str(node.text_content() or "").split()).strip()
+        if not raw_text or len(raw_text) > 64:
+            continue
+        match = CURRENCY_PRICE_RE.search(raw_text)
+        if not match:
+            continue
+        num_str = (match.group(1) or match.group(2) or "").replace("\u00a0", "").replace("\u202f", "").replace(" ", "")
+        parsed_price = _clean_float(num_str)
+        if parsed_price is None or parsed_price <= 0:
+            continue
+        if OLD_PRICE_CLASS_RE.search(cls):
+            if compare_at_price is None:
+                compare_at_price = parsed_price
+        elif selling_price is None:
+            selling_price = parsed_price
+            if compare_at_price is not None:
+                break
+
+    if selling_price is None:
+        return []
+    if compare_at_price is not None and compare_at_price <= selling_price:
+        compare_at_price = None
+
+    img_candidates: List[Optional[str]] = []
+    product_imgs = doc.xpath(
+        "//img["
+        "contains(translate(@class,'THUMBNAILGALLERYPRODUCT','thumbnailgalleryproduct'),'thumbnail') "
+        "or contains(translate(@class,'THUMBNAILGALLERYPRODUCT','thumbnailgalleryproduct'),'gallery') "
+        "or contains(translate(@class,'THUMBNAILGALLERYPRODUCT','thumbnailgalleryproduct'),'product') "
+        "or @data-image "
+        "or ancestor::*[contains(translate(@class,'GALLERYTHUMBPRODUCTIMAGE','gallerythumbproductimage'),'gallery') "
+        "or contains(translate(@class,'GALLERYTHUMBPRODUCTIMAGE','gallerythumbproductimage'),'thumbnail') "
+        "or contains(translate(@class,'GALLERYTHUMBPRODUCTIMAGE','gallerythumbproductimage'),'product-image')]"
+        "]"
+    )
+    for img in product_imgs:
+        src = img.get("data-image") or img.get("data-src") or img.get("src")
+        abs_src = _abs_url(page_url, src)
+        if abs_src and not re.search(r"logo|icon|avatar|placeholder|sprite", abs_src, re.IGNORECASE):
+            img_candidates.append(abs_src)
+    og_img = _abs_url(page_url, meta.get("og:image"))
+    if not img_candidates and og_img:
+        img_candidates.append(og_img)
+    gallery = _unique_urls(img_candidates, MAX_IMAGES_PER_PRODUCT)
+
+    description = ""
+    desc_nodes = doc.xpath(
+        "//*[contains(translate(@class,'DESCRIPTION','description'),'product-description') "
+        "or contains(translate(@class,'DESCRIPTION','description'),'description-detail')]"
+    )
+    for node in desc_nodes:
+        txt = html_to_text(node.text_content())
+        # Retirer un éventuel sous-titre générique « Description et Spécifications Techniques »
+        txt = re.sub(r"^description(?:\s+et\s+sp[eé]cifications(?:\s+techniques)?)?\s*\n*", "", txt, flags=re.IGNORECASE).strip()
+        if txt:
+            description = txt
+            break
+    if not description:
+        description = html_to_text(meta.get("og:description") or meta.get("description"))
+
+    if not gallery and not description:
+        return []
+
+    qty: float = default_in_stock_qty
+    stock_nodes = doc.xpath(
+        "//*[contains(translate(@class,'STOCKAVAILABILITY','stockavailability'),'stock-status') "
+        "or contains(translate(@class,'STOCKAVAILABILITY','stockavailability'),'availability') "
+        "or contains(translate(@class,'STOCKAVAILABILITY','stockavailability'),'disponibilite')]"
+    )
+    for node in stock_nodes:
+        cls = str(node.get("class") or "")
+        st_text = " ".join(str(node.text_content() or "").split()).strip()
+        if OUT_OF_STOCK_RE.search(cls) or OUT_OF_STOCK_RE.search(st_text):
+            qty = default_out_of_stock_qty
+            break
+        m_qty = EXPLICIT_IN_STOCK_QTY_RE.search(st_text)
+        if m_qty:
+            parsed_qty = int(m_qty.group(1))
+            if parsed_qty >= 0:
+                qty = float(parsed_qty)
+            break
+
+    return [{
+        "handle": handle,
+        "name": name,
+        "category_name": cat_from_bc,
+        "subcategory": subcat_from_bc,
+        "collections": "",
+        "description": description,
+        "selling_price": selling_price,
+        "compare_at_price": compare_at_price if compare_at_price is not None else "",
+        "quantity": qty,
+        "sku": "",
+        "barcode": "",
+        "weight_kg": "",
+        "image_url": gallery[0] if gallery else "",
+        "gallery_urls": "|".join(gallery),
+        "variant_image_url": "",
+        "option1_name": "",
+        "option1_value": "",
+        "option2_name": "",
+        "option2_value": "",
+        "option3_name": "",
+        "option3_value": "",
+        "variant_name": "",
+        "unit": "pièce",
+        "online_status": "online",
+    }]
 
 
 async def _extract_via_sitemap_and_html(

@@ -4194,7 +4194,9 @@
     "method_platform_disabled": "Désactivé par Stockman.",
     "method_pending": "Activé, en attente d’activation par Stripe : vos clients ne le voient pas encore.",
     "method_warning_sepa_debit": "Confirmation différée de plusieurs jours : la commande ne passe « payée » qu’après la confirmation de Stripe, et un prélèvement peut encore être rejeté ensuite. N’expédiez pas avant la confirmation.",
-    "method_warning_klarna": "Klarna coûte nettement plus cher que la carte : les frais sont prélevés par Stripe sur chaque commande. Activez-le seulement si vos clients le demandent."
+    "method_warning_klarna": "Klarna coûte nettement plus cher que la carte : les frais sont prélevés par Stripe sur chaque commande. Activez-le seulement si vos clients le demandent.",
+    "details_toggle": "Frais Stripe et conditions",
+    "details_hide": "Masquer les détails"
   },
   "guide": {
     "orders": {

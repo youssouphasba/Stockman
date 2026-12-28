@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Linking, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
@@ -13,13 +13,14 @@ type Props = {
   canEdit: boolean;
   styles: Record<string, any>;
   onFeedback: (message: string, tone?: 'success' | 'error') => void;
+  initialStripeFees?: any;
 };
 
 // Paiement en ligne Stripe Connect, dans les réglages de la boutique en ligne. Le commerçant a
 // son propre compte Stripe Express : l'argent des clients y arrive directement, Stockman prend
 // 0 % de commission et Stripe prélève ses frais. Aucun SDK Stripe ici : l'inscription et le
 // tableau de bord s'ouvrent dans le navigateur, par un lien généré au moment du clic.
-export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props) {
+export default function StripeConnectCard({ canEdit, styles, onFeedback, initialStripeFees }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const [status, setStatus] = useState<StripeConnectStatus | null>(null);
@@ -29,7 +30,8 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
   const [methods, setMethods] = useState<StripePaymentMethod[] | null>(null);
   const [methodsError, setMethodsError] = useState(false);
   const [openMethodGroups, setOpenMethodGroups] = useState<Record<string, boolean>>({});
-  const [stripeFees, setStripeFees] = useState<any | null>(null);
+  const [stripeFees, setStripeFees] = useState<any | null>(initialStripeFees ?? null);
+  const [showDetails, setShowDetails] = useState(false);
   const mountedRef = useRef(true);
   const params = useLocalSearchParams<{ stripe_connect?: string }>();
 
@@ -143,14 +145,18 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
   const view = stripeConnectView(status);
 
   // Frais Stripe chiffrés seulement quand le serveur les connaît (France) :
-  // jamais de chiffre deviné pour un autre pays.
+  // réutilise ceux déjà chargés par le parent si fournis, sinon les relit.
   useEffect(() => {
+    if (initialStripeFees !== undefined) {
+      setStripeFees(initialStripeFees ?? null);
+      return;
+    }
     let cancelled = false;
     ecommerce.getSite()
       .then((site: any) => { if (!cancelled && mountedRef.current) setStripeFees(site?.stripe_fees || null); })
       .catch(() => { if (!cancelled && mountedRef.current) setStripeFees(null); });
     return () => { cancelled = true; };
-  }, []);
+  }, [initialStripeFees]);
 
   // Les moyens proposés aux clients, choisis par le commerçant dans les limites de la
   // plateforme. Chargés seulement quand le compte peut encaisser.
@@ -251,30 +257,17 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
   );
 
   return (
-    <View style={{ gap: Spacing.sm, marginTop: Spacing.md }}>
+    <View style={{ borderWidth: 1, borderColor: colors.divider, borderRadius: BorderRadius.md, padding: Spacing.md, gap: Spacing.sm, backgroundColor: colors.card, marginTop: Spacing.xs }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm }}>
         <Ionicons name="wallet-outline" size={20} color={colors.primary} />
         <Text style={[styles.settingLabel, { fontWeight: '700', flex: 1 }]}>{t('stripe_connect.title')}</Text>
+        {status ? (
+          <View style={{ borderRadius: BorderRadius.full, paddingHorizontal: 8, paddingVertical: 3, backgroundColor: tone + '1A' }}>
+            <Text style={{ color: tone, fontSize: 11, fontWeight: '800' }}>{t(`stripe_connect.state_${view.stateKey}`)}</Text>
+          </View>
+        ) : null}
       </View>
       <Text style={muted}>{t('stripe_connect.subtitle')}</Text>
-      <Text style={muted}>{t('stripe_connect.responsibility')}</Text>
-      {stripeFees ? (
-        <View style={{ gap: 4 }}>
-          <Text style={[styles.settingLabel, { fontWeight: '700' }]}>Frais Stripe par paiement (France)</Text>
-          {(stripeFees.lines || []).map((line: any) => (
-            <View key={line.label} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.md }}>
-              <Text style={[muted, { flex: 1 }]}>{line.label}</Text>
-              <Text style={[muted, { fontWeight: '700' }]}>{line.value}</Text>
-            </View>
-          ))}
-          <Text style={muted}>{stripeFees.note}</Text>
-          <TouchableOpacity accessibilityRole="link" onPress={() => void Linking.openURL(stripeFees.source_url)}>
-            <Text style={{ color: colors.primary, fontWeight: '700' }}>Tarifs officiels Stripe (relevés le {stripeFees.checked_at})</Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <Text style={muted}>Stripe prélève ses frais sur chaque paiement, selon votre pays et votre compte. Stockman prend 0 % de commission.</Text>
-      )}
 
       {loading && !status ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, minHeight: 48 }}>
@@ -416,6 +409,53 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
 
         </>
       ) : null}
+
+      <View style={{ borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: Spacing.xs, gap: Spacing.xs }}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showDetails }}
+          onPress={() => setShowDetails((current) => !current)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, alignSelf: 'flex-start' }}
+        >
+          <Ionicons name={showDetails ? 'chevron-up' : 'chevron-down'} size={15} color={colors.primary} />
+          <Text style={{ color: colors.primary, fontSize: FontSize.xs, fontWeight: '700' }}>
+            {t(showDetails ? 'stripe_connect.details_hide' : 'stripe_connect.details_toggle')}
+          </Text>
+        </TouchableOpacity>
+        {showDetails ? (
+          <View style={{ gap: 6 }}>
+            <Text style={muted}>{t('stripe_connect.responsibility')}</Text>
+            {stripeFees ? (
+              <View style={{ gap: 4 }}>
+                <Text style={[styles.settingLabel, { fontSize: FontSize.xs, fontWeight: '700' }]}>Frais Stripe par paiement (France)</Text>
+                {(stripeFees.lines || []).map((line: any) => (
+                  <View key={line.label} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.md }}>
+                    <Text style={[muted, { flex: 1 }]}>{line.label}</Text>
+                    <Text style={[muted, { fontWeight: '700' }]}>{line.fee || line.value}</Text>
+                  </View>
+                ))}
+                <Text style={muted}>{stripeFees.note}</Text>
+                {stripeFees.source_url ? (
+                  <TouchableOpacity
+                    accessibilityRole="link"
+                    onPress={() => {
+                      if (typeof stripeFees.source_url === 'string' && stripeFees.source_url.startsWith('https://')) {
+                        void WebBrowser.openBrowserAsync(stripeFees.source_url);
+                      }
+                    }}
+                  >
+                    <Text style={{ color: colors.primary, fontSize: FontSize.xs, fontWeight: '700' }}>
+                      Tarifs officiels Stripe (relevés le {stripeFees.checked_at})
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            ) : (
+              <Text style={muted}>Stripe prélève ses frais sur chaque paiement, selon votre pays et votre compte. Stockman prend 0 % de commission.</Text>
+            )}
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }

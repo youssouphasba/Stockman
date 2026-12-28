@@ -25,9 +25,10 @@ function isStripeUrl(value: string): boolean {
     }
 }
 
-export default function StripeConnectPanel({ onStatusChange, onNotice }: {
+export default function StripeConnectPanel({ onStatusChange, onNotice, initialStripeFees }: {
     onStatusChange?: (status: StripeConnectStatus | null) => void;
     onNotice?: (tone: 'success' | 'error', message: string) => void;
+    initialStripeFees?: Awaited<ReturnType<typeof ecommerceApi.getSite>>['stripe_fees'];
 } = {}) {
     const { t } = useTranslation();
     const { confirm: confirmDialog } = useFeedback();
@@ -38,7 +39,7 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
     const [busy, setBusy] = useState<BusyAction>(null);
     const [methods, setMethods] = useState<StripePaymentMethod[] | null>(null);
     const [methodsError, setMethodsError] = useState<string | null>(null);
-    const [stripeFees, setStripeFees] = useState<Awaited<ReturnType<typeof ecommerceApi.getSite>>['stripe_fees']>(null);
+    const [stripeFees, setStripeFees] = useState<Awaited<ReturnType<typeof ecommerceApi.getSite>>['stripe_fees']>(initialStripeFees ?? null);
     const lastSyncRef = useRef(0);
     const mountedRef = useRef(true);
 
@@ -75,8 +76,13 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
             window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
         }
         void load(returned, true);
-        // Frais chiffrés seulement là où le serveur les a vérifiés (France).
-        ecommerceApi.getSite().then((site) => { if (mountedRef.current) setStripeFees(site.stripe_fees || null); }).catch(() => null);
+        // Frais chiffrés seulement là où le serveur les a vérifiés (France) :
+        // réutilise la valeur déjà chargée par le parent si elle est fournie.
+        if (initialStripeFees === undefined) {
+            ecommerceApi.getSite().then((site) => { if (mountedRef.current) setStripeFees(site.stripe_fees || null); }).catch(() => null);
+        } else {
+            setStripeFees(initialStripeFees ?? null);
+        }
         const onFocus = () => void load(true);
         const onVisibility = () => {
             if (document.visibilityState === 'visible') void load(true);
@@ -345,7 +351,7 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
                         {t('stripe_connect.title', 'Paiements en ligne (Stripe)')}
                     </h3>
                     <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-400">
-                        {t('stripe_connect.intro', 'Vos clients paient sur la page sécurisée de Stripe, par carte ou avec les autres moyens que vous activez. L’argent est versé directement sur votre compte Stripe, puis sur votre compte bancaire : Stockman ne détient jamais ces fonds et ne prend aucune commission (0 %).')}
+                        {t('stripe_connect.intro', 'Paiement en ligne versé directement sur votre compte Stripe : 0 % de commission Stockman (Stripe prélève ses propres frais).')}
                     </p>
                     {status?.test_pilot && (
                         <p className="mt-2 max-w-2xl rounded-xl border border-amber-400/30 bg-amber-500/[0.06] px-3 py-2 text-sm font-semibold leading-6 text-amber-200">
@@ -499,9 +505,9 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
                     {actionError && <p role="alert" className="rounded-2xl border border-rose-400/30 bg-rose-500/10 p-4 text-sm font-semibold leading-6 text-rose-100">{actionError}</p>}
 
 
-                    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-6 text-slate-400">
-                        <p className="font-black text-slate-200">{t('stripe_connect.money_title', 'Où va l’argent, et qui paie quoi')}</p>
-                        <ul className="mt-2 list-disc space-y-1 pl-5">
+                    <details className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-6 text-slate-400">
+                        <summary className="cursor-pointer font-black text-slate-200">{t('stripe_connect.details_toggle', 'Frais Stripe et conditions')}</summary>
+                        <ul className="mt-3 list-disc space-y-1 pl-5">
                             <li>{t('stripe_connect.money_direct', 'Chaque paiement en ligne est versé directement sur votre compte Stripe : Stockman ne reçoit, ne garde et ne reverse jamais cet argent.')}</li>
                             <li>{t('stripe_connect.money_commission', 'Commission Stockman : 0 %. Vous ne payez que les frais de Stripe, prélevés par Stripe sur vos encaissements selon ses tarifs en vigueur.')}</li>
                             {stripeFees ? stripeFees.lines.map((line) => (
@@ -512,7 +518,7 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
                             {stripeFees && <li>{stripeFees.note} <a className="underline" href={stripeFees.source_url} target="_blank" rel="noreferrer">Tarifs Stripe</a> {trWeb('web_text.releves_le_91ba9a', '(relevés le')} {stripeFees.checked_at}).</li>}
                             <li>{t('stripe_connect.money_responsibility', 'Vous restez le vendeur : remboursements, litiges clients, TVA et obligations légales de vos ventes vous incombent. Les remboursements se font depuis la commande, dans Stockman.')}</li>
                         </ul>
-                    </div>
+                    </details>
                 </>
             ) : null}
         </section>

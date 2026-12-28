@@ -3222,7 +3222,9 @@ async def get_public_ecommerce_preview(data: PublicEcommercePreviewRequest, resp
         response.headers[key] = value
     try:
         account_doc, preview, theme = await ecommerce_theme_service.resolve_preview(data.token)
-        payload = await build_public_ecommerce_payload(account_doc, theme=theme)
+        payload = await build_public_ecommerce_payload(
+            account_doc, theme=theme, preview_include_out_of_stock=True)
+        oos_included = int(payload.pop("_preview_out_of_stock_included", 0) or 0)
         # Studio : vrais produits d'abord. Sous huit produits visibles, un
         # complément fictif adapté au métier rend l'aperçu jugeable. Il reste
         # dans cette réponse privée : jamais publié, jamais commandable.
@@ -3242,7 +3244,13 @@ async def get_public_ecommerce_preview(data: PublicEcommercePreviewRequest, resp
         enriched = studio_preview_products.enrich_preview_payload(
             payload, business_type=business_type, model_category=model_category)
         demo_info = dict(supplemented["demo_products"])
-        if enriched["demo_content"] and not demo_info["demo_count"]:
+        if oos_included > 0 and not demo_info["demo_count"]:
+            demo_info["message"] = (
+                "Aperçu avec vos vrais produits (articles en rupture inclus : "
+                "ajoutez du stock ou activez « Afficher les produits en rupture » "
+                "pour les rendre visibles sur le site public)."
+            )
+        elif enriched["demo_content"] and not demo_info["demo_count"]:
             demo_info["message"] = (
                 "Contenus de démonstration : ni publiés ni commandables.")
         preview = {**preview, "demo_products": demo_info}
@@ -7884,20 +7892,54 @@ async def build_public_sitemap_payload(account_doc: Dict[str, Any]) -> Dict[str,
     }
 
 
-async def build_public_ecommerce_payload(account_doc: Dict[str, Any], theme: Any = _PUBLISHED_THEME) -> Dict[str, Any]:
+async def build_public_ecommerce_payload(
+    account_doc: Dict[str, Any],
+    theme: Any = _PUBLISHED_THEME,
+    *,
+    preview_include_out_of_stock: bool = False,
+) -> Dict[str, Any]:
     await mobile_money_platform.get_settings(db)
     owner_id = account_doc.get("owner_user_id")
     owner_doc, store_doc, store_id = await resolve_public_storefront(account_doc)
+    show_out_of_stock = bool(account_doc.get("ecommerce_show_out_of_stock_products"))
+    show_stock_qty = account_doc.get("ecommerce_show_stock_quantity") is not False
+    inline_images = theme is not _PUBLISHED_THEME
+    shop_slug = public_shop_slug(account_doc) or ""
 
     # Les photos sont servies par adresse ; un aperçu privé les recopie, car son site peut ne pas être en ligne.
     catalog = await ecommerce_public_catalog.list_products(
         owner_id,
         store_id,
-        bool(account_doc.get("ecommerce_show_out_of_stock_products")),
-        public_shop_slug(account_doc) or "",
-        inline_images=theme is not _PUBLISHED_THEME,
-        show_stock_quantity=account_doc.get("ecommerce_show_stock_quantity") is not False,
+        show_out_of_stock,
+        shop_slug,
+        inline_images=inline_images,
+        show_stock_quantity=show_stock_qty,
     )
+    out_of_stock_preview_count = 0
+    collection_show_out_of_stock = show_out_of_stock
+    if (
+        preview_include_out_of_stock
+        and not show_out_of_stock
+        and len(catalog["products"]) < studio_preview_products.STUDIO_PREVIEW_MIN_REAL_PRODUCTS
+    ):
+        all_stock_catalog = await ecommerce_public_catalog.list_products(
+            owner_id,
+            store_id,
+            True,
+            shop_slug,
+            inline_images=inline_images,
+            show_stock_quantity=show_stock_qty,
+        )
+        if len(all_stock_catalog["products"]) > len(catalog["products"]):
+            in_stock_ids = {p.get("product_id") for p in catalog["products"]}
+            extra_oos = [p for p in all_stock_catalog["products"] if p.get("product_id") not in in_stock_ids]
+            out_of_stock_preview_count = len(extra_oos)
+            catalog = {
+                "products": list(catalog["products"]) + extra_oos,
+                "total": all_stock_catalog["total"],
+                "truncated": all_stock_catalog["truncated"],
+            }
+            collection_show_out_of_stock = True
 
     summaries = await ecommerce_customer_accounts_service.rating_summaries(account_doc)
     enabled_collections = [
@@ -7908,7 +7950,7 @@ async def build_public_ecommerce_payload(account_doc: Dict[str, Any], theme: Any
         ecommerce_public_catalog.count_selection(
             owner_id,
             store_id,
-            bool(account_doc.get("ecommerce_show_out_of_stock_products")),
+            collection_show_out_of_stock,
             list(collection.get("product_ids") or []),
             list(collection.get("category_ids") or []),
         )
@@ -7981,6 +8023,8 @@ async def build_public_ecommerce_payload(account_doc: Dict[str, Any], theme: Any
         payload["theme"] = theme
         payload["site"]["model_id"] = theme["model_id"]
         payload["site"]["model_name"] = resolve_model(theme["model_id"])["name"]
+    if out_of_stock_preview_count > 0:
+        payload["_preview_out_of_stock_included"] = out_of_stock_preview_count
     return payload
 
 

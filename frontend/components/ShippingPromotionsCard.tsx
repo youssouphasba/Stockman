@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
@@ -48,37 +48,78 @@ export default function ShippingPromotionsCard({ canEdit, styles, onFeedback, se
   const [open, setOpen] = useState<string | null>(onlySection === 'all' ? null : onlySection);
   const [catalogProducts, setCatalogProducts] = useState<{ product_id: string; name: string }[]>([]);
   const [catalogCategories, setCatalogCategories] = useState<{ category_id: string; name: string }[]>([]);
+  const onFeedbackRef = useRef(onFeedback);
+  onFeedbackRef.current = onFeedback;
+  const tRef = useRef(t);
+  tRef.current = t;
+  const mountedRef = useRef(true);
+  const catalogLoadedRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError(false);
     try {
-      const [shipping, promos, promoStats, productPage, categoryList] = await Promise.all([
-        ecommerce.getShippingSettings(),
-        ecommerce.getPromotions(),
-        ecommerce.getPromotionStats().catch(() => null),
-        productsApi.list(undefined, 0, 200).catch(() => null),
-        categoriesApi.list().catch(() => []),
-      ]);
+      if (onlySection === 'shipping') {
+        const shipping = await ecommerce.getShippingSettings();
+        if (!mountedRef.current) return;
+        const loadedSettings = { ...emptyShippingSettings(), ...(shipping.settings || {}) };
+        setSettings(loadedSettings);
+        setSavedSettings(JSON.stringify(loadedSettings));
+      } else if (onlySection === 'promotions') {
+        const promos = await ecommerce.getPromotions();
+        if (!mountedRef.current) return;
+        setPromotions(promos.promotions || []);
+        setSavedPromotions(JSON.stringify(promos.promotions || []));
+        ecommerce.getPromotionStats()
+          .then((promoStats) => { if (mountedRef.current) setStats(promoStats); })
+          .catch(() => null);
+      } else {
+        const [shipping, promos] = await Promise.all([
+          ecommerce.getShippingSettings(),
+          ecommerce.getPromotions(),
+        ]);
+        if (!mountedRef.current) return;
+        const loadedSettings = { ...emptyShippingSettings(), ...(shipping.settings || {}) };
+        setSettings(loadedSettings);
+        setSavedSettings(JSON.stringify(loadedSettings));
+        setPromotions(promos.promotions || []);
+        setSavedPromotions(JSON.stringify(promos.promotions || []));
+        ecommerce.getPromotionStats()
+          .then((promoStats) => { if (mountedRef.current) setStats(promoStats); })
+          .catch(() => null);
+      }
+    } catch {
+      if (!mountedRef.current) return;
+      // Échec de chargement : jamais de formulaire vide enregistrable par-dessus le serveur.
+      setLoadError(true);
+      onFeedbackRef.current(tRef.current('shipping_promos.load_error'), 'error');
+    } finally {
+      if (mountedRef.current) setLoading(false);
+    }
+  }, [onlySection]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  // Produits et catégories chargés seulement quand au moins une promotion existe,
+  // en arrière-plan pour ne jamais bloquer l'affichage initial.
+  useEffect(() => {
+    if (onlySection === 'shipping' || promotions.length === 0 || catalogLoadedRef.current) return;
+    catalogLoadedRef.current = true;
+    Promise.all([
+      productsApi.list(undefined, 0, 200).catch(() => null),
+      categoriesApi.list().catch(() => []),
+    ]).then(([productPage, categoryList]) => {
+      if (!mountedRef.current) return;
       // Sélecteurs par nom : jamais d'identifiant technique à recopier.
       setCatalogProducts(((productPage as any)?.items || productPage || []).map((item: any) => ({ product_id: item.product_id, name: item.name })));
       setCatalogCategories((categoryList || []).map((item: any) => ({ category_id: item.category_id, name: item.name })));
-      const loadedSettings = { ...emptyShippingSettings(), ...(shipping.settings || {}) };
-      setSettings(loadedSettings);
-      setSavedSettings(JSON.stringify(loadedSettings));
-      setPromotions(promos.promotions || []);
-      setSavedPromotions(JSON.stringify(promos.promotions || []));
-      setStats(promoStats);
-    } catch {
-      // Échec de chargement : jamais de formulaire vide enregistrable par-dessus le serveur.
-      setLoadError(true);
-      onFeedback(t('shipping_promos.load_error'), 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [onFeedback, t]);
-
-  useEffect(() => { void load(); }, [load]);
+    }).catch(() => undefined);
+  }, [onlySection, promotions.length]);
 
   async function saveShipping() {
     setSaving('shipping');
@@ -87,9 +128,9 @@ export default function ShippingPromotionsCard({ canEdit, styles, onFeedback, se
       const saved = { ...emptyShippingSettings(), ...(result.settings || {}) };
       setSettings(saved);
       setSavedSettings(JSON.stringify(saved));
-      onFeedback(t('shipping_promos.shipping_saved'), 'success');
+      onFeedbackRef.current(tRef.current('shipping_promos.shipping_saved'), 'success');
     } catch (error: any) {
-      onFeedback(error?.message || t('shipping_promos.save_error'), 'error');
+      onFeedbackRef.current(error?.message || tRef.current('shipping_promos.save_error'), 'error');
     } finally {
       setSaving(null);
     }
@@ -101,10 +142,12 @@ export default function ShippingPromotionsCard({ canEdit, styles, onFeedback, se
       const result = await ecommerce.updatePromotions(promotions);
       setPromotions(result.promotions || []);
       setSavedPromotions(JSON.stringify(result.promotions || []));
-      onFeedback(t('shipping_promos.promotions_saved'), 'success');
-      void load();
+      onFeedbackRef.current(tRef.current('shipping_promos.promotions_saved'), 'success');
+      ecommerce.getPromotionStats()
+        .then((promoStats) => { if (mountedRef.current) setStats(promoStats); })
+        .catch(() => null);
     } catch (error: any) {
-      onFeedback(error?.message || t('shipping_promos.save_error'), 'error');
+      onFeedbackRef.current(error?.message || tRef.current('shipping_promos.save_error'), 'error');
     } finally {
       setSaving(null);
     }
@@ -161,19 +204,24 @@ export default function ShippingPromotionsCard({ canEdit, styles, onFeedback, se
       </View>
     </View>
   );
-  const section = (id: string, title: string, summary: string, children: React.ReactNode) => (
-    <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 12, marginBottom: 12, overflow: 'hidden' }}>
-      <TouchableOpacity
-        onPress={() => setOpen(open === id ? null : id)}
-        style={{ padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
-        accessibilityLabel={title}
-      >
-        <Text style={[styles.settingLabel, { flex: 1 }]}>{title}</Text>
-        <Text style={styles.settingDesc}>{summary}</Text>
-      </TouchableOpacity>
-      {open === id && <View style={{ padding: 12, borderTopWidth: 1, borderTopColor: colors.border }}>{children}</View>}
-    </View>
-  );
+  const section = (id: string, title: string, summary: string, children: React.ReactNode) => {
+    if (onlySection !== 'all') {
+      return <View style={{ gap: 8 }}>{children}</View>;
+    }
+    return (
+      <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 12, marginBottom: 12, overflow: 'hidden' }}>
+        <TouchableOpacity
+          onPress={() => setOpen(open === id ? null : id)}
+          style={{ padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
+          accessibilityLabel={title}
+        >
+          <Text style={[styles.settingLabel, { flex: 1 }]}>{title}</Text>
+          <Text style={styles.settingDesc}>{summary}</Text>
+        </TouchableOpacity>
+        {open === id && <View style={{ padding: 12, borderTopWidth: 1, borderTopColor: colors.border }}>{children}</View>}
+      </View>
+    );
+  };
   const addButton = (label: string, onPress: () => void) => (
     <TouchableOpacity disabled={!canEdit} onPress={onPress} style={{ paddingVertical: 8 }}>
       <Text style={{ color: colors.primary, fontWeight: '700' }}>+ {label}</Text>

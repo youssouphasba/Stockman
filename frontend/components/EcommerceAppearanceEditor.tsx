@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Image, Linking, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, Linking, ScrollView, Switch, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../contexts/ThemeContext';
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
@@ -38,6 +38,8 @@ const INITIAL_VIEW: AppearanceView = { status: 'loading', state: null, base: {},
 export default function EcommerceAppearanceEditor({ styles, onPublished }: Props) {
   const { t } = useTranslation();
   const { colors, isDark } = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
+  const isWide = windowWidth >= 600;
   const [view, setView] = useState<AppearanceView>(INITIAL_VIEW);
   const controller = useRef<ReturnType<typeof createAppearanceController> | null>(null);
   const [pickerField, setPickerField] = useState<ThemeField | null>(null);
@@ -308,18 +310,18 @@ export default function EcommerceAppearanceEditor({ styles, onPublished }: Props
     const thumb = studioThumbnail(model);
     const demo = thumb.demo;
     const heading = demo?.heading || thumb.shortName;
-    const pad = large ? 16 : 9;
-    const headingSize = large ? (thumb.headingLarge ? 26 : 22) : (thumb.headingLarge ? 13 : 11);
-    const small = large ? 11 : 7;
+    const pad = large ? 12 : 9;
+    const headingSize = large ? (thumb.headingLarge ? 18 : 16) : (thumb.headingLarge ? 13 : 11);
+    const small = large ? 10 : 7;
     const button = (
       <View style={{
         alignSelf: 'flex-start', borderRadius: thumb.radius,
-        paddingHorizontal: large ? 14 : 8, paddingVertical: large ? 6 : 3,
+        paddingHorizontal: large ? 10 : 8, paddingVertical: large ? 5 : 3,
         backgroundColor: thumb.buttonStyle === 'outline' ? 'transparent' : thumb.brand,
         borderWidth: thumb.buttonStyle === 'outline' ? 1.5 : 0, borderColor: thumb.brand,
         opacity: thumb.buttonStyle === 'soft' ? 0.92 : 1,
       }}>
-        <Text style={{ color: thumb.buttonStyle === 'outline' ? thumb.brand : '#FFFFFF', fontSize: large ? 12 : 8, fontWeight: '800' }}>Découvrir</Text>
+        <Text style={{ color: thumb.buttonStyle === 'outline' ? thumb.brand : '#FFFFFF', fontSize: large ? 10 : 8, fontWeight: '800' }}>Découvrir</Text>
       </View>
     );
     const headingText = (color: string) => (
@@ -333,9 +335,9 @@ export default function EcommerceAppearanceEditor({ styles, onPublished }: Props
     const heroPhoto = demo?.hero_image
       ? <Image source={{ uri: demo.hero_image }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
       : <View style={{ width: '100%', height: '100%', backgroundColor: thumb.brand }} />;
-    const productColumns = large ? thumb.columns : Math.min(thumb.columns, 3);
+    const productColumns = large ? Math.min(thumb.columns, isWide ? 4 : 3) : Math.min(thumb.columns, 3);
     return (
-      <View style={{ backgroundColor: thumb.background, borderRadius: thumb.radius, overflow: 'hidden', aspectRatio: large ? 16 / 10 : 4 / 5 }}>
+      <View style={[{ backgroundColor: thumb.background, borderRadius: thumb.radius, overflow: 'hidden' }, large ? { width: '100%', height: isWide ? 280 : 250 } : { aspectRatio: 4 / 5 }]}>
         {thumb.topBar && (
           <View style={{ paddingVertical: large ? 5 : 3, backgroundColor: thumb.topBar === 'marquee' ? thumb.brand : (thumb.dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)') }}>
             <Text numberOfLines={1} style={{ textAlign: 'center', fontSize: small, fontWeight: '700', color: thumb.topBar === 'marquee' ? '#FFFFFF' : thumb.ink }}>
@@ -344,8 +346,8 @@ export default function EcommerceAppearanceEditor({ styles, onPublished }: Props
           </View>
         )}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: pad, paddingTop: large ? 10 : 7, justifyContent: thumb.headerCenter ? 'center' : 'flex-start' }}>
-          <View style={{ width: large ? 18 : 12, height: large ? 18 : 12, borderRadius: 9, backgroundColor: thumb.brand }} />
-          <Text numberOfLines={1} style={{ color: thumb.ink, fontSize: large ? 14 : 9, fontWeight: '900', flexShrink: 1 }}>{thumb.shortName}</Text>
+          <View style={{ width: large ? 14 : 12, height: large ? 14 : 12, borderRadius: 9, backgroundColor: thumb.brand }} />
+          <Text numberOfLines={1} style={{ color: thumb.ink, fontSize: large ? 12 : 9, fontWeight: '900', flexShrink: 1 }}>{thumb.shortName}</Text>
           {!thumb.headerCenter && (
             <>
               <View style={{ flex: 1 }} />
@@ -355,36 +357,36 @@ export default function EcommerceAppearanceEditor({ styles, onPublished }: Props
           )}
         </View>
         {thumb.heroLayout === 'overlay' && (
-          <View style={{ flex: 1.6, marginTop: 7 }}>
+          <View style={{ flex: 1.6, minHeight: 0, overflow: 'hidden', marginTop: 7 }}>
             <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>{heroPhoto}</View>
             <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.48)' }} />
-            <View style={{ flex: 1, justifyContent: 'flex-end', padding: pad, gap: 6, alignItems: thumb.heroCenter ? 'center' : 'flex-start' }}>
+            <View style={{ flex: 1, justifyContent: 'flex-end', padding: pad, gap: 4, alignItems: thumb.heroCenter ? 'center' : 'flex-start' }}>
               {headingText('#FFFFFF')}
               {button}
             </View>
           </View>
         )}
         {thumb.heroLayout === 'split' && (
-          <View style={{ flex: 1.6, flexDirection: 'row', gap: 8, paddingHorizontal: pad, paddingTop: 8 }}>
-            <View style={{ flex: 1, justifyContent: 'center', gap: 6, alignItems: thumb.heroCenter ? 'center' : 'flex-start' }}>
+          <View style={{ flex: 1.6, minHeight: 0, overflow: 'hidden', flexDirection: 'row', gap: 8, paddingHorizontal: pad, paddingTop: 6 }}>
+            <View style={{ flex: 1, minHeight: 0, justifyContent: 'center', gap: 4, alignItems: thumb.heroCenter ? 'center' : 'flex-start' }}>
               {headingText(thumb.ink)}
               {large && !!demo?.subheading && (
-                <Text numberOfLines={2} style={{ color: thumb.ink, opacity: 0.7, fontSize: large ? 13 : 8, fontWeight: '500', textAlign: thumb.heroCenter ? 'center' : 'left' }}>{demo.subheading}</Text>
+                <Text numberOfLines={2} style={{ color: thumb.ink, opacity: 0.7, fontSize: large ? 10.5 : 8, fontWeight: '500', textAlign: thumb.heroCenter ? 'center' : 'left' }}>{demo.subheading}</Text>
               )}
               {button}
             </View>
-            <View style={{ flex: 1, borderRadius: thumb.radius, overflow: 'hidden' }}>{heroPhoto}</View>
+            <View style={{ flex: 1, minHeight: 0, borderRadius: thumb.radius, overflow: 'hidden' }}>{heroPhoto}</View>
           </View>
         )}
         {thumb.heroLayout === 'text' && (
-          <View style={{ flex: 1.1, paddingHorizontal: pad, paddingTop: 8, gap: 6, alignItems: thumb.heroCenter ? 'center' : 'flex-start' }}>
+          <View style={{ flex: 1.1, minHeight: 0, overflow: 'hidden', paddingHorizontal: pad, paddingTop: 6, gap: 4, alignItems: thumb.heroCenter ? 'center' : 'flex-start' }}>
             {headingText(thumb.ink)}
             {large && !!demo?.subheading && (
-              <Text numberOfLines={2} style={{ color: thumb.ink, opacity: 0.7, fontSize: large ? 13 : 8, fontWeight: '500', textAlign: thumb.heroCenter ? 'center' : 'left' }}>{demo.subheading}</Text>
+              <Text numberOfLines={2} style={{ color: thumb.ink, opacity: 0.7, fontSize: large ? 10.5 : 8, fontWeight: '500', textAlign: thumb.heroCenter ? 'center' : 'left' }}>{demo.subheading}</Text>
             )}
             {thumb.showSearch && (
-              <View style={{ alignSelf: 'stretch', borderWidth: 1, borderColor: thumb.dark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.15)', borderRadius: thumb.radius, paddingHorizontal: 8, paddingVertical: large ? 7 : 4 }}>
-                <Text numberOfLines={1} style={{ color: thumb.ink, opacity: 0.75, fontSize: large ? 12 : 8, fontWeight: '500' }}>Rechercher un produit…</Text>
+              <View style={{ alignSelf: 'stretch', borderWidth: 1, borderColor: thumb.dark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.15)', borderRadius: thumb.radius, paddingHorizontal: 8, paddingVertical: large ? 5 : 4 }}>
+                <Text numberOfLines={1} style={{ color: thumb.ink, opacity: 0.75, fontSize: large ? 10.5 : 8, fontWeight: '500' }}>Rechercher un produit…</Text>
               </View>
             )}
             {button}
@@ -392,25 +394,25 @@ export default function EcommerceAppearanceEditor({ styles, onPublished }: Props
         )}
         {!!demo && !!thumb.categoryStyle && (
           <View style={{ flexDirection: 'row', gap: 5, paddingHorizontal: pad, paddingTop: 7, overflow: 'hidden' }}>
-            {(demo.categories || []).slice(0, large ? 4 : 3).map((category) => (
+            {(demo.categories || []).slice(0, large ? (isWide ? 4 : 3) : 3).map((category) => (
               <View key={category} style={thumb.categoryStyle === 'chips'
-                ? { borderWidth: 1, borderColor: thumb.brand, borderRadius: 999, paddingHorizontal: large ? 10 : 7, paddingVertical: large ? 5 : 3 }
-                : { flex: 1, borderRadius: thumb.radius, backgroundColor: thumb.dark ? 'rgba(255,255,255,0.1)' : `${thumb.secondary}2E`, paddingVertical: large ? 6 : 4, alignItems: 'center' }}>
+                ? { borderWidth: 1, borderColor: thumb.brand, borderRadius: 999, paddingHorizontal: large ? 8 : 7, paddingVertical: large ? 4 : 3 }
+                : { flex: 1, borderRadius: thumb.radius, backgroundColor: thumb.dark ? 'rgba(255,255,255,0.1)' : `${thumb.secondary}2E`, paddingHorizontal: 4, paddingVertical: large ? 5 : 4, alignItems: 'center' }}>
                 <Text numberOfLines={1} style={{ fontSize: small, fontWeight: '700', color: thumb.categoryStyle === 'chips' ? thumb.brand : thumb.ink }}>{category}</Text>
               </View>
             ))}
           </View>
         )}
         {!!demo?.products?.length && (
-          <View style={{ flex: 1, flexDirection: 'row', gap: 6, paddingHorizontal: pad, paddingTop: 7, paddingBottom: large ? 14 : 8, overflow: 'hidden' }}>
+          <View style={{ flex: 1, minHeight: 0, flexDirection: 'row', gap: 6, paddingHorizontal: pad, paddingTop: 7, paddingBottom: large ? 10 : 8, overflow: 'hidden' }}>
             {demo.products.slice(0, productColumns).map((product) => (
-              <View key={product.name} style={{ flex: 1 }}>
-                <View style={{ borderRadius: thumb.radius, overflow: 'hidden', aspectRatio: thumb.cardRatio === 'portrait' ? 3 / 4 : thumb.cardRatio === 'landscape' ? 4 / 3 : 1, maxHeight: large ? 96 : 48 }}>
+              <View key={product.name} style={{ flex: 1, minWidth: 0 }}>
+                <View style={{ borderRadius: thumb.radius, overflow: 'hidden', aspectRatio: thumb.cardRatio === 'portrait' ? 3 / 4 : thumb.cardRatio === 'landscape' ? 4 / 3 : 1, maxHeight: large ? 64 : 48 }}>
                   {product.image
                     ? <Image source={{ uri: product.image }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
                     : <View style={{ width: '100%', height: '100%', backgroundColor: thumb.secondary, opacity: 0.5 }} />}
                 </View>
-                <Text numberOfLines={1} style={{ marginTop: 3, color: thumb.ink, fontSize: large ? 12 : 7, fontWeight: '700' }}>{product.name}</Text>
+                <Text numberOfLines={1} style={{ marginTop: 3, color: thumb.ink, fontSize: large ? 10 : 7, fontWeight: '700' }}>{product.name}</Text>
               </View>
             ))}
           </View>
@@ -464,43 +466,65 @@ export default function EcommerceAppearanceEditor({ styles, onPublished }: Props
   function modelDetail(model: ThemeModelSummary) {
     const current = model.id === currentModel;
     const locked = model.locked === true || model.can_choose === false;
-    return (
-      <View style={{ borderWidth: 1, borderColor: colors.divider, borderRadius: BorderRadius.md, padding: Spacing.sm, gap: Spacing.sm }}>
-        <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
-          <View style={{ width: '44%' }}>{modelThumbnail(model, true)}</View>
-          <View style={{ flex: 1, gap: Spacing.sm }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm }}>
-          <Text style={{ flex: 1, color: colors.text, fontSize: FontSize.lg, fontWeight: '900' }}>{model.name}</Text>
-          <Text style={{ color: colors.textMuted, fontSize: FontSize.xs, fontWeight: '800' }}>{modelBadge(model)}</Text>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('ecommerce_appearance.fermer', { defaultValue: 'Fermer' })} onPress={() => setSelectedModelId(null)} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="close" size={20} color={colors.textMuted} />
+    const header = (
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm }}>
+        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+          <Text style={{ color: colors.text, fontSize: FontSize.lg, fontWeight: '900' }}>{model.name}</Text>
+          <View style={{ alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: BorderRadius.full, backgroundColor: current ? colors.primary + '1A' : colors.divider + '66' }}>
+            <Text style={{ color: current ? colors.primary : colors.textSecondary, fontSize: FontSize.xs, fontWeight: '800' }}>{modelBadge(model)}</Text>
+          </View>
+        </View>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('ecommerce_appearance.fermer', { defaultValue: 'Fermer' })} onPress={() => setSelectedModelId(null)} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: -8, marginRight: -8 }}>
+          <Ionicons name="close" size={20} color={colors.textMuted} />
+        </TouchableOpacity>
+      </View>
+    );
+    const highlights = (
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {studioHighlights(model).map((highlight) => (
+          <View key={highlight} style={[styles.chip, { marginRight: 0, paddingHorizontal: 10, paddingVertical: 6, minHeight: 30, justifyContent: 'center' }]}>
+            <Text style={[styles.chipText, { fontSize: FontSize.xs }]}>{highlight}</Text>
+          </View>
+        ))}
+        <View style={[styles.chip, { marginRight: 0, paddingHorizontal: 10, paddingVertical: 6, minHeight: 30, justifyContent: 'center' }]}>
+          <Text style={[styles.chipText, { fontSize: FontSize.xs }]}>{t('ecommerce_appearance.couleurs_libres', { defaultValue: 'Couleurs libres : gardez les vôtres' })}</Text>
+        </View>
+      </View>
+    );
+    const actions = (
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm }}>
+        {capabilities?.preview && model.can_preview !== false && (
+          <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => { void controller.current?.previewModel(model.id).then(openUrl); }} style={{ flexGrow: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm, paddingHorizontal: Spacing.md, borderRadius: BorderRadius.md, backgroundColor: actionBackground, opacity: busy ? 0.5 : 1 }}>
+            <Ionicons name="eye-outline" size={18} color={actionText} />
+            <Text style={{ color: actionText, fontSize: FontSize.sm, fontWeight: '800' }}>{t('ecommerce_appearance.apercu_mes_produits', { defaultValue: 'Aperçu avec mes produits' })}</Text>
           </TouchableOpacity>
-        </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {studioHighlights(model).map((highlight) => (
-            <View key={highlight} style={[styles.chip, { marginRight: 0, minHeight: 32, justifyContent: 'center' }]}>
-              <Text style={styles.chipText}>{highlight}</Text>
+        )}
+        {!current && !locked && (
+          <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => confirmModel(model)} style={[styles.outlineButton, { flexGrow: 1, minHeight: 48 }, busy && { opacity: 0.5 }]}>
+            <Text style={styles.outlineButtonText}>{t('ecommerce_appearance.choisir_ce_modele')}</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    );
+    return (
+      <View style={{ borderWidth: 1, borderColor: colors.divider, borderRadius: BorderRadius.md, padding: Spacing.md, gap: Spacing.md }}>
+        {isWide ? (
+          <View style={{ flexDirection: 'row', gap: Spacing.md }}>
+            <View style={{ width: 280 }}>{modelThumbnail(model, true)}</View>
+            <View style={{ flex: 1, minWidth: 0, gap: Spacing.sm }}>
+              {header}
+              {highlights}
+              {actions}
             </View>
-          ))}
-          <View style={[styles.chip, { marginRight: 0, minHeight: 32, justifyContent: 'center' }]}>
-            <Text style={styles.chipText}>{t('ecommerce_appearance.couleurs_libres', { defaultValue: 'Couleurs libres : gardez les vôtres' })}</Text>
           </View>
-        </View>
-          </View>
-        </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm }}>
-          {capabilities?.preview && model.can_preview !== false && (
-            <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => { void controller.current?.previewModel(model.id).then(openUrl); }} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingHorizontal: Spacing.md, borderRadius: BorderRadius.md, backgroundColor: actionBackground, opacity: busy ? 0.5 : 1 }}>
-              <Ionicons name="eye-outline" size={18} color={actionText} />
-              <Text style={{ color: actionText, fontSize: FontSize.sm, fontWeight: '800' }}>{t('ecommerce_appearance.apercu_mes_produits', { defaultValue: 'Aperçu avec mes produits' })}</Text>
-            </TouchableOpacity>
-          )}
-          {!current && !locked && (
-            <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => confirmModel(model)} style={[styles.outlineButton, { minHeight: 48 }, busy && { opacity: 0.5 }]}>
-              <Text style={styles.outlineButtonText}>{t('ecommerce_appearance.choisir_ce_modele')}</Text>
-            </TouchableOpacity>
-          )}
-        </View>
+        ) : (
+          <>
+            {header}
+            <View style={{ width: '100%' }}>{modelThumbnail(model, true)}</View>
+            {highlights}
+            {actions}
+          </>
+        )}
       </View>
     );
   }

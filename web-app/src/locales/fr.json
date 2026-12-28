@@ -4194,7 +4194,9 @@
     "method_platform_disabled": "Désactivé par Stockman.",
     "method_pending": "Activé, en attente d’activation par Stripe : vos clients ne le voient pas encore.",
     "method_warning_sepa_debit": "Confirmation différée de plusieurs jours : la commande ne passe « payée » qu’après la confirmation de Stripe, et un prélèvement peut encore être rejeté ensuite. N’expédiez pas avant la confirmation.",
-    "method_warning_klarna": "Klarna coûte nettement plus cher que la carte : les frais sont prélevés par Stripe sur chaque commande. Activez-le seulement si vos clients le demandent."
+    "method_warning_klarna": "Klarna coûte nettement plus cher que la carte : les frais sont prélevés par Stripe sur chaque commande. Activez-le seulement si vos clients le demandent.",
+    "details_toggle": "Frais Stripe et conditions",
+    "details_hide": "Masquer les détails"
   },
   "guide": {
     "orders": {
@@ -5161,7 +5163,7 @@
     "off": "Désactivée",
     "none": "Aucune",
     "shipping_enabled": "Proposer ma propre livraison aux clients",
-    "shipping_help": "Zones par pays, région, ville ou préfixe de code postal : la zone la plus précise gagne (code postal et ville avant pays). Tarifs au forfait, au poids (poids saisi sur chaque produit) ou selon le montant du panier. Le franco de port n'existe que si vous saisissez un seuil. Coexiste avec Boxtal et Denkma : le client choisit.",
+    "shipping_help": "Zones par pays, région, ville ou code postal (la plus précise gagne). Tarifs au forfait, au poids ou selon le panier. Coexiste avec vos transporteurs connectés.",
     "zone_name": "Nom de la zone",
     "remove_zone": "Retirer la zone",
     "countries": "Pays (codes, séparés par des virgules)",
