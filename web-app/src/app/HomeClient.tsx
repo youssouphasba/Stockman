@@ -264,6 +264,7 @@ export default function Home() {
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
+  const [isMessagesOpen, setIsMessagesOpen] = useState(false);
   const [isSupportOpen, setIsSupportOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [unreadMessages, setUnreadMessages] = useState(0);
@@ -344,8 +345,11 @@ export default function Home() {
       setActiveTab('dashboard');
       setIsSidebarOpen(false);
       setIsChatOpen(false);
+      setIsMessagesOpen(false);
       setIsSupportOpen(false);
       setIsNotificationsOpen(false);
+      setUnreadMessages(0);
+      setUnreadNotifications(0);
     };
 
     window.addEventListener('stockman:assistance-session', handleAssistanceSession);
@@ -560,11 +564,12 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (!isLogged) return;
+    setUnreadMessages(0);
+    if (!isLogged || !user?.user_id) return;
     fetchUnread();
     const interval = setInterval(fetchUnread, 30000);
     return () => clearInterval(interval);
-  }, [isLogged, fetchUnread]);
+  }, [isLogged, user?.user_id, fetchUnread]);
 
   const handleLogin = async () => {
     setError(null);
@@ -651,6 +656,10 @@ export default function Home() {
     window.sessionStorage.removeItem('stockman_active_tab');
     setUser(null);
     setIsLogged(false);
+    setIsChatOpen(false);
+    setIsMessagesOpen(false);
+    setUnreadMessages(0);
+    setUnreadNotifications(0);
     setActiveTab('dashboard');
   };
 
@@ -1157,7 +1166,7 @@ export default function Home() {
               modules={modules}
               isMobileOpen={isSidebarOpen}
               onMobileClose={() => setIsSidebarOpen(false)}
-              onOpenChat={() => setIsChatOpen(true)}
+              onOpenChat={() => setIsMessagesOpen(true)}
               onOpenSupport={() => setIsSupportOpen(true)}
               onOpenNotifications={() => setIsNotificationsOpen(true)}
               unreadMessages={unreadMessages}
@@ -1319,6 +1328,16 @@ export default function Home() {
                 <span className="text-sm">{t('home.ai_assistant')}</span>
               </button>
             </div>
+
+            {/* Messages / conversations modal */}
+            <ChatModal
+              isOpen={isMessagesOpen}
+              onClose={() => {
+                setIsMessagesOpen(false);
+                void fetchUnread();
+              }}
+              currentUser={user}
+            />
 
             {/* AI chat panel */}
             <AiChatPanel
