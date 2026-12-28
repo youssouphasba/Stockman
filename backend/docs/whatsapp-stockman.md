@@ -84,12 +84,12 @@ selon le scénario.
 | Rappel de vérification | `stockman_verification_v1` | Utilitaire | Reprendre |
 | Premiers produits | `stockman_produits_v2` (à approuver Meta) | Marketing | Commencer |
 | Première vente | `stockman_premiere_vente_v1` | Marketing | Caisse |
-| Première vente faite | `stockman_premiere_vente_faite_v1` | Utilitaire | Voir mes chiffres |
+| Première vente faite | `stockman_premiere_vente_faite_v2` | Utilitaire | Voir la vente |
 | Bienvenue restaurant | `stockman_bienvenue_restaurant_v1` | Marketing | Commencer |
 | Rappel de vérification restaurant | `stockman_verification_restaurant_v1` | Utilitaire | Reprendre |
 | Premiers plats (carte) | `stockman_carte_restaurant_v1` | Marketing | Commencer |
 | Première commande | `stockman_premiere_commande_v1` | Marketing | Caisse |
-| Première commande faite | `stockman_premiere_commande_faite_v1` | Utilitaire | Voir mes chiffres |
+| Première commande faite | `stockman_premiere_commande_faite_v2` | Utilitaire | Voir la commande |
 | Bienvenue boulangerie | `stockman_bienvenue_boulangerie_v2` (à approuver Meta) | Marketing | Commencer |
 | Vérification boulangerie | `stockman_verification_boulangerie_v1` | Utilitaire | Reprendre |
 | Produits boulangerie | `stockman_produits_boulangerie_v2` (à approuver Meta) | Marketing | Commencer |
@@ -99,7 +99,7 @@ selon le scénario.
 | Vérification fournisseur | `stockman_verification_fournisseur_v1` | Utilitaire | Reprendre |
 | Catalogue fournisseur visible | `stockman_catalogue_fournisseur_v1` | Marketing | Publier mon catalogue |
 | Première commande fournisseur | `stockman_premiere_commande_fournisseur_v1` | Marketing | Voir mon catalogue |
-| Première commande fournisseur reçue | `stockman_premiere_commande_fournisseur_faite_v1` | Utilitaire | Voir la commande |
+| Première commande fournisseur reçue | `stockman_premiere_commande_fournisseur_faite_v2` | Utilitaire | Voir la commande |
 | Reprise du support | `stockman_support_v1` | Utilitaire | — |
 | Confirmation client Denkma | `stockman_denkma_commande_recue_v1` | Utilitaire | — |
 | Suivi client Denkma | `stockman_denkma_suivi_livraison_v1` | Utilitaire | — |
@@ -108,6 +108,16 @@ Les variantes restaurant (restaurant, fast-food, traiteur) parlent de carte,
 de plats et boissons et de première commande ; elles ne doivent jamais être
 remplacées par les modèles boutique. Les comptes fournisseurs ne reçoivent
 aucun message d'activation commerçant.
+
+Le 28 décembre 2026, les modèles v2 de première vente boutique, première
+commande restaurant et première commande fournisseur ont été vérifiés actifs
+en Utilitaire chez Meta, en français et en anglais ; le code utilise ces noms
+par défaut. La première vente boulangerie reste sur le modèle v1 : sa version
+v2 anglaise est Utilitaire, mais sa version française a été reclassée
+Marketing par Meta, alors que le code utilise un seul nom pour les deux
+langues. Les boutons « Voir la vente » et « Voir la commande » ouvrent les
+écrans existants (tableau de bord ou commandes), sans identifiant de vente ou
+de commande précis dans le deeplink actuel.
 
 Les noms peuvent être remplacés par les variables
 `WHATSAPP_STOCKMAN_TEMPLATE_WELCOME`, `WHATSAPP_STOCKMAN_TEMPLATE_VERIFICATION`,

@@ -590,6 +590,50 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("commandes", supplier_body)
         self.assertIn("visible", catalog["publish_supplier_catalog"]["body"])
         self.assertIn("première commande de commerçant", catalog["first_supplier_order_done"]["body"])
+        # Bascule du 28 décembre 2026 : seuls les modèles v2 vérifiés actifs
+        # en Utilitaire chez Meta, en FR et EN, deviennent les noms par défaut.
+        expected_utility_v2 = {
+            "first_sale_done": (
+                "stockman_premiere_vente_faite_v2",
+                "Bonjour {{1}}, votre première vente a été enregistrée dans Stockman. Touchez Voir la vente pour consulter son détail. Répondez STOP pour arrêter.",
+                "Voir la vente",
+                "Hello {{1}}, your first sale has been recorded in Stockman. Tap View sale to see its details. Reply STOP to stop.",
+                "View sale",
+            ),
+            "first_order_done": (
+                "stockman_premiere_commande_faite_v2",
+                "Bonjour {{1}}, votre première commande a été enregistrée dans Stockman. Touchez Voir la commande pour consulter son détail. Répondez STOP pour arrêter.",
+                "Voir la commande",
+                "Hello {{1}}, your first order has been recorded in Stockman. Tap View order to see its details. Reply STOP to stop.",
+                "View order",
+            ),
+            "first_supplier_order_done": (
+                "stockman_premiere_commande_fournisseur_faite_v2",
+                "Bonjour {{1}}, une première commande de commerçant a été reçue dans Stockman. Touchez Voir la commande pour la consulter et la traiter. Répondez STOP pour arrêter.",
+                "Voir la commande",
+                "Hello {{1}}, a first merchant order has been received in Stockman. Tap View order to review and process it. Reply STOP to stop.",
+                "View order",
+            ),
+        }
+        catalog_by_language = {
+            (item["scenario"], item["language"]): item for item in catalog_items
+        }
+        for scenario, (name, body_fr, button_fr, body_en, button_en) in expected_utility_v2.items():
+            for language, body, button in (
+                ("fr", body_fr, button_fr),
+                ("en", body_en, button_en),
+            ):
+                item = catalog_by_language[(scenario, language)]
+                self.assertEqual(whatsapp.TEMPLATES[scenario]["default_name"], name, (scenario, language))
+                self.assertEqual(item["category"], "utility", (scenario, language))
+                self.assertEqual(item["body"], body, (scenario, language))
+                self.assertEqual(item["button_label"], button, (scenario, language))
+        # Boulangerie : le FR v2 est Marketing chez Meta, donc aucun basculement
+        # tant que le code partage un seul nom entre FR et EN.
+        self.assertEqual(
+            whatsapp.TEMPLATES["first_bakery_sale_done"]["default_name"],
+            "stockman_premiere_vente_boulangerie_faite_v1",
+        )
         english = whatsapp.template_spec("welcome_supplier", {"language": "en-US"})
         self.assertEqual(english["language"], "en")
         self.assertIn("Sell your products to merchants", english["body"])
