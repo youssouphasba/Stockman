@@ -7,6 +7,7 @@
 import React from 'react';
 import type { StorefrontProduct, StorefrontVariant } from './types';
 import { chooseValue, selectionFromVariant, valueAvailable } from './variantSelection';
+import { sf } from '../lib/i18nText';
 
 const selectedStyle: React.CSSProperties = {
     background: 'var(--sf-text, #0f172a)',
@@ -31,8 +32,8 @@ export function VariantPicker({ product, variant, onChange }: {
     if (options.length === 0) {
         return (
             <div className="mt-5">
-                <p className="text-sm font-semibold">Variante{variant ? ` : ${variant.name}` : ''}</p>
-                <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Variante">
+                <p className="text-sm font-semibold">{variant ? sf('product.variant_named', { name: variant.name }) : sf('product.variant')}</p>
+                <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label={sf('product.variant')}>
                     {variants.map((item) => (
                         <button
                             key={item.variant_id}
@@ -96,14 +97,14 @@ export function ProductGallery({ product, image, onSelect }: {
         : product.image ? [product.image] : [];
     if (images.length < 2) return null;
     return (
-        <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label={`Photos de ${product.name}`}>
+        <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label={sf('product.photos_of', { name: product.name })}>
             {images.map((item, index) => (
                 <button
                     key={`${item}-${index}`}
                     type="button"
                     role="radio"
                     aria-checked={image === item}
-                    aria-label={`Photo ${index + 1} de ${product.name}`}
+                    aria-label={sf('product.photo_of', { index: index + 1, name: product.name })}
                     onClick={() => onSelect(item)}
                     className="h-16 w-16 overflow-hidden rounded-xl border-2"
                     style={{ borderColor: image === item ? 'var(--sf-text, #0f172a)' : 'var(--sf-border, #e2e8f0)' }}

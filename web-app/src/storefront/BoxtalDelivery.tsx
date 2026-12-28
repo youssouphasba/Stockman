@@ -18,6 +18,7 @@ import {
     type BoxtalParcelPoint,
     type BoxtalPublicOption,
 } from '../lib/boxtalShipping';
+import { sf } from '../lib/i18nText';
 
 export type { BoxtalDeliveryChoice };
 
@@ -93,7 +94,7 @@ export function useBoxtalDelivery(slug: string, enabled: boolean, disabled: bool
     const searchPoints = useCallback(async () => {
         if (!selected || selected.mode !== 'relay') return;
         if (!address.postal_code.trim() || !address.city.trim()) {
-            setError('Indiquez votre code postal et votre ville pour chercher un point relais.');
+            setError(sf('delivery.boxtal_postal_city_required'));
             return;
         }
         setSearching(true);
@@ -112,15 +113,15 @@ export function useBoxtalDelivery(slug: string, enabled: boolean, disabled: bool
                         : {}),
                 }),
             });
-            if (!response.ok) throw new Error(await readError(response, 'La recherche de points relais est indisponible pour le moment.'));
+            if (!response.ok) throw new Error(await readError(response, sf('delivery.pickup_search_unavailable')));
             const data = await response.json();
             const list = Array.isArray(data?.points) ? data.points : [];
             setPoints(list);
             setParcelPoint((current) => (list.some((point: BoxtalParcelPoint) => point.code === current?.code) ? current : null));
-            if (list.length === 0) setError('Aucun point relais trouvé près de cette adresse. Vérifiez le code postal et la ville, ou choisissez la livraison à domicile si elle est proposée.');
+            if (list.length === 0) setError(sf('delivery.no_pickup_found'));
         } catch (err) {
             setPoints([]);
-            setError(err instanceof Error && err.message ? err.message : 'La recherche de points relais est indisponible pour le moment.');
+            setError(err instanceof Error && err.message ? err.message : sf('delivery.pickup_search_unavailable'));
         } finally {
             setSearching(false);
         }
@@ -233,9 +234,9 @@ export default function BoxtalDeliveryPicker({ delivery, variant, format, itemsT
 
     return (
         <div className="space-y-3" role="group" aria-labelledby={`boxtal-delivery-title-${variant}`}>
-            <p id={`boxtal-delivery-title-${variant}`} className={s.title}>Livraison Boxtal <span aria-hidden="true">*</span></p>
-            {delivery.loading && <p className={`text-sm ${s.muted}`}>Chargement des modes de livraison...</p>}
-            <div className="space-y-4" role="radiogroup" aria-label="Mode de livraison Boxtal">
+            <p id={`boxtal-delivery-title-${variant}`} className={s.title}>{sf('checkout.boxtal_delivery')} <span aria-hidden="true">*</span></p>
+            {delivery.loading && <p className={`text-sm ${s.muted}`}>{sf('delivery.loading_methods')}</p>}
+            <div className="space-y-4" role="radiogroup" aria-label={sf('delivery.boxtal_method')}>
                 {groupBoxtalPublicOptions(delivery.options, itemsTotal, threshold).map((group) => {
                     const expanded = Boolean(expandedModes[group.mode]);
                     const visible = expanded ? group.options : group.options.slice(0, BOXTAL_STOREFRONT_VISIBLE_PER_MODE);
@@ -247,9 +248,9 @@ export default function BoxtalDeliveryPicker({ delivery, variant, format, itemsT
                     return (
                         <div key={group.mode} className="space-y-2">
                             <p className={`text-sm font-semibold ${s.muted}`}>
-                                {group.mode === 'relay' ? 'Point relais' : 'À domicile'}
-                                {' · '}{group.bestFee === 0 ? 'livraison offerte' : `à partir de ${format(group.bestFee)}`}
-                                {group.options.length > 1 ? ` · ${group.options.length} transporteurs` : ''}
+                                {group.mode === 'relay' ? sf('delivery.pickup_point_short') : sf('delivery.at_home')}
+                                {' · '}{group.bestFee === 0 ? sf('delivery.free_delivery_lower') : sf('delivery.from_amount_plain', { amount: format(group.bestFee) })}
+                                {group.options.length > 1 ? sf('delivery.carriers_count', { count: group.options.length }) : ''}
                             </p>
                             {shown.map((option) => {
                                 const optionFee = boxtalDeliveryFee(option.fee, itemsTotal, threshold);
@@ -265,11 +266,11 @@ export default function BoxtalDeliveryPicker({ delivery, variant, format, itemsT
                                         onClick={() => delivery.selectOffer(option.offer_code)}
                                     >
                                         <span className="font-semibold">
-                                            {option.label} · {optionFee === 0 ? 'Livraison offerte' : format(optionFee)}
+                                            {option.label} · {optionFee === 0 ? sf('delivery.free_delivery_title') : format(optionFee)}
                                         </span>
                                         <span className={s.muted}>
                                             {speed ? `${speed} · ` : ''}
-                                            {option.mode === 'relay' ? 'Vous retirez votre colis dans un point relais proche de chez vous.' : 'Le colis est livré à votre adresse.'}
+                                            {option.mode === 'relay' ? sf('delivery.pickup_near_you') : sf('delivery.delivered_to_address')}
                                         </span>
                                     </button>
                                 );
@@ -281,7 +282,7 @@ export default function BoxtalDeliveryPicker({ delivery, variant, format, itemsT
                                     className={`text-sm font-semibold underline ${s.muted}`}
                                     onClick={() => setExpandedModes((current) => ({ ...current, [group.mode]: !expanded }))}
                                 >
-                                    {expanded ? 'Voir moins de transporteurs' : `Voir les ${hiddenCount} autres transporteurs`}
+                                    {expanded ? sf('delivery.see_fewer_carriers') : sf('delivery.see_other_carriers', { count: hiddenCount })}
                                 </button>
                             )}
                         </div>
@@ -291,29 +292,29 @@ export default function BoxtalDeliveryPicker({ delivery, variant, format, itemsT
             {threshold !== null && (
                 <p className={`text-xs leading-5 ${s.muted}`} role="status">
                     {freeReached
-                        ? `Livraison offerte : votre panier atteint ${format(threshold)} d’articles.`
-                        : `Livraison offerte dès ${format(threshold)} d’articles.`}
+                        ? sf('delivery.free_delivery_reached', { amount: format(threshold) })
+                        : sf('delivery.free_delivery_from', { amount: format(threshold) })}
                 </p>
             )}
             {selected && (
                 <div className="space-y-3">
-                    <p className={s.title}>Adresse de livraison</p>
+                    <p className={s.title}>{sf('checkout.delivery_address')}</p>
                     <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
-                        {field('Numéro', 'number', { autoComplete: 'address-line1' })}
-                        {field('Rue', 'street', { autoComplete: 'street-address' })}
+                        {field(sf('delivery.number'), 'number', { autoComplete: 'address-line1' })}
+                        {field(sf('delivery.street'), 'street', { autoComplete: 'street-address' })}
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
-                        {field('Code postal', 'postal_code', { autoComplete: 'postal-code' })}
-                        {field('Ville', 'city', { autoComplete: 'address-level2' })}
+                        {field(sf('common.postal_code'), 'postal_code', { autoComplete: 'postal-code' })}
+                        {field(sf('common.city'), 'city', { autoComplete: 'address-level2' })}
                     </div>
-                    {field('Pays', 'country', { autoComplete: 'country', placeholder: 'FR' })}
+                    {field(sf('common.country'), 'country', { autoComplete: 'country', placeholder: 'FR' })}
                     {selected.mode === 'relay' && (
                         <div className="space-y-2">
                             <button type="button" className={s.button} disabled={delivery.searching} onClick={() => void delivery.searchPoints()}>
-                                {delivery.searching ? 'Recherche...' : 'Rechercher les points relais'}
+                                {delivery.searching ? sf('delivery.searching') : sf('delivery.search_pickup_points')}
                             </button>
                             {delivery.points && delivery.points.length > 0 && (
-                                <div className="space-y-2" role="radiogroup" aria-label="Point relais">
+                                <div className="space-y-2" role="radiogroup" aria-label={sf('delivery.pickup_point_short')}>
                                     {delivery.points.map((point) => {
                                         const active = delivery.parcelPoint?.code === point.code;
                                         return (
@@ -333,7 +334,7 @@ export default function BoxtalDeliveryPicker({ delivery, variant, format, itemsT
                                 </div>
                             )}
                             {delivery.parcelPoint && (
-                                <p className={`text-sm ${s.muted}`} role="status">Point relais choisi : {delivery.parcelPoint.name}.</p>
+                                <p className={`text-sm ${s.muted}`} role="status">{sf('delivery.pickup_chosen')} {delivery.parcelPoint.name}.</p>
                             )}
                         </div>
                     )}

@@ -1,4 +1,5 @@
 ﻿import { syncService, type QueuedRequest } from './syncService';
+import { trWeb } from '../lib/webText';
 
 function toNumber(value: unknown, fallback = 0) {
     const parsed = Number(value);
@@ -132,7 +133,7 @@ export function buildPendingDebtEntry(customerId: string, signedAmount: number, 
         amount: signedAmount,
         date: createdAt || new Date().toISOString(),
         reference: 'SYNC',
-        details: description || (isPayment ? 'Paiement hors ligne en attente' : 'Dette hors ligne en attente'),
+        details: description || (isPayment ? trWeb('web_text.paiement_hors_ligne_en_attente_59d4fa', 'Paiement hors ligne en attente') : trWeb('web_text.dette_hors_ligne_en_attente_f4c0bf', 'Dette hors ligne en attente')),
         pending: true,
     };
 }

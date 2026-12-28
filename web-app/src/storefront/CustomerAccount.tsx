@@ -8,14 +8,15 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { BadgeCheck, Heart, LogOut, MapPin, Package, Star, Trash2, UserRound, X } from 'lucide-react';
 import type { StorefrontProduct } from './types';
 import { DenkmaCustomerTracking, type DenkmaCustomerDelivery } from './DenkmaCustomerTracking';
+import { activeLocale, sf } from '../lib/i18nText';
 function formatAmount(value: number, currency: string) {
     try {
-        return new Intl.NumberFormat('fr-FR', {
+        return new Intl.NumberFormat(activeLocale(), {
             style: 'currency', currency: currency || 'XOF',
             maximumFractionDigits: currency === 'XOF' ? 0 : 2,
         }).format(value || 0);
     } catch {
-        return `${new Intl.NumberFormat('fr-FR').format(value || 0)} ${currency || ''}`.trim();
+        return `${new Intl.NumberFormat(activeLocale()).format(value || 0)} ${currency || ''}`.trim();
     }
 }
 
@@ -81,7 +82,7 @@ async function api<T>(slug: string, path: string, init: RequestInit = {}): Promi
     });
     const data = await response.json().catch(() => null);
     if (!response.ok) {
-        throw new Error(typeof data?.detail === 'string' ? data.detail : 'Une erreur est survenue. Réessayez.');
+        throw new Error(typeof data?.detail === 'string' ? data.detail : sf('account.error_retry'));
     }
     return data as T;
 }
@@ -107,17 +108,22 @@ const fieldClass = 'w-full rounded-[var(--sf-radius,0.75rem)] border border-[var
 const primaryClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--sf-radius-pill,999px)] bg-[var(--sf-accent,#047857)] px-5 text-sm font-semibold text-[var(--sf-on-accent,#fff)] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50';
 const ghostClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--sf-radius-pill,999px)] border border-[var(--sf-border,#e2e8f0)] px-4 text-sm font-medium text-[var(--sf-text,#0f172a)] transition hover:opacity-80 disabled:opacity-50';
 
-const ORDER_STATUS: Record<string, string> = {
-    pending: 'En attente de confirmation', confirmed: 'Confirmée', preparing: 'En préparation',
-    ready: 'Prête', delivered: 'Livrée', cancelled: 'Annulée', rejected: 'Refusée',
+const ORDER_STATUS_KEYS: Record<string, string> = {
+    pending: 'account.status_pending_confirmation', confirmed: 'account.status_confirmed',
+    preparing: 'account.status_preparing', ready: 'account.status_ready',
+    delivered: 'account.status_delivered', cancelled: 'account.status_cancelled',
+    rejected: 'account.status_refused',
 };
-const REVIEW_STATUS: Record<string, string> = {
-    pending: 'En attente de validation', approved: 'Publié', rejected: 'Non publié',
+const REVIEW_STATUS_KEYS: Record<string, string> = {
+    pending: 'account.review_status_pending', approved: 'account.review_published',
+    rejected: 'account.review_unpublished',
 };
+const orderStatusLabel = (status: string) => ORDER_STATUS_KEYS[status] ? sf(ORDER_STATUS_KEYS[status]) : status;
+const reviewStatusLabel = (status: string) => REVIEW_STATUS_KEYS[status] ? sf(REVIEW_STATUS_KEYS[status]) : status;
 
 export function RatingStars({ rating, size = 'h-4 w-4' }: { rating: number; size?: string }) {
     return (
-        <span className="inline-flex items-center gap-0.5" role="img" aria-label={`Note ${rating} sur 5`}>
+        <span className="inline-flex items-center gap-0.5" role="img" aria-label={sf('account.rating_of_5', { rating })}>
             {[1, 2, 3, 4, 5].map((star) => (
                 <Star key={star} aria-hidden="true"
                     className={`${size} ${star <= Math.round(rating) ? 'fill-amber-400 text-amber-400' : 'text-[var(--sf-muted,#94a3b8)]'}`} />
@@ -132,7 +138,7 @@ export function RatingSummary({ product }: { product: StorefrontProduct }) {
     return (
         <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--sf-muted,#64748b)]">
             <RatingStars rating={reviews.average} size="h-3.5 w-3.5" />
-            {reviews.average.toLocaleString('fr-FR')} ({reviews.count} avis)
+            {reviews.average.toLocaleString(activeLocale())} ({sf('account.reviews_count', { count: reviews.count })})
         </span>
     );
 }
@@ -208,7 +214,7 @@ export function AccountButton({ className }: { className?: string }) {
     if (!enabled) return null;
     return (
         <button type="button" onClick={openAccount}
-            aria-label={customer ? 'Ouvrir mon compte client' : 'Se connecter à mon compte client'}
+            aria-label={customer ? sf('account.open_my_account') : sf('account.sign_in_my_account')}
             className={className || 'relative inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--sf-text,#0f172a)] hover:bg-[var(--sf-surface,#f1f5f9)]'}>
             <UserRound className="h-5 w-5" aria-hidden="true" />
             {customer && <span aria-hidden="true" className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-[var(--sf-bg,#fff)]" />}
@@ -255,7 +261,7 @@ function AccountDialog({ slug, customer, products, currency, onClose, setCustome
     const act = async (run: () => Promise<void>, message?: string) => {
         setBusy(true); setError(null);
         try { await run(); if (message) setNotice(message); }
-        catch (err) { setError(err instanceof Error ? err.message : 'Une erreur est survenue.'); }
+        catch (err) { setError(err instanceof Error ? err.message : sf('account.error')); }
         finally { setBusy(false); }
     };
 
@@ -270,9 +276,9 @@ function AccountDialog({ slug, customer, products, currency, onClose, setCustome
                 className="relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-[var(--sf-bg,#fff)] p-6 text-[var(--sf-text,#0f172a)] shadow-2xl sm:rounded-3xl sm:p-8">
                 <div className="flex items-start justify-between gap-4">
                     <h2 id="sf-account-title" className="text-xl font-semibold [font-family:var(--sf-font-heading,inherit)]">
-                        {customer ? 'Mon compte' : 'Compte client'}
+                        {customer ? sf('account.my_account') : sf('account.customer_account')}
                     </h2>
-                    <button type="button" onClick={onClose} aria-label="Fermer"
+                    <button type="button" onClick={onClose} aria-label={sf('common.close')}
                         className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-[var(--sf-surface,#f1f5f9)]">
                         <X className="h-5 w-5" aria-hidden="true" />
                     </button>
@@ -286,8 +292,8 @@ function AccountDialog({ slug, customer, products, currency, onClose, setCustome
                         <p className="mt-1 text-sm text-[var(--sf-muted,#64748b)]">
                             {customer.name ? `${customer.name} · ` : ''}{customer.email}
                         </p>
-                        <div className="mt-5 flex flex-wrap gap-2" role="tablist" aria-label="Mon compte">
-                            {([['orders', 'Mes commandes'], ['addresses', 'Adresses'], ['favorites', 'Favoris'], ['reviews', 'Mes avis'], ['profile', 'Profil']] as const).map(([key, label]) => (
+                        <div className="mt-5 flex flex-wrap gap-2" role="tablist" aria-label={sf('account.my_account')}>
+                            {([['orders', sf('account.tab_orders')], ['addresses', sf('account.tab_addresses')], ['favorites', sf('account.tab_favorites')], ['reviews', sf('account.tab_reviews')], ['profile', sf('account.tab_profile')]] as const).map(([key, label]) => (
                                 <button key={key} type="button" role="tab" aria-selected={tab === key}
                                     onClick={() => setTab(key)}
                                     className={`min-h-11 rounded-full px-4 text-sm font-semibold ${tab === key ? 'bg-[var(--sf-accent,#047857)] text-[var(--sf-on-accent,#fff)]' : 'border border-[var(--sf-border,#e2e8f0)]'}`}>
@@ -297,8 +303,8 @@ function AccountDialog({ slug, customer, products, currency, onClose, setCustome
                         </div>
                         <div className="mt-6">
                             {tab === 'orders' && (
-                                orders === null ? <p className="text-sm text-[var(--sf-muted,#64748b)]">Chargement de vos commandes…</p>
-                                : orders.length === 0 ? <p className="text-sm text-[var(--sf-muted,#64748b)]">Aucune commande pour le moment. Vos commandes passées avec cet e-mail apparaîtront ici.</p>
+                                orders === null ? <p className="text-sm text-[var(--sf-muted,#64748b)]">{sf('account.loading_orders')}</p>
+                                : orders.length === 0 ? <p className="text-sm text-[var(--sf-muted,#64748b)]">{sf('account.no_orders')}</p>
                                 : <ul className="space-y-3">{orders.map((order) => (
                                     <li key={order.order_id} className="rounded-2xl border border-[var(--sf-border,#e2e8f0)] p-4">
                                         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -306,28 +312,28 @@ function AccountDialog({ slug, customer, products, currency, onClose, setCustome
                                             <p className="text-sm font-medium">{formatAmount(order.amount_due ?? order.total_amount ?? 0, order.currency || currency)}</p>
                                         </div>
                                         <p className="mt-1 text-sm text-[var(--sf-muted,#64748b)]">
-                                            {ORDER_STATUS[order.status] || order.status}
-                                            {order.created_at ? ` · ${new Date(order.created_at).toLocaleDateString('fr-FR')}` : ''}
+                                            {orderStatusLabel(order.status)}
+                                            {order.created_at ? ` · ${new Date(order.created_at).toLocaleDateString(activeLocale())}` : ''}
                                         </p>
                                         <ul className="mt-2 space-y-1 text-sm">
                                             {order.items.map((item, index) => (
                                                 <li key={`${item.product_id}-${index}`} className="flex justify-between gap-3">
-                                                    <span>{item.product_name || 'Produit'}{item.variant_name ? ` — ${item.variant_name}` : ''} × {item.quantity}</span>
+                                                    <span>{item.product_name || sf('common.product')}{item.variant_name ? ` — ${item.variant_name}` : ''} × {item.quantity}</span>
                                                     {item.total != null && <span>{formatAmount(item.total, order.currency || currency)}</span>}
                                                 </li>
                                             ))}
                                         </ul>
                                         {order.delivery?.provider !== 'denkma' && (order.delivery?.tracking_code || order.delivery?.tracking_url) && (
                                             <p className="mt-3 text-sm">
-                                                {order.delivery.status === 'available_pickup' ? 'Colis disponible en point relais. ' : order.delivery.status === 'in_transit' ? 'Colis en route. ' : ''}
-                                                {order.delivery.tracking_code && <>Numéro de suivi : <strong>{order.delivery.tracking_code}</strong>{' '}</>}
-                                                {order.delivery.tracking_url && <a href={order.delivery.tracking_url} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">Suivre mon colis</a>}
+                                                {order.delivery.status === 'available_pickup' ? sf('account.parcel_at_pickup_note') : order.delivery.status === 'in_transit' ? sf('account.parcel_on_way_note') : ''}
+                                                {order.delivery.tracking_code && <>{sf('payment.tracking_number')} <strong>{order.delivery.tracking_code}</strong>{' '}</>}
+                                                {order.delivery.tracking_url && <a href={order.delivery.tracking_url} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">{sf('payment.track_parcel')}</a>}
                                             </p>
                                         )}
                                         <DenkmaCustomerTracking delivery={order.delivery} compact />
                                         {order.status === 'delivered' && (
                                             <p className="mt-3 text-sm text-[var(--sf-muted,#64748b)]">
-                                                Commande livrée : vous pouvez laisser un avis depuis la fiche de chaque produit.
+                                                {sf('account.delivered_leave_review')}
                                             </p>
                                         )}
                                     </li>
@@ -338,14 +344,14 @@ function AccountDialog({ slug, customer, products, currency, onClose, setCustome
                             )}
                             {tab === 'favorites' && (
                                 favoriteProducts.length === 0
-                                    ? <p className="text-sm text-[var(--sf-muted,#64748b)]">Aucun favori pour le moment. Touchez le cœur sur un produit pour le retrouver ici.</p>
+                                    ? <p className="text-sm text-[var(--sf-muted,#64748b)]">{sf('account.no_favorites')}</p>
                                     : <ul className="space-y-3">{favoriteProducts.map((product) => (
                                         <li key={product.product_id} className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--sf-border,#e2e8f0)] p-4">
                                             <button type="button" onClick={() => onOpenProduct(product)} className="min-w-0 text-left">
                                                 <span className="block truncate font-semibold">{product.name}</span>
-                                                <span className="text-sm text-[var(--sf-muted,#64748b)]">{formatAmount(product.selling_price, currency)}{product.available ? '' : ' · Indisponible'}</span>
+                                                <span className="text-sm text-[var(--sf-muted,#64748b)]">{formatAmount(product.selling_price, currency)}{product.available ? '' : sf('account.unavailable_suffix')}</span>
                                             </button>
-                                            <button type="button" disabled={busy} aria-label={`Retirer ${product.name} des favoris`}
+                                            <button type="button" disabled={busy} aria-label={sf('account.remove_favorite_named', { name: product.name })}
                                                 className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--sf-border,#e2e8f0)]"
                                                 onClick={() => void act(async () => {
                                                     const data = await api<{ customer: StorefrontCustomer }>(slug, '/account/favorites', {
@@ -359,19 +365,19 @@ function AccountDialog({ slug, customer, products, currency, onClose, setCustome
                                     ))}</ul>
                             )}
                             {tab === 'reviews' && (
-                                reviews === null ? <p className="text-sm text-[var(--sf-muted,#64748b)]">Chargement de vos avis…</p>
-                                : reviews.length === 0 ? <p className="text-sm text-[var(--sf-muted,#64748b)]">Vous n&apos;avez pas encore laissé d&apos;avis. Ouvrez la fiche d&apos;un produit pour donner votre avis.</p>
+                                reviews === null ? <p className="text-sm text-[var(--sf-muted,#64748b)]">{sf('account.loading_reviews')}</p>
+                                : reviews.length === 0 ? <p className="text-sm text-[var(--sf-muted,#64748b)]">{sf('account.no_reviews_yet')}</p>
                                 : <ul className="space-y-3">{reviews.map((review) => (
                                     <li key={review.review_id} className="rounded-2xl border border-[var(--sf-border,#e2e8f0)] p-4">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <RatingStars rating={review.rating} />
-                                            <span className="font-semibold">{review.product_name || 'Produit'}</span>
-                                            {review.verified_purchase && <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700"><BadgeCheck className="h-4 w-4" aria-hidden="true" />Achat vérifié</span>}
-                                            <span className="text-xs font-medium text-[var(--sf-muted,#64748b)]">{REVIEW_STATUS[review.status] || review.status}</span>
+                                            <span className="font-semibold">{review.product_name || sf('common.product')}</span>
+                                            {review.verified_purchase && <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700"><BadgeCheck className="h-4 w-4" aria-hidden="true" />{sf('account.verified_purchase')}</span>}
+                                            <span className="text-xs font-medium text-[var(--sf-muted,#64748b)]">{reviewStatusLabel(review.status)}</span>
                                         </div>
                                         {review.title && <p className="mt-2 font-medium">{review.title}</p>}
                                         <p className="mt-1 whitespace-pre-line text-sm leading-6">{review.body}</p>
-                                        {review.merchant_reply && <p className="mt-3 rounded-xl bg-[var(--sf-surface,#f8fafc)] p-3 text-sm"><span className="font-semibold">Réponse de la boutique : </span>{review.merchant_reply}</p>}
+                                        {review.merchant_reply && <p className="mt-3 rounded-xl bg-[var(--sf-surface,#f8fafc)] p-3 text-sm"><span className="font-semibold">{sf('account.shop_reply')} </span>{review.merchant_reply}</p>}
                                     </li>
                                 ))}</ul>
                             )}
@@ -388,7 +394,7 @@ function AccountDialog({ slug, customer, products, currency, onClose, setCustome
                                 setCustomer(null);
                                 onClose();
                             })}>
-                            <LogOut className="h-4 w-4" aria-hidden="true" /> Se déconnecter
+                            <LogOut className="h-4 w-4" aria-hidden="true" /> {sf('account.sign_out')}
                         </button>
                     </>
                 )}
@@ -434,31 +440,29 @@ function LoginForm({ slug, busy, act, setCustomer }: {
             }
         } catch { /* les favoris locaux restent sur l'appareil */ }
         setCustomer(merged);
-    }, 'Bienvenue ! Vous êtes connecté à votre compte client.');
+    }, sf('account.welcome_signed_in'));
 
     return (
         <div className="mt-4">
             <p className="text-sm leading-6 text-[var(--sf-muted,#64748b)]">
-                Connectez-vous sans mot de passe : nous vous envoyons un code à 6 chiffres par e-mail.
-                Si c&apos;est votre première connexion, votre compte est créé automatiquement et vos
-                commandes passées avec cet e-mail apparaissent dans votre historique.
+                {sf('account.sign_in_passwordless')}
             </p>
             {message && <p role="status" className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-800">{message}</p>}
             <form className="mt-5 space-y-3" onSubmit={(event) => { event.preventDefault(); void (sent ? verify() : requestCode()); }}>
-                <label className="block text-sm font-medium" htmlFor="sf-account-email">E-mail</label>
+                <label className="block text-sm font-medium" htmlFor="sf-account-email">{sf('common.email')}</label>
                 <input id="sf-account-email" type="email" required autoComplete="email" value={email}
                     onChange={(event) => setEmail(event.target.value)} className={fieldClass}
-                    placeholder="vous@exemple.com" />
+                    placeholder={sf('account.email_placeholder')} />
                 {!sent && (
                     <>
-                        <label className="block text-sm font-medium" htmlFor="sf-account-name">Nom (si première connexion)</label>
+                        <label className="block text-sm font-medium" htmlFor="sf-account-name">{sf('account.name_first_sign_in')}</label>
                         <input id="sf-account-name" autoComplete="name" value={name}
                             onChange={(event) => setName(event.target.value)} className={fieldClass} />
                     </>
                 )}
                 {sent && (
                     <>
-                        <label className="block text-sm font-medium" htmlFor="sf-account-code">Code reçu par e-mail</label>
+                        <label className="block text-sm font-medium" htmlFor="sf-account-code">{sf('account.code_received')}</label>
                         <input id="sf-account-code" required inputMode="numeric" autoComplete="one-time-code"
                             pattern="[0-9]{6}" maxLength={6} value={code}
                             onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
@@ -466,11 +470,11 @@ function LoginForm({ slug, busy, act, setCustomer }: {
                     </>
                 )}
                 <button type="submit" disabled={busy || !email.trim() || (sent && code.length !== 6)} className={`${primaryClass} w-full`}>
-                    {busy ? 'Envoi…' : sent ? 'Se connecter' : 'Recevoir mon code'}
+                    {busy ? sf('checkout.sending') : sent ? sf('reviews.sign_in') : sf('account.receive_code')}
                 </button>
                 {sent && (
                     <button type="button" disabled={busy} onClick={() => void requestCode()} className={`${ghostClass} w-full`}>
-                        Renvoyer un code
+                        {sf('account.resend_code')}
                     </button>
                 )}
             </form>
@@ -496,18 +500,18 @@ function AddressBook({ slug, customer, busy, act, setCustomer }: {
                             <div className="text-sm leading-6">
                                 <p className="font-semibold">
                                     <MapPin className="mr-1 inline h-4 w-4" aria-hidden="true" />
-                                    {address.label || 'Adresse'}{address.is_default ? ' · par défaut' : ''}
+                                    {address.label || sf('common.address')}{address.is_default ? sf('account.default_suffix') : ''}
                                 </p>
                                 <p>{[address.name, address.street, [address.postal_code, address.city].filter(Boolean).join(' '), address.country].filter(Boolean).join(', ')}</p>
                                 {address.phone && <p>{address.phone}</p>}
                             </div>
-                            <button type="button" disabled={busy} aria-label="Supprimer cette adresse"
+                            <button type="button" disabled={busy} aria-label={sf('account.delete_address')}
                                 className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--sf-border,#e2e8f0)]"
                                 onClick={() => void act(async () => {
                                     const data = await api<{ customer: StorefrontCustomer }>(
                                         slug, `/account/addresses/${address.address_id}`, { method: 'DELETE' });
                                     setCustomer(data.customer);
-                                }, 'Adresse supprimée.')}>
+                                }, sf('account.address_deleted'))}>
                                 <Trash2 className="h-4 w-4" aria-hidden="true" />
                             </button>
                         </li>
@@ -522,28 +526,28 @@ function AddressBook({ slug, customer, busy, act, setCustomer }: {
                     });
                     setCustomer(data.customer);
                     setForm(empty);
-                }, 'Adresse enregistrée. Elle préremplira vos prochaines commandes.');
+                }, sf('account.address_saved'));
             }}>
-                <p className="font-semibold">Ajouter une adresse</p>
+                <p className="font-semibold">{sf('account.add_address')}</p>
                 <div className="grid gap-3 sm:grid-cols-2">
-                    <input aria-label="Nom de l'adresse (Maison, Bureau…)" placeholder="Maison, Bureau…" value={form.label} onChange={update('label')} className={fieldClass} />
-                    <input aria-label="Nom complet" placeholder="Nom complet" autoComplete="name" value={form.name} onChange={update('name')} className={fieldClass} />
-                    <input aria-label="Téléphone" placeholder="Téléphone" type="tel" autoComplete="tel" value={form.phone} onChange={update('phone')} className={fieldClass} />
-                    <input aria-label="Rue et numéro" placeholder="Rue et numéro" autoComplete="street-address" value={form.street} onChange={update('street')} className={fieldClass} />
-                    <input aria-label="Ville" placeholder="Ville" autoComplete="address-level2" value={form.city} onChange={update('city')} className={fieldClass} />
+                    <input aria-label={sf('account.address_label')} placeholder={sf('account.address_label_placeholder')} value={form.label} onChange={update('label')} className={fieldClass} />
+                    <input aria-label={sf('checkout.full_name')} placeholder={sf('checkout.full_name')} autoComplete="name" value={form.name} onChange={update('name')} className={fieldClass} />
+                    <input aria-label={sf('common.phone')} placeholder={sf('common.phone')} type="tel" autoComplete="tel" value={form.phone} onChange={update('phone')} className={fieldClass} />
+                    <input aria-label={sf('account.street_number')} placeholder={sf('account.street_number')} autoComplete="street-address" value={form.street} onChange={update('street')} className={fieldClass} />
+                    <input aria-label={sf('common.city')} placeholder={sf('common.city')} autoComplete="address-level2" value={form.city} onChange={update('city')} className={fieldClass} />
                     <div className="grid grid-cols-2 gap-3">
-                        <input aria-label="Code postal" placeholder="Code postal" autoComplete="postal-code" value={form.postal_code} onChange={update('postal_code')} className={fieldClass} />
-                        <input aria-label="Pays (code, ex. SN ou FR)" placeholder="Pays (SN, FR…)" maxLength={2} value={form.country}
+                        <input aria-label={sf('common.postal_code')} placeholder={sf('common.postal_code')} autoComplete="postal-code" value={form.postal_code} onChange={update('postal_code')} className={fieldClass} />
+                        <input aria-label={sf('account.country_code_example')} placeholder={sf('account.country_code_short')} maxLength={2} value={form.country}
                             onChange={(event) => setForm((current) => ({ ...current, country: event.target.value.toUpperCase() }))} className={fieldClass} />
                     </div>
                 </div>
                 <label className="flex items-center gap-2 text-sm">
                     <input type="checkbox" checked={form.is_default}
                         onChange={(event) => setForm((current) => ({ ...current, is_default: event.target.checked }))} />
-                    Adresse par défaut
+                    {sf('account.default_address')}
                 </label>
                 <button type="submit" disabled={busy || (!form.street.trim() && !form.city.trim())} className={primaryClass}>
-                    Enregistrer l&apos;adresse
+                    {sf('account.save_address')}
                 </button>
             </form>
         </div>
@@ -568,26 +572,25 @@ function ProfileForm({ slug, customer, busy, act, setCustomer, onClose }: {
                         method: 'PUT', body: JSON.stringify({ name, phone }),
                     });
                     setCustomer(data.customer);
-                }, 'Profil enregistré.');
+                }, sf('account.profile_saved'));
             }}>
-                <label className="block text-sm font-medium" htmlFor="sf-profile-email">E-mail (identifiant de connexion)</label>
+                <label className="block text-sm font-medium" htmlFor="sf-profile-email">{sf('account.email_sign_in_id')}</label>
                 <input id="sf-profile-email" value={customer.email} disabled className={`${fieldClass} opacity-60`} />
-                <label className="block text-sm font-medium" htmlFor="sf-profile-name">Nom</label>
+                <label className="block text-sm font-medium" htmlFor="sf-profile-name">{sf('common.name')}</label>
                 <input id="sf-profile-name" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} className={fieldClass} />
-                <label className="block text-sm font-medium" htmlFor="sf-profile-phone">Téléphone</label>
+                <label className="block text-sm font-medium" htmlFor="sf-profile-phone">{sf('common.phone')}</label>
                 <input id="sf-profile-phone" type="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} className={fieldClass} />
-                <button type="submit" disabled={busy} className={primaryClass}>Enregistrer</button>
+                <button type="submit" disabled={busy} className={primaryClass}>{sf('common.save')}</button>
             </form>
             <div className="mt-8 rounded-2xl border border-red-200 p-4">
-                <p className="font-semibold text-red-800">Supprimer mon compte client</p>
+                <p className="font-semibold text-red-800">{sf('account.delete_my_account')}</p>
                 <p className="mt-1 text-sm leading-6 text-[var(--sf-muted,#64748b)]">
-                    Votre compte, vos adresses, vos favoris et vos avis seront supprimés définitivement.
-                    Vos commandes passées restent dans les registres de la boutique.
+                    {sf('account.delete_account_warning')}
                 </p>
                 {!confirmDelete ? (
                     <button type="button" onClick={() => setConfirmDelete(true)}
                         className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-red-300 px-4 text-sm font-semibold text-red-700">
-                        <Trash2 className="h-4 w-4" aria-hidden="true" /> Supprimer mon compte
+                        <Trash2 className="h-4 w-4" aria-hidden="true" /> {sf('account.delete_my_account_short')}
                     </button>
                 ) : (
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -599,9 +602,9 @@ function ProfileForm({ slug, customer, busy, act, setCustomer, onClose }: {
                                 setCustomer(null);
                                 onClose();
                             })}>
-                            Confirmer la suppression définitive
+                            {sf('account.confirm_permanent_deletion')}
                         </button>
-                        <button type="button" onClick={() => setConfirmDelete(false)} className={ghostClass}>Annuler</button>
+                        <button type="button" onClick={() => setConfirmDelete(false)} className={ghostClass}>{sf('common.cancel')}</button>
                     </div>
                 )}
             </div>
@@ -642,20 +645,20 @@ export function ProductReviews({ slug, product }: { slug: string; product: Store
             setTitle(''); setBody(''); setRating(0);
             load();
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Envoi impossible.');
+            setError(err instanceof Error ? err.message : sf('account.send_failed'));
         } finally { setBusy(false); }
     };
 
     return (
-        <section aria-label={`Avis sur ${product.name}`} className="mt-8 border-t border-[var(--sf-border,#e2e8f0)] pt-6">
-            <h3 className="text-base font-semibold [font-family:var(--sf-font-heading,inherit)]">Avis clients</h3>
+        <section aria-label={sf('reviews.on_product', { name: product.name })} className="mt-8 border-t border-[var(--sf-border,#e2e8f0)] pt-6">
+            <h3 className="text-base font-semibold [font-family:var(--sf-font-heading,inherit)]">{sf('reviews.customer_reviews')}</h3>
             {summary && summary.count > 0 && summary.average != null ? (
                 <p className="mt-2 inline-flex items-center gap-2 text-sm font-medium">
                     <RatingStars rating={summary.average} />
-                    {summary.average.toLocaleString('fr-FR')} sur 5 · {summary.count} avis
+                    {sf('reviews.average_summary', { average: summary.average.toLocaleString(activeLocale()), count: summary.count })}
                 </p>
             ) : (
-                <p className="mt-2 text-sm text-[var(--sf-muted,#64748b)]">Aucun avis publié pour le moment.</p>
+                <p className="mt-2 text-sm text-[var(--sf-muted,#64748b)]">{sf('reviews.none_published')}</p>
             )}
             {data && data.reviews.length > 0 && (
                 <ul className="mt-4 space-y-4">
@@ -666,12 +669,12 @@ export function ProductReviews({ slug, product }: { slug: string; product: Store
                                 <span className="text-sm font-semibold">{review.author_name}</span>
                                 {review.verified_purchase && (
                                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
-                                        <BadgeCheck className="h-4 w-4" aria-hidden="true" />Achat vérifié
+                                        <BadgeCheck className="h-4 w-4" aria-hidden="true" />{sf('account.verified_purchase')}
                                     </span>
                                 )}
                                 {review.created_at && (
                                     <span className="text-xs text-[var(--sf-muted,#64748b)]">
-                                        {new Date(review.created_at).toLocaleDateString('fr-FR')}
+                                        {new Date(review.created_at).toLocaleDateString(activeLocale())}
                                     </span>
                                 )}
                             </div>
@@ -679,7 +682,7 @@ export function ProductReviews({ slug, product }: { slug: string; product: Store
                             <p className="mt-1 whitespace-pre-line text-sm leading-6">{review.body}</p>
                             {review.merchant_reply && (
                                 <p className="mt-3 rounded-xl bg-[var(--sf-surface,#f8fafc)] p-3 text-sm">
-                                    <span className="font-semibold">Réponse de la boutique : </span>{review.merchant_reply}
+                                    <span className="font-semibold">{sf('account.shop_reply')} </span>{review.merchant_reply}
                                 </p>
                             )}
                         </li>
@@ -687,44 +690,43 @@ export function ProductReviews({ slug, product }: { slug: string; product: Store
                 </ul>
             )}
             <div className="mt-6 rounded-2xl bg-[var(--sf-surface,#f8fafc)] p-4">
-                <p className="font-semibold">Donner votre avis</p>
+                <p className="font-semibold">{sf('reviews.give_review')}</p>
                 {!customer ? (
                     <>
                         <p className="mt-1 text-sm leading-6 text-[var(--sf-muted,#64748b)]">
-                            Connectez-vous à votre compte client pour laisser un avis.
-                            {reviewsRequireVerified ? ' Sur cette boutique, seuls les clients ayant reçu le produit peuvent donner leur avis.' : ''}
+                            {sf('reviews.sign_in_to_review')}
+                            {reviewsRequireVerified ? sf('reviews.only_received_can_review') : ''}
                         </p>
                         <button type="button" onClick={openAccount} className={`${primaryClass} mt-3`}>
-                            <UserRound className="h-4 w-4" aria-hidden="true" /> Se connecter
+                            <UserRound className="h-4 w-4" aria-hidden="true" /> {sf('reviews.sign_in')}
                         </button>
                     </>
                 ) : (
                     <form className="mt-3 space-y-3" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-                        <div className="flex items-center gap-1" role="radiogroup" aria-label="Votre note">
+                        <div className="flex items-center gap-1" role="radiogroup" aria-label={sf('reviews.your_rating')}>
                             {[1, 2, 3, 4, 5].map((star) => (
                                 <button key={star} type="button" role="radio" aria-checked={rating === star}
-                                    aria-label={`${star} étoile${star > 1 ? 's' : ''}`}
+                                    aria-label={sf(star > 1 ? 'reviews.stars_other' : 'reviews.stars_one', { count: star })}
                                     onClick={() => setRating(star)}
                                     className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-[var(--sf-bg,#fff)]">
                                     <Star aria-hidden="true" className={`h-6 w-6 ${star <= rating ? 'fill-amber-400 text-amber-400' : 'text-[var(--sf-muted,#94a3b8)]'}`} />
                                 </button>
                             ))}
                         </div>
-                        <input aria-label="Titre de votre avis" placeholder="Titre (facultatif)" maxLength={120}
+                        <input aria-label={sf('reviews.review_title')} placeholder={sf('reviews.title_placeholder')} maxLength={120}
                             value={title} onChange={(event) => setTitle(event.target.value)} className={fieldClass} />
-                        <textarea aria-label="Votre avis" required minLength={3} maxLength={1000} rows={3}
-                            placeholder="Qu'avez-vous pensé de ce produit ?"
+                        <textarea aria-label={sf('reviews.your_review')} required minLength={3} maxLength={1000} rows={3}
+                            placeholder={sf('reviews.what_did_you_think')}
                             value={body} onChange={(event) => setBody(event.target.value)}
                             className={`${fieldClass} resize-none`} />
                         <p className="text-xs leading-5 text-[var(--sf-muted,#64748b)]">
-                            Votre avis est relu par la boutique avant publication. Ne mettez ni lien ni
-                            coordonnées personnelles. Un seul avis par produit : renvoyer modifie le vôtre.
+                            {sf('reviews.moderation_note')}
                         </p>
                         {error && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm font-medium text-red-800">{error}</p>}
                         {notice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-800">{notice}</p>}
                         <button type="submit" disabled={busy || rating === 0 || body.trim().length < 3} className={primaryClass}>
                             <Package className="h-4 w-4" aria-hidden="true" />
-                            {busy ? 'Envoi…' : 'Envoyer mon avis'}
+                            {busy ? sf('checkout.sending') : sf('reviews.send_review')}
                         </button>
                     </form>
                 )}

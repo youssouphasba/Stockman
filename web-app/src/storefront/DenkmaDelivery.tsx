@@ -4,6 +4,7 @@
 // point relais sur la page Denkma, sans écrire d'adresse. Commun aux deux rendus de la vitrine.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useModalDialog } from './dialog';
+import { sf } from '../lib/i18nText';
 
 export type DenkmaMode = 'home_to_home' | 'home_to_relay';
 export type DenkmaChoice = { sessionId: string; mode: DenkmaMode; amount: number; relayName?: string | null };
@@ -12,9 +13,9 @@ type PendingSession = { sessionId: string; mode: DenkmaMode; url: string; embedd
 
 const POLL_MS = 3000;
 const SESSION_MS = 30 * 60 * 1000;
-const DESCRIPTIONS: Record<DenkmaMode, string> = {
-    home_to_home: 'Le livreur vient au point exact que vous indiquez sur la carte.',
-    home_to_relay: 'Vous retirez votre colis dans un point relais Denkma proche de chez vous.',
+const DESCRIPTION_KEYS: Record<DenkmaMode, string> = {
+    home_to_home: 'delivery.denkma_home_description',
+    home_to_relay: 'delivery.denkma_pickup_description',
 };
 
 async function readError(response: Response, fallback: string) {
@@ -52,7 +53,7 @@ export function useDenkmaDelivery(slug: string, enabled: boolean, disabled: bool
         const response = await fetch(`/api/public/ecommerce/${slug}/delivery/session/${encodeURIComponent(session.sessionId)}${weightKg ? `?weight_kg=${weightKg}` : ''}`, { cache: 'no-store' });
         if (!response.ok) {
             setPending(null);
-            setError(await readError(response, 'La livraison Denkma est indisponible pour le moment.'));
+            setError(await readError(response, sf('delivery.denkma_unavailable')));
             return;
         }
         const data = await response.json();
@@ -79,7 +80,7 @@ export function useDenkmaDelivery(slug: string, enabled: boolean, disabled: bool
         const timer = window.setInterval(() => {
             if (Date.now() - startedAt.current > SESSION_MS) {
                 setPending(null);
-                setError('Le choix a expiré. Recommencez.');
+                setError(sf('delivery.choice_expired'));
                 return;
             }
             void check(pending).catch(() => undefined);
@@ -99,13 +100,13 @@ export function useDenkmaDelivery(slug: string, enabled: boolean, disabled: bool
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ mode, page_origin: window.location.origin }),
             });
-            if (!response.ok) throw new Error(await readError(response, "Impossible d'ouvrir la carte Denkma pour le moment."));
+            if (!response.ok) throw new Error(await readError(response, sf('delivery.cannot_open_denkma_map')));
             const data = await response.json();
             startedAt.current = Date.now();
             setChoice(null);
             setPending({ sessionId: data.session_id, mode, url: data.url, embedded: Boolean(data.embedded) });
         } catch (err) {
-            setError(err instanceof Error && err.message ? err.message : "Impossible d'ouvrir la carte Denkma pour le moment.");
+            setError(err instanceof Error && err.message ? err.message : sf('delivery.cannot_open_denkma_map'));
         } finally {
             setStarting(null);
         }
@@ -161,45 +162,45 @@ export default function DenkmaDeliveryPicker({ delivery, variant, format }: {
     const dialogRef = useModalDialog<HTMLDivElement>(delivery.cancel, { enabled: Boolean(pending) });
     return (
         <div className="space-y-3" role="group" aria-labelledby="denkma-delivery-title">
-            <p id="denkma-delivery-title" className={s.title}>Livraison par Denkma <span aria-hidden="true">*</span></p>
-            {delivery.loading && <p className={`text-sm ${s.muted}`}>Chargement des modes de livraison...</p>}
+            <p id="denkma-delivery-title" className={s.title}>{sf('delivery.by_denkma')} <span aria-hidden="true">*</span></p>
+            {delivery.loading && <p className={`text-sm ${s.muted}`}>{sf('delivery.loading_methods')}</p>}
             {choice ? (
                 <div className={s.summary} role="status">
-                    <p className="font-semibold">{choice.mode === 'home_to_relay' ? `Point relais : ${choice.relayName || 'choisi'}` : 'À domicile : position confirmée'}</p>
-                    <p>Livraison : {format(choice.amount)}</p>
-                    <button type="button" className={`mt-1 ${s.link}`} onClick={delivery.reset}>Modifier</button>
+                    <p className="font-semibold">{choice.mode === 'home_to_relay' ? sf('delivery.pickup_point_named', { name: choice.relayName || sf('delivery.pickup_chosen_word') }) : sf('delivery.home_position_confirmed')}</p>
+                    <p>{sf('delivery.delivery_label')} {format(choice.amount)}</p>
+                    <button type="button" className={`mt-1 ${s.link}`} onClick={delivery.reset}>{sf('delivery.edit')}</button>
                 </div>
             ) : (
                 delivery.options.map((option) => (
                     <button key={option.mode} type="button" className={s.card} disabled={delivery.starting !== null} onClick={() => void delivery.start(option.mode)}>
-                        <span className="font-semibold">{option.mode === 'home_to_relay' ? 'En point relais' : 'À domicile'} · à partir de {format(option.from_amount)}</span>
-                        <span className={s.muted}>{DESCRIPTIONS[option.mode]}</span>
-                        <span className={`font-semibold ${s.muted}`}>{delivery.starting === option.mode ? 'Ouverture...' : option.mode === 'home_to_relay' ? 'Choisir mon point relais' : 'Indiquer ma position'}</span>
+                        <span className="font-semibold">{option.mode === 'home_to_relay' ? sf('delivery.at_pickup_point') : sf('delivery.at_home')} {sf('delivery.from_amount', { amount: format(option.from_amount) })}</span>
+                        <span className={s.muted}>{sf(DESCRIPTION_KEYS[option.mode])}</span>
+                        <span className={`font-semibold ${s.muted}`}>{delivery.starting === option.mode ? sf('delivery.opening') : option.mode === 'home_to_relay' ? sf('delivery.choose_my_pickup') : sf('delivery.indicate_my_position')}</span>
                     </button>
                 ))
             )}
-            {!choice && <p className={`text-xs leading-5 ${s.muted}`}>Aucune adresse à écrire : vous indiquez le lieu sur la carte Denkma, puis le prix exact s&apos;affiche. La livraison se règle avec la commande.</p>}
+            {!choice && <p className={`text-xs leading-5 ${s.muted}`}>{sf('delivery.no_address_map_note')}</p>}
             {delivery.error && <p role="alert" className={s.error}>{delivery.error}</p>}
             {pending && (
                 <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center">
                     <div className="absolute inset-0 bg-black/50" onClick={delivery.cancel} aria-hidden="true" />
-                    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Choisir le lieu de livraison avec Denkma" className={s.panel}>
+                    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={sf('delivery.choose_place_denkma')} className={s.panel}>
                         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-black/10 px-4 py-2.5">
-                            <p className="text-sm font-semibold">{pending.mode === 'home_to_relay' ? 'Choisissez votre point relais' : 'Indiquez votre position'}</p>
-                            <button type="button" onClick={delivery.cancel} className={s.link}>Fermer</button>
+                            <p className="text-sm font-semibold">{pending.mode === 'home_to_relay' ? sf('delivery.choose_pickup') : sf('delivery.indicate_position')}</p>
+                            <button type="button" onClick={delivery.cancel} className={s.link}>{sf('common.close')}</button>
                         </div>
                         {pending.embedded ? (
                             <>
-                                <iframe src={pending.url} title="Carte Denkma" allow="geolocation" className="min-h-0 w-full flex-1 border-0 sm:h-[78vh] sm:flex-none" />
+                                <iframe src={pending.url} title={sf('delivery.denkma_map_title')} allow="geolocation" className="min-h-0 w-full flex-1 border-0 sm:h-[78vh] sm:flex-none" />
                                 <div className="shrink-0 border-t border-black/10 px-4 py-2 text-xs">
-                                    <a href={pending.url} target="_blank" rel="noopener noreferrer" className={s.link}>Carte ou GPS bloqué ? Ouvrir dans un nouvel onglet</a>
+                                    <a href={pending.url} target="_blank" rel="noopener noreferrer" className={s.link}>{sf('delivery.map_blocked_new_tab')}</a>
                                 </div>
                             </>
                         ) : (
                             <div className="space-y-4 p-5 text-sm leading-6">
-                                <p>La carte Denkma s&apos;ouvre dans un nouvel onglet. Confirmez-y {pending.mode === 'home_to_relay' ? 'votre point relais' : 'votre position'}, puis revenez ici : le prix de la livraison s&apos;affichera tout seul.</p>
-                                <a href={pending.url} target="_blank" rel="noopener noreferrer" className={s.button}>Ouvrir la carte Denkma</a>
-                                <p className={s.muted} role="status">En attente de votre confirmation...</p>
+                                <p>{sf('delivery.map_new_tab_note', { target: pending.mode === 'home_to_relay' ? sf('delivery.your_pickup_point') : sf('delivery.your_position') })}</p>
+                                <a href={pending.url} target="_blank" rel="noopener noreferrer" className={s.button}>{sf('delivery.open_denkma_map')}</a>
+                                <p className={s.muted} role="status">{sf('delivery.waiting_confirmation')}</p>
                             </div>
                         )}
                     </div>

@@ -6,6 +6,9 @@ import { headers } from 'next/headers';
 import { RESERVED_SHOP_SUBDOMAINS, shopSlugFromSubdomain } from './subdomain';
 import { findPolicy, isCollectionSlug, publicCollections } from './collections';
 import type { StorefrontCollection, StorefrontPolicy, StorefrontProduct } from './types';
+import { openGraphLocale, serverLanguage, serverText, type ServerLanguage } from './serverI18n';
+
+export type { ServerLanguage } from './serverI18n';
 
 export { RESERVED_SHOP_SUBDOMAINS, shopSlugFromSubdomain } from './subdomain';
 
@@ -70,6 +73,13 @@ export async function requestHost() {
         return `${relayedSlug}.stockman.pro`;
     }
     return normalizeHost(store.get('x-forwarded-host') || store.get('host'));
+}
+
+// Langue du visiteur d'après l'en-tête Accept-Language, pour les
+// métadonnées et les pages rendues par le serveur.
+export async function requestLanguage(): Promise<ServerLanguage> {
+    const store = await headers();
+    return serverLanguage(store.get('accept-language'));
 }
 
 // Origine de la requête, pour rendre absolues les adresses des photos.
@@ -152,26 +162,30 @@ export function shopCanonical(payload: any, origin: string): string | undefined 
     return payload?.site?.slug ? `${origin}/shop/${encodeURIComponent(payload.site.slug)}` : undefined;
 }
 
-function shopTitle(payload: any) {
+function shopTitle(payload: any, language: ServerLanguage = 'fr') {
     const site = payload?.site;
-    return shortText(site?.seo_title, 120) || shortText(site?.hero_title, 120) || site?.name || 'Boutique en ligne';
+    return shortText(site?.seo_title, 120) || shortText(site?.hero_title, 120) || site?.name
+        || serverText(language, 'storefront.server.online_shop');
 }
 
-function shopDescription(payload: any) {
+function shopDescription(payload: any, language: ServerLanguage = 'fr') {
     const site = payload?.site;
     const categories = Array.from(new Set((payload?.products || []).map((product: any) => product?.category).filter(Boolean))).slice(0, 3);
     const fallback = site?.name
-        ? `${site.name} : catalogue en ligne${categories.length ? ` (${categories.join(', ')})` : ''}, prix et disponibilité à jour, commande en ligne.`
-        : 'Catalogue en ligne et commandes web.';
+        ? serverText(language, 'storefront.server.catalog_description', {
+            name: site.name,
+            place: categories.length ? ` (${categories.join(', ')})` : '',
+        })
+        : serverText(language, 'storefront.server.catalog_description_no_name');
     return shortText(site?.seo_description, 180) || shortText(site?.welcome_message, 180) || shortText(site?.delivery_info, 180) || fallback;
 }
 
 // Métadonnées de la vitrine : titre et description du commerçant (réglages SEO) ou, à défaut,
 // son texte d'accueil ; la première photo de produit ou le logo sert d'aperçu.
-export function shopMetadata(payload: any, origin: string): Metadata {
+export function shopMetadata(payload: any, origin: string, language: ServerLanguage = 'fr'): Metadata {
     const site = payload?.site;
-    const title = shopTitle(payload);
-    const description = shopDescription(payload);
+    const title = shopTitle(payload, language);
+    const description = shopDescription(payload, language);
     const canonical = shopCanonical(payload, origin);
     const firstImage = (payload?.products || []).map((product: any) => absoluteUrl(product?.image, origin)).find(Boolean)
         || absoluteUrl(site?.logo_url, origin);
@@ -181,14 +195,14 @@ export function shopMetadata(payload: any, origin: string): Metadata {
         description,
         alternates: canonical ? { canonical } : undefined,
         robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1 } },
-        openGraph: { title, description, type: 'website', url: canonical, siteName: site?.name || title, locale: 'fr_FR', images: firstImage ? [{ url: firstImage, alt: site?.name || title }] : undefined },
+        openGraph: { title, description, type: 'website', url: canonical, siteName: site?.name || title, locale: openGraphLocale(language), images: firstImage ? [{ url: firstImage, alt: site?.name || title }] : undefined },
         twitter: { card: firstImage ? 'summary_large_image' : 'summary', title, description, images: firstImage ? [firstImage] : undefined },
     };
 }
 
 // Données structurées de la vitrine : la boutique (Store) et ses offres produits,
 // lus par Google pour afficher la boutique et ses articles avec prix et disponibilité.
-export function shopJsonLd(payload: any, origin: string) {
+export function shopJsonLd(payload: any, origin: string, language: ServerLanguage = 'fr') {
     const site = payload?.site;
     if (!site?.name) return null;
     const canonical = shopCanonical(payload, origin);
@@ -198,7 +212,7 @@ export function shopJsonLd(payload: any, origin: string) {
         '@context': 'https://schema.org',
         '@type': 'Store',
         name: site.name,
-        description: shopDescription(payload),
+        description: shopDescription(payload, language),
         ...(canonical ? { url: canonical } : {}),
         ...(logo ? { logo, image: logo } : {}),
         ...(site.address ? { address: { '@type': 'PostalAddress', streetAddress: site.address } } : {}),
@@ -223,11 +237,16 @@ export function productCanonical(payload: PublicProductPayload) {
 }
 
 // Métadonnées d'un produit : nom, prix et photo dans l'aperçu WhatsApp ou Facebook.
-export function productMetadata(payload: PublicProductPayload, origin: string): Metadata {
+export function productMetadata(payload: PublicProductPayload, origin: string, language: ServerLanguage = 'fr'): Metadata {
     const { site, product } = payload;
-    const price = formatPrice(product.selling_price, site.currency);
+    const price = formatPrice(product.selling_price, site.currency, language);
     const title = `${product.name} · ${site.name}`;
-    const description = shortText(product.description) || `${product.name} à ${price} chez ${site.name}.${product.available ? '' : ' Actuellement en rupture de stock.'}`;
+    const description = shortText(product.description) || serverText(language, 'storefront.server.product_description', {
+        product: product.name,
+        price,
+        shop: site.name,
+        stock: product.available ? '' : serverText(language, 'storefront.server.currently_out_of_stock'),
+    });
     const image = absoluteUrl(product.image, origin);
     const canonical = productCanonical(payload);
     return {
@@ -235,7 +254,7 @@ export function productMetadata(payload: PublicProductPayload, origin: string): 
         description,
         alternates: { canonical },
         robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1 } },
-        openGraph: { title: `${product.name} : ${price}`, description, type: 'website', url: canonical, siteName: site.name, locale: 'fr_FR', images: image ? [{ url: image, alt: product.name }] : undefined },
+        openGraph: { title: `${product.name} : ${price}`, description, type: 'website', url: canonical, siteName: site.name, locale: openGraphLocale(language), images: image ? [{ url: image, alt: product.name }] : undefined },
         twitter: { card: image ? 'summary_large_image' : 'summary', title: `${product.name} : ${price}`, description, images: image ? [image] : undefined },
     };
 }
@@ -302,19 +321,23 @@ function collectionTitle(payload: PublicCollectionPayload) {
         || `${payload.collection.title} · ${payload.site.name}`;
 }
 
-function collectionDescription(payload: PublicCollectionPayload) {
+function collectionDescription(payload: PublicCollectionPayload, language: ServerLanguage = 'fr') {
     return shortText(payload.collection.seo_description, 180)
         || shortText(payload.collection.description, 180)
-        || `${payload.collection.title} chez ${payload.site.name} : ${payload.total} produit${payload.total > 1 ? 's' : ''}, prix et disponibilité à jour, commande en ligne.`;
+        || serverText(language, 'storefront.server.collection_description', {
+            collection: payload.collection.title,
+            shop: payload.site.name,
+            count: payload.total,
+        });
 }
 
 // Métadonnées d'une collection : titre et description du commerçant (réglages SEO de la
 // collection) ou, à défaut, son texte de présentation ; sa photo ou celle du premier produit
 // sert d'aperçu. Une page suivante garde sa propre adresse de référence (?page=n).
-export function collectionMetadata(payload: PublicCollectionPayload, origin: string, page = 1): Metadata {
+export function collectionMetadata(payload: PublicCollectionPayload, origin: string, page = 1, language: ServerLanguage = 'fr'): Metadata {
     const { site, collection } = payload;
     const title = collectionTitle(payload);
-    const description = collectionDescription(payload);
+    const description = collectionDescription(payload, language);
     const root = collectionCanonical(payload, origin);
     const canonical = root && page > 1 ? `${root}?page=${page}` : root;
     const image = absoluteUrl(collection.image_url, origin)
@@ -325,14 +348,14 @@ export function collectionMetadata(payload: PublicCollectionPayload, origin: str
         description,
         alternates: canonical ? { canonical } : undefined,
         robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1 } },
-        openGraph: { title, description, type: 'website', url: canonical, siteName: site.name, locale: 'fr_FR', images: image ? [{ url: image, alt: collection.title }] : undefined },
+        openGraph: { title, description, type: 'website', url: canonical, siteName: site.name, locale: openGraphLocale(language), images: image ? [{ url: image, alt: collection.title }] : undefined },
         twitter: { card: image ? 'summary_large_image' : 'summary', title, description, images: image ? [image] : undefined },
     };
 }
 
 // Données structurées d'une collection : la page (CollectionPage) et la liste de ses produits
 // (ItemList) avec prix et disponibilité, lus par Google.
-export function collectionJsonLd(payload: PublicCollectionPayload, origin: string) {
+export function collectionJsonLd(payload: PublicCollectionPayload, origin: string, language: ServerLanguage = 'fr') {
     const { site, collection } = payload;
     const canonical = collectionCanonical(payload, origin);
     const shopUrl = shopCanonical(payload, origin);
@@ -341,7 +364,7 @@ export function collectionJsonLd(payload: PublicCollectionPayload, origin: strin
         '@context': 'https://schema.org',
         '@type': 'CollectionPage',
         name: collection.title,
-        description: collectionDescription(payload),
+        description: collectionDescription(payload, language),
         ...(canonical ? { url: canonical } : {}),
         ...(image ? { image } : {}),
         isPartOf: { '@type': 'Store', name: site.name, ...(shopUrl ? { url: shopUrl } : {}) },
@@ -375,11 +398,14 @@ export function policyCanonical(shopPayload: any, policy: StorefrontPolicy, orig
 }
 
 // Métadonnées d'une page de politique : son titre, le début de son texte en description.
-export function policyMetadata(shopPayload: any, policy: StorefrontPolicy, origin: string): Metadata {
+export function policyMetadata(shopPayload: any, policy: StorefrontPolicy, origin: string, language: ServerLanguage = 'fr'): Metadata {
     const site = shopPayload?.site;
-    const title = `${policy.title} · ${site?.name || 'Boutique en ligne'}`;
+    const title = `${policy.title} · ${site?.name || serverText(language, 'storefront.server.online_shop')}`;
     const description = shortText(policy.body.replace(/^#+\s+/gm, ''), 180)
-        || `${policy.title} : les informations de ${site?.name || 'la boutique'}.`;
+        || serverText(language, 'storefront.server.policy_description', {
+            title: policy.title,
+            shop: site?.name || serverText(language, 'storefront.server.the_shop'),
+        });
     const canonical = policyCanonical(shopPayload, policy, origin);
     const image = absoluteUrl(site?.logo_url, origin);
     return {
@@ -387,12 +413,12 @@ export function policyMetadata(shopPayload: any, policy: StorefrontPolicy, origi
         description,
         alternates: canonical ? { canonical } : undefined,
         robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-snippet': -1 } },
-        openGraph: { title, description, type: 'website', url: canonical, siteName: site?.name || title, locale: 'fr_FR', images: image ? [{ url: image, alt: site?.name || title }] : undefined },
+        openGraph: { title, description, type: 'website', url: canonical, siteName: site?.name || title, locale: openGraphLocale(language), images: image ? [{ url: image, alt: site?.name || title }] : undefined },
         twitter: { card: image ? 'summary_large_image' : 'summary', title, description, images: image ? [image] : undefined },
     };
 }
 
-export function policyJsonLd(shopPayload: any, policy: StorefrontPolicy, origin: string) {
+export function policyJsonLd(shopPayload: any, policy: StorefrontPolicy, origin: string, language: ServerLanguage = 'fr') {
     const site = shopPayload?.site;
     const canonical = policyCanonical(shopPayload, policy, origin);
     const shopUrl = shopCanonical(shopPayload, origin);
@@ -404,7 +430,7 @@ export function policyJsonLd(shopPayload: any, policy: StorefrontPolicy, origin:
         description: shortText(policy.body.replace(/^#+\s+/gm, ''), 500),
         ...(canonical ? { url: canonical } : {}),
         ...(updated ? { dateModified: updated } : {}),
-        isPartOf: { '@type': 'Store', name: site?.name || 'Boutique en ligne', ...(shopUrl ? { url: shopUrl } : {}) },
+        isPartOf: { '@type': 'Store', name: site?.name || serverText(language, 'storefront.server.online_shop'), ...(shopUrl ? { url: shopUrl } : {}) },
     };
     return JSON.stringify(data).replace(/</g, '\\u003c');
 }

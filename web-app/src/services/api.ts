@@ -7,6 +7,7 @@ import type {
     BoxtalSettingsPayload as BoxtalSettings,
     BoxtalStatus as BoxtalState,
 } from '../lib/boxtalShipping';
+import { trWeb } from '../lib/webText';
 
 // In the browser, always go through the Next.js rewrite proxy so auth cookies stay same-origin.
 // On the server, keep the env fallback for non-browser execution contexts.
@@ -2370,7 +2371,7 @@ export const dataMigration = {
         const res = await fetch(`${API_URL}/api/data-migration/template.xlsx`, {
             headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
-        if (!res.ok) throw new Error('Téléchargement du modèle impossible.');
+        if (!res.ok) throw new Error(trWeb('web_text.telechargement_du_modele_impossible_e4837d', 'Téléchargement du modèle impossible.'));
         return res.blob();
     },
 };
@@ -3924,7 +3925,7 @@ export const ai = {
                 duplicates: [],
                 blocked: true,
                 blocked_until: blockedUntil,
-                message: 'La limite mensuelle est atteinte pour la détection des doublons.',
+                message: trWeb('web_text.la_limite_mensuelle_est_atteinte_pour_4df94b', 'La limite mensuelle est atteinte pour la détection des doublons.'),
             };
         }
 
@@ -4639,7 +4640,7 @@ export const admin = {
             }
         }
         if (!response.ok) {
-            const error = await response.json().catch(() => ({ detail: 'Média WhatsApp illisible' }));
+            const error = await response.json().catch(() => ({ detail: trWeb('web_text.media_whatsapp_illisible_fea852', 'Média WhatsApp illisible') }));
             throw new ApiError(typeof error.detail === 'string' ? error.detail : 'Média WhatsApp illisible', response.status);
         }
         return response.blob();

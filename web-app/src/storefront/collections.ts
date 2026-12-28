@@ -68,7 +68,20 @@ export function publicCollections(container: unknown): StorefrontCollection[] {
 }
 
 // Titres de repli si le serveur n'en donne pas, par clé de politique connue.
-const POLICY_TITLES: Record<string, string> = {
+// Ce module est aussi lu côté serveur (sitemap, métadonnées) : il ne peut pas
+// importer l'i18n client. Le client enregistre son traducteur (voir
+// lib/i18nText) ; sans lui, les titres français historiques restent le repli.
+const POLICY_TITLE_KEYS: Record<string, string> = {
+    terms: 'policies.terms',
+    privacy: 'policies.privacy',
+    shipping: 'common.delivery',
+    delivery: 'common.delivery',
+    returns: 'policies.returns_refunds',
+    refunds: 'policies.returns_refunds',
+    payment: 'common.payment',
+    legal: 'policies.legal_notice',
+};
+const POLICY_TITLES_FR: Record<string, string> = {
     terms: 'Conditions générales de vente',
     privacy: 'Politique de confidentialité',
     shipping: 'Livraison',
@@ -79,9 +92,17 @@ const POLICY_TITLES: Record<string, string> = {
     legal: 'Mentions légales',
 };
 
+let policyTitleTranslator: ((key: string) => string) | null = null;
+
+export function setPolicyTitleTranslator(translator: ((key: string) => string) | null) {
+    policyTitleTranslator = translator;
+}
+
 function policyTitle(entry: Record<string, unknown>, key: string): string {
+    const fallbackKey = POLICY_TITLE_KEYS[key];
     return cleanText(entry.title)
-        || POLICY_TITLES[key]
+        || (fallbackKey && policyTitleTranslator ? policyTitleTranslator(fallbackKey) : '')
+        || POLICY_TITLES_FR[key]
         || key.replace(/[-_]+/g, ' ').replace(/^./, (char) => char.toUpperCase());
 }
 
