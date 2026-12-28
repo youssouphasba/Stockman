@@ -13857,7 +13857,16 @@ async def admin_user_detail(user_id: str, admin: User = Depends(require_admin_ac
 
     stores = await db.stores.find(
         {"user_id": user_id},
-        {"_id": 0, "store_id": 1, "name": 1, "created_at": 1, "country_code": 1, "invoice_country_code": 1},
+        {
+            "_id": 0,
+            "store_id": 1,
+            "name": 1,
+            "created_at": 1,
+            "country_code": 1,
+            "invoice_country_code": 1,
+            "thermal_printer_config": 1,
+            "scale_barcode_config": 1,
+        },
     ).to_list(20)
 
     sales_agg = await db.sales.aggregate([
@@ -13956,8 +13965,8 @@ async def admin_user_detail(user_id: str, admin: User = Depends(require_admin_ac
         },
         "tap_to_pay": ttp_summary,
         "accounting": {
-            "recommended_standard": accounting_exports.recommended_accounting_standard(account_country, account_currency),
-            "facturx_eligible": bool(facturx_service.is_facturx_eligible_country(account_country)),
+            "recommended_standard": accounting_exports.recommended_standard_for_country(account_country or None),
+            "facturx_eligible": bool(facturx_service.is_facturx_applicable(account_country or None)),
             "country_code": account_country or None,
             "currency": account_currency or None,
         },
