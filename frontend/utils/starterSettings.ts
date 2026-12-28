@@ -2,7 +2,7 @@ import type { EcommerceSite, EcommerceSiteUpdate } from '../services/api';
 
 export const STARTER_SETTINGS_GROUPS = [
   { id: 'online', icon: 'globe-outline', sections: ['storeEcommerce'] },
-  { id: 'store', icon: 'storefront-outline', sections: ['team', 'storeIdentity', 'posHardware', 'orangeMoneyPos', 'storeDocuments', 'tax', 'storeEmpty'] },
+  { id: 'store', icon: 'storefront-outline', sections: ['storeIdentity', 'team', 'posHardware', 'storeDocuments', 'orangeMoneyPos', 'serviceSettings', 'tax', 'aiConnections', 'storeEmpty'] },
   { id: 'help', icon: 'help-circle-outline', sections: ['support', 'incident'] },
   { id: 'account', icon: 'person-outline', sections: ['identity', 'profile', 'security', 'accounts', 'data', 'logout'] },
   { id: 'notifications', icon: 'notifications-outline', sections: ['notificationsToggle', 'notifications'] },
@@ -17,7 +17,7 @@ export const MANAGED_SETTINGS_GROUPS = STARTER_SETTINGS_GROUPS.map((group) => {
     return {
       ...group,
       sections: group.sections.flatMap((section) =>
-        section === 'security' ? [section, 'aiConnections', 'organization', 'reminders'] : [section]
+        section === 'security' ? [section, 'organization', 'reminders'] : [section]
       ),
     };
   }
@@ -31,7 +31,7 @@ const SECTION_ALIASES: Record<string, StarterSettingsGroup> = {
   storeGroup: 'store', accountAppGroup: 'account', organizationGroup: 'account',
   alertsGroup: 'notifications', accountAlerts: 'notifications', storeAlerts: 'notifications',
   supportGroup: 'help', securityGroup: 'account', organization: 'account', reminders: 'account',
-  aiConnections: 'account', enterpriseHub: 'account',
+  aiConnections: 'store', enterpriseHub: 'account',
 };
 
 export function getStarterSettingsGroup(section: string): StarterSettingsGroup | null {
