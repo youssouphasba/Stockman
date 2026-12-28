@@ -5,6 +5,7 @@ import { Sale, OrderFull, Store, Product } from '../services/api';
 import { formatCurrency } from './format';
 import i18n from '../services/i18n';
 import { formatSaleQuantity } from './measurement';
+import { getActiveLocale } from '../utils/activeLocale';
 
 type ReportSection = {
   title: string;
@@ -97,7 +98,7 @@ function buildHtml(config: ReportConfig): string {
       ${sectionsHtml}
       <div class="footer">${i18n.t('common.generated_by_stockman', {
     date: new Date().toLocaleDateString(i18n.language, { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-  }) || `Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })} par Stockman`}</div>
+  }) || `Généré le ${new Date().toLocaleDateString(getActiveLocale(), { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })} par Stockman`}</div>
     </body>
     </html>
   `;
@@ -385,7 +386,7 @@ export function buildProfessionalInvoiceHtml(data: InvoiceData) {
         ${i18n.t('common.generated_by_stockman_at', {
     date: new Date().toLocaleDateString(i18n.language),
     time: new Date().toLocaleTimeString(i18n.language)
-  }) || `Généré par Stockman le ${new Date().toLocaleDateString('fr-FR')} à ${new Date().toLocaleTimeString('fr-FR')}`}
+  }) || `Généré par Stockman le ${new Date().toLocaleDateString(getActiveLocale())} à ${new Date().toLocaleTimeString(getActiveLocale())}`}
       </div>
     </body>
     </html>

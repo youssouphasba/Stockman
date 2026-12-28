@@ -1,5 +1,6 @@
 ﻿import jsPDF from 'jspdf/dist/jspdf.es.min.js';
 import autoTable from 'jspdf-autotable';
+import { trWeb } from '../lib/webText';
 
 
 export const generateOrderPDF = (order: any) => {
@@ -35,7 +36,7 @@ export const generateOrderPDF = (order: any) => {
     autoTable(doc, {
 
         startY: 70,
-        head: [['Article', 'Quantité', 'Prix Unitaire', 'Total']],
+        head: [[trWeb('web_text.article_4360c2', 'Article'), trWeb('web_text.quantite_09a38f', 'Quantité'), 'Prix Unitaire', trWeb('web_text.total_b25928', 'Total')]],
         body: tableData,
         theme: 'striped',
         headStyles: { fillColor: [79, 70, 229] }, // primary color

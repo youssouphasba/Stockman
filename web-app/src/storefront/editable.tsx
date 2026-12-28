@@ -4,6 +4,7 @@
 // est affiché normalement : aucun visiteur ne peut modifier la boutique.
 import React, { useLayoutEffect, useRef } from 'react';
 import { cleanInlineText } from './livePreview';
+import { sf } from '../lib/i18nText';
 
 export type InlineEdit = { onEdit: (field: string, value: string) => void };
 
@@ -43,7 +44,7 @@ export function EditableText({ as = 'span', value, field, edit, label, fallback,
             suppressContentEditableWarning
             spellCheck
             role="textbox"
-            aria-label={`Modifier : ${label}`}
+            aria-label={sf('catalog.edit_named', { label })}
             aria-multiline={multiline}
             data-placeholder={fallback || label}
             onClick={(event: React.MouseEvent) => event.stopPropagation()}

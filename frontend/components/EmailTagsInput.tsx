@@ -3,6 +3,7 @@ import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-nativ
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../contexts/ThemeContext';
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
+import i18n from '../services/i18n';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
 
@@ -17,7 +18,7 @@ type EmailTagsInputProps = {
 export default function EmailTagsInput({
   emails,
   onChange,
-  placeholder = 'Ajouter une adresse e-mail…',
+  placeholder = i18n.t('email_tags.ajouter_une_adresse_e_mail', { defaultValue: "Ajouter une adresse e-mail…" }),
   accessibilityLabel = 'Adresses e-mail destinataires',
   editable = true,
 }: EmailTagsInputProps) {
@@ -58,7 +59,7 @@ export default function EmailTagsInput({
       setDraft(invalid.join(', '));
       setError(
         invalid.length === 1
-          ? `Adresse invalide : ${invalid[0]}`
+          ? i18n.t('email_tags.adresse_invalide', { email: invalid[0], defaultValue: "Adresse invalide : {{email}}" })
           : `Adresses invalides : ${invalid.join(', ')}`,
       );
     } else {
@@ -101,7 +102,7 @@ export default function EmailTagsInput({
               {editable ? (
                 <TouchableOpacity
                   onPress={() => removeEmail(email)}
-                  accessibilityLabel={`Retirer ${email}`}
+                  accessibilityLabel={i18n.t('email_tags.retirer', { email, defaultValue: "Retirer {{email}}" })}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
                   <Ionicons name="close-circle" size={16} color={colors.textMuted} />
@@ -142,7 +143,7 @@ export default function EmailTagsInput({
           <TouchableOpacity
             onPress={() => commitTokens(draft)}
             disabled={!draft.trim()}
-            accessibilityLabel="Ajouter l'adresse e-mail"
+            accessibilityLabel={i18n.t('email_tags.ajouter_l_adresse_e_mail', { defaultValue: "Ajouter l'adresse e-mail" })}
             style={[
               styles.addButton,
               {

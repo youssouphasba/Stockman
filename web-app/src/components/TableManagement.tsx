@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import { tables as tablesApi, userFeatures as userFeaturesApi } from '../services/api';
 import { TABLE_SHAPES, TABLE_ZONES, type TableShape } from '../../../shared/restaurant';
+import { trWeb, getWebLocale } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 interface Table {
     table_id: string;
@@ -81,35 +83,35 @@ const STATUS_COLORS: Record<string, { border: string; bg: string; text: string; 
 };
 
 const STATUS_LABELS: Record<string, string> = {
-    free: 'Libre',
-    occupied: 'Occupée',
-    bill_requested: 'Addition demandée',
-    reserved: 'Réservée',
-    cleaning: 'Nettoyage',
+    get free() { return trWeb('web_text.libre_a68851', 'Libre'); },
+    get occupied() { return trWeb('web_text.occupee_05a228', 'Occupée'); },
+    get bill_requested() { return trWeb('web_text.addition_demandee_f136a7', 'Addition demandée'); },
+    get reserved() { return trWeb('web_text.reservee_dc197e', 'Réservée'); },
+    get cleaning() { return trWeb('web_text.nettoyage_01010a', 'Nettoyage'); },
 };
 
 type TableActionType = 'reserve' | 'seat' | 'bill' | 'clean' | 'free';
 
 const TABLE_ACTIONS: Record<Table['status'], Array<{ action: TableActionType; label: string }>> = {
     free: [
-        { action: 'reserve', label: 'Réserver' },
+        { action: 'reserve', get label() { return trWeb('web_text.reserver_254b0a', 'Réserver'); } },
         { action: 'seat', label: 'Installer' },
     ],
     reserved: [
-        { action: 'seat', label: 'Marquer arrivée' },
-        { action: 'free', label: 'Libérer' },
+        { action: 'seat', get label() { return trWeb('web_text.marquer_arrivee_200a98', 'Marquer arrivée'); } },
+        { action: 'free', get label() { return trWeb('web_text.liberer_944910', 'Libérer'); } },
     ],
     occupied: [
         { action: 'bill', label: "Demander l'addition" },
-        { action: 'clean', label: 'Passer en nettoyage' },
+        { action: 'clean', get label() { return trWeb('web_text.passer_en_nettoyage_32c6e4', 'Passer en nettoyage'); } },
     ],
     bill_requested: [
-        { action: 'clean', label: 'Passer en nettoyage' },
-        { action: 'free', label: 'Libérer' },
+        { action: 'clean', get label() { return trWeb('web_text.passer_en_nettoyage_32c6e4', 'Passer en nettoyage'); } },
+        { action: 'free', get label() { return trWeb('web_text.liberer_944910', 'Libérer'); } },
     ],
     cleaning: [
         { action: 'free', label: 'Marquer propre' },
-        { action: 'reserve', label: 'Réserver' },
+        { action: 'reserve', get label() { return trWeb('web_text.reserver_254b0a', 'Réserver'); } },
     ],
 };
 
@@ -125,7 +127,7 @@ function formatElapsed(dateStr: string): string {
 
 function formatAmount(amount: number): string {
     const digits = Math.round(Math.abs(amount) * 100) % 100 === 0 ? 0 : 2;
-    return new Intl.NumberFormat('fr-FR', {
+    return new Intl.NumberFormat(getWebLocale(), {
         minimumFractionDigits: digits,
         maximumFractionDigits: digits,
     }).format(amount);
@@ -142,6 +144,7 @@ interface ContextMenuProps {
 }
 
 function ContextMenu({ table, position, onClose, onAction, onTransfer, onMerge, onDelete }: ContextMenuProps) {
+    useTranslation();
     const menuRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -207,8 +210,7 @@ function ContextMenu({ table, position, onClose, onAction, onTransfer, onMerge, 
                             }}
                             className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-sky-300 transition-colors hover:bg-white/5"
                         >
-                            <Layers size={13} /> Transférer la table
-                        </button>
+                            <Layers size={13} /> {trWeb('web_text.transferer_la_table_af95fc', 'Transférer la table')} </button>
                         <button
                             onClick={() => {
                                 onMerge(table);
@@ -216,8 +218,7 @@ function ContextMenu({ table, position, onClose, onAction, onTransfer, onMerge, 
                             }}
                             className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-violet-300 transition-colors hover:bg-white/5"
                         >
-                            <GitMerge size={13} /> Fusionner des tables
-                        </button>
+                            <GitMerge size={13} /> {trWeb('web_text.fusionner_des_tables_334766', 'Fusionner des tables')} </button>
                     </>
                 )}
                 <div className="my-1 border-t border-white/10" />
@@ -228,8 +229,7 @@ function ContextMenu({ table, position, onClose, onAction, onTransfer, onMerge, 
                     }}
                     className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-rose-400 transition-colors hover:bg-rose-500/10"
                 >
-                    <Trash2 size={13} /> Supprimer
-                </button>
+                    <Trash2 size={13} /> {trWeb('web_text.supprimer_1acfc1', 'Supprimer')} </button>
             </div>
         </div>
     );
@@ -341,6 +341,7 @@ function TableCard({ table, onClick, onContextMenu }: TableCardProps) {
 }
 
 export default function TableManagement({ onTableSelect }: TableManagementProps) {
+    useTranslation();
     const { confirm: confirmDialog, notify } = useFeedback();
     const [tableList, setTableList] = useState<Table[]>([]);
     const [loading, setLoading] = useState(true);
@@ -370,7 +371,7 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
             setLastRefresh(new Date());
             setLoadError(null);
         } catch (err: any) {
-            setLoadError(err?.message || 'Impossible de charger la salle.');
+            setLoadError(err?.message || trWeb('web_text.impossible_de_charger_la_salle_c723d2', 'Impossible de charger la salle.'));
         } finally {
             setLoading(false);
         }
@@ -388,7 +389,7 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
     };
 
     const handleTableAction = async (table: Table, action: TableActionType) => {
-        if (consultationOnly) { notify('Web en consultation (Starter/Pro) : actions salle depuis l’application mobile.', 'error'); return; }
+        if (consultationOnly) { notify(trWeb('web_text.web_en_consultation_starter_pro_actions_f7b92f', 'Web en consultation (Starter/Pro) : actions salle depuis l’application mobile.'), 'error'); return; }
         try {
             const updated = action === 'seat'
                 ? await tablesApi.seat(table.table_id, { covers: table.covers })
@@ -399,12 +400,12 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
             );
         } catch (err: any) {
             console.error('Failed to run table action:', err);
-            notify(err?.message || 'Impossible de mettre à jour la table.', 'error');
+            notify(err?.message || trWeb('web_text.impossible_de_mettre_a_jour_la_808151', 'Impossible de mettre à jour la table.'), 'error');
         }
     };
 
     const handleCreate = async () => {
-        if (consultationOnly) { notify('Web en consultation (Starter/Pro) : création depuis l’application mobile.', 'error'); return; }
+        if (consultationOnly) { notify(trWeb('web_text.web_en_consultation_starter_pro_creation_298c6a', 'Web en consultation (Starter/Pro) : création depuis l’application mobile.'), 'error'); return; }
         if (!newName.trim()) return;
         setSaving(true);
         try {
@@ -424,20 +425,20 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
             setNewShape('square');
             setShowCreate(false);
         } catch (err: any) {
-            notify(err?.message || 'Impossible de créer la table.', 'error');
+            notify(err?.message || trWeb('web_text.impossible_de_creer_la_table_e6d724', 'Impossible de créer la table.'), 'error');
         } finally {
             setSaving(false);
         }
     };
 
     const handleDelete = async (id: string) => {
-        if (consultationOnly) { notify('Web en consultation (Starter/Pro) : suppression depuis l’application mobile.', 'error'); return; }
+        if (consultationOnly) { notify(trWeb('web_text.web_en_consultation_starter_pro_suppression_056968', 'Web en consultation (Starter/Pro) : suppression depuis l’application mobile.'), 'error'); return; }
         if (!(await confirmDialog('Supprimer cette table ? Cette action est irréversible.'))) return;
         try {
             await tablesApi.delete(id);
             setTableList(prev => prev.filter(t => t.table_id !== id));
         } catch (err: any) {
-            notify(err?.message || 'Impossible de supprimer la table.', 'error');
+            notify(err?.message || trWeb('web_text.impossible_de_supprimer_la_table_a267b1', 'Impossible de supprimer la table.'), 'error');
         }
     };
 
@@ -457,12 +458,12 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
     };
 
     const filterTabs: { key: FilterTab; label: string; count: number }[] = [
-        { key: 'all', label: 'Toutes', count: tableList.length },
+        { key: 'all', label: trWeb('web_text.toutes_c5f641', 'Toutes'), count: tableList.length },
         { key: 'free', label: 'Libres', count: counts.free },
-        { key: 'occupied', label: 'Occupées', count: counts.occupied },
+        { key: 'occupied', label: trWeb('web_text.occupees_798c41', 'Occupées'), count: counts.occupied },
         { key: 'bill_requested', label: 'Addition', count: counts.bill_requested },
-        { key: 'reserved', label: 'Réservées', count: counts.reserved },
-        { key: 'cleaning', label: 'Nettoyage', count: counts.cleaning },
+        { key: 'reserved', label: trWeb('web_text.reservees_72c7f1', 'Réservées'), count: counts.reserved },
+        { key: 'cleaning', label: trWeb('web_text.nettoyage_01010a', 'Nettoyage'), count: counts.cleaning },
     ];
 
     if (loading) {
@@ -489,7 +490,7 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
             {transferSource && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
                     <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#0F172A] p-5 text-white space-y-4">
-                        <h3 className="text-base font-bold">Transférer « {transferSource.name} » vers</h3>
+                        <h3 className="text-base font-bold">{trWeb('web_text.transferer_763f90', 'Transférer «')} {transferSource.name} {trWeb('web_text.vers_925b04', '» vers')}</h3>
                         <div className="space-y-2 max-h-64 overflow-y-auto">
                             {tableList.filter((t) => t.table_id !== transferSource.table_id && !t.current_sale_id && (t.status === 'free' || t.status === 'reserved')).map((target) => (
                                 <button
@@ -501,17 +502,17 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
                                             setTransferSource(null);
                                             await load();
                                         } catch (err: any) {
-                                            notify(err?.message || 'Impossible de transférer la table.', 'error');
+                                            notify(err?.message || trWeb('web_text.impossible_de_transferer_la_table_6068f2', 'Impossible de transférer la table.'), 'error');
                                         }
                                     }}
                                     className="w-full flex justify-between items-center px-3 py-2.5 rounded-xl border border-white/10 bg-white/5 hover:border-primary/50 text-sm"
                                 >
                                     <span className="font-semibold">{target.name}</span>
-                                    <span className="text-xs text-slate-400">{target.capacity} pers.</span>
+                                    <span className="text-xs text-slate-400">{target.capacity} {trWeb('web_text.pers_3851d0', 'pers.')}</span>
                                 </button>
                             ))}
                         </div>
-                        <button type="button" onClick={() => setTransferSource(null)} className="w-full py-2 rounded-xl bg-white/10 text-xs font-bold">Annuler</button>
+                        <button type="button" onClick={() => setTransferSource(null)} className="w-full py-2 rounded-xl bg-white/10 text-xs font-bold">{trWeb('web_text.annuler_49ba32', 'Annuler')}</button>
                     </div>
                 </div>
             )}
@@ -521,10 +522,9 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
                     <div>
                         <h1 className="mb-1 flex items-center gap-3 text-2xl font-bold text-white lg:text-3xl">
                             <Layers size={28} className="text-primary" />
-                            Plan de Salle
-                        </h1>
+                            {trWeb('web_text.plan_de_salle_fde7dc', 'Plan de Salle')} </h1>
                         <p className="text-sm text-slate-400">
-                            Dernière mise à jour : {lastRefresh.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                            {trWeb('web_text.derniere_mise_a_jour_adb8af', 'Dernière mise à jour :')} {lastRefresh.toLocaleTimeString(getWebLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                         </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -540,21 +540,19 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
                             className="btn-primary flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold"
                         >
                             <Plus size={15} />
-                            Ajouter une table
-                        </button>
+                            {trWeb('web_text.ajouter_une_table_3bc3fa', 'Ajouter une table')} </button>
                     </div>
                 </header>
 
                 {loadError && (
                     <div className="mb-5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm font-semibold text-rose-300 flex items-center justify-between gap-3">
-                        <span>Salle non actualisée : {loadError} Les tables affichées sont conservées.</span>
-                        <button type="button" onClick={load} className="underline shrink-0">Réessayer</button>
+                        <span>{trWeb('web_text.salle_non_actualisee_006e00', 'Salle non actualisée :')} {loadError} {trWeb('web_text.les_tables_affichees_sont_conservees_b91084', 'Les tables affichées sont conservées.')}</span>
+                        <button type="button" onClick={load} className="underline shrink-0">{trWeb('web_text.reessayer_895d41', 'Réessayer')}</button>
                     </div>
                 )}
                 {consultationOnly && (
                     <div className="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm font-semibold text-amber-200">
-                        Web en consultation (Starter/Pro) : actions salle depuis l’application mobile.
-                    </div>
+                        {trWeb('web_text.web_en_consultation_starter_pro_actions_f7b92f', 'Web en consultation (Starter/Pro) : actions salle depuis l’application mobile.')} </div>
                 )}
 
                 <div className="mb-5 flex flex-wrap gap-3">
@@ -586,8 +584,7 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
                 {showCreate && (
                     <div className="glass-card mb-6 rounded-2xl border border-white/10 p-5">
                         <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-white">
-                            <Plus size={14} className="text-primary" /> Nouvelle table
-                        </h3>
+                            <Plus size={14} className="text-primary" /> {trWeb('web_text.nouvelle_table_90c570', 'Nouvelle table')} </h3>
                         <div className="flex flex-wrap items-end gap-3">
                             <div className="flex flex-col gap-1.5">
                                 <label className="text-xs font-medium text-slate-400">Nom / Numero</label>
@@ -612,7 +609,7 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
                                 />
                             </div>
                             <div className="flex flex-col gap-1.5">
-                                <label className="text-xs font-medium text-slate-400">Zone</label>
+                                <label className="text-xs font-medium text-slate-400">{trWeb('web_text.zone_03efcc', 'Zone')}</label>
                                 <select
                                     value={newZone}
                                     onChange={e => setNewZone(e.target.value)}
@@ -647,8 +644,7 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
                                 }}
                                 className="flex items-center gap-1.5 rounded-xl bg-white/5 px-4 py-2.5 text-sm text-slate-400 transition-colors hover:bg-white/10"
                             >
-                                <X size={14} /> Annuler
-                            </button>
+                                <X size={14} /> {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                         </div>
                     </div>
                 )}
@@ -681,7 +677,7 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
                             onChange={e => setSelectedZone(e.target.value)}
                             className="rounded-xl border border-white/10 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white outline-none"
                         >
-                            <option value="Toutes">Toutes les zones</option>
+                            <option value="Toutes">{trWeb('web_text.toutes_les_zones_40362e', 'Toutes les zones')}</option>
                             {Array.from(new Set(tableList.map(t => t.zone || 'Salle'))).map(z => (
                                 <option key={z} value={z}>{z}</option>
                             ))}
@@ -699,8 +695,7 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
                                 onClick={() => setViewMode('floorplan')}
                                 className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${viewMode === 'floorplan' ? 'bg-primary text-white' : 'text-slate-400 hover:text-white'}`}
                             >
-                                <Map size={13} /> Plan de salle
-                            </button>
+                                <Map size={13} /> {trWeb('web_text.plan_de_salle_35a4c0', 'Plan de salle')} </button>
                         </div>
                         {viewMode === 'floorplan' && (
                             <button
@@ -708,7 +703,7 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
                                 onClick={() => { setEditPlanMode(v => !v); setMovingTableId(null); }}
                                 className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${editPlanMode ? 'border-amber-400 bg-amber-500/20 text-amber-300' : 'border-white/10 bg-white/5 text-slate-300 hover:text-white'}`}
                             >
-                                <Move size={13} /> {editPlanMode ? 'Terminer plan' : 'Placer les tables'}
+                                <Move size={13} /> {editPlanMode ? 'Terminer plan' : trWeb('web_text.placer_les_tables_e8e012', 'Placer les tables')}
                             </button>
                         )}
                     </div>
@@ -722,8 +717,8 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
                                 <Layers size={40} className="mx-auto mb-4 opacity-20" />
                                 <p className="text-base">
                                     {filter === 'all'
-                                        ? 'Aucune table dans cette zone. Cliquez sur "Ajouter une table" pour commencer.'
-                                        : `Aucune table avec le statut "${STATUS_LABELS[filter]}".`}
+                                        ? trWeb('web_text.aucune_table_dans_cette_zone_cliquez_4ad87f', 'Aucune table dans cette zone. Cliquez sur "Ajouter une table" pour commencer.')
+                                        : trWeb('web_text.aucune_table_avec_le_statut_79ad83', 'Aucune table avec le statut "{{v0}}".', { v0: (STATUS_LABELS[filter]) })}
                                 </p>
                             </div>
                         );
@@ -734,8 +729,8 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
                                 {editPlanMode && (
                                     <p className="text-xs font-semibold text-amber-300">
                                         {movingTableId
-                                            ? 'Cliquez maintenant sur l’emplacement souhaité sur le plan pour y placer la table.'
-                                            : 'Cliquez sur une table pour la sélectionner, puis cliquez sur le plan pour la déplacer.'}
+                                            ? trWeb('web_text.cliquez_maintenant_sur_l_emplacement_souhaite_22a8be', 'Cliquez maintenant sur l’emplacement souhaité sur le plan pour y placer la table.')
+                                            : trWeb('web_text.cliquez_sur_une_table_pour_la_9c3bc8', 'Cliquez sur une table pour la sélectionner, puis cliquez sur le plan pour la déplacer.')}
                                     </p>
                                 )}
                                 <div
@@ -750,7 +745,7 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
                                         try {
                                             await tablesApi.update(targetId, { pos_x: px, pos_y: py });
                                         } catch {
-                                            notify('Impossible de sauvegarder la position.', 'error');
+                                            notify(trWeb('web_text.impossible_de_sauvegarder_la_position_fe401d', 'Impossible de sauvegarder la position.'), 'error');
                                         }
                                     }}
                                     className="relative h-[460px] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#0b1220]"
@@ -818,14 +813,14 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
                         <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0f172a] p-5 space-y-4 shadow-2xl">
                             <div className="flex items-center justify-between">
                                 <h3 className="text-base font-black text-white flex items-center gap-2">
-                                    <GitMerge size={16} className="text-violet-400" /> Fusionner vers {mergeTarget.name}
+                                    <GitMerge size={16} className="text-violet-400" /> {trWeb('web_text.fusionner_vers_84df1c', 'Fusionner vers')} {mergeTarget.name}
                                 </h3>
                                 <button type="button" onClick={() => setMergeTarget(null)} className="text-slate-400 hover:text-white">
                                     <X size={18} />
                                 </button>
                             </div>
                             <p className="text-xs text-slate-400">
-                                Les commandes ouvertes et les couverts des tables sélectionnées seront regroupés sur {mergeTarget.name}.
+                                {trWeb('web_text.les_commandes_ouvertes_et_les_couverts_3ae59e', 'Les commandes ouvertes et les couverts des tables sélectionnées seront regroupés sur')} {mergeTarget.name}.
                             </p>
                             <div className="max-h-60 overflow-y-auto space-y-2">
                                 {tableList.filter(t => t.table_id !== mergeTarget.table_id).map(cand => {
@@ -856,8 +851,7 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
                             </div>
                             <div className="flex justify-end gap-2">
                                 <button type="button" onClick={() => setMergeTarget(null)} className="rounded-xl bg-white/5 px-4 py-2 text-xs font-bold text-slate-300">
-                                    Annuler
-                                </button>
+                                    {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                                 <button
                                     type="button"
                                     disabled={mergeSelectedIds.length === 0}
@@ -867,7 +861,7 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
                                             setMergeTarget(null);
                                             setMergeSelectedIds([]);
                                             await load();
-                                            notify('Tables fusionnées avec succès.', 'success');
+                                            notify(trWeb('web_text.tables_fusionnees_avec_succes_94bdcc', 'Tables fusionnées avec succès.'), 'success');
                                         } catch (err: any) {
                                             notify(err?.message || 'Fusion impossible.', 'error');
                                         }
@@ -882,8 +876,7 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
                 )}
 
                 <p className="mt-8 text-center text-xs text-slate-700">
-                    Clic gauche pour ouvrir la table. Clic droit ou appui long pour lancer une action ou supprimer.
-                </p>
+                    {trWeb('web_text.clic_gauche_pour_ouvrir_la_table_551680', 'Clic gauche pour ouvrir la table. Clic droit ou appui long pour lancer une action ou supprimer.')} </p>
             </div>
         </div>
     );

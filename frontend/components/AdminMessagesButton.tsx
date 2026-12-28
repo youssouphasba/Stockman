@@ -8,6 +8,7 @@ import { userNotifications, type UserNotification } from '../services/api';
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
 import AdminMessageLinkButton from './AdminMessageLinkButton';
 import KeyboardOverlay from './KeyboardOverlay';
+import { getActiveLocale } from '../utils/activeLocale';
 
 const ROUTES: Record<string, string> = {
   home: '/(tabs)',
@@ -172,7 +173,7 @@ export default function AdminMessagesButton({ compact = false }: { compact?: boo
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4, gap: Spacing.sm }}>
                           <Text style={{ color: colors.text, fontWeight: '700', fontSize: 15, flex: 1 }}>{item.title || ''}</Text>
                           <Text style={{ color: colors.textMuted, fontSize: 11 }}>
-                            {item.sent_at ? new Date(item.sent_at).toLocaleDateString('fr-FR') : ''}
+                            {item.sent_at ? new Date(item.sent_at).toLocaleDateString(getActiveLocale()) : ''}
                           </Text>
                         </View>
                         <Text style={{ color: colors.textSecondary, fontSize: 14, lineHeight: 20 }}>{item.content || ''}</Text>

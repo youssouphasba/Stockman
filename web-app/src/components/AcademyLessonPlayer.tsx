@@ -13,10 +13,12 @@ import {
     Sparkles,
     XCircle,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { ac, activeLocale } from '@/lib/i18nText';
 
 function fmt(n: number): string {
     if (!Number.isFinite(n)) return '0';
-    return Math.round(n).toLocaleString('fr-FR');
+    return Math.round(n).toLocaleString(activeLocale());
 }
 
 function InteractiveCalculator({ type }: { type: string }) {
@@ -133,31 +135,31 @@ function InteractiveCalculator({ type }: { type: string }) {
             <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Prix d&apos;achat (FCFA)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.purchase_price_fcfa')}</label>
                         <input type="number" min={0} value={buyPrice} onChange={(e) => setBuyPrice(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Transport / unité (FCFA)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.transport_per_unit')}</label>
                         <input type="number" min={0} value={transportPerUnit} onChange={(e) => setTransportPerUnit(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Prix de vente (FCFA)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.selling_price_fcfa')}</label>
                         <input type="number" min={0} value={sellPrice} onChange={(e) => setSellPrice(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Remise accordée (FCFA)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.discount_given')}</label>
                         <input type="number" min={0} value={discount} onChange={(e) => setDiscount(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                 </div>
                 <div className="grid grid-cols-3 gap-3">
                     <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-3">
-                        <div className="text-[11px] text-[var(--text-muted)]">Vrai coût</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.true_cost')}</div>
                         <div className="mt-1 text-base font-extrabold text-[var(--foreground)]">{fmt(realCost)} FCFA</div>
                     </div>
                     <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-3">
-                        <div className="text-[11px] text-[var(--text-muted)]">Gain sans remise</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.gain_without_discount')}</div>
                         <div className="mt-1 text-base font-extrabold text-[var(--success)]">{fmt(normalGain)} FCFA</div>
-                        <div className="text-[10px] text-[var(--text-muted)]">{pctOfPrice}% du prix</div>
+                        <div className="text-[10px] text-[var(--text-muted)]">{pctOfPrice}{ac('lesson.percent_of_price')}</div>
                     </div>
                     <div
                         className={`rounded-xl border p-3 ${
@@ -168,7 +170,7 @@ function InteractiveCalculator({ type }: { type: string }) {
                                 : 'border-emerald-500/40 bg-emerald-500/10'
                         }`}
                     >
-                        <div className="text-[11px] text-[var(--text-muted)]">Gain après remise</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.gain_after_discount')}</div>
                         <div className={`mt-1 text-base font-extrabold ${loss ? 'text-[var(--danger)]' : zeroGain ? 'text-[var(--warning)]' : 'text-[var(--success)]'}`}>
                             {fmt(finalGain)} FCFA
                         </div>
@@ -177,12 +179,11 @@ function InteractiveCalculator({ type }: { type: string }) {
                 {loss ? (
                     <div className="flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs font-semibold text-[var(--danger)]">
                         <AlertTriangle size={16} className="mt-0.5 shrink-0" />
-                        <span>Attention : à {fmt(finalPrice)} FCFA, vous vendez à perte ! Vous perdez {fmt(Math.abs(finalGain))} FCFA sur chaque article vendu.</span>
+                        <span>{ac('lesson.selling_at_loss', { price: fmt(finalPrice), loss: fmt(Math.abs(finalGain)) })}</span>
                     </div>
                 ) : discount > 0 && normalGain > 0 ? (
                     <p className="text-xs text-[var(--text-secondary)]">
-                        Cette remise de <strong>{fmt(discount)} FCFA</strong> vous enlève{' '}
-                        <strong>{Math.min(100, Math.round((discount / normalGain) * 100))}%</strong> de votre gain sur cet article.
+                        {ac('lesson.discount_removes_gain', { discount: fmt(discount), percent: Math.min(100, Math.round((discount / normalGain) * 100)) })}
                     </p>
                 ) : null}
             </div>
@@ -196,24 +197,24 @@ function InteractiveCalculator({ type }: { type: string }) {
             <div className="space-y-4">
                 <div className="grid grid-cols-3 gap-3">
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Ventes / jour</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.sales_per_day')}</label>
                         <input type="number" min={0} value={dailySales} onChange={(e) => setDailySales(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Jours livraison</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.delivery_days')}</label>
                         <input type="number" min={0} value={deliveryDays} onChange={(e) => setDeliveryDays(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Sécurité (+)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.safety_plus')}</label>
                         <input type="number" min={0} value={safetyStock} onChange={(e) => setSafetyStock(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                 </div>
                 <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-4">
                     <div className="text-xs text-[var(--text-secondary)]">
-                        Besoin pendant la livraison : {dailySales} × {deliveryDays} = <strong>{fmt(duringDelivery)}</strong> + sécurité ({fmt(safetyStock)})
+                        {ac('lesson.need_during_delivery', { need: fmt(duringDelivery), safety: fmt(safetyStock) })}
                     </div>
                     <div className="mt-1 text-xl font-extrabold text-[var(--success)]">
-                        Stock minimum à saisir : {fmt(minStock)} unités
+                        {ac('lesson.minimum_stock', { count: fmt(minStock) })}
                     </div>
                 </div>
             </div>
@@ -227,19 +228,19 @@ function InteractiveCalculator({ type }: { type: string }) {
             <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Fond de caisse matin</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.morning_float')}</label>
                         <input type="number" min={0} value={openingFloat} onChange={(e) => setOpeningFloat(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Ventes espèces du jour</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.cash_sales_day')}</label>
                         <input type="number" min={0} value={cashSales} onChange={(e) => setCashSales(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Sorties payées du tiroir</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.drawer_expenses')}</label>
                         <input type="number" min={0} value={cashExpenses} onChange={(e) => setCashExpenses(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Argent compté le soir</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.counted_evening')}</label>
                         <input type="number" min={0} value={countedCash} onChange={(e) => setCountedCash(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                 </div>
@@ -251,14 +252,14 @@ function InteractiveCalculator({ type }: { type: string }) {
                     }`}
                 >
                     <div className="text-xs text-[var(--text-secondary)]">
-                        Attendu dans le tiroir : {fmt(openingFloat)} + {fmt(cashSales)} − {fmt(cashExpenses)} = <strong>{fmt(expected)} FCFA</strong>
+                        {ac('lesson.expected_drawer', { amount: fmt(expected) })}
                     </div>
                     <div className={`mt-1 text-lg font-extrabold ${diff === 0 ? 'text-[var(--success)]' : 'text-[var(--warning)]'}`}>
                         {diff === 0
-                            ? 'Caisse parfaitement juste (0 FCFA d’écart) !'
+                            ? ac('lesson.drawer_exact')
                             : diff < 0
-                            ? `Il manque ${fmt(Math.abs(diff))} FCFA dans le tiroir : vérifiez les dépenses non notées ou une vente Wave saisie en Espèces.`
-                            : `Il y a ${fmt(diff)} FCFA en trop : vérifiez si une petite vente n'a pas été enregistrée.`}
+                            ? ac('lesson.drawer_missing', { amount: fmt(Math.abs(diff)) })
+                            : ac('lesson.drawer_extra', { amount: fmt(diff) })}
                     </div>
                 </div>
             </div>
@@ -273,28 +274,28 @@ function InteractiveCalculator({ type }: { type: string }) {
             <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Ancien stock restant</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.old_stock')}</label>
                         <input type="number" min={0} value={oldQty} onChange={(e) => setOldQty(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Ancien prix d&apos;achat</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.old_purchase_price')}</label>
                         <input type="number" min={0} value={oldCost} onChange={(e) => setOldCost(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Nouvelle livraison (qté)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.new_delivery_qty')}</label>
                         <input type="number" min={0} value={newQty} onChange={(e) => setNewQty(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Nouveau prix d&apos;achat</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.new_purchase_price')}</label>
                         <input type="number" min={0} value={newCost} onChange={(e) => setNewCost(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                 </div>
                 <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-4">
                     <div className="text-xs text-[var(--text-secondary)]">
-                        Valeur totale : ({fmt(oldQty)} × {fmt(oldCost)}) + ({fmt(newQty)} × {fmt(newCost)}) = <strong>{fmt(totalVal)} FCFA</strong> pour <strong>{fmt(totalQty)}</strong> unités
+                        {ac('lesson.total_value', { amount: fmt(totalVal), count: fmt(totalQty) })}
                     </div>
                     <div className="mt-1 text-xl font-extrabold text-[var(--success)]">
-                        Nouveau prix d&apos;achat moyen : {fmt(cmp)} FCFA / unité
+                        {ac('lesson.new_average_purchase_price', { amount: fmt(cmp) })}
                     </div>
                 </div>
             </div>
@@ -307,17 +308,16 @@ function InteractiveCalculator({ type }: { type: string }) {
             <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Nombre de clients à crédit</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.credit_customers')}</label>
                         <input type="number" min={0} value={creditClients} onChange={(e) => setCreditClients(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Dette moyenne par client (FCFA)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.average_debt')}</label>
                         <input type="number" min={0} value={avgDebt} onChange={(e) => setAvgDebt(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                 </div>
                 <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
-                    <div className="text-xs text-[var(--text-secondary)]">Argent sorti de votre stock mais absent de votre caisse :</div>
-                    <div className="mt-1 text-xl font-extrabold text-[var(--warning)]">{fmt(totalLocked)} FCFA bloqués dehors</div>
+                    <div className="mt-1 text-xl font-extrabold text-[var(--warning)]">{ac('lesson.money_outside', { amount: fmt(totalLocked) })}</div>
                 </div>
             </div>
         );
@@ -331,21 +331,21 @@ function InteractiveCalculator({ type }: { type: string }) {
             <div className="space-y-4">
                 <div className="grid grid-cols-3 gap-3">
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Quantité en stock</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.stock_quantity')}</label>
                         <input type="number" min={0} value={rotStockQty} onChange={(e) => setRotStockQty(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Prix d&apos;achat (FCFA)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.purchase_price_fcfa')}</label>
                         <input type="number" min={0} value={rotUnitCost} onChange={(e) => setRotUnitCost(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Ventes / jour</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.sales_per_day')}</label>
                         <input type="number" min={0} step="0.5" value={rotDailySales} onChange={(e) => setRotDailySales(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                     <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-3.5">
-                        <div className="text-[11px] text-[var(--text-muted)]">Argent posé en rayon</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.money_on_shelf')}</div>
                         <div className="mt-1 text-base font-extrabold text-[var(--foreground)]">{fmt(capitalLocked)} FCFA</div>
                     </div>
                     <div
@@ -353,16 +353,16 @@ function InteractiveCalculator({ type }: { type: string }) {
                             slow ? 'border-amber-500/45 bg-amber-500/10' : 'border-emerald-500/40 bg-emerald-500/10'
                         }`}
                     >
-                        <div className="text-[11px] text-[var(--text-muted)]">Durée d&apos;écoulement estimée</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.estimated_sell_duration')}</div>
                         <div className={`mt-1 text-lg font-extrabold ${slow ? 'text-[var(--warning)]' : 'text-[var(--success)]'}`}>
-                            {rotDailySales > 0 ? `${fmt(daysOfStock)} jours` : 'Stock dormant'}
+                            {rotDailySales > 0 ? ac('lesson.days_count', { count: fmt(daysOfStock) }) : ac('lesson.dormant_stock')}
                         </div>
                     </div>
                 </div>
                 <p className="text-xs text-[var(--text-secondary)]">
                     {slow
-                        ? 'Ce stock tourne lentement : évitez d’en recommander et mettez-le en avant pour libérer votre trésorerie.'
-                        : 'Bonne rotation : votre argent revient régulièrement en caisse.'}
+                        ? ac('lesson.slow_stock_advice')
+                        : ac('lesson.good_rotation')}
                 </p>
             </div>
         );
@@ -378,42 +378,42 @@ function InteractiveCalculator({ type }: { type: string }) {
             <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Ventes du mois (CA)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.month_sales')}</label>
                         <input type="number" min={0} value={pnlSales} onChange={(e) => setPnlSales(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Coût produits vendus (COGS)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.cogs')}</label>
                         <input type="number" min={0} value={pnlCogs} onChange={(e) => setPnlCogs(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Pertes de stock (casse, péremption…)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.stock_losses')}</label>
                         <input type="number" min={0} value={pnlLosses} onChange={(e) => setPnlLosses(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Charges fixes (loyer, salaires…)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.fixed_charges')}</label>
                         <input type="number" min={0} value={pnlCharges} onChange={(e) => setPnlCharges(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                 </div>
                 <div className="grid grid-cols-3 gap-3">
                     <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-3">
-                        <div className="text-[11px] text-[var(--text-muted)]">Marge brute</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.gross_margin')}</div>
                         <div className="mt-1 text-sm font-extrabold text-[var(--foreground)]">{fmt(grossMargin)} FCFA</div>
-                        <div className="text-[10px] text-[var(--text-muted)]">{Math.round(marginRate * 100)}% du CA</div>
+                        <div className="text-[10px] text-[var(--text-muted)]">{Math.round(marginRate * 100)}{ac('lesson.percent_revenue')}</div>
                     </div>
                     <div
                         className={`rounded-xl border p-3 ${
                             netResult >= 0 ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-rose-500/45 bg-rose-500/10'
                         }`}
                     >
-                        <div className="text-[11px] text-[var(--text-muted)]">Bénéfice net</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.net_profit')}</div>
                         <div className={`mt-1 text-sm font-extrabold ${netResult >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`}>
                             {fmt(netResult)} FCFA
                         </div>
                     </div>
                     <div className="rounded-xl border border-indigo-500/35 bg-indigo-500/10 p-3">
-                        <div className="text-[11px] text-[var(--text-muted)]">Objectif mini / jour</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.minimum_daily_goal')}</div>
                         <div className="mt-1 text-sm font-extrabold text-[var(--primary)]">{fmt(breakEvenDay)} FCFA</div>
-                        <div className="text-[10px] text-[var(--text-muted)]">{fmt(breakEvenMonth)} / mois</div>
+                        <div className="text-[10px] text-[var(--text-muted)]">{fmt(breakEvenMonth)} {ac('lesson.per_month')}</div>
                     </div>
                 </div>
             </div>
@@ -429,37 +429,36 @@ function InteractiveCalculator({ type }: { type: string }) {
             <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Ventes / jour</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.sales_per_day')}</label>
                         <input type="number" min={0} value={roDaily} onChange={(e) => setRoDaily(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Délai livraison (j)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.delivery_delay_days')}</label>
                         <input type="number" min={0} value={roLeadDays} onChange={(e) => setRoLeadDays(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Commande tous les (j)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.order_every_days')}</label>
                         <input type="number" min={0} value={roCycleDays} onChange={(e) => setRoCycleDays(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Sécurité (+)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.safety_plus')}</label>
                         <input type="number" min={0} value={roSafety} onChange={(e) => setRoSafety(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Stock actuel</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.current_stock')}</label>
                         <input type="number" min={0} value={roCurrent} onChange={(e) => setRoCurrent(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Prix d&apos;achat (FCFA)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.purchase_price_fcfa')}</label>
                         <input type="number" min={0} value={roUnitCost} onChange={(e) => setRoUnitCost(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                     <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5">
-                        <div className="text-[11px] text-[var(--text-muted)]">Quantité à commander ({coverDays} j couverts)</div>
-                        <div className="mt-1 text-xl font-extrabold text-[var(--success)]">{fmt(qtyToOrder)} unités</div>
+                        <div className="mt-1 text-xl font-extrabold text-[var(--success)]">{ac('lesson.quantity_to_order', { days: coverDays, count: fmt(qtyToOrder) })}</div>
                     </div>
                     <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-3.5">
-                        <div className="text-[11px] text-[var(--text-muted)]">Budget fournisseur à prévoir</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.supplier_budget')}</div>
                         <div className="mt-1 text-xl font-extrabold text-[var(--foreground)]">{fmt(budget)} FCFA</div>
                     </div>
                 </div>
@@ -479,41 +478,39 @@ function InteractiveCalculator({ type }: { type: string }) {
             <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Articles qui expirent</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.expiring_items')}</label>
                         <input type="number" min={0} value={expQty} onChange={(e) => setExpQty(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Prix d&apos;achat</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.purchase_price')}</label>
                         <input type="number" min={0} value={expCost} onChange={(e) => setExpCost(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Prix normal</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.normal_price')}</label>
                         <input type="number" min={0} value={expPrice} onChange={(e) => setExpPrice(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Vendus sans promo</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.sold_without_promo')}</label>
                         <input type="number" min={0} max={qty} value={expNormalSold} onChange={(e) => setExpNormalSold(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Prix promo proposé</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.proposed_promo_price')}</label>
                         <input type="number" min={0} value={expPromoPrice} onChange={(e) => setExpPromoPrice(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                 </div>
                 <div className="grid grid-cols-3 gap-3">
                     <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-3">
-                        <div className="text-[11px] text-[var(--text-muted)]">Sans promo ({thrownAway} jetés)</div>
-                        <div className="mt-1 text-sm font-extrabold text-[var(--danger)]">{fmt(cashNoPromo)} FCFA</div>
+                        <div className="mt-1 text-sm font-extrabold text-[var(--danger)]">{ac('lesson.without_promo_thrown', { count: thrownAway, amount: fmt(cashNoPromo) })}</div>
                     </div>
                     <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3">
-                        <div className="text-[11px] text-[var(--text-muted)]">Avec promo ({qty} vendus)</div>
-                        <div className="mt-1 text-sm font-extrabold text-[var(--success)]">{fmt(cashPromo)} FCFA</div>
+                        <div className="mt-1 text-sm font-extrabold text-[var(--success)]">{ac('lesson.with_promo_sold', { count: qty, amount: fmt(cashPromo) })}</div>
                     </div>
                     <div className="rounded-xl border border-indigo-500/35 bg-indigo-500/10 p-3">
-                        <div className="text-[11px] text-[var(--text-muted)]">Cash sauvé en plus</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.extra_cash_saved')}</div>
                         <div className="mt-1 text-sm font-extrabold text-[var(--primary)]">
                             {savedCash >= 0 ? `+${fmt(savedCash)}` : fmt(savedCash)} FCFA
                         </div>
-                        <div className="text-[10px] text-[var(--text-muted)]">Coût du lot : {fmt(lotCost)}</div>
+                        <div className="text-[10px] text-[var(--text-muted)]">{ac('lesson.batch_cost', { amount: fmt(lotCost) })}</div>
                     </div>
                 </div>
             </div>
@@ -525,62 +522,61 @@ function InteractiveCalculator({ type }: { type: string }) {
         const netB = bSales - bCogs - bLosses - bCharges;
         const pctA = aSales > 0 ? Math.round((netA / aSales) * 100) : 0;
         const pctB = bSales > 0 ? Math.round((netB / bSales) * 100) : 0;
-        const winner = netA > netB ? 'Boutique A' : netB > netA ? 'Boutique B' : 'Égalité';
+        const winner = netA > netB ? ac('lesson.shop_a') : netB > netA ? ac('lesson.shop_b') : ac('lesson.tie');
         return (
             <div className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-2.5 rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-3.5">
-                        <div className="text-xs font-bold uppercase tracking-wider text-[var(--foreground)]">Boutique A (ex. Centre-ville)</div>
+                        <div className="text-xs font-bold uppercase tracking-wider text-[var(--foreground)]">{ac('lesson.shop_a_example')}</div>
                         <div className="grid grid-cols-2 gap-2">
                             <div>
-                                <label className="text-[11px] text-[var(--text-muted)]">CA mensuel</label>
+                                <label className="text-[11px] text-[var(--text-muted)]">{ac('lesson.monthly_revenue')}</label>
                                 <input type="number" min={0} value={aSales} onChange={(e) => setASales(Number(e.target.value) || 0)} className={inputClass} />
                             </div>
                             <div>
-                                <label className="text-[11px] text-[var(--text-muted)]">Coût achats</label>
+                                <label className="text-[11px] text-[var(--text-muted)]">{ac('lesson.purchase_cost')}</label>
                                 <input type="number" min={0} value={aCogs} onChange={(e) => setACogs(Number(e.target.value) || 0)} className={inputClass} />
                             </div>
                             <div>
-                                <label className="text-[11px] text-[var(--text-muted)]">Pertes stock</label>
+                                <label className="text-[11px] text-[var(--text-muted)]">{ac('lesson.stock_losses_short')}</label>
                                 <input type="number" min={0} value={aLosses} onChange={(e) => setALosses(Number(e.target.value) || 0)} className={inputClass} />
                             </div>
                             <div>
-                                <label className="text-[11px] text-[var(--text-muted)]">Loyer & charges</label>
+                                <label className="text-[11px] text-[var(--text-muted)]">{ac('lesson.rent_charges')}</label>
                                 <input type="number" min={0} value={aCharges} onChange={(e) => setACharges(Number(e.target.value) || 0)} className={inputClass} />
                             </div>
                         </div>
                         <div className={`pt-1 text-sm font-extrabold ${netA >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`}>
-                            Bénéfice net : {fmt(netA)} FCFA ({pctA}% du CA)
+                            {ac('lesson.net_profit_summary', { amount: fmt(netA), percent: pctA })}
                         </div>
                     </div>
                     <div className="space-y-2.5 rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-3.5">
-                        <div className="text-xs font-bold uppercase tracking-wider text-[var(--foreground)]">Boutique B (ex. Quartier)</div>
+                        <div className="text-xs font-bold uppercase tracking-wider text-[var(--foreground)]">{ac('lesson.shop_b_example')}</div>
                         <div className="grid grid-cols-2 gap-2">
                             <div>
-                                <label className="text-[11px] text-[var(--text-muted)]">CA mensuel</label>
+                                <label className="text-[11px] text-[var(--text-muted)]">{ac('lesson.monthly_revenue')}</label>
                                 <input type="number" min={0} value={bSales} onChange={(e) => setBSales(Number(e.target.value) || 0)} className={inputClass} />
                             </div>
                             <div>
-                                <label className="text-[11px] text-[var(--text-muted)]">Coût achats</label>
+                                <label className="text-[11px] text-[var(--text-muted)]">{ac('lesson.purchase_cost')}</label>
                                 <input type="number" min={0} value={bCogs} onChange={(e) => setBCogs(Number(e.target.value) || 0)} className={inputClass} />
                             </div>
                             <div>
-                                <label className="text-[11px] text-[var(--text-muted)]">Pertes stock</label>
+                                <label className="text-[11px] text-[var(--text-muted)]">{ac('lesson.stock_losses_short')}</label>
                                 <input type="number" min={0} value={bLosses} onChange={(e) => setBLosses(Number(e.target.value) || 0)} className={inputClass} />
                             </div>
                             <div>
-                                <label className="text-[11px] text-[var(--text-muted)]">Loyer & charges</label>
+                                <label className="text-[11px] text-[var(--text-muted)]">{ac('lesson.rent_charges')}</label>
                                 <input type="number" min={0} value={bCharges} onChange={(e) => setBCharges(Number(e.target.value) || 0)} className={inputClass} />
                             </div>
                         </div>
                         <div className={`pt-1 text-sm font-extrabold ${netB >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`}>
-                            Bénéfice net : {fmt(netB)} FCFA ({pctB}% du CA)
+                            {ac('lesson.net_profit_summary', { amount: fmt(netB), percent: pctB })}
                         </div>
                     </div>
                 </div>
                 <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-xs font-semibold text-[var(--foreground)]">
-                    La plus rentable ce mois-ci : <strong className="text-[var(--success)]">{winner}</strong>{' '}
-                    ({fmt(Math.abs(netA - netB))} FCFA d&apos;écart de bénéfice net).
+                    {ac('lesson.most_profitable', { winner, amount: fmt(Math.abs(netA - netB)) })}
                 </div>
             </div>
         );
@@ -599,42 +595,42 @@ function InteractiveCalculator({ type }: { type: string }) {
             <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">CA mensuel (FCFA)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.monthly_revenue_fcfa')}</label>
                         <input type="number" min={0} value={mlSales} onChange={(e) => setMlSales(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Marge brute moyenne (%)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.average_gross_margin')}</label>
                         <input type="number" min={0} max={100} value={mlMarginPct} onChange={(e) => setMlMarginPct(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Remises moyennes (% CA)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.average_discounts')}</label>
                         <input type="number" min={0} max={100} value={mlDiscountPct} onChange={(e) => setMlDiscountPct(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Pertes de stock / mois</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.monthly_stock_losses')}</label>
                         <input type="number" min={0} value={mlLosses} onChange={(e) => setMlLosses(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Charges fixes / mois</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.monthly_fixed_charges')}</label>
                         <input type="number" min={0} value={mlCharges} onChange={(e) => setMlCharges(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                 </div>
                 <div className="grid grid-cols-3 gap-3">
                     <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-3">
-                        <div className="text-[11px] text-[var(--text-muted)]">Marge théorique</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.theoretical_margin')}</div>
                         <div className="mt-1 text-sm font-extrabold text-[var(--foreground)]">{fmt(theoreticalMargin)} FCFA</div>
                     </div>
                     <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3">
-                        <div className="text-[11px] text-[var(--text-muted)]">Fuites (remises + pertes)</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.leaks')}</div>
                         <div className="mt-1 text-sm font-extrabold text-[var(--warning)]">{fmt(totalLeaksMonth)} FCFA</div>
-                        <div className="text-[10px] text-[var(--text-muted)]">{fmt(totalLeaksYear)} / an</div>
+                        <div className="text-[10px] text-[var(--text-muted)]">{fmt(totalLeaksYear)} {ac('lesson.per_year')}</div>
                     </div>
                     <div
                         className={`rounded-xl border p-3 ${
                             remainingNet >= 0 ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-rose-500/45 bg-rose-500/10'
                         }`}
                     >
-                        <div className="text-[11px] text-[var(--text-muted)]">Bénéfice net restant</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.remaining_net_profit')}</div>
                         <div className={`mt-1 text-sm font-extrabold ${remainingNet >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`}>
                             {fmt(remainingNet)} FCFA
                         </div>
@@ -642,8 +638,7 @@ function InteractiveCalculator({ type }: { type: string }) {
                 </div>
                 {totalLeaksMonth > 0 && mlMarginPct > 0 && (
                     <p className="text-xs text-[var(--text-secondary)]">
-                        Pour compenser ces {fmt(totalLeaksMonth)} FCFA de remises et pertes par mois, il faut réaliser{' '}
-                        <strong>{fmt(extraSalesNeeded)} FCFA</strong> de ventes supplémentaires !
+                        {ac('lesson.compensate_leaks', { amount: fmt(totalLeaksMonth), sales: fmt(extraSalesNeeded) })}
                     </p>
                 )}
             </div>
@@ -660,35 +655,34 @@ function InteractiveCalculator({ type }: { type: string }) {
             <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Visiteurs / mois</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.visitors_month')}</label>
                         <input type="number" min={0} value={ecVisitors} onChange={(e) => setEcVisitors(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Ajout panier (%)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.add_to_cart_percent')}</label>
                         <input type="number" min={0} max={100} value={ecCartPct} onChange={(e) => setEcCartPct(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Commandes / panier (%)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.orders_per_cart')}</label>
                         <input type="number" min={0} max={100} value={ecCheckoutPct} onChange={(e) => setEcCheckoutPct(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Panier moyen (FCFA)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.average_cart')}</label>
                         <input type="number" min={0} value={ecAvgOrder} onChange={(e) => setEcAvgOrder(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                 </div>
                 <div className="grid grid-cols-3 gap-3">
                     <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-3">
-                        <div className="text-[11px] text-[var(--text-muted)]">Paniers créés</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.carts_created')}</div>
                         <div className="mt-1 text-sm font-extrabold text-[var(--foreground)]">{fmt(carts)}</div>
                     </div>
                     <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-3">
-                        <div className="text-[11px] text-[var(--text-muted)]">Commandes ({convRate}%)</div>
-                        <div className="mt-1 text-sm font-extrabold text-[var(--foreground)]">{fmt(orders)} / mois</div>
+                        <div className="mt-1 text-sm font-extrabold text-[var(--foreground)]">{ac('lesson.orders_month', { count: fmt(orders) })}</div>
                     </div>
                     <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3">
-                        <div className="text-[11px] text-[var(--text-muted)]">CA E-com mensuel</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.ecom_monthly_revenue')}</div>
                         <div className="mt-1 text-sm font-extrabold text-[var(--success)]">{fmt(monthlyRev)} FCFA</div>
-                        <div className="text-[10px] text-[var(--text-muted)]">{fmt(monthlyRev * 12)} / an</div>
+                        <div className="text-[10px] text-[var(--text-muted)]">{fmt(monthlyRev * 12)} {ac('lesson.per_year')}</div>
                     </div>
                 </div>
             </div>
@@ -704,33 +698,33 @@ function InteractiveCalculator({ type }: { type: string }) {
             <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Clients fidèles actifs</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.active_loyal_customers')}</label>
                         <input type="number" min={0} value={lyClients} onChange={(e) => setLyClients(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Visites en plus / mois</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.extra_visits_month')}</label>
                         <input type="number" min={0} step="0.5" value={lyExtraVisits} onChange={(e) => setLyExtraVisits(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Panier moyen (FCFA)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.average_cart')}</label>
                         <input type="number" min={0} value={lyBasket} onChange={(e) => setLyBasket(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Marge brute (%)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.gross_margin_percent')}</label>
                         <input type="number" min={0} max={100} value={lyMarginPct} onChange={(e) => setLyMarginPct(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Coût récompense (% CA)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.reward_cost')}</label>
                         <input type="number" min={0} max={100} value={lyRewardPct} onChange={(e) => setLyRewardPct(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                 </div>
                 <div className="grid grid-cols-3 gap-3">
                     <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-3">
-                        <div className="text-[11px] text-[var(--text-muted)]">Marge générée</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.generated_margin')}</div>
                         <div className="mt-1 text-sm font-extrabold text-[var(--foreground)]">{fmt(extraMargin)} FCFA</div>
                     </div>
                     <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3">
-                        <div className="text-[11px] text-[var(--text-muted)]">Coût récompenses</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.reward_costs')}</div>
                         <div className="mt-1 text-sm font-extrabold text-[var(--warning)]">{fmt(rewardCost)} FCFA</div>
                     </div>
                     <div
@@ -738,9 +732,9 @@ function InteractiveCalculator({ type }: { type: string }) {
                             netLoyaltyGain >= 0 ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-rose-500/45 bg-rose-500/10'
                         }`}
                     >
-                        <div className="text-[11px] text-[var(--text-muted)]">Gain net fidélité</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.net_loyalty_gain')}</div>
                         <div className={`mt-1 text-sm font-extrabold ${netLoyaltyGain >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`}>
-                            {fmt(netLoyaltyGain)} FCFA / mois
+                            {fmt(netLoyaltyGain)} FCFA {ac('lesson.per_month')}
                         </div>
                     </div>
                 </div>
@@ -756,30 +750,30 @@ function InteractiveCalculator({ type }: { type: string }) {
             <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Montant Hors Taxes (HT)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.amount_excl_tax')}</label>
                         <input type="number" min={0} value={vatHt} onChange={(e) => setVatHt(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Taux de TVA (%)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.vat_rate')}</label>
                         <input type="number" min={0} max={50} value={vatRate} onChange={(e) => setVatRate(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                 </div>
                 <div className="grid grid-cols-3 gap-3">
                     <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3">
-                        <div className="text-[11px] text-[var(--text-muted)]">Votre vrai CA (HT)</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.true_revenue_excl_tax')}</div>
                         <div className="mt-1 text-sm font-extrabold text-[var(--success)]">{fmt(ht)} FCFA</div>
                     </div>
                     <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3">
-                        <div className="text-[11px] text-[var(--text-muted)]">TVA collectée (État)</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.vat_collected')}</div>
                         <div className="mt-1 text-sm font-extrabold text-[var(--warning)]">{fmt(vatAmount)} FCFA</div>
                     </div>
                     <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-3">
-                        <div className="text-[11px] text-[var(--text-muted)]">Total facturé (TTC)</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.total_invoiced_incl_tax')}</div>
                         <div className="mt-1 text-sm font-extrabold text-[var(--foreground)]">{fmt(ttc)} FCFA</div>
                     </div>
                 </div>
                 <p className="text-xs text-[var(--text-secondary)]">
-                    Mettez ces <strong>{fmt(vatAmount)} FCFA</strong> de TVA de côté : seul le montant HT ({fmt(ht)} FCFA) finance votre boutique.
+                    {ac('lesson.set_vat_aside', { vat: fmt(vatAmount), amount: fmt(ht) })}
                 </p>
             </div>
         );
@@ -801,29 +795,29 @@ function InteractiveCalculator({ type }: { type: string }) {
             <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Montant du prêt</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.loan_amount')}</label>
                         <input type="number" min={0} value={lnAmount} onChange={(e) => setLnAmount(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Durée (mois)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.duration_months')}</label>
                         <input type="number" min={1} max={120} value={lnMonths} onChange={(e) => setLnMonths(Number(e.target.value) || 1)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Taux annuel (%)</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.annual_rate')}</label>
                         <input type="number" min={0} max={100} value={lnRateYear} onChange={(e) => setLnRateYear(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                     <div>
-                        <label className="text-xs font-semibold text-[var(--text-muted)]">Bénéfice net / mois</label>
+                        <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.net_profit_month')}</label>
                         <input type="number" min={0} value={lnNetProfit} onChange={(e) => setLnNetProfit(Number(e.target.value) || 0)} className={inputClass} />
                     </div>
                 </div>
                 <div className="grid grid-cols-3 gap-3">
                     <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-3">
-                        <div className="text-[11px] text-[var(--text-muted)]">Mensualité estimée</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.estimated_payment')}</div>
                         <div className="mt-1 text-sm font-extrabold text-[var(--foreground)]">{fmt(monthlyPayment)} FCFA</div>
                     </div>
                     <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-3">
-                        <div className="text-[11px] text-[var(--text-muted)]">Coût intérêts total</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.total_interest_cost')}</div>
                         <div className="mt-1 text-sm font-extrabold text-[var(--foreground)]">{fmt(totalInterest)} FCFA</div>
                     </div>
                     <div
@@ -835,16 +829,16 @@ function InteractiveCalculator({ type }: { type: string }) {
                                 : 'border-rose-500/45 bg-rose-500/10'
                         }`}
                     >
-                        <div className="text-[11px] text-[var(--text-muted)]">Part du bénéfice net</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.share_net_profit')}</div>
                         <div
                             className={`mt-1 text-sm font-extrabold ${
                                 healthy ? 'text-[var(--success)]' : warning ? 'text-[var(--warning)]' : 'text-[var(--danger)]'
                             }`}
                         >
-                            {lnNetProfit > 0 ? `${ratio}%` : 'Insuffisant'}
+                            {lnNetProfit > 0 ? `${ratio}%` : ac('lesson.insufficient')}
                         </div>
                         <div className="text-[10px] text-[var(--text-muted)]">
-                            {healthy ? 'Sain (≤ 30 %)' : warning ? 'Vigilance (31–45 %)' : 'Trop lourd (> 45 %)'}
+                            {healthy ? ac('lesson.healthy_ratio') : warning ? ac('lesson.warning_ratio') : ac('lesson.heavy_ratio')}
                         </div>
                     </div>
                 </div>
@@ -859,21 +853,21 @@ function InteractiveCalculator({ type }: { type: string }) {
         <div className="space-y-4">
             <div className="grid grid-cols-3 gap-3">
                 <div>
-                    <label className="text-xs font-semibold text-[var(--text-muted)]">Ventes du mois</label>
+                    <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.month_sales_short')}</label>
                     <input type="number" min={0} value={monthSales} onChange={(e) => setMonthSales(Number(e.target.value) || 0)} className={inputClass} />
                 </div>
                 <div>
-                    <label className="text-xs font-semibold text-[var(--text-muted)]">Coût produits vendus</label>
+                    <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.goods_cost')}</label>
                     <input type="number" min={0} value={costOfGoods} onChange={(e) => setCostOfGoods(Number(e.target.value) || 0)} className={inputClass} />
                 </div>
                 <div>
-                    <label className="text-xs font-semibold text-[var(--text-muted)]">Charges (loyer, salaires…)</label>
+                    <label className="text-xs font-semibold text-[var(--text-muted)]">{ac('lesson.charges_short')}</label>
                     <input type="number" min={0} value={monthExpenses} onChange={(e) => setMonthExpenses(Number(e.target.value) || 0)} className={inputClass} />
                 </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-3.5">
-                    <div className="text-[11px] text-[var(--text-muted)]">À garder pour racheter le stock</div>
+                    <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.keep_to_restock')}</div>
                     <div className="mt-1 text-base font-extrabold text-[var(--foreground)]">{fmt(costOfGoods)} FCFA</div>
                 </div>
                 <div
@@ -881,7 +875,7 @@ function InteractiveCalculator({ type }: { type: string }) {
                         netProfit > 0 ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-rose-500/40 bg-rose-500/10'
                     }`}
                 >
-                    <div className="text-[11px] text-[var(--text-muted)]">Votre vrai bénéfice du mois</div>
+                    <div className="text-[11px] text-[var(--text-muted)]">{ac('lesson.true_month_profit')}</div>
                     <div className={`mt-1 text-lg font-extrabold ${netProfit > 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`}>
                         {fmt(netProfit)} FCFA
                     </div>
@@ -899,6 +893,7 @@ type Props = {
 };
 
 export default function AcademyLessonPlayer({ moduleOrder, lesson, submitting, onComplete }: Props) {
+    useTranslation();
     const steps: any[] = Array.isArray(lesson.steps) && lesson.steps.length > 0 ? lesson.steps : [];
     const [stepIdx, setStepIdx] = useState(0);
     const [checkChoices, setCheckChoices] = useState<Record<string, number>>({});
@@ -937,10 +932,10 @@ export default function AcademyLessonPlayer({ moduleOrder, lesson, submitting, o
             <div className="glass-card p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-bold text-[var(--success)]">
-                        MODULE {moduleOrder} · LEÇON {lesson.order} · {lesson.duration_minutes} MIN
+                        {ac('lesson.module_lesson_minutes', { module: moduleOrder, lesson: lesson.order, minutes: lesson.duration_minutes })}
                     </span>
                     <span className="rounded-full bg-[var(--surface-soft)] px-3 py-1 text-xs font-bold text-[var(--foreground)]">
-                        Étape {stepIdx + 1} / {steps.length}
+                        {ac('lesson.step_progress', { step: stepIdx + 1, total: steps.length })}
                     </span>
                 </div>
                 <h2 className="mt-1.5 text-xl font-extrabold text-[var(--foreground)] sm:text-2xl">{lesson.title}</h2>
@@ -949,7 +944,7 @@ export default function AcademyLessonPlayer({ moduleOrder, lesson, submitting, o
                         <button
                             key={s.step_id || idx}
                             onClick={() => setStepIdx(idx)}
-                            title={`Étape ${idx + 1}`}
+                            title={ac('lesson.step', { step: idx + 1 })}
                             className={`h-2 flex-1 rounded-full transition-all ${
                                 idx < stepIdx
                                     ? 'bg-emerald-500'
@@ -966,7 +961,7 @@ export default function AcademyLessonPlayer({ moduleOrder, lesson, submitting, o
             <div className="glass-card space-y-4 p-6 sm:p-8">
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-[var(--success)]">
                     <BadgeIcon size={14} />
-                    {current.badge || 'Étape'}
+                    {current.badge || ac('lesson.step_word')}
                 </div>
 
                 <h3 className="text-xl font-extrabold text-[var(--foreground)]">{current.title}</h3>
@@ -1075,7 +1070,7 @@ export default function AcademyLessonPlayer({ moduleOrder, lesson, submitting, o
                 {current.memo?.length > 0 && (
                     <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-4">
                         <div className="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">
-                            Les 3 points à retenir
+                            {ac('lesson.three_points')}
                         </div>
                         <ul className="mt-2 space-y-1.5 text-sm font-medium text-[var(--foreground)]">
                             {current.memo.map((m: string, i: number) => (
@@ -1094,7 +1089,7 @@ export default function AcademyLessonPlayer({ moduleOrder, lesson, submitting, o
                     className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--glass-border)] bg-[var(--surface)] px-4 py-3 text-sm font-semibold text-[var(--foreground)] disabled:opacity-40"
                 >
                     <ChevronLeft size={16} />
-                    Précédent
+                    {ac('lesson.previous')}
                 </button>
 
                 {!isLast ? (
@@ -1103,7 +1098,7 @@ export default function AcademyLessonPlayer({ moduleOrder, lesson, submitting, o
                         onClick={() => setStepIdx((i) => Math.min(steps.length - 1, i + 1))}
                         className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white transition hover:bg-emerald-500 disabled:opacity-45"
                     >
-                        {isCheckStep && !hasAnsweredCheck ? 'Choisissez une réponse' : 'Étape suivante'}
+                        {isCheckStep && !hasAnsweredCheck ? ac('lesson.choose_answer') : ac('lesson.next_step')}
                         <ChevronRight size={16} />
                     </button>
                 ) : (
@@ -1114,10 +1109,10 @@ export default function AcademyLessonPlayer({ moduleOrder, lesson, submitting, o
                     >
                         <CheckCircle2 size={18} />
                         {submitting
-                            ? 'Enregistrement…'
+                            ? ac('lesson.saving')
                             : lesson.completed
-                            ? 'Leçon validée — Suivante'
-                            : 'Terminer cette leçon'}
+                            ? ac('lesson.lesson_validated_next')
+                            : ac('lesson.finish_lesson')}
                     </button>
                 )}
             </div>

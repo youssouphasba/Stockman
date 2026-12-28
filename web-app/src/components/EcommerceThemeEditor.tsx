@@ -63,10 +63,12 @@ import {
     type TemplatePageKind,
 } from '../lib/themeStructure';
 import { LIVE_PREVIEW_READY, LIVE_PREVIEW_SELECT, LIVE_PREVIEW_SOURCE, cleanInlineText, readLivePreviewEdit, readLivePreviewInsert } from '../storefront/livePreview';
+import { trWeb } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 type Device = 'mobile' | 'tablet' | 'desktop';
 const DEVICES: Array<{ id: Device; label: string; width: string; icon: React.ReactNode }> = [
-    { id: 'mobile', label: 'Mobile', width: '390px', icon: <Smartphone size={16} /> },
+    { id: 'mobile', get label() { return trWeb('web_text.mobile_b1d702', 'Mobile'); }, width: '390px', icon: <Smartphone size={16} /> },
     { id: 'tablet', label: 'Tablette', width: '820px', icon: <Tablet size={16} /> },
     { id: 'desktop', label: 'Ordinateur', width: '100%', icon: <Monitor size={16} /> },
 ];
@@ -92,6 +94,7 @@ type BlockItem = { id: string; type: string; settings: Record<string, unknown> }
 type DragItem = { kind: 'section'; id: string } | { kind: 'block'; id: string; sectionId: string };
 
 export default function EcommerceThemeEditor({ initialState, onClose }: { initialState: ThemeState; onClose: (changed: boolean) => void }) {
+    useTranslation();
     const { confirm: confirmDialog } = useFeedback();
     const [server, setServer] = useState<ThemeState>(initialState);
     const [document, setDocument] = useState<ThemeDocument>(() => initialState.draft?.document || initialState.published.document);
@@ -202,8 +205,8 @@ export default function EcommerceThemeEditor({ initialState, onClose }: { initia
     // puis ce brouillon devient le site public, avec les mêmes contrôles que « Apparence du site ».
     async function publish() {
         const message = server.site_enabled
-            ? 'Publier ces changements ? Vos visiteurs verront aussitôt la nouvelle apparence du site. Les versions précédentes restent dans l\'historique.'
-            : 'Publier ces changements ? Le site est désactivé : la publication ne l\'active pas.';
+            ? trWeb('web_text.publier_ces_changements_vos_visiteurs_verront_0f258f', 'Publier ces changements ? Vos visiteurs verront aussitôt la nouvelle apparence du site. Les versions précédentes restent dans l\'historique.')
+            : trWeb('web_text.publier_ces_changements_le_site_est_959571', 'Publier ces changements ? Le site est désactivé : la publication ne l\'active pas.');
         if (!(await confirmDialog(message))) return;
         const state = dirty ? await save() : server;
         if (!state) return;
@@ -399,7 +402,7 @@ export default function EcommerceThemeEditor({ initialState, onClose }: { initia
             setNewPageTitle(null);
             setError(null);
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Impossible d'ajouter la page.");
+            setError(err instanceof Error ? err.message : trWeb('web_text.impossible_d_ajouter_la_page_c9408b', 'Impossible d\'ajouter la page.'));
         }
     }
 
@@ -450,24 +453,24 @@ export default function EcommerceThemeEditor({ initialState, onClose }: { initia
             setPageId(result.id);
             setNotice("Gabarit ajouté au brouillon depuis le modèle. Enregistrez puis publiez pour l'appliquer à la boutique.");
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Impossible d'ajouter ce gabarit.");
+            setError(err instanceof Error ? err.message : trWeb('web_text.impossible_d_ajouter_ce_gabarit_d73c4b', 'Impossible d\'ajouter ce gabarit.'));
         }
     }
     const pathError = page?.kind === 'custom' ? pathProblem(document, page.id, page.path || '') : null;
     const headerAvailable = page?.kind === 'custom' ? canUseHeaderMenu(document, page.id) : false;
-    const status = dirty ? 'Modifications non enregistrées' : server.draft ? 'Brouillon enregistré, pas encore publié' : 'Identique au site publié';
+    const status = dirty ? trWeb('web_text.modifications_non_enregistrees_ca4fbc', 'Modifications non enregistrées') : server.draft ? trWeb('web_text.brouillon_enregistre_pas_encore_publie_af3e7c', 'Brouillon enregistré, pas encore publié') : trWeb('web_text.identique_au_site_publie_03887d', 'Identique au site publié');
     // Lien toujours valable du site sur le domaine de l'application ; un domaine connecté accepte le même #/.
     const pageLink = page?.kind === 'custom' && page.path && typeof window !== 'undefined' ? `${window.location.origin}/shop/${server.site_slug}#/${page.path}` : null;
 
     return (
-        <div className="fixed inset-0 z-50 flex flex-col bg-surface-sunken text-white" role="dialog" aria-modal="true" aria-label="Éditeur visuel du site">
+        <div className="fixed inset-0 z-50 flex flex-col bg-surface-sunken text-white" role="dialog" aria-modal="true" aria-label={trWeb('web_text.editeur_visuel_du_site_8020ab', 'Éditeur visuel du site')}>
             <header className="flex items-center gap-2 border-b border-white/10 px-3 py-2">
-                <button type="button" className={iconButton} onClick={close} aria-label="Fermer l'éditeur" title="Fermer l'éditeur"><X size={16} /></button>
+                <button type="button" className={iconButton} onClick={close} aria-label={trWeb('web_text.fermer_l_editeur_45f6c3', 'Fermer l\'éditeur')} title={trWeb('web_text.fermer_l_editeur_45f6c3', 'Fermer l\'éditeur')}><X size={16} /></button>
                 <div className="hidden min-w-0 max-w-[13rem] md:block">
-                    <p className="truncate text-sm font-black">Éditeur visuel · {server.model.name}</p>
+                    <p className="truncate text-sm font-black">{trWeb('web_text.editeur_visuel_fdb548', 'Éditeur visuel ·')} {server.model.name}</p>
                     <p className="truncate text-xs font-bold text-slate-400" aria-live="polite">{status}</p>
                 </div>
-                <label htmlFor="editor-page" className="sr-only">Page à modifier</label>
+                <label htmlFor="editor-page" className="sr-only">{trWeb('web_text.page_a_modifier_41cd0c', 'Page à modifier')}</label>
                 <select
                     id="editor-page"
                     value={page?.id || ''}
@@ -476,22 +479,22 @@ export default function EcommerceThemeEditor({ initialState, onClose }: { initia
                 >
                     {document.pages.map((item) => <option key={item.id} value={item.id}>{pageLabel(item)}</option>)}
                     {missingTemplates.map((item) => (
-                        <option key={`${item.kind}:${item.template}`} value={`template:${item.kind}:${item.template}`}>{item.label} (à ajouter)</option>
+                        <option key={`${item.kind}:${item.template}`} value={`template:${item.kind}:${item.template}`}>{item.label} {trWeb('web_text.a_ajouter_0dcc4c', '(à ajouter)')}</option>
                     ))}
                 </select>
                 {canManagePages && canAddCustomPage(document) && (
-                    <button type="button" className={iconButton} aria-expanded={newPageTitle !== null} aria-label="Ajouter une page personnalisée" title="Ajouter une page personnalisée" onClick={() => setNewPageTitle((value) => (value === null ? '' : null))}>
+                    <button type="button" className={iconButton} aria-expanded={newPageTitle !== null} aria-label={trWeb('web_text.ajouter_une_page_personnalisee_6877d0', 'Ajouter une page personnalisée')} title={trWeb('web_text.ajouter_une_page_personnalisee_6877d0', 'Ajouter une page personnalisée')} onClick={() => setNewPageTitle((value) => (value === null ? '' : null))}>
                         <Plus size={16} />
                     </button>
                 )}
                 <div className="mx-auto flex items-center gap-1">
-                    <div className="flex gap-1" role="group" aria-label="Taille de l'aperçu">
+                    <div className="flex gap-1" role="group" aria-label={trWeb('web_text.taille_de_l_apercu_efc924', 'Taille de l\'aperçu')}>
                         {DEVICES.map((item) => (
-                            <button key={item.id} type="button" aria-pressed={device === item.id} aria-label={`Aperçu ${item.label.toLowerCase()}`} title={item.label} onClick={() => setDevice(item.id)} className={`${iconButton} ${device === item.id ? 'border-primary bg-primary/20' : ''}`}>{item.icon}</button>
+                            <button key={item.id} type="button" aria-pressed={device === item.id} aria-label={trWeb('web_text.apercu_29c38c', 'Aperçu {{v0}}', { v0: (item.label.toLowerCase()) })} title={item.label} onClick={() => setDevice(item.id)} className={`${iconButton} ${device === item.id ? 'border-primary bg-primary/20' : ''}`}>{item.icon}</button>
                         ))}
                     </div>
                     <span aria-hidden="true" className="mx-1 h-6 w-px bg-white/10" />
-                    <div className="flex rounded-xl border border-white/10 bg-white/5 p-0.5 text-xs font-bold" role="group" aria-label="Niveau de réglages">
+                    <div className="flex rounded-xl border border-white/10 bg-white/5 p-0.5 text-xs font-bold" role="group" aria-label={trWeb('web_text.niveau_de_reglages_23382c', 'Niveau de réglages')}>
                         <button
                             type="button"
                             onClick={() => setEditorMode('quick')}
@@ -506,53 +509,51 @@ export default function EcommerceThemeEditor({ initialState, onClose }: { initia
                             aria-pressed={editorMode === 'advanced'}
                             className={`rounded-lg px-2.5 py-1 transition-colors ${editorMode === 'advanced' ? 'bg-primary text-white' : 'text-slate-300 hover:text-white'}`}
                         >
-                            Avancé
-                        </button>
+                            {trWeb('web_text.avance_3ddcc5', 'Avancé')} </button>
                     </div>
                     <span aria-hidden="true" className="mx-1 h-6 w-px bg-white/10" />
-                    <button type="button" className={iconButton} onClick={undo} disabled={!past.length} aria-label="Annuler la dernière action" title="Annuler (Ctrl+Z)"><Undo2 size={16} /></button>
-                    <button type="button" className={iconButton} onClick={redo} disabled={!future.length} aria-label="Rétablir" title="Rétablir (Ctrl+Maj+Z)"><Redo2 size={16} /></button>
-                    <button type="button" className={iconButton} disabled={busy !== null} onClick={() => void openPreview()} aria-label="Recharger l'aperçu" title="Recharger l'aperçu (produits et informations de la boutique)"><RefreshCw size={16} className={busy === 'preview' ? 'animate-spin' : undefined} /></button>
+                    <button type="button" className={iconButton} onClick={undo} disabled={!past.length} aria-label={trWeb('web_text.annuler_la_derniere_action_b89d44', 'Annuler la dernière action')} title="Annuler (Ctrl+Z)"><Undo2 size={16} /></button>
+                    <button type="button" className={iconButton} onClick={redo} disabled={!future.length} aria-label={trWeb('web_text.retablir_91f08e', 'Rétablir')} title={trWeb('web_text.retablir_ctrl_maj_z_ca5402', 'Rétablir (Ctrl+Maj+Z)')}><Redo2 size={16} /></button>
+                    <button type="button" className={iconButton} disabled={busy !== null} onClick={() => void openPreview()} aria-label={trWeb('web_text.recharger_l_apercu_cea107', 'Recharger l\'aperçu')} title={trWeb('web_text.recharger_l_apercu_produits_et_informations_66d0a2', 'Recharger l\'aperçu (produits et informations de la boutique)')}><RefreshCw size={16} className={busy === 'preview' ? 'animate-spin' : undefined} /></button>
                 </div>
                 <div className="flex shrink-0 gap-2">
-                    <button type="button" className={button} disabled={busy !== null || !dirty} onClick={() => void save()} title="Enregistre un brouillon, sans changer le site public">
-                        <Save size={16} /><span className="hidden lg:inline">{busy === 'save' ? 'Enregistrement...' : 'Enregistrer'}</span>
+                    <button type="button" className={button} disabled={busy !== null || !dirty} onClick={() => void save()} title={trWeb('web_text.enregistre_un_brouillon_sans_changer_le_1ed9b3', 'Enregistre un brouillon, sans changer le site public')}>
+                        <Save size={16} /><span className="hidden lg:inline">{busy === 'save' ? trWeb('web_text.enregistrement_9bf105', 'Enregistrement...') : trWeb('web_text.enregistrer_f7c8bc', 'Enregistrer')}</span>
                     </button>
                     {server.capabilities?.publish && (
                         <button type="button" className={primaryButton} disabled={busy !== null || (!dirty && !server.draft)} onClick={() => void publish()}>
-                            <Send size={16} />{busy === 'publish' ? 'Publication...' : 'Publier'}
+                            <Send size={16} />{busy === 'publish' ? 'Publication...' : trWeb('web_text.publier_34e6b1', 'Publier')}
                         </button>
                     )}
                 </div>
             </header>
             {newPageTitle !== null && (
-                <form onSubmit={createPage} aria-label="Nouvelle page" className="flex flex-wrap items-center gap-2 border-b border-white/10 bg-white/[0.03] px-4 py-3">
-                    <label htmlFor="editor-new-page" className="text-sm font-bold">Titre de la nouvelle page</label>
+                <form onSubmit={createPage} aria-label={trWeb('web_text.nouvelle_page_ffa116', 'Nouvelle page')} className="flex flex-wrap items-center gap-2 border-b border-white/10 bg-white/[0.03] px-4 py-3">
+                    <label htmlFor="editor-new-page" className="text-sm font-bold">{trWeb('web_text.titre_de_la_nouvelle_page_490feb', 'Titre de la nouvelle page')}</label>
                     <input
                         id="editor-new-page"
                         autoFocus
                         value={newPageTitle}
                         maxLength={PAGE_TITLE_MAX_LENGTH}
                         onChange={(event) => setNewPageTitle(event.target.value)}
-                        placeholder="Titre affiché dans la navigation"
+                        placeholder={trWeb('web_text.titre_affiche_dans_la_navigation_a20ea5', 'Titre affiché dans la navigation')}
                         className="min-w-0 flex-1 rounded-xl border border-white/10 bg-background px-3 py-2 text-sm text-white outline-none focus:border-primary/50 sm:max-w-sm"
                     />
                     <span className="text-xs text-slate-400">Adresse : #/{newPageTitle.trim() ? proposedPath(document, newPageTitle) : '...'}</span>
-                    <button type="submit" className={button} disabled={!newPageTitle.trim()}>Créer la page</button>
-                    <button type="button" className={button} onClick={() => setNewPageTitle(null)}>Annuler</button>
+                    <button type="submit" className={button} disabled={!newPageTitle.trim()}>{trWeb('web_text.creer_la_page_50167e', 'Créer la page')}</button>
+                    <button type="button" className={button} onClick={() => setNewPageTitle(null)}>{trWeb('web_text.annuler_49ba32', 'Annuler')}</button>
                 </form>
             )}
             {(error || notice) && (
                 <p role={error ? 'alert' : 'status'} className={`px-4 py-2 text-sm font-bold ${error ? 'bg-rose-500/10 text-rose-300' : 'bg-emerald-500/10 text-white'}`}>{error || notice}</p>
             )}
             <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[280px_1fr_360px]">
-                <aside className="min-h-0 overflow-y-auto border-r border-white/10 p-4" aria-label="Sections de la page">
+                <aside className="min-h-0 overflow-y-auto border-r border-white/10 p-4" aria-label={trWeb('web_text.sections_de_la_page_f41113', 'Sections de la page')}>
                     {page?.kind === 'custom' && (
                         <fieldset className="mb-4 space-y-3 rounded-xl border border-white/10 p-3" disabled={!canManagePages}>
-                            <legend className="px-1 text-sm font-black">Page personnalisée</legend>
+                            <legend className="px-1 text-sm font-black">{trWeb('web_text.page_personnalisee_fa3548', 'Page personnalisée')}</legend>
                             <label className="flex flex-col gap-1 text-xs font-bold text-slate-400">
-                                Titre
-                                <input
+                                {trWeb('web_text.titre_eb9789', 'Titre')} <input
                                     value={page.title || ''}
                                     maxLength={PAGE_TITLE_MAX_LENGTH}
                                     onChange={(event) => editPage({ title: event.target.value }, 'title')}
@@ -560,8 +561,7 @@ export default function EcommerceThemeEditor({ initialState, onClose }: { initia
                                 />
                             </label>
                             <label className="flex flex-col gap-1 text-xs font-bold text-slate-400">
-                                Adresse
-                                <span className="flex items-center rounded-xl border border-white/10 bg-background focus-within:border-primary/50">
+                                {trWeb('web_text.adresse_522e14', 'Adresse')} <span className="flex items-center rounded-xl border border-white/10 bg-background focus-within:border-primary/50">
                                     <span className="pl-3 text-sm font-normal text-slate-500" aria-hidden="true">#/</span>
                                     <input
                                         value={page.path || ''}
@@ -579,7 +579,7 @@ export default function EcommerceThemeEditor({ initialState, onClose }: { initia
                                 </span>
                             </label>
                             <p id="editor-page-path-help" className={`text-xs leading-5 [overflow-wrap:anywhere] ${pathError ? 'text-rose-300' : 'text-slate-500'}`}>
-                                {pathError || (pageLink ? `Lien de la page : ${pageLink}. Sur un domaine connecté, ajoutez #/${page.path} à son adresse.` : null)}
+                                {pathError || (pageLink ? trWeb('web_text.lien_de_la_page_sur_un_c0c397', 'Lien de la page : {{v0}}. Sur un domaine connecté, ajoutez #/{{v1}} à son adresse.', { v0: (pageLink), v1: (page.path) }) : null)}
                             </p>
                             <label className="flex flex-col gap-1 text-xs font-bold text-slate-400">
                                 Navigation
@@ -594,24 +594,23 @@ export default function EcommerceThemeEditor({ initialState, onClose }: { initia
                                 </select>
                             </label>
                             {!headerAvailable && pageMenu(page) !== 'header' && (
-                                <p className="text-xs leading-5 text-slate-500">Le menu principal accueille déjà {MAX_HEADER_PAGES} pages personnalisées.</p>
+                                <p className="text-xs leading-5 text-slate-500">{trWeb('web_text.le_menu_principal_accueille_deja_844a04', 'Le menu principal accueille déjà')} {MAX_HEADER_PAGES} {trWeb('web_text.pages_personnalisees_d68f4e', 'pages personnalisées.')}</p>
                             )}
-                            <button type="button" className={`${button} w-full`} onClick={deletePage}><Trash2 size={16} />Supprimer la page</button>
+                            <button type="button" className={`${button} w-full`} onClick={deletePage}><Trash2 size={16} />{trWeb('web_text.supprimer_la_page_3d19e0', 'Supprimer la page')}</button>
                         </fieldset>
                     )}
                     {page && pageTemplateName(page) && (
                         <p className="mb-4 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-xs leading-5 text-slate-400">
                             {page.kind === 'product'
-                                ? "Gabarit de fiche produit : ses sections s'affichent sur les fiches des produits affectés à ce gabarit (fiche produit, champ « Gabarit de fiche produit »)."
-                                : "Gabarit de collection : ses sections s'affichent sur les pages des collections affectées à ce gabarit (réglages boutique, Collections)."}
+                                ? trWeb('web_text.gabarit_de_fiche_produit_ses_sections_54f626', 'Gabarit de fiche produit : ses sections s\'affichent sur les fiches des produits affectés à ce gabarit (fiche produit, champ « Gabarit de fiche produit »).')
+                                : trWeb('web_text.gabarit_de_collection_ses_sections_s_ef96e5', 'Gabarit de collection : ses sections s\'affichent sur les pages des collections affectées à ce gabarit (réglages boutique, Collections).')}
                         </p>
                     )}
                     <button type="button" onClick={() => setSelected(null)} aria-pressed={!section} className={`mb-4 flex w-full items-center gap-2 rounded-xl border p-3 text-left text-sm font-bold ${!section ? 'border-primary bg-primary/10' : 'border-white/10 bg-white/5 hover:bg-white/10'}`}>
-                        <Paintbrush size={16} aria-hidden="true" />Réglages du site
-                        <span className="ml-auto text-xs font-normal text-slate-400">Styles, couleurs, en-tête</span>
+                        <Paintbrush size={16} aria-hidden="true" />{trWeb('web_text.reglages_du_site_2ce533', 'Réglages du site')} <span className="ml-auto text-xs font-normal text-slate-400">{trWeb('web_text.styles_couleurs_en_tete_4635eb', 'Styles, couleurs, en-tête')}</span>
                     </button>
                     <p className="text-xs font-black uppercase tracking-[0.16em] text-slate-500">Sections</p>
-                    <ol className="mt-2 space-y-1" aria-label="Sections de la page, dans l'ordre d'affichage" onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropAt(null); }}>
+                    <ol className="mt-2 space-y-1" aria-label={trWeb('web_text.sections_de_la_page_dans_l_3265a5', 'Sections de la page, dans l\'ordre d\'affichage')} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropAt(null); }}>
                         {page?.sections.map((item, index) => {
                             const label = sectionLabel(item.type);
                             const required = isRequiredSection(document, page.id, item.id);
@@ -634,35 +633,35 @@ export default function EcommerceThemeEditor({ initialState, onClose }: { initia
                                             onDragStart={(event) => startDrag(event, { kind: 'section', id: item.id })}
                                             onDragEnd={endDrag}
                                             onKeyDown={(event) => keyMove(event, (delta) => moveSection(document, page.id, item.id, delta), item.id)}
-                                            aria-label={`Déplacer ${label} : glissez, ou utilisez les flèches haut et bas`}
-                                            title="Glisser pour déplacer"
+                                            aria-label={trWeb('web_text.deplacer_glissez_ou_utilisez_les_fleches_9d0be4', 'Déplacer {{v0}} : glissez, ou utilisez les flèches haut et bas', { v0: (label) })}
+                                            title={trWeb('web_text.glisser_pour_deplacer_5de399', 'Glisser pour déplacer')}
                                             className={`${rowIcon} cursor-grab active:cursor-grabbing`}
                                         >
                                             <GripVertical size={14} />
                                         </button>
                                         {blocks.length > 0 ? (
-                                            <button type="button" className={rowIcon} aria-expanded={open} aria-label={`${open ? 'Replier' : 'Déplier'} les éléments de ${label}`} onClick={() => toggleExpanded(item.id)}>
+                                            <button type="button" className={rowIcon} aria-expanded={open} aria-label={trWeb('web_text.les_elements_de_58c8a6', '{{v0}} les éléments de {{v1}}', { v0: (open ? 'Replier' : 'Déplier'), v1: (label) })} onClick={() => toggleExpanded(item.id)}>
                                                 <ChevronRight size={14} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
                                             </button>
                                         ) : <span aria-hidden="true" className="w-7 shrink-0" />}
                                         <button type="button" className={`min-w-0 flex-1 truncate py-1.5 text-left text-sm font-bold ${item.hidden ? 'text-slate-400 line-through decoration-1' : ''}`} onClick={() => setSelected(item.id)} aria-pressed={item.id === selected} title={label}>
                                             {label}{required ? <span className="ml-1 text-xs font-normal text-slate-400">(indispensable)</span> : null}
-                                            {item.hidden ? <span className="sr-only"> (masquée)</span> : null}
+                                            {item.hidden ? <span className="sr-only"> {trWeb('web_text.masquee_17cd2a', '(masquée)')}</span> : null}
                                         </button>
                                         <button
                                             type="button"
                                             className={rowIcon}
                                             disabled={!item.hidden && required}
                                             onClick={() => apply(setSectionHidden(document, page.id, item.id, !item.hidden))}
-                                            aria-label={item.hidden ? `Afficher ${label} sur le site` : `Masquer ${label} sur le site`}
-                                            title={!item.hidden && required ? 'Section indispensable au parcours commercial' : item.hidden ? 'Afficher sur le site' : 'Masquer sur le site, sans supprimer'}
+                                            aria-label={item.hidden ? trWeb('web_text.afficher_sur_le_site_b3a95a', 'Afficher {{v0}} sur le site', { v0: (label) }) : trWeb('web_text.masquer_sur_le_site_fbe0e5', 'Masquer {{v0}} sur le site', { v0: (label) })}
+                                            title={!item.hidden && required ? trWeb('web_text.section_indispensable_au_parcours_commercial_1e1fd7', 'Section indispensable au parcours commercial') : item.hidden ? trWeb('web_text.afficher_sur_le_site_8ec077', 'Afficher sur le site') : trWeb('web_text.masquer_sur_le_site_sans_supprimer_a134f2', 'Masquer sur le site, sans supprimer')}
                                         >
                                             {item.hidden ? <EyeOff size={14} /> : <Eye size={14} />}
                                         </button>
-                                        <button type="button" className={rowIcon} disabled={required} title={required ? 'Section indispensable au parcours commercial' : 'Supprimer la section'} onClick={() => { apply(removeSection(document, page.id, item.id)); if (selected === item.id) setSelected(null); }} aria-label={`Supprimer ${label}`}><Trash2 size={14} /></button>
+                                        <button type="button" className={rowIcon} disabled={required} title={required ? trWeb('web_text.section_indispensable_au_parcours_commercial_1e1fd7', 'Section indispensable au parcours commercial') : trWeb('web_text.supprimer_la_section_839a86', 'Supprimer la section')} onClick={() => { apply(removeSection(document, page.id, item.id)); if (selected === item.id) setSelected(null); }} aria-label={`Supprimer ${label}`}><Trash2 size={14} /></button>
                                     </div>
                                     {open && (
-                                        <ol className="mb-1 ml-9 mr-1 space-y-0.5 border-l border-white/10 pl-1" aria-label={`Éléments de ${label}`}>
+                                        <ol className="mb-1 ml-9 mr-1 space-y-0.5 border-l border-white/10 pl-1" aria-label={trWeb('web_text.elements_de_1ae8dc', 'Éléments de {{v0}}', { v0: (label) })}>
                                             {blocks.map((block, blockIndex) => {
                                                 const summary = blockSummary(item.type, block, blockIndex);
                                                 const handle = `${item.id}:${block.id}`;
@@ -676,8 +675,8 @@ export default function EcommerceThemeEditor({ initialState, onClose }: { initia
                                                             onDragStart={(event) => { event.stopPropagation(); startDrag(event, { kind: 'block', id: block.id, sectionId: item.id }); }}
                                                             onDragEnd={endDrag}
                                                             onKeyDown={(event) => keyMove(event, (delta) => moveBlock(document, page.id, item.id, block.id, delta), handle)}
-                                                            aria-label={`Déplacer ${summary.label} : glissez, ou utilisez les flèches haut et bas`}
-                                                            title="Glisser pour déplacer"
+                                                            aria-label={trWeb('web_text.deplacer_glissez_ou_utilisez_les_fleches_9d0be4', 'Déplacer {{v0}} : glissez, ou utilisez les flèches haut et bas', { v0: (summary.label) })}
+                                                            title={trWeb('web_text.glisser_pour_deplacer_5de399', 'Glisser pour déplacer')}
                                                             className={`${rowIcon} cursor-grab active:cursor-grabbing`}
                                                         >
                                                             <GripVertical size={12} />
@@ -686,7 +685,7 @@ export default function EcommerceThemeEditor({ initialState, onClose }: { initia
                                                             <span className="font-bold">{summary.label}</span>
                                                             <span className="text-slate-400">{summary.text ? ` · ${summary.text}` : ' · vide'}</span>
                                                         </button>
-                                                        <button type="button" className={rowIcon} onClick={() => apply(removeBlock(document, page.id, item.id, block.id))} aria-label={`Supprimer ${summary.label}`} title="Supprimer"><Trash2 size={12} /></button>
+                                                        <button type="button" className={rowIcon} onClick={() => apply(removeBlock(document, page.id, item.id, block.id))} aria-label={`Supprimer ${summary.label}`} title={trWeb('web_text.supprimer_1acfc1', 'Supprimer')}><Trash2 size={12} /></button>
                                                         {blockIndex === blocks.length - 1 && dropLine(drag?.kind === 'block' && drag.sectionId === item.id && dropAt === blocks.length, 'bottom')}
                                                     </li>
                                                 );
@@ -700,30 +699,30 @@ export default function EcommerceThemeEditor({ initialState, onClose }: { initia
                     </ol>
                     {page && canAddSection(document, page.id) && (
                         <button type="button" className={`${button} mt-3 w-full`} onClick={openAddList}>
-                            <Plus size={16} />{section ? 'Ajouter une section ici' : 'Ajouter une section'}
+                            <Plus size={16} />{section ? trWeb('web_text.ajouter_une_section_ici_92065a', 'Ajouter une section ici') : trWeb('web_text.ajouter_une_section_6d2683', 'Ajouter une section')}
                         </button>
                     )}
-                    <p className="mt-3 text-xs leading-5 text-slate-500">Glissez une section par sa poignée pour la déplacer. L'œil la masque sur le site sans perdre ses réglages. Dans l'aperçu, « + Section » ajoute une section entre deux autres.</p>
+                    <p className="mt-3 text-xs leading-5 text-slate-500">{trWeb('web_text.glissez_une_section_par_sa_poignee_22d23b', 'Glissez une section par sa poignée pour la déplacer. L\'œil la masque sur le site sans perdre ses réglages. Dans l\'aperçu, « + Section » ajoute une section entre deux autres.')}</p>
                 </aside>
-                <main className="flex min-h-0 items-start justify-center overflow-auto bg-[#060B14] p-4" aria-label="Aperçu">
+                <main className="flex min-h-0 items-start justify-center overflow-auto bg-[#060B14] p-4" aria-label={trWeb('web_text.apercu_f0f530', 'Aperçu')}>
                     {previewUrl ? (
-                        <iframe ref={frame} key={previewUrl} src={previewUrl} title="Aperçu privé du site" style={{ width: deviceWidth }} className="h-full min-h-[600px] max-w-full rounded-xl border border-white/10 bg-white transition-[width]" />
+                        <iframe ref={frame} key={previewUrl} src={previewUrl} title={trWeb('web_text.apercu_prive_du_site_b19660', 'Aperçu privé du site')} style={{ width: deviceWidth }} className="h-full min-h-[600px] max-w-full rounded-xl border border-white/10 bg-white transition-[width]" />
                     ) : (
                         <div className="mt-20 max-w-sm text-center text-sm leading-6 text-slate-400">
-                            {busy === 'preview' ? "Préparation de l'aperçu..." : "L'aperçu n'a pas pu être préparé. Utilisez « Recharger l'aperçu »."}
+                            {busy === 'preview' ? trWeb('web_text.preparation_de_l_apercu_984296', 'Préparation de l\'aperçu...') : trWeb('web_text.l_apercu_n_a_pas_pu_75e039', 'L\'aperçu n\'a pas pu être préparé. Utilisez « Recharger l\'aperçu ».')}
                         </div>
                     )}
                 </main>
-                <aside className="min-h-0 overflow-y-auto border-l border-white/10 p-4" aria-label={section ? 'Réglages de la section' : 'Réglages du site'}>
+                <aside className="min-h-0 overflow-y-auto border-l border-white/10 p-4" aria-label={section ? trWeb('web_text.reglages_de_la_section_7491e9', 'Réglages de la section') : trWeb('web_text.reglages_du_site_2ce533', 'Réglages du site')}>
                     {!section ? (
                         <div className="space-y-5">
                             <div>
-                                <p className="text-base font-black">Réglages du site</p>
-                                <p className="mt-1 text-xs leading-5 text-slate-400">Cliquez sur une section ou sur un texte de l'aperçu pour le modifier directement.</p>
+                                <p className="text-base font-black">{trWeb('web_text.reglages_du_site_2ce533', 'Réglages du site')}</p>
+                                <p className="mt-1 text-xs leading-5 text-slate-400">{trWeb('web_text.cliquez_sur_une_section_ou_sur_929441', 'Cliquez sur une section ou sur un texte de l\'aperçu pour le modifier directement.')}</p>
                             </div>
                             {!!server.presets?.length && (
                                 <section className="space-y-3" aria-labelledby="editor-presets-title">
-                                    <p id="editor-presets-title" className="text-sm font-black">Styles prêts à l'emploi</p>
+                                    <p id="editor-presets-title" className="text-sm font-black">{trWeb('web_text.styles_prets_a_l_emploi_d51a2c', 'Styles prêts à l\'emploi')}</p>
                                     <ThemePresetPicker
                                         presets={server.presets}
                                         fields={SITE_FIELDS}
@@ -801,12 +800,12 @@ export default function EcommerceThemeEditor({ initialState, onClose }: { initia
                     <div role="dialog" aria-modal="true" aria-labelledby="editor-add-title" className="flex max-h-[85vh] w-full max-w-3xl flex-col rounded-2xl border border-white/10 bg-background text-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
                         <div className="flex items-start gap-3 border-b border-white/10 p-4">
                             <div className="min-w-0 flex-1">
-                                <p id="editor-add-title" className="text-base font-black">Ajouter une section</p>
+                                <p id="editor-add-title" className="text-base font-black">{trWeb('web_text.ajouter_une_section_6d2683', 'Ajouter une section')}</p>
                                 <p className="mt-1 text-xs text-slate-400">
-                                    {addAt <= 0 ? 'En haut de la page' : addAt >= page.sections.length ? 'En bas de la page' : `Entre « ${sectionLabel(page.sections[addAt - 1].type)} » et « ${sectionLabel(page.sections[addAt].type)} »`} · {pageLabel(page)}
+                                    {addAt <= 0 ? trWeb('web_text.en_haut_de_la_page_213035', 'En haut de la page') : addAt >= page.sections.length ? trWeb('web_text.en_bas_de_la_page_064dc2', 'En bas de la page') : trWeb('web_text.entre_et_3dc3e3', 'Entre « {{v0}} » et « {{v1}} »', { v0: (sectionLabel(page.sections[addAt - 1].type)), v1: (sectionLabel(page.sections[addAt].type)) })} · {pageLabel(page)}
                                 </p>
                             </div>
-                            <button type="button" className={iconButton} onClick={() => setAddAt(null)} aria-label="Fermer la liste des sections"><X size={16} /></button>
+                            <button type="button" className={iconButton} onClick={() => setAddAt(null)} aria-label={trWeb('web_text.fermer_la_liste_des_sections_26e7c8', 'Fermer la liste des sections')}><X size={16} /></button>
                         </div>
                         {canAddSection(document, page.id) ? (
                             <ul className="grid gap-2 overflow-y-auto p-4 sm:grid-cols-2" aria-label="Sections disponibles">
@@ -820,7 +819,7 @@ export default function EcommerceThemeEditor({ initialState, onClose }: { initia
                                 ))}
                             </ul>
                         ) : (
-                            <p className="p-4 text-sm text-slate-300">Cette page compte déjà le nombre maximal de sections. Supprimez-en une pour en ajouter une autre.</p>
+                            <p className="p-4 text-sm text-slate-300">{trWeb('web_text.cette_page_compte_deja_le_nombre_a37411', 'Cette page compte déjà le nombre maximal de sections. Supprimez-en une pour en ajouter une autre.')}</p>
                         )}
                     </div>
                 </div>

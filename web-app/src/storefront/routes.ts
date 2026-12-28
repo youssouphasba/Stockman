@@ -2,9 +2,10 @@
 // fragments historiques (#catalogue, #contact) ; une page personnalisée s'ouvre avec « #/ »
 // suivi de son chemin, ce qui fonctionne aussi sur un domaine connecté sans route supplémentaire.
 import type { StorefrontPageKind, StorefrontRoute, ThemeDocumentData, ThemePageData } from './types';
+import { sf } from '../lib/i18nText';
 
 const BUILT_IN_HASHES: Record<StorefrontPageKind, string> = { home: '', catalog: '#catalogue', contact: '#contact' };
-const BUILT_IN_LABELS: Record<StorefrontPageKind, string> = { home: 'Accueil', catalog: 'Catalogue', contact: 'Contact' };
+const BUILT_IN_LABEL_KEYS: Record<StorefrontPageKind, string> = { home: 'policies.home', catalog: 'catalog.catalog', contact: 'catalog.contact' };
 const BUILT_IN_KINDS = Object.keys(BUILT_IN_HASHES) as StorefrontPageKind[];
 // Même borne que le registre : l'en-tête reste lisible quel que soit le document reçu.
 export const MAX_HEADER_PAGES = 3;
@@ -71,7 +72,7 @@ export function pageMenu(page: ThemePageData): 'header' | 'footer' | 'hidden' {
 export function siteNavigation(document: ThemeDocumentData): { header: NavigationItem[]; footer: NavigationItem[] } {
     const builtIn: NavigationItem[] = BUILT_IN_KINDS.map((kind) => ({
         route: kind,
-        label: BUILT_IN_LABELS[kind],
+        label: sf(BUILT_IN_LABEL_KEYS[kind]),
         pageId: document.pages.find((page) => page.kind === kind)?.id ?? null,
     }));
     const custom = document.pages.filter((page) => page.kind === 'custom' && page.path && customTitle(page));

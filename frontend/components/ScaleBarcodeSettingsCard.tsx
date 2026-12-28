@@ -13,6 +13,8 @@ import {
   validateEan13CheckDigit,
   type ScaleBarcodeConfig,
 } from '../utils/scaleBarcode';
+import { getActiveLocale } from '../utils/activeLocale';
+import i18n from '../services/i18n';
 
 export default function ScaleBarcodeSettingsCard({
   initialConfig,
@@ -48,22 +50,22 @@ export default function ScaleBarcodeSettingsCard({
   const presetButtons = useMemo(() => {
     if (zeroDec) {
       return [
-        { id: 'uemoa' as const, label: `${currencyCode || 'FCFA'} sans centimes (Recommandé)`, recommended: true },
-        { id: 'plu4' as const, label: 'Code article à 4 chiffres', recommended: false },
-        { id: 'europe' as const, label: 'Format 2 décimales (EUR / USD)', recommended: false },
+        { id: 'uemoa' as const, label: i18n.t('scale_barcode_settings.sans_centimes_recommande', { currency: currencyCode || 'FCFA', defaultValue: "{{currency}} sans centimes (Recommandé)" }), recommended: true },
+        { id: 'plu4' as const, label: i18n.t('scale_barcode_settings.code_article_a_4_chiffres', { defaultValue: "Code article à 4 chiffres" }), recommended: false },
+        { id: 'europe' as const, label: i18n.t('scale_barcode_settings.format_2_decimales_eur_usd', { defaultValue: "Format 2 décimales (EUR / USD)" }), recommended: false },
       ];
     }
     if (currencyCode === 'EUR') {
       return [
-        { id: 'europe' as const, label: 'France / Europe — EUR (Recommandé)', recommended: true },
-        { id: 'plu4' as const, label: 'Code article à 4 chiffres', recommended: false },
-        { id: 'uemoa' as const, label: 'Sans centimes (FCFA)', recommended: false },
+        { id: 'europe' as const, label: i18n.t('scale_barcode_settings.france_europe_eur_recommande', { defaultValue: "France / Europe — EUR (Recommandé)" }), recommended: true },
+        { id: 'plu4' as const, label: i18n.t('scale_barcode_settings.code_article_a_4_chiffres', { defaultValue: "Code article à 4 chiffres" }), recommended: false },
+        { id: 'uemoa' as const, label: i18n.t('scale_barcode_settings.sans_centimes_fcfa', { defaultValue: "Sans centimes (FCFA)" }), recommended: false },
       ];
     }
     return [
-      { id: 'europe' as const, label: `Standard ${currencyCode || ''} — 2 décimales (Recommandé)`.replace(/\s+/g, ' '), recommended: true },
-      { id: 'plu4' as const, label: 'Code article à 4 chiffres', recommended: false },
-      { id: 'uemoa' as const, label: 'Sans centimes', recommended: false },
+      { id: 'europe' as const, label: i18n.t('scale_barcode_settings.standard_2_decimales_recommande', { currency: currencyCode || '', defaultValue: "Standard {{currency}} — 2 décimales (Recommandé)" }).replace(/\s+/g, ' '), recommended: true },
+      { id: 'plu4' as const, label: i18n.t('scale_barcode_settings.code_article_a_4_chiffres', { defaultValue: "Code article à 4 chiffres" }), recommended: false },
+      { id: 'uemoa' as const, label: i18n.t('scale_barcode_settings.sans_centimes', { defaultValue: "Sans centimes" }), recommended: false },
     ];
   }, [currencyCode, zeroDec]);
 
@@ -85,7 +87,7 @@ export default function ScaleBarcodeSettingsCard({
     const clean = testCode.replace(/\s+/g, '');
     if (!clean) return null;
     if (!/^\d{13}$/.test(clean)) {
-      return { ok: false, text: "Saisissez ou scannez les 13 chiffres imprimés sur l'étiquette." };
+      return { ok: false, text: i18n.t('scale_barcode_settings.saisissez_ou_scannez_les_13_chiffres_imprimes_sur_l_etiq', { defaultValue: "Saisissez ou scannez les 13 chiffres imprimés sur l'étiquette." }) };
     }
     const validDigit = validateEan13CheckDigit(clean);
     const parsed = parseScaleBarcode(clean, config, currency);
@@ -93,17 +95,17 @@ export default function ScaleBarcodeSettingsCard({
       return {
         ok: false,
         text: !validDigit && config.verify_check_digit
-          ? "Ce code ne semble pas valide (vérifiez les 13 chiffres de l'étiquette)."
+          ? i18n.t('scale_barcode_settings.ce_code_ne_semble_pas_valide_verifiez_les_13_chiffres_de', { defaultValue: "Ce code ne semble pas valide (vérifiez les 13 chiffres de l'étiquette)." })
           : !config.enabled
-            ? 'La lecture des étiquettes de balance est désactivée.'
-            : `Le début « ${clean.slice(0, 2)} » n'est pas reconnu comme une étiquette de balance (attendu : 20 à 29).`,
+            ? i18n.t('scale_barcode_settings.la_lecture_des_etiquettes_de_balance_est_desactivee', { defaultValue: "La lecture des étiquettes de balance est désactivée." })
+            : i18n.t('scale_barcode_settings.debut_non_reconnu', { prefix: clean.slice(0, 2), defaultValue: "Le début « {{prefix}} » n'est pas reconnu comme une étiquette de balance (attendu : 20 à 29)." }),
       };
     }
     return {
       ok: true,
       text: parsed.mode === 'weight'
-        ? `Étiquette reconnue · Code produit ${parsed.plu} · Poids ${parsed.value} ${parsed.unit}`
-        : `Étiquette reconnue · Code produit ${parsed.plu} · Prix ${parsed.value.toLocaleString('fr-FR')} ${currency || ''}`,
+        ? i18n.t('scale_barcode_settings.etiquette_reconnue_poids', { plu: parsed.plu, value: parsed.value, unit: parsed.unit, defaultValue: "Étiquette reconnue · Code produit {{plu}} · Poids {{value}} {{unit}}" })
+        : i18n.t('scale_barcode_settings.etiquette_reconnue_prix', { plu: parsed.plu, value: parsed.value.toLocaleString(getActiveLocale()), currency: currency || '', defaultValue: "Étiquette reconnue · Code produit {{plu}} · Prix {{value}} {{currency}}" }),
     };
   }, [config, currency, testCode]);
 
@@ -119,14 +121,14 @@ export default function ScaleBarcodeSettingsCard({
       setSavedSnapshot(normalizeScaleBarcodeConfig(payload, currency));
       onSaved(updated);
       const msg = nextValue
-        ? 'Mode lecteur par défaut activé en caisse.'
-        : 'Mode lecteur par défaut désactivé.';
+        ? i18n.t('scale_barcode_settings.mode_lecteur_par_defaut_active_en_caisse', { defaultValue: "Mode lecteur par défaut activé en caisse." })
+        : i18n.t('scale_barcode_settings.mode_lecteur_par_defaut_desactive', { defaultValue: "Mode lecteur par défaut désactivé." });
       if (onFeedback) onFeedback(msg, 'success');
     } catch (err: any) {
       setConfig((prev) => ({ ...prev, default_scanner_gun: prevValue }));
-      const msg = err?.message || "Impossible d'enregistrer le mode lecteur.";
+      const msg = err?.message || i18n.t('scale_barcode_settings.impossible_d_enregistrer_le_mode_lecteur', { defaultValue: "Impossible d'enregistrer le mode lecteur." });
       if (onFeedback) onFeedback(msg, 'error');
-      else Alert.alert('Erreur', msg);
+      else Alert.alert(i18n.t('common.error', { defaultValue: "Erreur" }), msg);
     } finally {
       setSavingReader(false);
     }
@@ -138,11 +140,11 @@ export default function ScaleBarcodeSettingsCard({
       const updated = await settingsApi.update({ scale_barcode_config: config } as any);
       setSavedSnapshot(normalizeScaleBarcodeConfig(config, currency));
       onSaved(updated);
-      if (onFeedback) onFeedback('Réglages des balances enregistrés.', 'success');
-      else Alert.alert('Enregistré', 'Réglages des balances enregistrés.');
+      if (onFeedback) onFeedback(i18n.t('scale_barcode_settings.reglages_des_balances_enregistres', { defaultValue: "Réglages des balances enregistrés." }), 'success');
+      else Alert.alert(i18n.t('scale_barcode_settings.enregistre', { defaultValue: "Enregistré" }), i18n.t('scale_barcode_settings.reglages_des_balances_enregistres', { defaultValue: "Réglages des balances enregistrés." }));
     } catch (err: any) {
-      if (onFeedback) onFeedback(err?.message || "Impossible d'enregistrer ces réglages.", 'error');
-      else Alert.alert('Erreur', err?.message || "Impossible d'enregistrer ces réglages.");
+      if (onFeedback) onFeedback(err?.message || i18n.t('scale_barcode_settings.impossible_d_enregistrer_ces_reglages', { defaultValue: "Impossible d'enregistrer ces réglages." }), 'error');
+      else Alert.alert(i18n.t('common.error', { defaultValue: "Erreur" }), err?.message || i18n.t('scale_barcode_settings.impossible_d_enregistrer_ces_reglages', { defaultValue: "Impossible d'enregistrer ces réglages." }));
     } finally {
       setSaving(false);
     }
@@ -180,7 +182,7 @@ export default function ScaleBarcodeSettingsCard({
                 }}
               >
                 <Text style={{ color: readerActive ? '#14b8a6' : colors.textMuted, fontSize: 10, fontWeight: '700' }}>
-                  {readerActive ? 'Actif par défaut' : 'Manuel'}
+                  {readerActive ? i18n.t('scale_barcode_settings.actif_par_defaut', { defaultValue: "Actif par défaut" }) : 'Manuel'}
                 </Text>
               </View>
             </View>
@@ -225,7 +227,7 @@ export default function ScaleBarcodeSettingsCard({
                 }}
               >
                 <Text style={{ color: config.enabled ? '#14b8a6' : colors.textMuted, fontSize: 10, fontWeight: '700' }}>
-                  {config.enabled ? 'Active' : 'Désactivée'}
+                  {config.enabled ? 'Active' : i18n.t('shipping_promos.off', { defaultValue: "Désactivée" })}
                 </Text>
               </View>
             </View>
@@ -300,7 +302,7 @@ export default function ScaleBarcodeSettingsCard({
                 value={testCode}
                 onChangeText={setTestCode}
                 keyboardType="number-pad"
-                placeholder="Scannez ou saisissez les 13 chiffres d'une étiquette…"
+                placeholder={i18n.t('scale_barcode_settings.scannez_ou_saisissez_les_13_chiffres_d_une_etiquette', { defaultValue: "Scannez ou saisissez les 13 chiffres d'une étiquette…" })}
                 placeholderTextColor={colors.textMuted}
                 style={{
                   borderWidth: 1,

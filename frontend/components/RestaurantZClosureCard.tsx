@@ -12,8 +12,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../contexts/ThemeContext';
 import { restaurantOrders } from '../services/api';
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
+import { getActiveLocale } from '../utils/activeLocale';
+import i18n from '../services/i18n';
 
+// Valeurs canoniques envoyées au serveur ; seul l'affichage est traduit.
 const SERVICE_LABELS = ['Service Midi', 'Service Soir', 'Journée'];
+const serviceLabelText = (label: string) => label === 'Service Midi'
+  ? i18n.t('restaurant_z_closure.service_midi', { defaultValue: "Service Midi" })
+  : label === 'Service Soir'
+    ? i18n.t('restaurant_z_closure.service_soir', { defaultValue: "Service Soir" })
+    : i18n.t('restaurant_z_closure.journee', { defaultValue: "Journée" });
 
 type Props = {
   currencyLabel?: string;
@@ -34,7 +42,7 @@ export default function RestaurantZClosureCard({ currencyLabel = 'FCFA' }: Props
   const [countedCash, setCountedCash] = useState('');
   const [closeNotes, setCloseNotes] = useState('');
 
-  const fmt = (val: number) => `${Math.round(Number(val) || 0).toLocaleString('fr-FR')} ${currencyLabel}`;
+  const fmt = (val: number) => `${Math.round(Number(val) || 0).toLocaleString(getActiveLocale())} ${currencyLabel}`;
 
   const load = useCallback(async () => {
     try {
@@ -61,12 +69,12 @@ export default function RestaurantZClosureCard({ currencyLabel = 'FCFA' }: Props
 
   const handleOpen = async () => {
     if (!openingCash.trim()) {
-      Alert.alert('Fond de caisse manquant', 'Saisissez le fond de caisse réellement présent dans le tiroir (0 si aucun).');
+      Alert.alert(i18n.t('restaurant_z_closure.fond_de_caisse_manquant', { defaultValue: "Fond de caisse manquant" }), i18n.t('restaurant_z_closure.saisissez_le_fond_de_caisse_reellement_present_dans_le_t', { defaultValue: "Saisissez le fond de caisse réellement présent dans le tiroir (0 si aucun)." }));
       return;
     }
     const amount = parseFloat(openingCash.replace(',', '.'));
     if (Number.isNaN(amount) || amount < 0) {
-      Alert.alert('Montant invalide', 'Saisissez un fond de caisse valide (0 ou plus).');
+      Alert.alert(i18n.t('crm.error_invalid_amount', { defaultValue: "Montant invalide" }), i18n.t('restaurant_z_closure.saisissez_un_fond_de_caisse_valide_0_ou_plus', { defaultValue: "Saisissez un fond de caisse valide (0 ou plus)." }));
       return;
     }
     try {
@@ -77,7 +85,7 @@ export default function RestaurantZClosureCard({ currencyLabel = 'FCFA' }: Props
       });
       await load();
     } catch (err: any) {
-      Alert.alert('Erreur', err?.message || "Impossible d'ouvrir la caisse.");
+      Alert.alert(i18n.t('common.error', { defaultValue: "Erreur" }), err?.message || i18n.t('restaurant_z_closure.impossible_d_ouvrir_la_caisse', { defaultValue: "Impossible d'ouvrir la caisse." }));
     } finally {
       setBusy(false);
     }
@@ -90,7 +98,7 @@ export default function RestaurantZClosureCard({ currencyLabel = 'FCFA' }: Props
       setOpeningCash('');
       await load();
     } catch (err: any) {
-      Alert.alert('Erreur', err?.message || "Impossible d'annuler l'ouverture.");
+      Alert.alert(i18n.t('common.error', { defaultValue: "Erreur" }), err?.message || i18n.t('restaurant_z_closure.impossible_d_annuler_l_ouverture', { defaultValue: "Impossible d'annuler l'ouverture." }));
     } finally {
       setBusy(false);
     }
@@ -99,7 +107,7 @@ export default function RestaurantZClosureCard({ currencyLabel = 'FCFA' }: Props
   const handleClose = async () => {
     const amount = parseFloat(countedCash.replace(',', '.'));
     if (Number.isNaN(amount) || amount < 0) {
-      Alert.alert('Montant invalide', 'Saisissez le montant des espèces comptées.');
+      Alert.alert(i18n.t('crm.error_invalid_amount', { defaultValue: "Montant invalide" }), i18n.t('restaurant_z_closure.saisissez_le_montant_des_especes_comptees', { defaultValue: "Saisissez le montant des espèces comptées." }));
       return;
     }
     try {
@@ -111,12 +119,12 @@ export default function RestaurantZClosureCard({ currencyLabel = 'FCFA' }: Props
       setCountedCash('');
       setCloseNotes('');
       Alert.alert(
-        `Clôture ${z.z_number}`,
-        `Attendu : ${fmt(z.expected_cash)}\nCompté : ${fmt(z.counted_cash)}\nÉcart : ${z.cash_variance >= 0 ? '+' : ''}${fmt(z.cash_variance)}`
+        i18n.t('restaurant_z_closure.cloture_numero', { number: z.z_number, defaultValue: "Clôture {{number}}" }),
+        i18n.t('restaurant_z_closure.cloture_detail', { expected: fmt(z.expected_cash), counted: fmt(z.counted_cash), variance: `${z.cash_variance >= 0 ? '+' : ''}${fmt(z.cash_variance)}`, defaultValue: "Attendu : {{expected}}\nCompté : {{counted}}\nÉcart : {{variance}}" })
       );
       await load();
     } catch (err: any) {
-      Alert.alert('Erreur', err?.message || 'Impossible de clôturer la caisse.');
+      Alert.alert(i18n.t('common.error', { defaultValue: "Erreur" }), err?.message || i18n.t('restaurant_z_closure.impossible_de_cloturer_la_caisse', { defaultValue: "Impossible de clôturer la caisse." }));
     } finally {
       setBusy(false);
     }
@@ -127,11 +135,11 @@ export default function RestaurantZClosureCard({ currencyLabel = 'FCFA' }: Props
       <View style={styles.headerRow}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
           <Ionicons name="calculator-outline" size={18} color={colors.primary} />
-          <Text style={[styles.title, { color: colors.text }]}>Caisse &amp; Clôture Z</Text>
+          <Text style={[styles.title, { color: colors.text }]}>{i18n.t('restaurant_z_closure.caisse_cloture_z', { defaultValue: "Caisse & Clôture Z" }) }</Text>
         </View>
         <View style={[styles.badge, { backgroundColor: isOpen ? colors.success + '22' : colors.glass }]}>
           <Text style={{ fontSize: 10, fontWeight: '800', color: isOpen ? colors.success : colors.textSecondary }}>
-            {isOpen ? 'OUVERTE' : 'FERMÉE'}
+            {isOpen ? 'OUVERTE' : i18n.t('restaurant_z_closure.fermee', { defaultValue: "FERMÉE" })}
           </Text>
         </View>
       </View>
@@ -156,7 +164,7 @@ export default function RestaurantZClosureCard({ currencyLabel = 'FCFA' }: Props
                   ]}
                 >
                   <Text style={{ fontSize: 12, fontWeight: '700', color: active ? colors.primary : colors.textSecondary }}>
-                    {lbl}
+                    {serviceLabelText(lbl)}
                   </Text>
                 </TouchableOpacity>
               );
@@ -166,7 +174,7 @@ export default function RestaurantZClosureCard({ currencyLabel = 'FCFA' }: Props
             value={openingCash}
             onChangeText={setOpeningCash}
             keyboardType="numeric"
-            placeholder="Fond de caisse initial (0 si aucun)"
+            placeholder={i18n.t('restaurant_z_closure.fond_de_caisse_initial_0_si_aucun', { defaultValue: "Fond de caisse initial (0 si aucun)" })}
             placeholderTextColor={colors.textMuted}
             style={[styles.input, { color: colors.text, borderColor: colors.divider, backgroundColor: colors.inputBg }]}
           />
@@ -176,20 +184,20 @@ export default function RestaurantZClosureCard({ currencyLabel = 'FCFA' }: Props
             style={[styles.primaryBtn, { backgroundColor: colors.primary, opacity: busy || !openingCash.trim() ? 0.5 : 1 }]}
           >
             <Ionicons name="play-outline" size={16} color="#fff" />
-            <Text style={styles.primaryBtnText}>{busy ? 'Ouverture...' : 'Ouvrir la caisse'}</Text>
+            <Text style={styles.primaryBtnText}>{busy ? 'Ouverture...' : i18n.t('restaurant_z_closure.ouvrir_la_caisse', { defaultValue: "Ouvrir la caisse" })}</Text>
           </TouchableOpacity>
         </View>
       ) : (
         <View style={{ gap: 10 }}>
           <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
             {session?.service_label} · Fond : <Text style={{ color: colors.text, fontWeight: '700' }}>{fmt(session?.opening_cash || 0)}</Text>
-            {session?.opened_by_name ? ` · Ouverte par ${session.opened_by_name}` : ''}
-            {session?.opened_at ? ` à ${new Date(session.opened_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}
+            {session?.opened_by_name ? i18n.t('restaurant_z_closure.ouverte_par', { name: session.opened_by_name, defaultValue: " · Ouverte par {{name}}" }) : ''}
+            {session?.opened_at ? i18n.t('restaurant_z_closure.ouverte_a', { time: new Date(session.opened_at).toLocaleTimeString(getActiveLocale(), { hour: '2-digit', minute: '2-digit' }), defaultValue: " à {{time}}" }) : ''}
           </Text>
           {summary && (
             <View style={styles.kpiGrid}>
               <View style={[styles.kpiBox, { backgroundColor: colors.bgDark + '88', borderColor: colors.glassBorder }]}>
-                <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>CA service</Text>
+                <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>{i18n.t('restaurant_z_closure.ca_service', { defaultValue: "CA service" }) }</Text>
                 <Text style={[styles.kpiVal, { color: colors.success }]}>{fmt(summary.total_revenue || 0)}</Text>
               </View>
               <View style={[styles.kpiBox, { backgroundColor: colors.bgDark + '88', borderColor: colors.glassBorder }]}>
@@ -199,9 +207,9 @@ export default function RestaurantZClosureCard({ currencyLabel = 'FCFA' }: Props
                 </Text>
               </View>
               <View style={[styles.kpiBox, { backgroundColor: colors.bgDark + '88', borderColor: colors.glassBorder }]}>
-                <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Attendu tiroir</Text>
+                <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>{i18n.t('restaurant_z_closure.attendu_tiroir', { defaultValue: "Attendu tiroir" }) }</Text>
                 <Text style={[styles.kpiVal, { color: colors.text }]}>
-                  {blindClose ? 'À l’aveugle' : fmt(summary.expected_cash || 0)}
+                  {blindClose ? i18n.t('restaurant_z_closure.a_laveugle', { defaultValue: "À l’aveugle" }) : fmt(summary.expected_cash || 0)}
                 </Text>
               </View>
             </View>
@@ -212,21 +220,21 @@ export default function RestaurantZClosureCard({ currencyLabel = 'FCFA' }: Props
               disabled={busy}
               style={[styles.primaryBtn, { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.divider, opacity: busy ? 0.5 : 1 }]}
             >
-              <Text style={[styles.primaryBtnText, { color: colors.textSecondary }]}>Annuler cette ouverture (aucune vente)</Text>
+              <Text style={[styles.primaryBtnText, { color: colors.textSecondary }]}>{i18n.t('restaurant_z_closure.annuler_cette_ouverture_aucune_vente', { defaultValue: "Annuler cette ouverture (aucune vente)" }) }</Text>
             </TouchableOpacity>
           )}
           <TextInput
             value={countedCash}
             onChangeText={setCountedCash}
             keyboardType="numeric"
-            placeholder="Espèces comptées en tiroir *"
+            placeholder={i18n.t('restaurant_z_closure.especes_comptees_en_tiroir', { defaultValue: "Espèces comptées en tiroir *" })}
             placeholderTextColor={colors.textMuted}
             style={[styles.input, { color: colors.text, borderColor: colors.warning + '66', backgroundColor: colors.inputBg }]}
           />
           <TextInput
             value={closeNotes}
             onChangeText={setCloseNotes}
-            placeholder="Note de clôture (optionnel)"
+            placeholder={i18n.t('restaurant_z_closure.note_de_cloture_optionnel', { defaultValue: "Note de clôture (optionnel)" })}
             placeholderTextColor={colors.textMuted}
             style={[styles.input, { color: colors.text, borderColor: colors.divider, backgroundColor: colors.inputBg }]}
           />
@@ -236,7 +244,7 @@ export default function RestaurantZClosureCard({ currencyLabel = 'FCFA' }: Props
             style={[styles.primaryBtn, { backgroundColor: colors.warning, opacity: busy || !countedCash.trim() ? 0.5 : 1 }]}
           >
             <Ionicons name="lock-closed-outline" size={16} color="#111" />
-            <Text style={[styles.primaryBtnText, { color: '#111' }]}>{busy ? 'Clôture...' : 'Clôturer le service (Z)'}</Text>
+            <Text style={[styles.primaryBtnText, { color: '#111' }]}>{busy ? i18n.t('restaurant_z_closure.cloture', { defaultValue: "Clôture..." }) : i18n.t('restaurant_z_closure.cloturer_le_service_z', { defaultValue: "Clôturer le service (Z)" })}</Text>
           </TouchableOpacity>
         </View>
       )}

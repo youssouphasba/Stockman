@@ -5,6 +5,7 @@
 // Refuser est aussi facile qu'accepter, et le choix est mémorisé par boutique.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { StorefrontPayload } from './types';
+import { sf } from '../lib/i18nText';
 
 export type MarketingPixel = { channel: 'meta' | 'google' | 'tiktok' | 'snap'; id: string };
 export type Consent = { measurement: boolean; advertising: boolean };
@@ -286,35 +287,33 @@ export default function StorefrontMarketing({ payload, preview }: {
     };
     const buttonClass = 'min-h-11 flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-900 hover:bg-slate-100';
     return (
-        <div role="dialog" aria-label="Choix des traceurs" className="fixed inset-x-3 bottom-3 z-[70] mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl sm:inset-x-6">
-            <p className="text-sm font-bold text-slate-950">Votre choix pour les traceurs de cette boutique</p>
+        <div role="dialog" aria-label={sf('marketing.tracker_choice')} className="fixed inset-x-3 bottom-3 z-[70] mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl sm:inset-x-6">
+            <p className="text-sm font-bold text-slate-950">{sf('marketing.your_tracker_choice')}</p>
             <p className="mt-1 text-sm leading-6 text-slate-600">
-                Cette boutique peut mesurer ses visites et ses publicités avec ses propres outils
-                (Meta, Google, TikTok ou Snapchat selon ses réglages). Rien n&apos;est chargé sans votre accord,
-                et refuser ne change rien à vos achats.
+                {sf('marketing.tracker_explanation')}
             </p>
             {customizing && (
                 <div className="mt-3 space-y-2 text-sm text-slate-700">
                     <label className="flex items-start gap-2">
                         <input type="checkbox" checked={draft.measurement}
                             onChange={(event) => setDraft({ ...draft, measurement: event.target.checked })} className="mt-1" />
-                        Mesure d&apos;audience (visites et produits consultés, Google Analytics)
+                        {sf('marketing.audience_measurement')}
                     </label>
                     <label className="flex items-start gap-2">
                         <input type="checkbox" checked={draft.advertising}
                             onChange={(event) => setDraft({ ...draft, advertising: event.target.checked })} className="mt-1" />
-                        Publicité (mesurer les campagnes Meta, Google Ads, TikTok et Snapchat de la boutique)
+                        {sf('marketing.advertising')}
                     </label>
                 </div>
             )}
             <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                <button type="button" className={buttonClass} onClick={() => choose({ measurement: false, advertising: false })}>Tout refuser</button>
+                <button type="button" className={buttonClass} onClick={() => choose({ measurement: false, advertising: false })}>{sf('marketing.refuse_all')}</button>
                 {customizing ? (
-                    <button type="button" className={buttonClass} onClick={() => choose(draft)}>Enregistrer mes choix</button>
+                    <button type="button" className={buttonClass} onClick={() => choose(draft)}>{sf('marketing.save_choices')}</button>
                 ) : (
-                    <button type="button" className={buttonClass} onClick={() => setCustomizing(true)}>Personnaliser</button>
+                    <button type="button" className={buttonClass} onClick={() => setCustomizing(true)}>{sf('marketing.customize')}</button>
                 )}
-                <button type="button" className={buttonClass} onClick={() => choose({ measurement: true, advertising: true })}>Tout accepter</button>
+                <button type="button" className={buttonClass} onClick={() => choose({ measurement: true, advertising: true })}>{sf('marketing.accept_all')}</button>
             </div>
         </div>
     );
@@ -354,14 +353,14 @@ export function AbandonedConsent({ slug, enabled, items, name, email, phone, var
     const textClass = variant === 'theme' ? 'text-sm text-[var(--sf-muted)]' : 'text-sm text-slate-600';
     return (
         <fieldset className="space-y-2">
-            <legend className={textClass}>Si je ne termine pas ma commande, la boutique peut me rappeler mon panier :</legend>
+            <legend className={textClass}>{sf('marketing.abandoned_consent')}</legend>
             <label className={`flex items-start gap-2 ${textClass}`}>
                 <input type="checkbox" checked={consentEmail} onChange={(event) => setConsentEmail(event.target.checked)} className="mt-1" />
-                par e-mail (désinscription en un clic dans chaque message)
+                {sf('marketing.by_email')}
             </label>
             <label className={`flex items-start gap-2 ${textClass}`}>
                 <input type="checkbox" checked={consentWhatsapp} onChange={(event) => setConsentWhatsapp(event.target.checked)} className="mt-1" />
-                par WhatsApp (répondez STOP pour arrêter)
+                {sf('marketing.by_whatsapp')}
             </label>
         </fieldset>
     );

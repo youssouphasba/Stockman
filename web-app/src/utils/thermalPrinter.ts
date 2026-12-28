@@ -12,6 +12,7 @@ import {
     type ReceiptBuildOptions,
     type ThermalPrinterConfig,
 } from './escpos';
+import { trWeb } from '../lib/webText';
 
 interface PairedDeviceInfo {
     name: string;
@@ -35,7 +36,7 @@ let cachedSerialPort: any = null;
 export async function pairWebUsbPrinter(): Promise<PairedDeviceInfo> {
     const usb = (navigator as any)?.usb;
     if (!usb?.requestDevice) {
-        throw new Error('WebUSB non supporté par ce navigateur. Utilisez Google Chrome ou Microsoft Edge.');
+        throw new Error(trWeb('web_text.webusb_non_supporte_par_ce_navigateur_66418e', 'WebUSB non supporté par ce navigateur. Utilisez Google Chrome ou Microsoft Edge.'));
     }
     const device = await usb.requestDevice({ filters: [] });
     return {
@@ -58,7 +59,7 @@ export async function getPairedWebUsbPrinter(): Promise<PairedDeviceInfo | null>
             )
         ) || devices[0];
         return {
-            name: preferred.productName || preferred.manufacturerName || 'Imprimante USB associée',
+            name: preferred.productName || preferred.manufacturerName || trWeb('web_text.imprimante_usb_associee_c4f10a', 'Imprimante USB associée'),
             vendorId: preferred.vendorId,
             productId: preferred.productId,
         };
@@ -70,11 +71,11 @@ export async function getPairedWebUsbPrinter(): Promise<PairedDeviceInfo | null>
 async function sendViaWebUsb(bytes: Uint8Array): Promise<void> {
     const usb = (navigator as any)?.usb;
     if (!usb?.getDevices) {
-        throw new Error('WebUSB non disponible sur ce navigateur.');
+        throw new Error(trWeb('web_text.webusb_non_disponible_sur_ce_navigateur_252bdd', 'WebUSB non disponible sur ce navigateur.'));
     }
     const devices = await usb.getDevices();
     if (!Array.isArray(devices) || devices.length === 0) {
-        throw new Error("Aucune imprimante USB associée. Cliquez sur « Associer mon imprimante » dans Réglages.");
+        throw new Error(trWeb('web_text.aucune_imprimante_usb_associee_cliquez_sur_c622d3', 'Aucune imprimante USB associée. Cliquez sur « Associer mon imprimante » dans Réglages.'));
     }
     const device = devices.find((d: any) =>
         d.configuration?.interfaces?.some((intf: any) =>
@@ -101,7 +102,7 @@ async function sendViaWebUsb(bytes: Uint8Array): Promise<void> {
             if (targetInterface >= 0 && outEndpoint >= 0) break;
         }
         if (targetInterface < 0 || outEndpoint < 0) {
-            throw new Error("Impossible de trouver le canal de sortie USB de cette imprimante.");
+            throw new Error(trWeb('web_text.impossible_de_trouver_le_canal_de_141466', 'Impossible de trouver le canal de sortie USB de cette imprimante.'));
         }
         await device.claimInterface(targetInterface);
         const chunkSize = 512;
@@ -118,15 +119,15 @@ async function sendViaWebUsb(bytes: Uint8Array): Promise<void> {
 export async function pairWebSerialPrinter(): Promise<PairedDeviceInfo> {
     const serial = (navigator as any)?.serial;
     if (!serial?.requestPort) {
-        throw new Error('WebSerial non supporté par ce navigateur. Utilisez Google Chrome ou Microsoft Edge.');
+        throw new Error(trWeb('web_text.webserial_non_supporte_par_ce_navigateur_32ac5a', 'WebSerial non supporté par ce navigateur. Utilisez Google Chrome ou Microsoft Edge.'));
     }
     const port = await serial.requestPort();
     cachedSerialPort = port;
     const info = port.getInfo?.() || {};
     return {
         name: info.usbVendorId
-            ? `Port Série USB (${Number(info.usbVendorId).toString(16)}:${Number(info.usbProductId || 0).toString(16)})`
-            : 'Port Série / COM associé',
+            ? trWeb('web_text.port_serie_usb_fc4e1d', 'Port Série USB ({{v0}}:{{v1}})', { v0: (Number(info.usbVendorId).toString(16)), v1: (Number(info.usbProductId || 0).toString(16)) })
+            : trWeb('web_text.port_serie_com_associe_cbf878', 'Port Série / COM associé'),
         vendorId: info.usbVendorId,
         productId: info.usbProductId,
     };
@@ -142,8 +143,8 @@ export async function getPairedWebSerialPrinter(): Promise<PairedDeviceInfo | nu
         const info = ports[0].getInfo?.() || {};
         return {
             name: info.usbVendorId
-                ? `Port Série USB (${Number(info.usbVendorId).toString(16)})`
-                : 'Port Série / COM associé',
+                ? trWeb('web_text.port_serie_usb_069753', 'Port Série USB ({{v0}})', { v0: (Number(info.usbVendorId).toString(16)) })
+                : trWeb('web_text.port_serie_com_associe_cbf878', 'Port Série / COM associé'),
             vendorId: info.usbVendorId,
             productId: info.usbProductId,
         };
@@ -155,7 +156,7 @@ export async function getPairedWebSerialPrinter(): Promise<PairedDeviceInfo | nu
 async function sendViaWebSerial(bytes: Uint8Array): Promise<void> {
     const serial = (navigator as any)?.serial;
     if (!serial?.getPorts) {
-        throw new Error('WebSerial non disponible sur ce navigateur.');
+        throw new Error(trWeb('web_text.webserial_non_disponible_sur_ce_navigateur_d47b1f', 'WebSerial non disponible sur ce navigateur.'));
     }
     let port = cachedSerialPort;
     if (!port) {
@@ -163,7 +164,7 @@ async function sendViaWebSerial(bytes: Uint8Array): Promise<void> {
         port = Array.isArray(ports) && ports.length > 0 ? ports[0] : null;
     }
     if (!port) {
-        throw new Error("Aucun port série associé. Cliquez sur « Associer mon imprimante » dans Réglages.");
+        throw new Error(trWeb('web_text.aucun_port_serie_associe_cliquez_sur_e8ea2c', 'Aucun port série associé. Cliquez sur « Associer mon imprimante » dans Réglages.'));
     }
     const wasOpen = Boolean(port.writable);
     if (!wasOpen) {
@@ -183,7 +184,7 @@ async function sendViaWebSerial(bytes: Uint8Array): Promise<void> {
 async function sendViaBridge(bridgeUrl: string, bytes: Uint8Array): Promise<void> {
     const url = String(bridgeUrl || '').trim();
     if (!url || (!url.startsWith('http://') && !url.startsWith('https://'))) {
-        throw new Error("Renseignez une URL de pont réseau locale valide (http:// ou https://).");
+        throw new Error(trWeb('web_text.renseignez_une_url_de_pont_reseau_a7de25', 'Renseignez une URL de pont réseau locale valide (http:// ou https://).'));
     }
     const res = await fetch(url, {
         method: 'POST',
@@ -191,7 +192,7 @@ async function sendViaBridge(bridgeUrl: string, bytes: Uint8Array): Promise<void
         body: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
     });
     if (!res.ok) {
-        throw new Error(`Le pont d'impression a répondu avec le code HTTP ${res.status}.`);
+        throw new Error(trWeb('web_text.le_pont_d_impression_a_repondu_26e780', 'Le pont d\'impression a répondu avec le code HTTP {{v0}}.', { v0: (res.status) }));
     }
 }
 
@@ -222,7 +223,7 @@ async function dispatchEscPosWeb(bytes: Uint8Array, config: ThermalPrinterConfig
         await sendViaBridge(config.bridge_url, bytes);
         return;
     }
-    throw new Error("Sélectionnez USB direct (WebUSB), Port Série (WebSerial) ou Pont réseau HTTP pour envoyer des commandes ESC/POS.");
+    throw new Error(trWeb('web_text.selectionnez_usb_direct_webusb_port_serie_e18b22', 'Sélectionnez USB direct (WebUSB), Port Série (WebSerial) ou Pont réseau HTTP pour envoyer des commandes ESC/POS.'));
 }
 
 export async function printReceiptThermal(
@@ -242,7 +243,7 @@ export async function printReceiptThermal(
     const html = buildThermalReceiptHtml(sale, config, options);
     const opened = printHtmlThermal(html, config.paper_width);
     if (!opened) {
-        throw new Error("Autorisez l'ouverture des fenêtres pop-up pour imprimer le ticket thermique.");
+        throw new Error(trWeb('web_text.autorisez_l_ouverture_des_fenetres_pop_041ad2', 'Autorisez l\'ouverture des fenêtres pop-up pour imprimer le ticket thermique.'));
     }
     return { mode: 'system' };
 }
@@ -250,7 +251,7 @@ export async function printReceiptThermal(
 export async function openCashDrawerWeb(rawConfig?: Partial<ThermalPrinterConfig> | null): Promise<void> {
     const config = normalizeThermalPrinterConfig(rawConfig);
     if (!config.cash_drawer_enabled) {
-        throw new Error("Activez d'abord le tiroir-caisse dans Réglages → Boutique → Matériel de caisse.");
+        throw new Error(trWeb('web_text.activez_d_abord_le_tiroir_caisse_78ecf2', 'Activez d\'abord le tiroir-caisse dans Réglages → Boutique → Matériel de caisse.'));
     }
     const pulse = buildCashDrawerPulse(config.cash_drawer_pin);
     await dispatchEscPosWeb(pulse, config);
@@ -283,7 +284,7 @@ export async function printTestTicketWeb(
     );
     const opened = printHtmlThermal(html, config.paper_width);
     if (!opened) {
-        throw new Error("Autorisez l'ouverture des fenêtres pop-up pour imprimer le ticket de test.");
+        throw new Error(trWeb('web_text.autorisez_l_ouverture_des_fenetres_pop_786c4b', 'Autorisez l\'ouverture des fenêtres pop-up pour imprimer le ticket de test.'));
     }
     return { mode: 'system' };
 }

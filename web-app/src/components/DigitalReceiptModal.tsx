@@ -7,6 +7,8 @@ import { formatSaleQuantity } from '../utils/measurement';
 import { fiscal as fiscalApi, sales as salesApi } from '../services/api';
 import { normalizeThermalPrinterConfig, type ThermalPrinterConfig } from '../utils/escpos';
 import { openCashDrawerWeb, printReceiptThermal } from '../utils/thermalPrinter';
+import { trWeb, getWebLocale } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 interface DigitalReceiptModalProps {
     isOpen: boolean;
@@ -46,6 +48,7 @@ export default function DigitalReceiptModal({
     printerConfig,
     currency,
 }: DigitalReceiptModalProps) {
+    useTranslation();
     const [printing, setPrinting] = useState(false);
     const [drawerBusy, setDrawerBusy] = useState(false);
     const [feedback, setFeedback] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
@@ -55,14 +58,14 @@ export default function DigitalReceiptModal({
     const resolvedConfig = normalizeThermalPrinterConfig(printerConfig);
     const resolvedCurrency = currency || sale.currency || 'F';
     const isTraining = Boolean(sale.is_training || sale.status === 'training');
-    const saleDateText = sale.created_at ? new Date(sale.created_at).toLocaleString('fr-FR') : '';
-    const offlineDateText = sale.offline_occurred_at ? new Date(sale.offline_occurred_at).toLocaleString('fr-FR') : '';
+    const saleDateText = sale.created_at ? new Date(sale.created_at).toLocaleString(getWebLocale()) : '';
+    const offlineDateText = sale.offline_occurred_at ? new Date(sale.offline_occurred_at).toLocaleString(getWebLocale()) : '';
     const taxBreakdown = Number(sale.tax_total || 0) > 0 ? buildTaxBreakdown(sale) : [];
     const fiscalSeq = lastPrintMeta?.fiscal_seq ?? sale.fiscal_seq;
     const fiscalHashShort = lastPrintMeta?.fiscal_hash_short ?? (sale.fiscal_hash ? String(sale.fiscal_hash).slice(0, 12) : '');
 
     const formatAmount = (value: number) =>
-        `${new Intl.NumberFormat('fr-FR').format(Number(value || 0))} ${resolvedCurrency === 'EUR' ? '€' : resolvedCurrency}`;
+        `${new Intl.NumberFormat(getWebLocale()).format(Number(value || 0))} ${resolvedCurrency === 'EUR' ? '€' : resolvedCurrency}`;
 
     const handlePrint = async () => {
         setPrinting(true);
@@ -99,11 +102,11 @@ export default function DigitalReceiptModal({
             setFeedback({
                 tone: 'ok',
                 text: res.mode === 'escpos'
-                    ? `Ticket envoyé à l'imprimante thermique (${resolvedConfig.paper_width} mm).`
+                    ? trWeb('web_text.ticket_envoye_a_l_imprimante_thermique_e4033f', 'Ticket envoyé à l\'imprimante thermique ({{v0}} mm).', { v0: (resolvedConfig.paper_width) })
                     : `Impression thermique ${resolvedConfig.paper_width} mm ouverte.`,
             });
         } catch (err: any) {
-            setFeedback({ tone: 'error', text: err?.message || "Impossible d'imprimer le ticket." });
+            setFeedback({ tone: 'error', text: err?.message || trWeb('web_text.impossible_d_imprimer_le_ticket_a0c314', 'Impossible d\'imprimer le ticket.') });
         } finally {
             setPrinting(false);
         }
@@ -115,9 +118,9 @@ export default function DigitalReceiptModal({
         try {
             await openCashDrawerWeb(resolvedConfig);
             await fiscalApi.logCashDrawerOpen('manual', sale.sale_id).catch(() => {});
-            setFeedback({ tone: 'ok', text: 'Tiroir-caisse ouvert (journalisé).' });
+            setFeedback({ tone: 'ok', text: trWeb('web_text.tiroir_caisse_ouvert_journalise_701bde', 'Tiroir-caisse ouvert (journalisé).') });
         } catch (err: any) {
-            setFeedback({ tone: 'error', text: err?.message || "Impossible d'ouvrir le tiroir-caisse." });
+            setFeedback({ tone: 'error', text: err?.message || trWeb('web_text.impossible_d_ouvrir_le_tiroir_caisse_03f29c', 'Impossible d\'ouvrir le tiroir-caisse.') });
         } finally {
             setDrawerBusy(false);
         }
@@ -127,15 +130,14 @@ export default function DigitalReceiptModal({
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title={isTraining ? 'Ticket factice — Mode formation' : 'Reçu de Vente'}
+            title={isTraining ? 'Ticket factice — Mode formation' : trWeb('web_text.recu_de_vente_b1cc1e', 'Reçu de Vente')}
             maxWidth="md"
         >
             <div className="py-4">
                 <div className="bg-white text-slate-900 p-4 md:p-8 rounded-xl shadow-inner receipt-print-area">
                     {isTraining && (
                         <div className="mb-4 rounded-lg border-2 border-dashed border-rose-500 bg-rose-50 px-3 py-2 text-center text-xs font-black uppercase tracking-wider text-rose-700">
-                            Ticket factice — Mode formation (hors comptabilité)
-                        </div>
+                            {trWeb('web_text.ticket_factice_mode_formation_hors_comptabilite_4a052c', 'Ticket factice — Mode formation (hors comptabilité)')} </div>
                     )}
                     <div className="text-center border-b-2 border-dashed border-slate-200 pb-6 mb-6">
                         <h2 className="text-2xl font-black uppercase tracking-tighter mb-1">
@@ -148,7 +150,7 @@ export default function DigitalReceiptModal({
                         )}
                         <div className="mt-4 text-xs font-medium text-slate-400">
                             <p>Date: {saleDateText}</p>
-                            {offlineDateText && <p>Encaissé hors ligne : {offlineDateText}</p>}
+                            {offlineDateText && <p>{trWeb('web_text.encaisse_hors_ligne_4970fe', 'Encaissé hors ligne :')} {offlineDateText}</p>}
                             <p>Ticket: #{sale.sale_id?.substring(0, 8).toUpperCase()}</p>
                             {fiscalSeq && <p>N° fiscal : #{fiscalSeq}</p>}
                             {sale.terminal_id && <p>Caisse: {sale.terminal_id}</p>}
@@ -174,11 +176,11 @@ export default function DigitalReceiptModal({
                         {sale.discount_amount > 0 && (
                             <>
                                 <div className="flex justify-between text-sm font-medium">
-                                    <span className="text-slate-500">Sous-total</span>
+                                    <span className="text-slate-500">{trWeb('web_text.sous_total_306e7e', 'Sous-total')}</span>
                                     <span>{formatAmount(sale.total_amount + sale.discount_amount)}</span>
                                 </div>
                                 <div className="flex justify-between text-sm font-medium text-rose-500">
-                                    <span>Remise</span>
+                                    <span>{trWeb('web_text.remise_ce12d9', 'Remise')}</span>
                                     <span>-{formatAmount(sale.discount_amount)}</span>
                                 </div>
                             </>
@@ -191,14 +193,14 @@ export default function DigitalReceiptModal({
                                 </div>
                                 {taxBreakdown.map((row) => (
                                     <div key={row.rate} className="flex justify-between text-xs font-medium text-slate-500">
-                                        <span>TVA {row.rate} % (base HT {formatAmount(row.base_ht)})</span>
+                                        <span>{trWeb('web_text.tva_fb62cb', 'TVA')} {row.rate} % (base HT {formatAmount(row.base_ht)})</span>
                                         <span>{formatAmount(row.tax_amount)}</span>
                                     </div>
                                 ))}
                             </>
                         )}
                         <div className="flex justify-between text-xl font-black pt-2">
-                            <span>TOTAL TTC</span>
+                            <span>{trWeb('web_text.total_ttc_b4fb99', 'TOTAL TTC')}</span>
                             <span className="text-primary">{formatAmount(sale.total_amount)}</span>
                         </div>
                         <div className="pt-4 text-[10px] font-black uppercase tracking-widest text-slate-400 text-center space-y-1">
@@ -207,7 +209,7 @@ export default function DigitalReceiptModal({
                                     <p key={i}>{p.method?.replace('_', ' ').toUpperCase()}: {formatAmount(p.amount)}</p>
                                 ))
                             ) : (
-                                <p>Paiement: {sale.payment_method?.replace('_', ' ') || 'Cash'}</p>
+                                <p>Paiement: {sale.payment_method?.replace('_', ' ') || trWeb('web_text.cash_758ec5', 'Cash')}</p>
                             )}
                             {fiscalHashShort && (
                                 <p className="font-mono text-[10px] tracking-normal text-slate-500">
@@ -219,9 +221,9 @@ export default function DigitalReceiptModal({
 
                     <div className="mt-10 pt-6 border-t border-slate-100 text-center">
                         <p className="text-xs font-bold text-slate-400 italic">
-                            {businessInfo?.footer || 'Merci de votre visite !'}
+                            {businessInfo?.footer || trWeb('web_text.merci_de_votre_visite_04eb56', 'Merci de votre visite !')}
                         </p>
-                        <p className="text-[8px] mt-2 text-slate-300 font-medium tracking-tight">Logiciel de gestion propulsé par Stockman</p>
+                        <p className="text-[8px] mt-2 text-slate-300 font-medium tracking-tight">{trWeb('web_text.logiciel_de_gestion_propulse_par_stockman_08f7e2', 'Logiciel de gestion propulsé par Stockman')}</p>
                     </div>
                 </div>
 
@@ -244,7 +246,7 @@ export default function DigitalReceiptModal({
                         className="btn-primary py-3 rounded-xl font-black flex items-center justify-center gap-2 shadow-xl shadow-primary/20 disabled:opacity-60"
                     >
                         <Printer size={18} />
-                        {printing ? 'Envoi…' : resolvedConfig.enabled ? `Imprimer (${resolvedConfig.paper_width} mm)` : 'Imprimer'}
+                        {printing ? 'Envoi…' : resolvedConfig.enabled ? `Imprimer (${resolvedConfig.paper_width} mm)` : trWeb('web_text.imprimer_5382c0', 'Imprimer')}
                     </button>
                     {resolvedConfig.cash_drawer_enabled && (
                         <button
@@ -254,14 +256,14 @@ export default function DigitalReceiptModal({
                             className="bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/30 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all disabled:opacity-60"
                         >
                             <Box size={18} />
-                            {drawerBusy ? 'Ouverture…' : 'Tiroir-caisse'}
+                            {drawerBusy ? trWeb('web_text.ouverture_3333ad', 'Ouverture…') : 'Tiroir-caisse'}
                         </button>
                     )}
                     {typeof navigator !== 'undefined' && navigator.share && (
                         <button
                             onClick={() => {
                                 navigator.share({
-                                    title: 'Reçu Stockman',
+                                    title: trWeb('web_text.recu_stockman_f1ad15', 'Reçu Stockman'),
                                     text: `Ticket #${sale.sale_id?.substring(0, 8).toUpperCase()} - Total: ${formatAmount(sale.total_amount)}`,
                                     url: window.location.href,
                                 }).catch(() => { });
@@ -269,15 +271,13 @@ export default function DigitalReceiptModal({
                             className="bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all"
                         >
                             <Share2 size={18} />
-                            Partager
-                        </button>
+                            {trWeb('web_text.partager_cbcb7f', 'Partager')} </button>
                     )}
                     <button
                         onClick={onClose}
                         className="bg-white/5 hover:bg-white/10 text-white border border-white/10 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all"
                     >
-                        Terminer
-                    </button>
+                        {trWeb('web_text.terminer_6bf1bd', 'Terminer')} </button>
                 </div>
             </div>
 

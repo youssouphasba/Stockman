@@ -1,3 +1,5 @@
+import { trWeb } from './webText';
+
 // Livraison Boxtal de la boutique en ligne : le commerçant connecte son propre compte Boxtal
 // (ses clés API, son contrat, ses frais de transport). Stockman ne supporte aucun coût de
 // livraison et ne détient jamais les fonds du transport. Ce fichier contient les règles pures
@@ -581,7 +583,7 @@ const BOXTAL_SPEED_RANK: Record<string, number> = { express: 0, standard: 1, eco
 export function boxtalSpeedLabel(speed?: string | null): string | null {
   if (speed === 'express') return 'Express';
   if (speed === 'standard') return 'Standard';
-  if (speed === 'economy') return 'Économique';
+  if (speed === 'economy') return trWeb('web_text.economique_47deb5', 'Économique');
   return null;
 }
 
@@ -785,5 +787,5 @@ export function boxtalOrderSuccessMessage(
       : amountDueLabel
         ? ` Montant à régler, livraison comprise${amount}.`
         : '';
-  return `Commande envoyée : ${orderNumber}.${payment} La boutique préparera votre colis ; vous recevrez le suivi Boxtal dès l'expédition.`;
+  return trWeb('web_text.commande_envoyee_la_boutique_preparera_votre_ff1652', 'Commande envoyée : {{v0}}.{{v1}} La boutique préparera votre colis ; vous recevrez le suivi Boxtal dès l\'expédition.', { v0: (orderNumber), v1: (payment) });
 }

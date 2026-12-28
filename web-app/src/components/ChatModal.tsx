@@ -3,6 +3,8 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { X, ArrowLeft, Send, MessageCircle, Loader2 } from 'lucide-react';
 import { chat, ChatMessage, Conversation } from '../services/api';
+import { trWeb, getWebLocale } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 interface Props {
     isOpen: boolean;
@@ -13,6 +15,7 @@ interface Props {
 }
 
 export default function ChatModal({ isOpen, onClose, partnerId, partnerName, currentUser }: Props) {
+    useTranslation();
     const [conversations, setConversations] = useState<Conversation[]>([]);
     const [activeConvo, setActiveConvo] = useState<Conversation | null>(null);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -148,13 +151,13 @@ export default function ChatModal({ isOpen, onClose, partnerId, partnerName, cur
         const d = new Date(dateStr);
         const now = new Date();
         const diffMins = Math.floor((now.getTime() - d.getTime()) / 60000);
-        if (diffMins < 1) return "à l'instant";
+        if (diffMins < 1) return trWeb('web_text.a_l_instant_2427aa', 'à l\'instant');
         if (diffMins < 60) return `${diffMins}min`;
         const diffHours = Math.floor(diffMins / 60);
         if (diffHours < 24) return `${diffHours}h`;
         const diffDays = Math.floor(diffHours / 24);
         if (diffDays < 7) return `${diffDays}j`;
-        return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+        return d.toLocaleDateString(getWebLocale(), { day: 'numeric', month: 'short' });
     }
 
     if (!isOpen) return null;
@@ -173,11 +176,11 @@ export default function ChatModal({ isOpen, onClose, partnerId, partnerName, cur
                     ) : <div className="w-9" />}
                     <div className="flex-1 text-center">
                         <h3 className="font-black text-white text-xs uppercase tracking-widest">
-                            {view === 'chat' && activeConvo ? getPartnerName(activeConvo) : 'Messages'}
+                            {view === 'chat' && activeConvo ? getPartnerName(activeConvo) : trWeb('web_text.messages_f1702b', 'Messages')}
                         </h3>
                         {view === 'chat' && activeConvo && (
                             <p className="text-[10px] text-slate-500">
-                                {currentUser?.user_id === activeConvo.shopkeeper_id ? 'Fournisseur' : 'Commerçant'}
+                                {currentUser?.user_id === activeConvo.shopkeeper_id ? trWeb('web_text.fournisseur_97d91d', 'Fournisseur') : trWeb('web_text.commercant_737399', 'Commerçant')}
                             </p>
                         )}
                     </div>
@@ -198,10 +201,9 @@ export default function ChatModal({ isOpen, onClose, partnerId, partnerName, cur
                         {conversations.length === 0 ? (
                             <div className="flex flex-col items-center justify-center h-full gap-4 p-8 text-center">
                                 <MessageCircle size={44} className="text-slate-600" />
-                                <p className="text-white font-bold text-sm">Aucune conversation</p>
+                                <p className="text-white font-bold text-sm">{trWeb('web_text.aucune_conversation_576430', 'Aucune conversation')}</p>
                                 <p className="text-slate-500 text-xs">
-                                    Ouvrez le profil d'un fournisseur sur la Marketplace pour démarrer une conversation
-                                </p>
+                                    {trWeb('web_text.ouvrez_le_profil_d_un_fournisseur_d86ee1', 'Ouvrez le profil d\'un fournisseur sur la Marketplace pour démarrer une conversation')} </p>
                             </div>
                         ) : (
                             conversations.map(convo => {
@@ -225,7 +227,7 @@ export default function ChatModal({ isOpen, onClose, partnerId, partnerName, cur
                                                 )}
                                             </div>
                                             <div className="flex justify-between items-center mt-0.5">
-                                                <span className="text-slate-400 text-xs truncate">{convo.last_message || 'Nouvelle conversation'}</span>
+                                                <span className="text-slate-400 text-xs truncate">{convo.last_message || trWeb('web_text.nouvelle_conversation_c88619', 'Nouvelle conversation')}</span>
                                                 {unread > 0 && (
                                                     <span className="bg-primary text-white text-[10px] font-black px-2 py-0.5 rounded-full ml-2 shrink-0">
                                                         {unread}
@@ -246,7 +248,7 @@ export default function ChatModal({ isOpen, onClose, partnerId, partnerName, cur
                             {messages.length === 0 ? (
                                 <div className="flex flex-col items-center justify-center h-full gap-2">
                                     <MessageCircle size={28} className="text-slate-600" />
-                                    <p className="text-slate-500 text-sm">Commencez la conversation !</p>
+                                    <p className="text-slate-500 text-sm">{trWeb('web_text.commencez_la_conversation_cd34ae', 'Commencez la conversation !')}</p>
                                 </div>
                             ) : (
                                 messages.map(msg => {
@@ -286,7 +288,7 @@ export default function ChatModal({ isOpen, onClose, partnerId, partnerName, cur
                                         handleSend();
                                     }
                                 }}
-                                placeholder="Écrire un message... (Entrée pour envoyer)"
+                                placeholder={trWeb('web_text.ecrire_un_message_entree_pour_envoyer_5709e0', 'Écrire un message... (Entrée pour envoyer)')}
                                 className="flex-1 bg-white/10 border border-white/10 rounded-xl px-4 py-2 text-white text-sm outline-none focus:border-primary/50 resize-none max-h-24 custom-scrollbar"
                                 rows={1}
                                 maxLength={1000}

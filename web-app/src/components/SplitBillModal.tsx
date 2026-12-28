@@ -10,6 +10,8 @@ import {
     type RestaurantPaymentMethod,
     type RestaurantPaymentOptions,
 } from '../../../shared/restaurant';
+import { trWeb } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 export type WebSplitPaymentEntry = {
     method: RestaurantPaymentMethod;
@@ -48,6 +50,7 @@ export default function SplitBillModal({
     onOrangeMoneyQr,
     onWaveQr,
 }: Props) {
+    useTranslation();
     const methods = splitMethodChoices(paymentOptions);
     const remainingTotal = Math.max(0, Math.round((total - paidAmount) * 100) / 100);
     const [mode, setMode] = useState<SplitMode>('equal');
@@ -134,9 +137,9 @@ export default function SplitBillModal({
                     <div>
                         <h3 className="text-lg font-black text-white">Partager l’addition</h3>
                         <p className="text-xs text-slate-400">
-                            Reste dû : {formatCurrency(remainingTotal)}
-                            {paidAmount > 0 ? ` · déjà encaissé ${formatCurrency(paidAmount)} sur ${formatCurrency(total)}` : ''}
-                            {' · cochez les parts à encaisser, la table reste ouverte'}
+                            {trWeb('web_text.reste_du_9864cb', 'Reste dû :')} {formatCurrency(remainingTotal)}
+                            {paidAmount > 0 ? trWeb('web_text.deja_encaisse_sur_34f80f', '· déjà encaissé {{v0}} sur {{v1}}', { v0: (formatCurrency(paidAmount)), v1: (formatCurrency(total)) }) : ''}
+                            {trWeb('web_text.cochez_les_parts_a_encaisser_la_645c3e', '· cochez les parts à encaisser, la table reste ouverte')}
                         </p>
                     </div>
                     <button type="button" onClick={onClose} className="text-slate-400 hover:text-white">
@@ -147,8 +150,8 @@ export default function SplitBillModal({
                 {/* Mode selector */}
                 <div className="grid grid-cols-3 gap-2">
                     {[
-                        { key: 'equal' as const, label: 'Parts égales', icon: Divide },
-                        { key: 'by_items' as const, label: 'Par plats', icon: ListChecks },
+                        { key: 'equal' as const, label: trWeb('web_text.parts_egales_aa6872', 'Parts égales'), icon: Divide },
+                        { key: 'by_items' as const, label: trWeb('web_text.par_plats_96b6d5', 'Par plats'), icon: ListChecks },
                         { key: 'custom' as const, label: 'Montants libres', icon: Users },
                     ].map((tab) => {
                         const Icon = tab.icon;
@@ -172,7 +175,7 @@ export default function SplitBillModal({
 
                 {/* Guest count */}
                 <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
-                    <span className="text-sm font-bold text-white">Nombre de convives</span>
+                    <span className="text-sm font-bold text-white">{trWeb('web_text.nombre_de_convives_fe0f83', 'Nombre de convives')}</span>
                     <div className="flex items-center gap-3">
                         <button
                             type="button"
@@ -279,26 +282,23 @@ export default function SplitBillModal({
                     <div className="space-y-2">
                         {selectedHasWave && paymentOptions?.wave?.qr_available && !selectedAllWave && (
                             <p className="text-xs text-slate-400">
-                                QR Wave : cochez uniquement des parts Wave pour générer le QR code du montant exact.
-                            </p>
+                                {trWeb('web_text.qr_wave_cochez_uniquement_des_parts_81f403', 'QR Wave : cochez uniquement des parts Wave pour générer le QR code du montant exact.')} </p>
                         )}
                         {selectedHasWave && paymentOptions?.wave?.available && (
                             <p className="text-xs text-slate-400">
-                                Wave{paymentOptions.wave.phone ? ` · ${paymentOptions.wave.phone}` : ''}
+                                {trWeb('web_text.wave_a24d60', 'Wave')}{paymentOptions.wave.phone ? ` · ${paymentOptions.wave.phone}` : ''}
                                 {paymentOptions.wave.link ? (
                                     <>
                                         {' · '}
                                         <a href={paymentOptions.wave.link} target="_blank" rel="noreferrer" className="text-primary font-bold">
-                                            Ouvrir le lien Wave
-                                        </a>
+                                            {trWeb('web_text.ouvrir_le_lien_wave_683c6b', 'Ouvrir le lien Wave')} </a>
                                     </>
                                 ) : null}
                             </p>
                         )}
                         {selectedHasOrangeMoney && paymentOptions?.orange_money?.available && (
                             <p className="text-xs text-slate-400">
-                                Orange Money
-                                {paymentOptions.orange_money.merchant_code
+                                {trWeb('web_text.orange_money_578246', 'Orange Money')} {paymentOptions.orange_money.merchant_code
                                     ? ` · code marchand ${paymentOptions.orange_money.merchant_code}`
                                     : paymentOptions.orange_money.phone
                                       ? ` · ${paymentOptions.orange_money.phone}`
@@ -308,7 +308,7 @@ export default function SplitBillModal({
                         <input
                             value={reference}
                             onChange={(e) => setReference(e.target.value)}
-                            placeholder="Référence Wave / Orange Money (optionnel)"
+                            placeholder={trWeb('web_text.reference_wave_orange_money_optionnel_111af4', 'Référence Wave / Orange Money (optionnel)')}
                             className="w-full rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-white outline-none focus:border-primary"
                         />
                     </div>
@@ -316,8 +316,7 @@ export default function SplitBillModal({
 
                 {!isBalanced && (
                     <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-300">
-                        Écart restant : {formatCurrency(remaining)} (les parts doivent couvrir le reste dû).
-                    </div>
+                        {trWeb('web_text.ecart_restant_b0b69f', 'Écart restant :')} {formatCurrency(remaining)} {trWeb('web_text.les_parts_doivent_couvrir_le_reste_a0e8aa', '(les parts doivent couvrir le reste dû).')} </div>
                 )}
 
                 <div className="flex gap-3 pt-1">
@@ -326,8 +325,7 @@ export default function SplitBillModal({
                         onClick={onClose}
                         className="flex-1 rounded-xl border border-white/10 bg-white/5 py-3 text-sm font-bold text-slate-300 hover:bg-white/10"
                     >
-                        Annuler
-                    </button>
+                        {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                     {selectedAllWave && paymentOptions?.wave?.qr_available && onWaveQr ? (
                         <button
                             type="button"
@@ -355,8 +353,8 @@ export default function SplitBillModal({
                         className="flex-1 rounded-xl bg-primary py-3 text-sm font-bold text-white hover:bg-primary/90 disabled:opacity-40"
                     >
                         {remainingAfter > 0
-                            ? `Encaisser ${formatCurrency(selectedSum)} · reste dû ${formatCurrency(remainingAfter)}`
-                            : `Encaisser ${formatCurrency(selectedSum)} et clôturer`}
+                            ? trWeb('web_text.encaisser_reste_du_74c07b', 'Encaisser {{v0}} · reste dû {{v1}}', { v0: (formatCurrency(selectedSum)), v1: (formatCurrency(remainingAfter)) })
+                            : trWeb('web_text.encaisser_et_cloturer_52299c', 'Encaisser {{v0}} et clôturer', { v0: (formatCurrency(selectedSum)) })}
                     </button>
                 </div>
             </div>

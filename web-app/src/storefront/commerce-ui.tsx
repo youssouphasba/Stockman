@@ -17,13 +17,15 @@ import {
 import { AbandonedConsent } from './marketing';
 import { RatingSummary, cachedCustomer } from './CustomerAccount';
 import { useModalDialog } from './dialog';
+import { sf } from '../lib/i18nText';
 
 export type CardStyle = 'minimal' | 'bordered' | 'portrait';
 
-const UNIT_LABELS: Record<string, string> = { piece: 'pièce', pièce: 'pièce', kg: 'kg', g: 'g', l: 'L', ml: 'mL', m: 'm' };
+const UNIT_LABELS: Record<string, string> = { kg: 'kg', g: 'g', l: 'L', ml: 'mL', m: 'm' };
 
 export function unitLabel(unit?: string | null) {
     const value = (unit || 'piece').trim();
+    if (value.toLowerCase() === 'piece' || value.toLowerCase() === 'pièce') return sf('common.piece');
     return UNIT_LABELS[value.toLowerCase()] || value;
 }
 
@@ -65,28 +67,28 @@ export function ProductCard({ product, cardStyle, currency, outline, showStockQu
 }) {
     const range = priceRange(product);
     const price = range && range.max > range.min
-        ? `À partir de ${formatAmount(range.min, currency)}`
+        ? sf('common.from_price', { price: formatAmount(range.min, currency) })
         : formatAmount(product.selling_price, currency);
     const unit = unitLabel(product.unit);
-    const showUnit = unit !== 'pièce';
+    const showUnit = unit !== sf('common.piece');
     const portrait = cardStyle === 'portrait';
     const bordered = cardStyle === 'bordered';
     return (
         <article className={`sf-card group flex h-full flex-col ${bordered ? 'rounded-[var(--sf-radius)] border border-[var(--sf-border)] bg-[var(--sf-bg)] p-3' : ''}`}>
-            <button type="button" onClick={() => onOpen(product)} className="text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--sf-focus,var(--sf-text))]" aria-label={`Voir ${product.name}`}>
+            <button type="button" onClick={() => onOpen(product)} className="text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--sf-focus,var(--sf-text))]" aria-label={sf('sections.see_named', { name: product.name })}>
                 <div
                     className="relative overflow-hidden rounded-[var(--sf-radius)] bg-[var(--sf-surface)]"
                     style={{ aspectRatio: portrait ? '3 / 4' : 'var(--sf-card-ratio, 1 / 1)' }}
                 >
                     <ProductImage product={product} className="transition duration-700 group-hover:scale-105" />
                     {product.is_demo ? (
-                        <span className="absolute left-3 top-3 rounded-[var(--sf-radius-pill)] bg-[#F59E0B] px-3 py-1 text-xs font-bold text-[#451A03] shadow-sm">Démonstration</span>
+                        <span className="absolute left-3 top-3 rounded-[var(--sf-radius-pill)] bg-[#F59E0B] px-3 py-1 text-xs font-bold text-[#451A03] shadow-sm">{sf('common.demonstration')}</span>
                     ) : !product.available && (
-                        <span className="absolute left-3 top-3 rounded-[var(--sf-radius-pill)] bg-[var(--sf-bg)] px-3 py-1 text-xs font-semibold text-[var(--sf-text)] shadow-sm">Indisponible</span>
+                        <span className="absolute left-3 top-3 rounded-[var(--sf-radius-pill)] bg-[var(--sf-bg)] px-3 py-1 text-xs font-semibold text-[var(--sf-text)] shadow-sm">{sf('common.unavailable')}</span>
                     )}
                     {showStockQuantity && product.available && product.quantity > 0 && product.quantity <= 3 && (
                         <span className="absolute left-3 top-3 rounded-[var(--sf-radius-pill)] bg-[var(--sf-secondary,var(--sf-accent))] px-2.5 py-1 text-[11px] font-semibold text-[var(--sf-on-secondary,var(--sf-on-accent))] shadow-sm">
-                            Plus que {product.quantity}
+                            {sf('product.only_left', { count: product.quantity })}
                         </span>
                     )}
                 </div>
@@ -103,7 +105,7 @@ export function ProductCard({ product, cardStyle, currency, outline, showStockQu
                 <RatingSummary product={product} />
                 {bordered && (
                     <p className={`mt-1 text-xs font-medium ${product.available ? 'text-[var(--sf-muted)]' : 'text-[var(--sf-text)]'}`}>
-                        {product.is_demo ? 'Prix de démonstration · non commandable' : product.available ? 'Disponible' : 'Rupture de stock'}
+                        {product.is_demo ? sf('product.demo_price') : product.available ? sf('common.available') : sf('common.out_of_stock')}
                     </p>
                 )}
                 <div className={`mt-auto pt-3 ${portrait ? 'flex justify-center' : ''}`}>
@@ -112,10 +114,10 @@ export function ProductCard({ product, cardStyle, currency, outline, showStockQu
                         onClick={() => (hasVariants(product) ? onOpen(product) : onAdd(product))}
                         disabled={!product.available}
                         className={bordered ? `${accentButtonClass(outline)} w-full` : 'inline-flex min-h-11 items-center gap-2 rounded-[var(--sf-radius-pill)] border border-[var(--sf-border)] px-4 text-sm font-medium text-[var(--sf-text)] transition hover:border-[var(--sf-text)] disabled:cursor-not-allowed disabled:opacity-50'}
-                        aria-label={hasVariants(product) ? `Choisir une variante de ${product.name}` : `Ajouter ${product.name} au panier`}
+                        aria-label={hasVariants(product) ? sf('product.choose_variant', { name: product.name }) : sf('product.add_named_to_cart', { name: product.name })}
                     >
                         <Plus className="h-4 w-4" aria-hidden="true" />
-                        {product.is_demo ? 'Démo' : hasVariants(product) ? 'Choisir' : 'Ajouter'}
+                        {product.is_demo ? sf('common.demo') : hasVariants(product) ? sf('product.choose') : sf('common.add')}
                     </button>
                 </div>
             </div>
@@ -156,7 +158,7 @@ export function ProductDialog({ product, currency, outline, cartQuantities = {},
             <div className="sf-overlay absolute inset-0 bg-[var(--sf-overlay)]" onClick={onClose} aria-hidden="true" />
             <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="sf-product-title" className="sf-sheet relative grid max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-t-[var(--sf-radius-lg)] bg-[var(--sf-bg)] text-[var(--sf-text)] shadow-2xl sm:grid-cols-2 sm:rounded-[var(--sf-radius-lg)]">
                 {/* Un seul bouton de fermeture : sur la photo au téléphone, en haut à droite sur ordinateur. */}
-                <button type="button" onClick={onClose} aria-label="Fermer" className="absolute right-3 top-3 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full bg-[var(--sf-bg)] text-[var(--sf-text)] shadow-md hover:bg-[var(--sf-surface)]">
+                <button type="button" onClick={onClose} aria-label={sf('common.close')} className="absolute right-3 top-3 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full bg-[var(--sf-bg)] text-[var(--sf-text)] shadow-md hover:bg-[var(--sf-surface)]">
                     <X className="h-5 w-5" aria-hidden="true" />
                 </button>
                 <div className="relative aspect-square overflow-hidden bg-[var(--sf-surface)] sm:aspect-auto sm:min-h-[460px]">
@@ -170,13 +172,13 @@ export function ProductDialog({ product, currency, outline, cartQuantities = {},
                         {selected.compare_at_price != null && selected.compare_at_price > selected.selling_price && (
                             <span className="ml-2 text-base font-normal text-[var(--sf-muted)] line-through">{formatAmount(selected.compare_at_price, currency)}</span>
                         )}
-                        {unit !== 'pièce' && <span className="text-base font-normal text-[var(--sf-muted)]"> / {unit}</span>}
+                        {unit !== sf('common.piece') && <span className="text-base font-normal text-[var(--sf-muted)]"> / {unit}</span>}
                     </p>
                     <p className="mt-3 inline-flex items-center gap-2 text-sm text-[var(--sf-muted)]">
                         <span aria-hidden="true" className={`h-2 w-2 rounded-full ${selected.available ? 'bg-[#16A34A]' : 'bg-[var(--sf-muted)]'}`} />
                         {selected.available
-                            ? variant ? `Disponible en ${variant.name}` : 'Disponible'
-                            : variant ? `Rupture de stock en ${variant.name} : choisissez une autre variante.` : 'Rupture de stock : ce produit ne peut pas être commandé pour le moment.'}
+                            ? variant ? sf('product.available_in_variant', { variant: variant.name }) : sf('common.available')
+                            : variant ? sf('product.variant_out_of_stock', { variant: variant.name }) : sf('product.cannot_order')}
                     </p>
                     <VariantPicker
                         product={product}
@@ -189,15 +191,15 @@ export function ProductDialog({ product, currency, outline, cartQuantities = {},
                     {reviews}
                     {related.length > 0 && onOpenRelated && (
                         <div className="mt-8">
-                            <h3 className="text-sm font-semibold [font-family:var(--sf-font-heading)]">Dans la même catégorie</h3>
+                            <h3 className="text-sm font-semibold [font-family:var(--sf-font-heading)]">{sf('product.same_category')}</h3>
                             <ul className="mt-3 grid grid-cols-2 gap-3">
                                 {related.map((item) => (
                                     <li key={item.product_id}>
-                                        <button type="button" onClick={() => onOpenRelated(item)} className="flex w-full items-center gap-3 rounded-[var(--sf-radius)] border border-[var(--sf-border)] p-2 text-left transition hover:border-[var(--sf-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sf-focus,var(--sf-text))]" aria-label={`Voir ${item.name}`}>
+                                        <button type="button" onClick={() => onOpenRelated(item)} className="flex w-full items-center gap-3 rounded-[var(--sf-radius)] border border-[var(--sf-border)] p-2 text-left transition hover:border-[var(--sf-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sf-focus,var(--sf-text))]" aria-label={sf('sections.see_named', { name: item.name })}>
                                             <span className="h-12 w-12 shrink-0 overflow-hidden rounded-[var(--sf-radius)] bg-[var(--sf-surface)]"><ProductImage product={item} /></span>
                                             <span className="min-w-0">
                                                 <span className="block truncate text-sm font-medium">{item.name}</span>
-                                                <span className="block text-sm text-[var(--sf-muted)]">{item.available ? formatAmount(item.selling_price, currency) : 'Indisponible'}</span>
+                                                <span className="block text-sm text-[var(--sf-muted)]">{item.available ? formatAmount(item.selling_price, currency) : sf('common.unavailable')}</span>
                                             </span>
                                         </button>
                                     </li>
@@ -207,15 +209,15 @@ export function ProductDialog({ product, currency, outline, cartQuantities = {},
                     )}
                     <div className="mt-auto flex items-center gap-3 pt-8">
                         {canAdd && (
-                            <div className="inline-flex h-12 shrink-0 items-center rounded-[var(--sf-radius-pill)] border border-[var(--sf-border)]" role="group" aria-label="Quantité">
-                                <button type="button" onClick={() => setQuantity((value) => Math.max(1, value - 1))} disabled={quantity <= 1} aria-label="Diminuer la quantité" className="inline-flex h-12 w-11 items-center justify-center disabled:opacity-40"><Minus className="h-4 w-4" aria-hidden="true" /></button>
+                            <div className="inline-flex h-12 shrink-0 items-center rounded-[var(--sf-radius-pill)] border border-[var(--sf-border)]" role="group" aria-label={sf('common.quantity')}>
+                                <button type="button" onClick={() => setQuantity((value) => Math.max(1, value - 1))} disabled={quantity <= 1} aria-label={sf('product.decrease_quantity')} className="inline-flex h-12 w-11 items-center justify-center disabled:opacity-40"><Minus className="h-4 w-4" aria-hidden="true" /></button>
                                 <span className="min-w-8 text-center text-sm font-semibold" aria-live="polite">{quantity}</span>
-                                <button type="button" onClick={() => setQuantity((value) => Math.min(remaining, value + 1))} disabled={quantity >= remaining} aria-label="Augmenter la quantité" className="inline-flex h-12 w-11 items-center justify-center disabled:opacity-40"><Plus className="h-4 w-4" aria-hidden="true" /></button>
+                                <button type="button" onClick={() => setQuantity((value) => Math.min(remaining, value + 1))} disabled={quantity >= remaining} aria-label={sf('product.increase_quantity')} className="inline-flex h-12 w-11 items-center justify-center disabled:opacity-40"><Plus className="h-4 w-4" aria-hidden="true" /></button>
                             </div>
                         )}
                         <button type="button" onClick={() => onAdd(product, Math.min(quantity, remaining), variant)} disabled={!canAdd} className={`${accentButtonClass(outline)} min-h-12 flex-1`}>
                             <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                            {product.is_demo ? 'Démonstration · non commandable' : selected.available && remaining === 0 ? 'Quantité maximale au panier' : 'Ajouter au panier'}
+                            {product.is_demo ? sf('product.demo_not_orderable') : selected.available && remaining === 0 ? sf('product.max_quantity_in_cart') : sf('product.add_to_cart')}
                         </button>
                     </div>
                 </div>
@@ -243,9 +245,9 @@ export function CartToast({ product, currency, count, outline, onOpenCart, onClo
             <div className="flex items-center justify-between gap-3">
                 <p className="inline-flex items-center gap-2 text-sm font-semibold">
                     <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--sf-accent)] text-[var(--sf-on-accent)]"><Check className="h-3.5 w-3.5" aria-hidden="true" /></span>
-                    Ajouté au panier
+                    {sf('cart.added_to_cart')}
                 </p>
-                <button type="button" onClick={onClose} aria-label="Fermer la confirmation" className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--sf-muted)] hover:bg-[var(--sf-surface)]"><X className="h-4 w-4" aria-hidden="true" /></button>
+                <button type="button" onClick={onClose} aria-label={sf('cart.close_confirmation')} className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--sf-muted)] hover:bg-[var(--sf-surface)]"><X className="h-4 w-4" aria-hidden="true" /></button>
             </div>
             <div className="mt-3 flex items-center gap-3">
                 <div className="h-14 w-14 shrink-0 overflow-hidden rounded-[var(--sf-radius)] bg-[var(--sf-surface)]"><ProductImage product={product} /></div>
@@ -256,7 +258,7 @@ export function CartToast({ product, currency, count, outline, onOpenCart, onClo
             </div>
             <button type="button" onClick={onOpenCart} className={`${accentButtonClass(outline)} mt-4 w-full`}>
                 <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                Voir le panier ({count})
+                {sf('cart.view_cart', { count })}
             </button>
         </div>
     );
@@ -349,8 +351,8 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
             <div className="sf-overlay absolute inset-0 bg-[var(--sf-overlay)]" onClick={onClose} aria-hidden="true" />
             <aside ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="sf-cart-title" className="sf-drawer relative flex h-full w-full max-w-md flex-col bg-[var(--sf-bg)] text-[var(--sf-text)] shadow-2xl">
                 <div className="flex items-center justify-between border-b border-[var(--sf-border)] px-6 py-5">
-                    <h2 id="sf-cart-title" className="text-lg font-semibold [font-family:var(--sf-font-heading)]">Votre panier</h2>
-                    <button type="button" onClick={onClose} aria-label="Fermer le panier" className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--sf-muted)] hover:bg-[var(--sf-surface)]">
+                    <h2 id="sf-cart-title" className="text-lg font-semibold [font-family:var(--sf-font-heading)]">{sf('cart.your_cart')}</h2>
+                    <button type="button" onClick={onClose} aria-label={sf('cart.close_cart')} className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--sf-muted)] hover:bg-[var(--sf-surface)]">
                         <X className="h-5 w-5" aria-hidden="true" />
                     </button>
                 </div>
@@ -361,7 +363,7 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
                     )}
                     {commerce.lines.length === 0 ? (
                         commerce.placedOrder.placed ? null :
-                        <p className="text-sm text-[var(--sf-muted)]">Votre panier est vide.</p>
+                        <p className="text-sm text-[var(--sf-muted)]">{sf('cart.empty')}</p>
                     ) : (
                         <ul className="space-y-4">
                             {commerce.lines.map((line) => (
@@ -372,10 +374,10 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
                                         {line.product.variant_name && <p className="text-sm text-[var(--sf-muted)]">{line.product.variant_name}</p>}
                                         <p className="text-sm text-[var(--sf-muted)]">{formatAmount(line.product.selling_price, currency)}</p>
                                         <div className="mt-2 flex items-center gap-2">
-                                            <button type="button" onClick={() => commerce.updateQuantity(line.key, line.quantity - 1)} aria-label={`Retirer une unité de ${line.product.name}`} className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--sf-border)]"><Minus className="h-4 w-4" aria-hidden="true" /></button>
+                                            <button type="button" onClick={() => commerce.updateQuantity(line.key, line.quantity - 1)} aria-label={sf('cart.remove_one', { name: line.product.name })} className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--sf-border)]"><Minus className="h-4 w-4" aria-hidden="true" /></button>
                                             <span className="min-w-8 text-center text-sm font-semibold" aria-live="polite">{line.quantity}</span>
-                                            <button type="button" onClick={() => commerce.updateQuantity(line.key, line.quantity + 1)} disabled={line.quantity >= line.product.quantity} aria-label={`Ajouter une unité de ${line.product.name}`} className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--sf-border)] disabled:opacity-40"><Plus className="h-4 w-4" aria-hidden="true" /></button>
-                                            <button type="button" onClick={() => commerce.updateQuantity(line.key, 0)} aria-label={`Supprimer ${line.product.name} du panier`} className="ml-auto inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--sf-muted)] hover:bg-[var(--sf-surface)]"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
+                                            <button type="button" onClick={() => commerce.updateQuantity(line.key, line.quantity + 1)} disabled={line.quantity >= line.product.quantity} aria-label={sf('cart.add_one', { name: line.product.name })} className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--sf-border)] disabled:opacity-40"><Plus className="h-4 w-4" aria-hidden="true" /></button>
+                                            <button type="button" onClick={() => commerce.updateQuantity(line.key, 0)} aria-label={sf('cart.remove_named', { name: line.product.name })} className="ml-auto inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--sf-muted)] hover:bg-[var(--sf-surface)]"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
                                         </div>
                                     </div>
                                 </li>
@@ -383,26 +385,26 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
                         </ul>
                     )}
                     {commerce.lines.length > 0 && (
-                        <button type="button" onClick={commerce.clearCart} className="mt-4 text-sm font-semibold text-[var(--sf-muted)] underline underline-offset-4">Vider le panier</button>
+                        <button type="button" onClick={commerce.clearCart} className="mt-4 text-sm font-semibold text-[var(--sf-muted)] underline underline-offset-4">{sf('cart.clear')}</button>
                     )}
                     {commerce.lines.length > 0 && (
                         <form className="mt-6 space-y-3 border-t border-[var(--sf-border)] pt-6" onSubmit={(event) => { event.preventDefault(); const boxtalChoice = provider === 'boxtal' ? boxtal.payload() : null; void commerce.submitOrder(form, provider === 'denkma' && denkma.choice ? { destination_session_id: denkma.choice.sessionId } : boxtalChoice ? { boxtal: boxtalChoice } : provider === 'merchant' && merchantOptionId ? { merchant: { option_id: merchantOptionId, destination: { ...destination, address: destination.address || form.address } } } : null, paymentMethod, promoCode).then((ok) => { if (ok) { setForm(EMPTY_ORDER); denkma.reset(); boxtal.reset(); setPromoCode(null); setMerchantOptionId(null); } }); }}>
                             {(provider || (quote && quote.discounts.length > 0)) && (
                                 <>
-                                    <div className="flex items-baseline justify-between text-sm text-[var(--sf-muted)]"><span>Articles</span><span>{formatAmount(commerce.total, currency)}</span></div>
+                                    <div className="flex items-baseline justify-between text-sm text-[var(--sf-muted)]"><span>{sf('cart.items')}</span><span>{formatAmount(commerce.total, currency)}</span></div>
                                     <QuoteDiscountLines variant="theme" quote={quote} format={(amount) => formatAmount(amount, currency)} />
-                                    {provider && <div className="flex items-baseline justify-between text-sm text-[var(--sf-muted)]"><span>{provider === 'boxtal' ? 'Livraison Boxtal' : provider === 'merchant' ? (merchantOption?.name || 'Livraison') : 'Livraison Denkma'}</span><span>{deliveryFee - shippingDiscount <= 0 ? 'Offerte' : formatAmount(deliveryFee - shippingDiscount, currency)}</span></div>}
+                                    {provider && <div className="flex items-baseline justify-between text-sm text-[var(--sf-muted)]"><span>{provider === 'boxtal' ? sf('checkout.boxtal_delivery') : provider === 'merchant' ? (merchantOption?.name || sf('common.delivery')) : sf('layout.denkma_delivery')}</span><span>{deliveryFee - shippingDiscount <= 0 ? sf('common.free_delivery') : formatAmount(deliveryFee - shippingDiscount, currency)}</span></div>}
                                 </>
                             )}
                             <div className="flex items-baseline justify-between">
-                                <span className="text-sm text-[var(--sf-muted)]">Total</span>
+                                <span className="text-sm text-[var(--sf-muted)]">{sf('common.total')}</span>
                                 <span className="text-xl font-semibold">{formatAmount(amountDue, currency)}</span>
                             </div>
-                            <label className="block text-sm font-medium" htmlFor="sf-order-name">{provider === 'boxtal' ? 'Prénom et nom' : 'Nom complet'} <span aria-hidden="true">*</span></label>
+                            <label className="block text-sm font-medium" htmlFor="sf-order-name">{provider === 'boxtal' ? sf('checkout.first_last_name') : sf('checkout.full_name')} <span aria-hidden="true">*</span></label>
                             <input id="sf-order-name" required value={form.name} onChange={update('name')} autoComplete="name" className={fieldClass} />
-                            <label className="block text-sm font-medium" htmlFor="sf-order-phone">Téléphone{(provider === 'denkma' || provider === 'boxtal') && <> <span aria-hidden="true">*</span> <span className="font-normal text-[var(--sf-muted)]">{provider === 'denkma' ? '(pour le livreur)' : '(pour la livraison)'}</span></>}</label>
+                            <label className="block text-sm font-medium" htmlFor="sf-order-phone">{provider === 'denkma' ? sf('checkout.phone_for_courier') : provider === 'boxtal' ? sf('checkout.phone_for_delivery') : sf('common.phone')}{(provider === 'denkma' || provider === 'boxtal') && <> <span aria-hidden="true">*</span></>}</label>
                             <input id="sf-order-phone" type="tel" required={provider === 'denkma' || provider === 'boxtal'} value={form.phone} onChange={update('phone')} autoComplete="tel" className={fieldClass} />
-                            <label className="block text-sm font-medium" htmlFor="sf-order-email">E-mail{provider === 'boxtal' && <> <span aria-hidden="true">*</span> <span className="font-normal text-[var(--sf-muted)]">(pour le suivi)</span></>}</label>
+                            <label className="block text-sm font-medium" htmlFor="sf-order-email">{provider === 'boxtal' ? sf('checkout.email_for_tracking') : sf('common.email')}{provider === 'boxtal' && <> <span aria-hidden="true">*</span></>}</label>
                             <input id="sf-order-email" type="email" required={provider === 'boxtal'} value={form.email} onChange={update('email')} autoComplete="email" className={fieldClass} />
                             {site.promotions && (
                                 <PromoCodeField
@@ -416,9 +418,9 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
                             {denkma.available || denkma.loading || boxtal.available || boxtal.loading || merchantAvailable ? (
                                 <div className="space-y-3">
                                     {availableProviders.length > 1 && (
-                                        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Mode de livraison">
+                                        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={sf('checkout.delivery_method')}>
                                             {availableProviders.map((value) => (
-                                                <button key={value} type="button" role="radio" aria-checked={provider === value} onClick={() => setChosenProvider(value)} className={`min-h-11 rounded-[var(--sf-radius)] border px-4 text-sm font-semibold ${provider === value ? 'border-[var(--sf-accent)] ring-1 ring-[var(--sf-accent)]' : 'border-[var(--sf-border)]'}`}>{value === 'denkma' ? 'Livraison Denkma' : value === 'boxtal' ? 'Livraison Boxtal' : 'Livraison de la boutique'}</button>
+                                                <button key={value} type="button" role="radio" aria-checked={provider === value} onClick={() => setChosenProvider(value)} className={`min-h-11 rounded-[var(--sf-radius)] border px-4 text-sm font-semibold ${provider === value ? 'border-[var(--sf-accent)] ring-1 ring-[var(--sf-accent)]' : 'border-[var(--sf-border)]'}`}>{value === 'denkma' ? sf('layout.denkma_delivery') : value === 'boxtal' ? sf('checkout.boxtal_delivery') : sf('checkout.shop_delivery')}</button>
                                             ))}
                                         </div>
                                     )}
@@ -444,7 +446,7 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
                                 </div>
                             ) : (
                                 <>
-                                    <label className="block text-sm font-medium" htmlFor="sf-order-address">Adresse de livraison</label>
+                                    <label className="block text-sm font-medium" htmlFor="sf-order-address">{sf('checkout.delivery_address')}</label>
                                     <textarea id="sf-order-address" rows={2} value={form.address} onChange={update('address')} autoComplete="street-address" className={`${fieldClass} resize-none`} />
                                 </>
                             )}
@@ -452,28 +454,28 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
                                 items={commerce.lines.map((line) => ({ product_id: line.product.product_id, variant_id: line.product.variant_id || null, quantity: line.quantity }))}
                                 name={form.name} email={form.email} phone={form.phone} variant="theme" />
                             <details>
-                                <summary className="cursor-pointer text-sm font-medium">Facture pour une entreprise ?</summary>
+                                <summary className="cursor-pointer text-sm font-medium">{sf('checkout.invoice_for_company')}</summary>
                                 <div className="mt-2 space-y-2">
-                                    <input value={form.company} onChange={update('company' as keyof OrderForm)} placeholder="Nom de l'entreprise" autoComplete="organization" className={fieldClass} />
-                                    <textarea rows={2} value={form.billingAddress} onChange={update('billingAddress' as keyof OrderForm)} placeholder="Adresse de facturation (si différente)" className={`${fieldClass} resize-none`} />
-                                    <input value={form.legalId} onChange={update('legalId' as keyof OrderForm)} placeholder="SIREN, NINEA ou n° de TVA" className={fieldClass} />
+                                    <input value={form.company} onChange={update('company' as keyof OrderForm)} placeholder={sf('checkout.company_name')} autoComplete="organization" className={fieldClass} />
+                                    <textarea rows={2} value={form.billingAddress} onChange={update('billingAddress' as keyof OrderForm)} placeholder={sf('checkout.billing_address')} className={`${fieldClass} resize-none`} />
+                                    <input value={form.legalId} onChange={update('legalId' as keyof OrderForm)} placeholder={sf('checkout.legal_id')} className={fieldClass} />
                                 </div>
                             </details>
-                            <label className="block text-sm font-medium" htmlFor="sf-order-notes">Note pour la boutique</label>
+                            <label className="block text-sm font-medium" htmlFor="sf-order-notes">{sf('checkout.note_for_shop')}</label>
                             <textarea id="sf-order-notes" rows={2} value={form.notes} onChange={update('notes')} className={`${fieldClass} resize-none`} />
                             {paymentOptions && <PaymentChoice options={paymentOptions} value={paymentMethod} onChange={setPaymentMethod} variant="theme" />}
                             {site.payment_instructions && (
-                                <div className="rounded-[var(--sf-radius)] bg-[var(--sf-surface)] p-4 text-sm leading-6"><p className="font-semibold">{site.payment ? 'À savoir sur le paiement' : 'Paiement'}</p><p className="mt-1 whitespace-pre-line text-[var(--sf-muted)]">{site.payment_instructions}</p></div>
+                                <div className="rounded-[var(--sf-radius)] bg-[var(--sf-surface)] p-4 text-sm leading-6"><p className="font-semibold">{site.payment ? sf('checkout.payment_info') : sf('common.payment')}</p><p className="mt-1 whitespace-pre-line text-[var(--sf-muted)]">{site.payment_instructions}</p></div>
                             )}
                             {site.delivery_info && (
-                                <div className="rounded-[var(--sf-radius)] bg-[var(--sf-surface)] p-4 text-sm leading-6"><p className="font-semibold">Livraison</p><p className="mt-1 whitespace-pre-line text-[var(--sf-muted)]">{site.delivery_info}</p></div>
+                                <div className="rounded-[var(--sf-radius)] bg-[var(--sf-surface)] p-4 text-sm leading-6"><p className="font-semibold">{sf('common.delivery')}</p><p className="mt-1 whitespace-pre-line text-[var(--sf-muted)]">{site.delivery_info}</p></div>
                             )}
                             {provider === 'denkma' && (
                                 <label className="flex items-start gap-3 text-sm leading-6">
                                     <input type="checkbox" checked={Boolean(form.whatsappTrackingConsent)}
                                         onChange={(event) => setForm((current) => ({ ...current, whatsappTrackingConsent: event.target.checked }))}
                                         className="mt-1 h-4 w-4 shrink-0" />
-                                    <span>J&apos;accepte de recevoir sur WhatsApp la confirmation et le suivi de livraison Denkma de cette commande. Je peux répondre STOP à tout moment.</span>
+                                    <span>{sf('checkout.whatsapp_consent')}</span>
                                 </label>
                             )}
                             {site.terms_published && (
@@ -481,13 +483,13 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
                                     <input type="checkbox" required checked={Boolean(form.termsAccepted)}
                                         onChange={(event) => setForm((current) => ({ ...current, termsAccepted: event.target.checked }))}
                                         className="mt-1 h-4 w-4 shrink-0" />
-                                    <span>J'ai lu et j'accepte les conditions de vente de la boutique.</span>
+                                    <span>{sf('checkout.accept_terms')}</span>
                                 </label>
                             )}
                             {commerce.order.error && <p role="alert" className="rounded-[var(--sf-radius)] border border-[var(--sf-text)] p-3 text-sm font-medium">{commerce.order.error}</p>}
                             <button type="submit" disabled={!canSubmit} className={`${accentButtonClass(outline)} w-full`}>
                                 <Send className="h-4 w-4" aria-hidden="true" />
-                                {preview ? "Commandes désactivées dans l'aperçu" : commerce.order.submitting ? 'Envoi...' : paymentMethod && paymentMethod !== 'on_delivery' && site.payment ? 'Commander et payer' : 'Envoyer la commande'}
+                                {preview ? sf('checkout.orders_disabled_preview') : commerce.order.submitting ? sf('checkout.sending') : paymentMethod && paymentMethod !== 'on_delivery' && site.payment ? sf('checkout.order_and_pay') : sf('checkout.send_order')}
                             </button>
                         </form>
                     )}

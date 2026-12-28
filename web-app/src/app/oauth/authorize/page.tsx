@@ -6,6 +6,7 @@ import { Bot, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { aiConnections, type AiConnectorStatus } from '@/services/api';
 import Button from '@/components/ui/Button';
+import { trWeb } from '../../../lib/webText';
 
 // Écran de consentement OAuth : le commerçant choisit une seule boutique et
 // peut retirer des droits demandés avant d'autoriser le client IA.
@@ -116,8 +117,7 @@ function ConsentContent() {
         <main className="mx-auto max-w-2xl px-6 py-12">
             <section className="glass-card p-8">
                 <p className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-primary">
-                    <Bot size={16} /> Stockman
-                </p>
+                    <Bot size={16} /> {trWeb('web_text.stockman_e14846', 'Stockman')} </p>
                 <h1 className="mt-4 text-3xl font-black text-white">
                     {t('ai_connections.consent_heading', '{{client}} demande l’accès à votre boutique', { client: clientName })}
                 </h1>
@@ -211,8 +211,9 @@ function ConsentContent() {
 }
 
 export default function AiAuthorizePage() {
+    useTranslation();
     return (
-        <Suspense fallback={<main className="mx-auto max-w-2xl px-6 py-16 text-sm text-slate-400">Chargement…</main>}>
+        <Suspense fallback={<main className="mx-auto max-w-2xl px-6 py-16 text-sm text-slate-400">{trWeb('web_text.chargement_01cba1', 'Chargement…')}</main>}>
             <ConsentContent />
         </Suspense>
     );

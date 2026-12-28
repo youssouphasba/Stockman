@@ -14,20 +14,22 @@ import {
     Globe2,
 } from 'lucide-react';
 import { accounting as accountingApi, settings as settingsApi } from '../services/api';
+import { trWeb, getWebLocale } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 type Standard = 'fec' | 'syscohada' | 'standard';
 
 const ACCOUNT_FIELDS: Array<{ key: string; label: string }> = [
-    { key: 'customer', label: 'Clients' },
-    { key: 'sales_goods', label: 'Ventes de marchandises' },
-    { key: 'sales_services', label: 'Prestations de services' },
-    { key: 'vat_collected', label: 'TVA collectée' },
-    { key: 'cash', label: 'Caisse' },
+    { key: 'customer', get label() { return trWeb('web_text.clients_28e22f', 'Clients'); } },
+    { key: 'sales_goods', get label() { return trWeb('web_text.ventes_de_marchandises_5ea3df', 'Ventes de marchandises'); } },
+    { key: 'sales_services', get label() { return trWeb('web_text.prestations_de_services_484e1a', 'Prestations de services'); } },
+    { key: 'vat_collected', get label() { return trWeb('web_text.tva_collectee_e21500', 'TVA collectée'); } },
+    { key: 'cash', get label() { return trWeb('web_text.caisse_ce5a5c', 'Caisse'); } },
     { key: 'bank', label: 'Banque' },
-    { key: 'mobile_money', label: 'Mobile Money' },
-    { key: 'expenses_default', label: 'Charges (défaut)' },
-    { key: 'merchandise_purchase', label: 'Achats de marchandises' },
-    { key: 'supplier', label: 'Fournisseurs' },
+    { key: 'mobile_money', get label() { return trWeb('web_text.mobile_money_6a38d1', 'Mobile Money'); } },
+    { key: 'expenses_default', get label() { return trWeb('web_text.charges_defaut_198c3e', 'Charges (défaut)'); } },
+    { key: 'merchandise_purchase', get label() { return trWeb('web_text.achats_de_marchandises_afb758', 'Achats de marchandises'); } },
+    { key: 'supplier', get label() { return trWeb('web_text.fournisseurs_06b6d8', 'Fournisseurs'); } },
 ];
 
 const STANDARD_OPTIONS: Array<{ id: Standard; label: string; shortTitle: string; subtitle: string }> = [
@@ -35,19 +37,19 @@ const STANDARD_OPTIONS: Array<{ id: Standard; label: string; shortTitle: string;
         id: 'fec',
         label: 'FEC — France (DGFiP)',
         shortTitle: 'Export comptable FEC (France — DGFiP)',
-        subtitle: 'Fichier des Écritures Comptables (18 colonnes, art. A.47 A-1 du LPF) et classeur Excel PCG.',
+        get subtitle() { return trWeb('web_text.fichier_des_ecritures_comptables_18_colonnes_8666e0', 'Fichier des Écritures Comptables (18 colonnes, art. A.47 A-1 du LPF) et classeur Excel PCG.'); },
     },
     {
         id: 'syscohada',
-        label: 'SYSCOHADA Révisé (OHADA)',
-        shortTitle: 'Export comptable SYSCOHADA Révisé',
-        subtitle: 'Journal, Balance Générale et Synthèse TVA adaptés à la zone OHADA / UEMOA.',
+        get label() { return trWeb('web_text.syscohada_revise_ohada_823af5', 'SYSCOHADA Révisé (OHADA)'); },
+        get shortTitle() { return trWeb('web_text.export_comptable_syscohada_revise_5c5dd2', 'Export comptable SYSCOHADA Révisé'); },
+        get subtitle() { return trWeb('web_text.journal_balance_generale_et_synthese_tva_8cf44b', 'Journal, Balance Générale et Synthèse TVA adaptés à la zone OHADA / UEMOA.'); },
     },
     {
         id: 'standard',
         label: 'Journal comptable standard',
         shortTitle: 'Export comptable (Journal & Balance)',
-        subtitle: 'Écritures en partie double, Balance Générale et synthèse prêtes pour votre expert-comptable.',
+        get subtitle() { return trWeb('web_text.ecritures_en_partie_double_balance_generale_ac9499', 'Écritures en partie double, Balance Générale et synthèse prêtes pour votre expert-comptable.'); },
     },
 ];
 
@@ -68,6 +70,7 @@ export default function AccountingExportsCard({
     days?: number;
     storeId?: string;
 }) {
+    useTranslation();
     const [standard, setStandard] = useState<Standard | null>(null);
     const [preview, setPreview] = useState<any>(null);
     const [loading, setLoading] = useState(true);
@@ -110,7 +113,7 @@ export default function AccountingExportsCard({
                 });
             }
         } catch (err: any) {
-            setError(err?.message || "Impossible de préparer l'aperçu des exports comptables.");
+            setError(err?.message || trWeb('web_text.impossible_de_preparer_l_apercu_des_d7e5df', 'Impossible de préparer l\'aperçu des exports comptables.'));
         } finally {
             setLoading(false);
         }
@@ -128,7 +131,7 @@ export default function AccountingExportsCard({
             const filename = await accountingApi.downloadFec(days, startDate, endDate, storeId);
             setSuccessMsg(`Fichier FEC téléchargé : ${filename}`);
         } catch (err: any) {
-            setError(err?.message || "Impossible de télécharger le fichier FEC.");
+            setError(err?.message || trWeb('web_text.impossible_de_telecharger_le_fichier_fec_edf214', 'Impossible de télécharger le fichier FEC.'));
         } finally {
             setDownloading(null);
         }
@@ -142,7 +145,7 @@ export default function AccountingExportsCard({
             const filename = await accountingApi.downloadSpreadsheet(format, activeStandard, days, startDate, endDate, storeId);
             setSuccessMsg(`Export comptable téléchargé : ${filename}`);
         } catch (err: any) {
-            setError(err?.message || `Impossible de télécharger l'export (${format.toUpperCase()}).`);
+            setError(err?.message || trWeb('web_text.impossible_de_telecharger_l_export_6471d3', 'Impossible de télécharger l\'export ({{v0}}).', { v0: (format.toUpperCase()) }));
         } finally {
             setDownloading(null);
         }
@@ -157,7 +160,7 @@ export default function AccountingExportsCard({
             setSuccessMsg('Plan comptable personnalisé enregistré pour cette boutique.');
             await loadPreview(activeStandard);
         } catch (err: any) {
-            setError(err?.message || "Impossible d'enregistrer le plan comptable.");
+            setError(err?.message || trWeb('web_text.impossible_d_enregistrer_le_plan_comptable_cb4b77', 'Impossible d\'enregistrer le plan comptable.'));
         } finally {
             setSavingAccounts(false);
         }
@@ -183,8 +186,7 @@ export default function AccountingExportsCard({
                         )}
                     </div>
                     <p className="mt-1 text-xs leading-5 text-slate-400">
-                        {meta.subtitle} Les tickets en mode formation et les règlements annulés sont exclus automatiquement.
-                    </p>
+                        {meta.subtitle} {trWeb('web_text.les_tickets_en_mode_formation_et_e23678', 'Les tickets en mode formation et les règlements annulés sont exclus automatiquement.')} </p>
                 </div>
 
                 <button
@@ -235,40 +237,38 @@ export default function AccountingExportsCard({
 
             <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Écritures</p>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">{trWeb('web_text.ecritures_7bfac2', 'Écritures')}</p>
                     <p className="mt-1 text-xl font-black text-white">
-                        {loading ? '—' : Number(preview?.entries_count || 0).toLocaleString('fr-FR')}
+                        {loading ? '—' : Number(preview?.entries_count || 0).toLocaleString(getWebLocale())}
                     </p>
                     <p className="mt-0.5 text-[11px] text-slate-400">
-                        {loading ? '' : `${Number(preview?.lines_count || 0).toLocaleString('fr-FR')} lignes`}
+                        {loading ? '' : `${Number(preview?.lines_count || 0).toLocaleString(getWebLocale())} lignes`}
                     </p>
                 </div>
                 <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Total Débit</p>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">{trWeb('web_text.total_debit_7d4d4a', 'Total Débit')}</p>
                     <p className="mt-1 text-xl font-black text-white">
                         {loading ? '—' : formatCurrency(Number(preview?.total_debit || 0))}
                     </p>
                 </div>
                 <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Total Crédit</p>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">{trWeb('web_text.total_credit_b8b591', 'Total Crédit')}</p>
                     <p className="mt-1 text-xl font-black text-white">
                         {loading ? '—' : formatCurrency(Number(preview?.total_credit || 0))}
                     </p>
                 </div>
                 <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Équilibre</p>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">{trWeb('web_text.equilibre_9f5b5f', 'Équilibre')}</p>
                     {loading ? (
-                        <p className="mt-1 text-sm font-bold text-slate-400">Vérification…</p>
+                        <p className="mt-1 text-sm font-bold text-slate-400">{trWeb('web_text.verification_30a679', 'Vérification…')}</p>
                     ) : preview?.balanced ? (
                         <p className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-black text-emerald-300">
-                            <CheckCircle2 size={16} /> Équilibré
-                        </p>
+                            <CheckCircle2 size={16} /> {trWeb('web_text.equilibre_4e3141', 'Équilibré')} </p>
                     ) : (
                         <p className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-black text-rose-300">
-                            <AlertTriangle size={16} /> À vérifier
-                        </p>
+                            <AlertTriangle size={16} /> {trWeb('web_text.a_verifier_8f5f72', 'À vérifier')} </p>
                     )}
-                    <p className="mt-0.5 text-[11px] text-slate-400">Débit = Crédit</p>
+                    <p className="mt-0.5 text-[11px] text-slate-400">{trWeb('web_text.debit_credit_f06835', 'Débit = Crédit')}</p>
                 </div>
             </div>
 
@@ -282,7 +282,7 @@ export default function AccountingExportsCard({
                             <span className="font-black text-primary">{j.journal_code}</span>
                             <span className="text-slate-300">{j.journal_label}</span>
                             <span className="text-slate-500">·</span>
-                            <span className="font-bold text-white">{j.entries_count} écr.</span>
+                            <span className="font-bold text-white">{j.entries_count} {trWeb('web_text.ecr_02be12', 'écr.')}</span>
                         </div>
                     ))}
                 </div>
@@ -310,8 +310,8 @@ export default function AccountingExportsCard({
                         >
                             <Download size={16} />
                             {downloading === 'fec'
-                                ? 'Génération du FEC…'
-                                : `Télécharger le FEC (${preview?.filename_fec || 'FEC.txt'})`}
+                                ? trWeb('web_text.generation_du_fec_fbefd2', 'Génération du FEC…')
+                                : trWeb('web_text.telecharger_le_fec_0c15f2', 'Télécharger le FEC ({{v0}})', { v0: (preview?.filename_fec || 'FEC.txt') })}
                         </button>
                         <button
                             type="button"
@@ -320,7 +320,7 @@ export default function AccountingExportsCard({
                             className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-5 py-3 text-sm font-bold text-white transition hover:bg-white/10 disabled:opacity-50"
                         >
                             <FileSpreadsheet size={16} />
-                            {downloading === 'xlsx' ? 'Génération Excel…' : 'Excel comptable (.xlsx)'}
+                            {downloading === 'xlsx' ? trWeb('web_text.generation_excel_f52871', 'Génération Excel…') : 'Excel comptable (.xlsx)'}
                         </button>
                     </>
                 ) : (
@@ -332,7 +332,7 @@ export default function AccountingExportsCard({
                             className="btn-primary inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-black shadow-lg shadow-primary/20 disabled:opacity-50"
                         >
                             <FileSpreadsheet size={16} />
-                            {downloading === 'xlsx' ? 'Génération Excel…' : 'Télécharger Excel (.xlsx · 3 onglets)'}
+                            {downloading === 'xlsx' ? trWeb('web_text.generation_excel_f52871', 'Génération Excel…') : trWeb('web_text.telecharger_excel_xlsx_3_onglets_26bd6f', 'Télécharger Excel (.xlsx · 3 onglets)')}
                         </button>
                         <button
                             type="button"
@@ -341,7 +341,7 @@ export default function AccountingExportsCard({
                             className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-5 py-3 text-sm font-bold text-white transition hover:bg-white/10 disabled:opacity-50"
                         >
                             <FileText size={16} />
-                            {downloading === 'csv' ? 'Export CSV…' : 'Télécharger CSV'}
+                            {downloading === 'csv' ? 'Export CSV…' : trWeb('web_text.telecharger_csv_7a1a04', 'Télécharger CSV')}
                         </button>
                     </>
                 )}
@@ -353,8 +353,7 @@ export default function AccountingExportsCard({
                     className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-xs font-bold text-slate-300 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
                 >
                     <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-                    Actualiser
-                </button>
+                    {trWeb('web_text.actualiser_9d3b2a', 'Actualiser')} </button>
 
                 <button
                     type="button"
@@ -370,9 +369,7 @@ export default function AccountingExportsCard({
             {showAccounts && (
                 <div className="mt-4 rounded-2xl border border-white/10 bg-slate-950/50 p-5">
                     <p className="text-xs text-slate-400">
-                        Ajustez les numéros de comptes si votre expert-comptable utilise une numérotation spécifique
-                        (3 à 12 caractères alphanumériques).
-                    </p>
+                        {trWeb('web_text.ajustez_les_numeros_de_comptes_si_a1ec6e', 'Ajustez les numéros de comptes si votre expert-comptable utilise une numérotation spécifique (3 à 12 caractères alphanumériques).')} </p>
                     <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
                         {ACCOUNT_FIELDS.map(({ key, label }) => (
                             <label key={key} className="block">
@@ -405,7 +402,7 @@ export default function AccountingExportsCard({
                             className="inline-flex items-center gap-2 rounded-xl bg-emerald-500/20 px-4 py-2 text-xs font-black text-emerald-200 border border-emerald-500/30 transition hover:bg-emerald-500/30 disabled:opacity-50"
                         >
                             <Save size={14} />
-                            {savingAccounts ? 'Enregistrement…' : 'Enregistrer le plan comptable'}
+                            {savingAccounts ? trWeb('web_text.enregistrement_e7d5f2', 'Enregistrement…') : trWeb('web_text.enregistrer_le_plan_comptable_15ad85', 'Enregistrer le plan comptable')}
                         </button>
                     </div>
                 </div>

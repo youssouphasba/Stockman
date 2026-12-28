@@ -243,3 +243,29 @@ export const COUNTRIES: Country[] = [
     { name: 'Zambie', code: 'ZM', flag: '🇿🇲', dialCode: '+260', currency: 'ZMK' },
     { name: 'Zimbabwe', code: 'ZW', flag: '🇿🇼', dialCode: '+263', currency: 'ZWL' },
 ];
+
+/**
+ * Nom du pays dans la langue active, via les données ICU du système
+ * (Intl.DisplayNames) : aucune liste traduite à maintenir ici.
+ * Le champ `name` reste le nom français canonique (envoyé au serveur,
+ * recherche et tri historiques). Le wolof et le peul retombent sur le
+ * français, comme dans les dictionnaires de l'application.
+ */
+export function getLocalizedCountryName(country: Country, language?: string | null): string {
+    const lang = String(language || 'fr').trim().toLowerCase().split('-')[0] || 'fr';
+    if (lang === 'fr' || lang === 'wo' || lang === 'ff') return country.name;
+    try {
+        const display = new Intl.DisplayNames([lang], { type: 'region' });
+        return display.of(country.code) || country.name;
+    } catch {
+        return country.name;
+    }
+}
+
+/** Pays avec nom affiché localisé ; le code et les autres champs ne changent pas. */
+export function localizedCountries(language?: string | null): Country[] {
+    return COUNTRIES.map((country) => ({
+        ...country,
+        name: getLocalizedCountryName(country, language),
+    }));
+}

@@ -13,6 +13,7 @@ import { usePersistentCart } from './productLinks';
 import { checkoutFingerprint, checkoutKeyFor, type CheckoutKeyState } from './checkout';
 import { orderAttribution, trackCommerce } from './marketing';
 import { customerToken } from './CustomerAccount';
+import { activeLocale as activeLocaleTag, sf } from '../lib/i18nText';
 
 export type CartLine = { key: string; product: StorefrontProduct; quantity: number };
 export type OrderForm = { name: string; phone: string; email: string; address: string; notes: string; termsAccepted?: boolean; whatsappTrackingConsent?: boolean };
@@ -21,12 +22,12 @@ type SubmitState = { submitting: boolean; error: string | null; success: string 
 
 export type BillingOrderForm = OrderForm & { company: string; billingAddress: string; legalId: string };
 
-export const PREVIEW_ORDER_DISABLED = 'Aperçu privé : les commandes sont désactivées.';
-export const PREVIEW_CONTACT_DISABLED = "Aperçu privé : l'envoi de messages est désactivé.";
+export const previewOrderDisabled = () => sf('checkout.preview_orders_disabled');
+export const previewContactDisabled = () => sf('checkout.preview_messages_disabled');
 const IDLE: SubmitState = { submitting: false, error: null, success: null };
 
 export function formatAmount(value: number, currency: string, locale?: string) {
-    const activeLocale = locale || (typeof navigator !== 'undefined' ? navigator.language : undefined);
+    const activeLocale = locale || activeLocaleTag();
     try {
         return new Intl.NumberFormat(activeLocale, {
             style: 'currency',
@@ -134,35 +135,35 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
 
     const submitOrder = useCallback(async (form: BillingOrderForm, delivery?: { destination_session_id: string } | { boxtal: BoxtalDeliveryChoice } | { merchant: { option_id: string; destination: MerchantDestination } } | null, paymentMethod?: string | null, promoCode?: string | null) => {
         if (preview) {
-            setOrder({ ...IDLE, error: PREVIEW_ORDER_DISABLED });
+            setOrder({ ...IDLE, error: previewOrderDisabled() });
             return false;
         }
         // Validation avant envoi, jamais après création : panier, nom et, avec
         // Boxtal, adresse structurée complète et point relais choisi.
         if (lines.length === 0) {
-            setOrder({ ...IDLE, error: "Ajoutez au moins un produit au panier avant d'envoyer la commande." });
+            setOrder({ ...IDLE, error: sf('checkout.add_product_first') });
             return false;
         }
         if (!form.name.trim()) {
-            setOrder({ ...IDLE, error: "Indiquez votre nom complet avant d'envoyer la commande." });
+            setOrder({ ...IDLE, error: sf('checkout.enter_full_name') });
             return false;
         }
         if (!form.phone.trim() && !form.email.trim()
             && !(delivery && 'boxtal' in delivery && (delivery.boxtal.address.phone || delivery.boxtal.address.email))) {
-            setOrder({ ...IDLE, error: "Indiquez votre numéro de téléphone ou votre e-mail : la boutique en a besoin pour confirmer votre commande." });
+            setOrder({ ...IDLE, error: sf('checkout.enter_phone_or_email') });
             return false;
         }
         if (payload?.site.terms_published && !form.termsAccepted) {
-            setOrder({ ...IDLE, error: "Lisez et acceptez les conditions de vente de la boutique avant d'envoyer la commande." });
+            setOrder({ ...IDLE, error: sf('checkout.read_accept_terms') });
             return false;
         }
         if (delivery && 'boxtal' in delivery) {
             if (validateBoxtalAddress(delivery.boxtal.address).length > 0) {
-                setOrder({ ...IDLE, error: 'Complétez vos coordonnées et votre adresse de livraison Boxtal : prénom et nom, téléphone, e-mail, numéro, rue, code postal, ville et pays.' });
+                setOrder({ ...IDLE, error: sf('checkout.complete_boxtal_address') });
                 return false;
             }
             if (delivery.boxtal.mode === 'relay' && !delivery.boxtal.parcel_point) {
-                setOrder({ ...IDLE, error: 'Choisissez votre point relais Boxtal dans la liste.' });
+                setOrder({ ...IDLE, error: sf('checkout.choose_boxtal_pickup') });
                 return false;
             }
         }
@@ -197,7 +198,7 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
                 // Commande rattachée au compte client connecté (historique, achat vérifié).
                 ...(accountToken ? { Authorization: `Bearer ${accountToken}` } : {}),
             });
-            if (!response.ok) throw new Error(await readError(response, "Impossible d'envoyer la commande."));
+            if (!response.ok) throw new Error(await readError(response, sf('checkout.cannot_send_order')));
             const data = await response.json();
             checkoutKey.current = null;
             trackCommerce(slug, { type: 'purchase', orderId: data.order_id, quantity: count,
@@ -231,18 +232,18 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
                 setOrder({ ...IDLE, success: boxtalOrderSuccessMessage(data.order_number, paymentMethod, typeof amountDue === 'number' ? formatAmount(amountDue, payload?.site.currency || 'XOF') : null) });
                 return true;
             }
-            const due = (delivery || promoCode) && typeof data.amount_due === 'number' ? ` Montant à régler : ${formatAmount(data.amount_due, payload?.site.currency || 'XOF')}.` : '';
-            setOrder({ ...IDLE, success: `Commande envoyée : ${data.order_number}.${due} La boutique vous recontactera pour confirmer.` });
+            const due = (delivery || promoCode) && typeof data.amount_due === 'number' ? sf('checkout.amount_to_pay', { amount: formatAmount(data.amount_due, payload?.site.currency || 'XOF') }) : '';
+            setOrder({ ...IDLE, success: sf('checkout.order_sent', { reference: data.order_number, amount: due }) });
             return true;
         } catch (error) {
-            setOrder({ ...IDLE, error: error instanceof Error && error.message ? error.message : "Impossible d'envoyer la commande." });
+            setOrder({ ...IDLE, error: error instanceof Error && error.message ? error.message : sf('checkout.cannot_send_order') });
             return false;
         }
     }, [count, lines, payload?.site.currency, payload?.site.payment, payload?.site.terms_published, placeOrder, preview, slug, startStripeCheckout, total]);
 
     const submitContact = useCallback(async (form: ContactForm) => {
         if (preview) {
-            setContact({ ...IDLE, error: PREVIEW_CONTACT_DISABLED });
+            setContact({ ...IDLE, error: previewContactDisabled() });
             return false;
         }
         if (!form.name.trim() || !form.email.trim() || !form.subject.trim() || !form.message.trim()) return false;
@@ -256,11 +257,11 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
                 subject: form.subject.trim(),
                 message: form.message.trim(),
             });
-            if (!response.ok) throw new Error(await readError(response, "Impossible d'envoyer votre demande."));
-            setContact({ ...IDLE, success: 'Votre message a bien été envoyé. La boutique vous répondra rapidement.' });
+            if (!response.ok) throw new Error(await readError(response, sf('checkout.cannot_send_request')));
+            setContact({ ...IDLE, success: sf('checkout.message_sent') });
             return true;
         } catch (error) {
-            setContact({ ...IDLE, error: error instanceof Error && error.message ? error.message : "Impossible d'envoyer votre demande." });
+            setContact({ ...IDLE, error: error instanceof Error && error.message ? error.message : sf('checkout.cannot_send_request') });
             return false;
         }
     }, [preview, slug]);

@@ -63,14 +63,15 @@ import {
     mergeCustomersOfflineState,
 } from '../services/offlineState';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
+import { trWeb, getWebLocale } from '../lib/webText';
 
 type CRMProps = {
     user?: User | null;
 };
 
 const CRM_PERIODS = [
-    { label: '30j', value: 30 },
-    { label: '90j', value: 90 },
+    { get label() { return trWeb('web_text.30j_30690e', '30j'); }, value: 30 },
+    { get label() { return trWeb('web_text.90j_5a5cda', '90j'); }, value: 90 },
     { label: '1an', value: 365 },
 ];
 
@@ -179,17 +180,17 @@ export default function CRM({ user }: CRMProps) {
     const [pendingCrmSummary, setPendingCrmSummary] = useState({ pendingCustomers: 0, pendingDebtChanges: 0, pendingTotal: 0 });
 
     const CATEGORIES = [
-        { id: 'particulier', label: 'Particulier', color: 'bg-slate-500/10 text-slate-500' },
-        { id: 'revendeur', label: 'Revendeur', color: 'bg-blue-500/10 text-blue-500' },
+        { id: 'particulier', label: trWeb('web_text.particulier_281680', 'Particulier'), color: 'bg-slate-500/10 text-slate-500' },
+        { id: 'revendeur', label: trWeb('web_text.revendeur_6e935c', 'Revendeur'), color: 'bg-blue-500/10 text-blue-500' },
         { id: 'pro', label: 'Professionnel', color: 'bg-indigo-500/10 text-indigo-500' },
         { id: 'elite', label: 'Elite / VIP', color: 'bg-amber-500/10 text-amber-500' },
     ];
 
     const TIER_CONFIG: Record<string, { color: string; icon: any; label: string }> = {
-        bronze: { color: 'text-amber-700', icon: Shield, label: 'Bronze' },
-        argent: { color: 'text-slate-400', icon: ShieldCheck, label: 'Argent' },
-        or: { color: 'text-amber-400', icon: ShieldCheck, label: 'Or' },
-        platine: { color: 'text-blue-200', icon: ShieldCheck, label: 'Platine' },
+        bronze: { color: 'text-amber-700', icon: Shield, label: trWeb('web_text.bronze_af3102', 'Bronze') },
+        argent: { color: 'text-slate-400', icon: ShieldCheck, label: trWeb('web_text.argent_9423f6', 'Argent') },
+        or: { color: 'text-amber-400', icon: ShieldCheck, label: trWeb('web_text.or_e72184', 'Or') },
+        platine: { color: 'text-blue-200', icon: ShieldCheck, label: trWeb('web_text.platine_919466', 'Platine') },
     };
 
     const getTier = (customer: any) => {
@@ -515,12 +516,12 @@ export default function CRM({ user }: CRMProps) {
 
     const getCustomerSourceMeta = (customer: any) => {
         if (customer?.customer_source === 'ecommerce') {
-            return { label: 'E-com', style: 'border-cyan-500/20 bg-cyan-500/10 text-cyan-300' };
+            return { label: trWeb('web_text.e_com_e38d5e', 'E-com'), style: 'border-cyan-500/20 bg-cyan-500/10 text-cyan-300' };
         }
         if (customer?.customer_source === 'mixed') {
-            return { label: 'Mixte', style: 'border-amber-500/20 bg-amber-500/10 text-amber-300' };
+            return { label: trWeb('web_text.mixte_d45e85', 'Mixte'), style: 'border-amber-500/20 bg-amber-500/10 text-amber-300' };
         }
-        return { label: 'Physique', style: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-300' };
+        return { label: trWeb('web_text.physique_393bc0', 'Physique'), style: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-300' };
     };
 
     const debtHistoryWithBalance = (() => {
@@ -586,12 +587,12 @@ export default function CRM({ user }: CRMProps) {
             content: t('guide.crm.campaigns_content', "Créez des campagnes de communication ciblées. Chaque campagne peut être envoyée via WhatsApp à un segment ou à l'ensemble de vos clients."),
         },
         {
-            title: "Utilisation de l'IA",
-            content: "L'IA sur le CRM sert à mieux comprendre un client puis à préparer une prise de contact plus pertinente. Elle s'utilise depuis la fiche client.",
+            title: trWeb('web_text.utilisation_de_l_ia_e1b549', 'Utilisation de l\'IA'),
+            content: trWeb('web_text.l_ia_sur_le_crm_sert_9b2190', 'L\'IA sur le CRM sert à mieux comprendre un client puis à préparer une prise de contact plus pertinente. Elle s\'utilise depuis la fiche client.'),
             details: [
-                { label: 'Résumé IA', description: "Le résumé apparaît dans l'onglet Infos d'une fiche client après clic sur Analyser.", type: 'card' as const },
-                { label: 'Message IA', description: "Le message est généré sur clic selon le type choisi : promotion, réactivation, rappel de dette ou anniversaire.", type: 'button' as const },
-                { label: 'Validation humaine', description: "Le texte généré est une base de travail. Relisez-le toujours avant envoi, surtout pour une dette ou une relance sensible.", type: 'tip' as const },
+                { label: trWeb('web_text.resume_ia_cf9e30', 'Résumé IA'), description: trWeb('web_text.le_resume_apparait_dans_l_onglet_63413c', 'Le résumé apparaît dans l\'onglet Infos d\'une fiche client après clic sur Analyser.'), type: 'card' as const },
+                { label: 'Message IA', description: trWeb('web_text.le_message_est_genere_sur_clic_72597a', 'Le message est généré sur clic selon le type choisi : promotion, réactivation, rappel de dette ou anniversaire.'), type: 'button' as const },
+                { label: 'Validation humaine', description: trWeb('web_text.le_texte_genere_est_une_base_4cd167', 'Le texte généré est une base de travail. Relisez-le toujours avant envoi, surtout pour une dette ou une relance sensible.'), type: 'tip' as const },
             ],
         },
     ];
@@ -609,8 +610,7 @@ export default function CRM({ user }: CRMProps) {
                         <div className="flex flex-wrap items-center gap-2">
                             <AlertCircle size={14} />
                             <span>
-                                {pendingCrmSummary.pendingCustomers} client(s) et {pendingCrmSummary.pendingDebtChanges} op?ration(s) de dette sont encore en attente de synchronisation.
-                            </span>
+                                {pendingCrmSummary.pendingCustomers} {trWeb('web_text.client_s_et_f7920b', 'client(s) et')} {pendingCrmSummary.pendingDebtChanges} {trWeb('web_text.operation_s_de_dette_sont_encore_d38a98', 'opération(s) de dette sont encore en attente de synchronisation.')} </span>
                         </div>
                     </div>
                 )}
@@ -633,8 +633,7 @@ export default function CRM({ user }: CRMProps) {
                         onClick={() => setIsLoyaltyModalOpen(true)}
                         className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 flex items-center gap-2 text-sm text-slate-300 hover:text-white hover:bg-white/10 transition-all font-bold"
                     >
-                        <Settings size={20} className="text-primary" /> Fidélité
-                    </button>)}
+                        <Settings size={20} className="text-primary" /> {trWeb('web_text.fidelite_7bd24f', 'Fidélité')} </button>)}
                     <div className="h-10 w-[1px] bg-white/10 mx-1"></div>
                     <div className="flex bg-white/5 border border-white/10 rounded-xl overflow-hidden">
                         <button
@@ -647,7 +646,7 @@ export default function CRM({ user }: CRMProps) {
                         <button
                             onClick={handleExportPDF}
                             className="px-4 py-3 hover:bg-white/5 text-red-400 hover:text-red-300 transition-all"
-                            title="Exporter PDF"
+                            title={trWeb('web_text.exporter_pdf_9a2c39', 'Exporter PDF')}
                         >
                             <FileText size={18} />
                         </button>
@@ -656,7 +655,7 @@ export default function CRM({ user }: CRMProps) {
                         onClick={handleOpenAddModal}
                         className="btn-primary rounded-xl px-5 py-3 flex items-center gap-2 shadow-lg shadow-primary/20 transition-all hover:scale-105"
                     >
-                        <UserPlus size={20} /> {t('crm.add_customer') || 'Nouveau Client'}
+                        <UserPlus size={20} /> {t('crm.add_customer') || trWeb('web_text.nouveau_client_b397e5', 'Nouveau Client')}
                     </button>
                 </div>
             </header>
@@ -664,11 +663,10 @@ export default function CRM({ user }: CRMProps) {
             <div className="mb-8 glass-card p-6">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
-                        <p className="text-[11px] font-black uppercase tracking-[0.22em] text-primary">Promotions</p>
-                        <h2 className="mt-2 text-2xl font-black text-white">Offres de fidélisation</h2>
+                        <p className="text-[11px] font-black uppercase tracking-[0.22em] text-primary">{trWeb('web_text.promotions_086e09', 'Promotions')}</p>
+                        <h2 className="mt-2 text-2xl font-black text-white">{trWeb('web_text.offres_de_fidelisation_54c4e5', 'Offres de fidélisation')}</h2>
                         <p className="mt-2 max-w-3xl text-sm text-slate-400">
-                            Prépare les avantages visibles dans le CRM pour animer les campagnes, récompenser la fidélité et cadrer les offres en boutique.
-                        </p>
+                            {trWeb('web_text.prepare_les_avantages_visibles_dans_le_8b2dc9', 'Prépare les avantages visibles dans le CRM pour animer les campagnes, récompenser la fidélité et cadrer les offres en boutique.')} </p>
                     </div>
                     {canManagePromotions && (
                         <Button variant="primary" size="md"
@@ -676,8 +674,7 @@ export default function CRM({ user }: CRMProps) {
                             onClick={() => openPromotionModal()}
                             className="text-sm"
                         >
-                            Nouvelle promotion
-                        </Button>
+                            {trWeb('web_text.nouvelle_promotion_32d111', 'Nouvelle promotion')} </Button>
                     )}
                 </div>
                 {promotionsLoading ? (
@@ -688,7 +685,7 @@ export default function CRM({ user }: CRMProps) {
                     <EmptyState
                         className="mt-6"
                         icon={Megaphone}
-                        title="Aucune promotion active"
+                        title={trWeb('web_text.aucune_promotion_active_8ed78e', 'Aucune promotion active')}
                         message="Crée une offre pour préparer tes campagnes et tes récompenses de fidélité."
                     />
                 ) : (
@@ -700,21 +697,21 @@ export default function CRM({ user }: CRMProps) {
                                         <div className="flex flex-wrap items-center gap-2">
                                             <h3 className="text-lg font-black text-white">{promotion.title}</h3>
                                             <span className={`rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-widest ${promotion.is_active ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-300' : 'border-slate-500/20 bg-slate-500/10 text-slate-300'}`}>
-                                                {promotion.is_active ? 'Active' : 'Inactive'}
+                                                {promotion.is_active ? trWeb('web_text.active_a733b8', 'Active') : 'Inactive'}
                                             </span>
                                         </div>
-                                        <p className="mt-2 text-sm leading-relaxed text-slate-400">{promotion.description || 'Sans description.'}</p>
+                                        <p className="mt-2 text-sm leading-relaxed text-slate-400">{promotion.description || trWeb('web_text.sans_description_99561c', 'Sans description.')}</p>
                                     </div>
                                 </div>
                                 <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
                                     <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3">
-                                        <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">Remise</p>
+                                        <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">{trWeb('web_text.remise_ce12d9', 'Remise')}</p>
                                         <p className="mt-1 text-lg font-black text-white">
                                             {promotion.discount_percentage ? `${promotion.discount_percentage}%` : '—'}
                                         </p>
                                     </div>
                                     <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3">
-                                        <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">Points</p>
+                                        <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">{trWeb('web_text.points_4b2a6a', 'Points')}</p>
                                         <p className="mt-1 text-lg font-black text-white">
                                             {promotion.points_required ?? '—'}
                                         </p>
@@ -727,7 +724,7 @@ export default function CRM({ user }: CRMProps) {
                                         disabled={!canManagePromotions}
                                         className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-black uppercase tracking-[0.18em] text-slate-300 transition-all hover:border-primary/30 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
                                     >
-                                        {promotion.is_active ? 'Désactiver' : 'Activer'}
+                                        {promotion.is_active ? trWeb('web_text.desactiver_d28397', 'Désactiver') : trWeb('web_text.activer_b96fa7', 'Activer')}
                                     </button>
                                     <Button variant="soft" size="sm"
                                         type="button"
@@ -735,16 +732,14 @@ export default function CRM({ user }: CRMProps) {
                                         disabled={!canManagePromotions}
                                         className="border border-primary/20 text-xs uppercase tracking-[0.18em]"
                                     >
-                                        Modifier
-                                    </Button>
+                                        {trWeb('web_text.modifier_f260e7', 'Modifier')} </Button>
                                     <button
                                         type="button"
                                         onClick={() => handleDeletePromotion(promotion.promotion_id)}
                                         disabled={!canManagePromotions}
                                         className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-xs font-black uppercase tracking-[0.18em] text-rose-300 transition-all hover:bg-rose-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
                                     >
-                                        Supprimer
-                                    </button>
+                                        {trWeb('web_text.supprimer_1acfc1', 'Supprimer')} </button>
                                 </div>
                             </div>
                         ))}
@@ -759,8 +754,8 @@ export default function CRM({ user }: CRMProps) {
                     <div className="flex-1">
                         <span className="text-amber-400 font-bold text-sm">
                             {birthdays.length === 1
-                                ? `🎂 Anniversaire dans 7 jours : ${birthdays[0].name}`
-                                : `🎂 ${birthdays.length} anniversaires à venir : ${birthdays.filter(Boolean).slice(0, 3).map((b: any) => b.name || '—').join(', ')}${birthdays.length > 3 ? '…' : ''}`
+                                ? trWeb('web_text.anniversaire_dans_7_jours_a01eae', '🎂 Anniversaire dans 7 jours : {{v0}}', { v0: (birthdays[0].name) })
+                                : trWeb('web_text.anniversaires_a_venir_ef91b0', '🎂 {{v0}} anniversaires à venir : {{v1}}{{v2}}', { v0: (birthdays.length), v1: (birthdays.filter(Boolean).slice(0, 3).map((b: any) => b.name || '—').join(', ')), v2: (birthdays.length > 3 ? '…' : '') })
                             }
                         </span>
                     </div>
@@ -770,8 +765,7 @@ export default function CRM({ user }: CRMProps) {
                         }}
                         className="text-xs font-black text-amber-400 border border-amber-500/30 px-3 py-1.5 rounded-xl hover:bg-amber-500/20 transition-all shrink-0"
                     >
-                        Envoyer vœux
-                    </button>
+                        {trWeb('web_text.envoyer_v_ux_949360', 'Envoyer vœux')} </button>
                 </div>
             )}
 
@@ -783,8 +777,7 @@ export default function CRM({ user }: CRMProps) {
                             <Zap size={20} className="text-violet-400 shrink-0 mt-0.5" />
                             <div className="flex-1">
                                 <p className="text-violet-300 font-bold text-sm mb-1">
-                                    IA — {churnData.total_at_risk} clients à risque de churn
-                                </p>
+                                    IA — {churnData.total_at_risk} {trWeb('web_text.clients_a_risque_de_churn_6be3c3', 'clients à risque de churn')} </p>
                                 <p className="text-slate-300 text-sm leading-relaxed">{churnData.summary}</p>
                                 {churnData.at_risk.length > 0 && (
                                     <div className="mt-2 flex flex-wrap gap-2">
@@ -814,12 +807,12 @@ export default function CRM({ user }: CRMProps) {
                             <p className="text-[11px] font-black uppercase tracking-[0.22em] text-primary">CRM Analytics</p>
                             <h2 className="mt-2 text-2xl font-black text-white">Vue d'ensemble client</h2>
                             <p className="mt-2 max-w-3xl text-sm text-slate-400">
-                                {analyticsOverview?.summary || "Suivez l'activation, la retention, les dettes et les clients a relancer sur le compte."}
+                                {analyticsOverview?.summary || trWeb('web_text.suivez_l_activation_la_retention_les_f3b184', 'Suivez l\'activation, la retention, les dettes et les clients a relancer sur le compte.')}
                             </p>
                             <p className="mt-3 text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">
                                 {useCustomRange && startDate && endDate
-                                    ? `Periode personnalisee du ${formatDate(startDate)} au ${formatDate(endDate)}`
-                                    : `Donnees mutualisees a l'echelle du compte • ${analyticsPeriod} jours`}
+                                    ? trWeb('web_text.periode_personnalisee_du_au_8a3d91', 'Periode personnalisee du {{v0}} au {{v1}}', { v0: (formatDate(startDate)), v1: (formatDate(endDate)) })
+                                    : trWeb('web_text.donnees_mutualisees_a_l_echelle_du_486f4a', 'Donnees mutualisees a l\'echelle du compte • {{v0}} jours', { v0: (analyticsPeriod) })}
                             </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -845,8 +838,7 @@ export default function CRM({ user }: CRMProps) {
                                     }`}
                             >
                                 <Calendar size={14} />
-                                Dates
-                            </button>
+                                {trWeb('web_text.dates_842b7b', 'Dates')} </button>
                             {useCustomRange ? (
                                 <div className="flex flex-wrap items-center gap-2">
                                     <input
@@ -868,8 +860,7 @@ export default function CRM({ user }: CRMProps) {
                                         disabled={!startDate || !endDate}
                                         className="text-xs uppercase tracking-[0.18em]"
                                     >
-                                        Appliquer
-                                    </Button>
+                                        {trWeb('web_text.appliquer_a4d661', 'Appliquer')} </Button>
                                 </div>
                             ) : null}
                         </div>
@@ -884,8 +875,8 @@ export default function CRM({ user }: CRMProps) {
                             {(analyticsOverview?.recommendations?.length
                                 ? analyticsOverview.recommendations
                                 : [
-                                    "Identifiez les clients qui n'ont pas achete recemment pour lancer une relance ciblee.",
-                                    "Surveillez les anniversaires, les dettes ouvertes et les clients a risque pour prioriser les actions commerciales.",
+                                    trWeb('web_text.identifiez_les_clients_qui_n_ont_88903e', 'Identifiez les clients qui n\'ont pas achete recemment pour lancer une relance ciblee.'),
+                                    trWeb('web_text.surveillez_les_anniversaires_les_dettes_ouvertes_4ceaeb', 'Surveillez les anniversaires, les dettes ouvertes et les clients a risque pour prioriser les actions commerciales.'),
                                 ]
                             ).map((recommendation, index) => (
                                 <div
@@ -945,8 +936,7 @@ export default function CRM({ user }: CRMProps) {
                                         </p>
                                     ) : (
                                         <span className="mt-3 inline-flex rounded-full border border-current/30 bg-white/80 px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] shadow-sm">
-                                            Voir le détail
-                                        </span>
+                                            {trWeb('web_text.voir_le_detail_c6565c', 'Voir le détail')} </span>
                                     )}
                                 </button>
                             );
@@ -959,70 +949,70 @@ export default function CRM({ user }: CRMProps) {
                 <KpiCard
                     icon={Users}
                     label="Base clients"
-                    value={(analyticsOverview?.kpis.total_customers || 0).toLocaleString('fr-FR')}
-                    hint="Tous les clients du compte"
+                    value={(analyticsOverview?.kpis.total_customers || 0).toLocaleString(getWebLocale())}
+                    hint={trWeb('web_text.tous_les_clients_du_compte_db48a9', 'Tous les clients du compte')}
                     onClick={() => handleOpenCrmDetail('total_customers')}
                 />
                 <KpiCard
                     icon={TrendingUp}
-                    label="Clients actifs"
-                    value={(analyticsOverview?.kpis.active_customers || 0).toLocaleString('fr-FR')}
-                    hint={`Clients actifs sur ${analyticsPeriod} jours`}
+                    label={trWeb('web_text.clients_actifs_c6ec33', 'Clients actifs')}
+                    value={(analyticsOverview?.kpis.active_customers || 0).toLocaleString(getWebLocale())}
+                    hint={trWeb('web_text.clients_actifs_sur_jours_6202da', 'Clients actifs sur {{v0}} jours', { v0: (analyticsPeriod) })}
                     onClick={() => handleOpenCrmDetail('active_customers')}
                 />
                 <KpiCard
                     icon={UserPlus}
-                    label="Nouveaux clients"
-                    value={(analyticsOverview?.kpis.new_customers || 0).toLocaleString('fr-FR')}
-                    hint={`Crees sur ${analyticsPeriod} jours`}
+                    label={trWeb('web_text.nouveaux_clients_d19aa7', 'Nouveaux clients')}
+                    value={(analyticsOverview?.kpis.new_customers || 0).toLocaleString(getWebLocale())}
+                    hint={trWeb('web_text.crees_sur_jours_cf0642', 'Crees sur {{v0}} jours', { v0: (analyticsPeriod) })}
                     onClick={() => handleOpenCrmDetail('new_customers')}
                 />
                 <KpiCard
                     icon={AlertCircle}
                     label="Clients inactifs"
-                    value={(analyticsOverview?.kpis.inactive_customers || 0).toLocaleString('fr-FR')}
-                    hint="Sans achat recent"
+                    value={(analyticsOverview?.kpis.inactive_customers || 0).toLocaleString(getWebLocale())}
+                    hint={trWeb('web_text.sans_achat_recent_4a312d', 'Sans achat recent')}
                     onClick={() => handleOpenCrmDetail('inactive_customers')}
                 />
                 <KpiCard
                     icon={ShoppingBag}
-                    label="Panier moyen"
+                    label={trWeb('web_text.panier_moyen_e9ce57', 'Panier moyen')}
                     value={formatCurrency(analyticsOverview?.kpis.average_basket || 0)}
-                    hint={`Panier moyen sur ${analyticsPeriod} jours`}
+                    hint={trWeb('web_text.panier_moyen_sur_jours_eae5cb', 'Panier moyen sur {{v0}} jours', { v0: (analyticsPeriod) })}
                     onClick={() => handleOpenCrmDetail('average_basket')}
                 />
                 <KpiCard
                     icon={TrendingUp}
-                    label="Taux de reachat"
+                    label={trWeb('web_text.taux_de_reachat_0f9063', 'Taux de reachat')}
                     value={`${(analyticsOverview?.kpis.repeat_rate || 0).toFixed(1)}%`}
-                    hint="Clients avec 2 achats ou plus"
+                    hint={trWeb('web_text.clients_avec_2_achats_ou_plus_5ea950', 'Clients avec 2 achats ou plus')}
                     onClick={() => handleOpenCrmDetail('repeat_rate')}
                 />
                 <KpiCard
                     icon={CreditCard}
                     label="Encours clients"
                     value={formatCurrency(analyticsOverview?.kpis.debt_balance || 0)}
-                    hint={`${(analyticsOverview?.kpis.debt_customers || 0).toLocaleString('fr-FR')} clients en dette`}
+                    hint={trWeb('web_text.clients_en_dette_d94818', '{{v0}} clients en dette', { v0: ((analyticsOverview?.kpis.debt_customers || 0).toLocaleString(getWebLocale())) })}
                     onClick={() => handleOpenCrmDetail('debt_balance')}
                 />
                 <KpiCard
                     icon={Zap}
                     label="Clients a risque"
-                    value={(analyticsOverview?.kpis.at_risk_customers || 0).toLocaleString('fr-FR')}
-                    hint="Clients a relancer en priorite"
+                    value={(analyticsOverview?.kpis.at_risk_customers || 0).toLocaleString(getWebLocale())}
+                    hint={trWeb('web_text.clients_a_relancer_en_priorite_41989b', 'Clients a relancer en priorite')}
                     onClick={() => handleOpenCrmDetail('at_risk_customers')}
                 />
                 <KpiCard
                     icon={Cake}
-                    label="Anniversaires"
-                    value={(analyticsOverview?.kpis.birthdays_soon || 0).toLocaleString('fr-FR')}
-                    hint="Dans les 7 prochains jours"
+                    label={trWeb('web_text.anniversaires_feb0df', 'Anniversaires')}
+                    value={(analyticsOverview?.kpis.birthdays_soon || 0).toLocaleString(getWebLocale())}
+                    hint={trWeb('web_text.dans_les_7_prochains_jours_923e17', 'Dans les 7 prochains jours')}
                     onClick={() => handleOpenCrmDetail('birthdays_soon')}
                 />
                 <KpiCard
                     icon={ShieldCheck}
-                    label="Clients VIP"
-                    value={(analyticsOverview?.kpis.vip_customers || 0).toLocaleString('fr-FR')}
+                    label={trWeb('web_text.clients_vip_d5532a', 'Clients VIP')}
+                    value={(analyticsOverview?.kpis.vip_customers || 0).toLocaleString(getWebLocale())}
                     hint="Clients a forte valeur"
                     onClick={() => handleOpenCrmDetail('vip_customers')}
                 />
@@ -1032,7 +1022,7 @@ export default function CRM({ user }: CRMProps) {
             <div className="flex flex-wrap gap-2 mb-4">
                 {/* Tier filter */}
                 {[
-                    { key: 'all', label: 'Tous' },
+                    { key: 'all', label: trWeb('web_text.tous_b97ae3', 'Tous') },
                     { key: 'bronze', label: '🥉 Bronze' },
                     { key: 'argent', label: '🥈 Argent' },
                     { key: 'or', label: '🥇 Or' },
@@ -1045,10 +1035,10 @@ export default function CRM({ user }: CRMProps) {
                 ))}
                 <div className="h-6 w-px bg-white/10 mx-1 self-center" />
                 {[
-                    { key: 'all', label: 'Tous' },
-                    { key: 'physical', label: 'Physiques' },
-                    { key: 'ecommerce', label: 'E-com' },
-                    { key: 'mixed', label: 'Mixtes' },
+                    { key: 'all', label: trWeb('web_text.tous_b97ae3', 'Tous') },
+                    { key: 'physical', label: trWeb('web_text.physiques_5fbc29', 'Physiques') },
+                    { key: 'ecommerce', label: trWeb('web_text.e_com_e38d5e', 'E-com') },
+                    { key: 'mixed', label: trWeb('web_text.mixtes_58b42a', 'Mixtes') },
                 ].map(source => (
                     <button
                         key={source.key}
@@ -1062,9 +1052,9 @@ export default function CRM({ user }: CRMProps) {
                 {/* Sort */}
                 {[
                     { key: 'name', label: 'A→Z' },
-                    { key: 'total_spent', label: 'Plus dépensé' },
-                    { key: 'visits', label: 'Plus visités' },
-                    { key: 'last_purchase', label: 'Récents' },
+                    { key: 'total_spent', label: trWeb('web_text.plus_depense_8c62be', 'Plus dépensé') },
+                    { key: 'visits', label: trWeb('web_text.plus_visites_535580', 'Plus visités') },
+                    { key: 'last_purchase', label: trWeb('web_text.recents_8f9183', 'Récents') },
                 ].map(s => (
                     <button key={s.key} onClick={() => setSortBy(s.key)}
                         className={`flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-full border transition-all ${sortBy === s.key ? 'bg-white/20 text-white border-white/30' : 'bg-white/5 text-slate-500 border-white/10 hover:text-slate-300'}`}>
@@ -1079,7 +1069,7 @@ export default function CRM({ user }: CRMProps) {
                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
                     <input
                         type="text"
-                        placeholder={t('crm.search_placeholder') || "Rechercher un client..."}
+                        placeholder={t('crm.search_placeholder') || trWeb('web_text.rechercher_un_client_378807', 'Rechercher un client...')}
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         className="w-full bg-white/5 border border-white/10 rounded-xl py-3 pl-12 pr-4 text-white focus:outline-none focus:border-primary/50 transition-all font-medium"
@@ -1094,7 +1084,7 @@ export default function CRM({ user }: CRMProps) {
                             }`}
                     >
                         <Filter size={20} />
-                        <span className="hidden md:inline">{t('common.filter') || 'Filtrer'}</span>
+                        <span className="hidden md:inline">{t('common.filter') || trWeb('web_text.filtrer_a7a02e', 'Filtrer')}</span>
                     </button>
                     {isFilterOpen && (
                         <div className="absolute top-full left-0 mt-2 w-48 bg-surface-raised border border-white/10 rounded-2xl shadow-2xl z-50 p-2 animate-in fade-in slide-in-from-top-2">
@@ -1102,8 +1092,7 @@ export default function CRM({ user }: CRMProps) {
                                 onClick={() => { setFilterCategory('all'); setIsFilterOpen(false); }}
                                 className={`w-full text-left px-3 py-2 rounded-xl text-sm font-bold transition-all ${filterCategory === 'all' ? 'bg-primary/10 text-primary' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}
                             >
-                                Tous les clients
-                            </button>
+                                {trWeb('web_text.tous_les_clients_56f509', 'Tous les clients')} </button>
                             {CATEGORIES.map(cat => (
                                 <button
                                     key={cat.id}
@@ -1122,7 +1111,7 @@ export default function CRM({ user }: CRMProps) {
                                 setIsDetailModalOpen(true);
                             }
                         }}
-                        title="Historique (sélectionnez d'abord un client)"
+                        title={trWeb('web_text.historique_selectionnez_d_abord_un_client_93b68e', 'Historique (sélectionnez d\'abord un client)')}
                         className="p-3 rounded-xl bg-white/5 border border-white/10 text-slate-400 hover:text-white transition-all"
                     >
                         <History size={20} />
@@ -1150,10 +1139,10 @@ export default function CRM({ user }: CRMProps) {
                         <table className="w-full text-left border-collapse">
                             <thead>
                                 <tr className="border-b border-white/5 text-slate-500 uppercase text-[10px] tracking-widest bg-white/5">
-                                    <th className="px-6 py-4 font-semibold">Client</th>
+                                    <th className="px-6 py-4 font-semibold">{trWeb('web_text.client_1bdd79', 'Client')}</th>
                                     <th className="px-6 py-4 font-semibold">Rang</th>
                                     <th className="px-6 py-4 font-semibold text-right">Panier moy.</th>
-                                    <th className="px-6 py-4 font-semibold">Dernière visite</th>
+                                    <th className="px-6 py-4 font-semibold">{trWeb('web_text.derniere_visite_0ecc5b', 'Dernière visite')}</th>
                                     <th className="px-6 py-4 font-semibold text-right">Encours</th>
                                     <th className="px-6 py-4"></th>
                                 </tr>
@@ -1180,8 +1169,7 @@ export default function CRM({ user }: CRMProps) {
                                                             </span>
                                                             {c.offline_pending && (
                                                                 <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.18em] text-amber-300">
-                                                                    Hors ligne
-                                                                </span>
+                                                                    {trWeb('web_text.hors_ligne_2b3e7d', 'Hors ligne')} </span>
                                                             )}
                                                         </span>
                                                         <span className="text-xs text-slate-500">{c.phone || t('crm.no_phone')}</span>
@@ -1202,7 +1190,7 @@ export default function CRM({ user }: CRMProps) {
                                                 {c.last_purchase_date ? (
                                                     <span className="text-xs text-slate-400">{formatDate(c.last_purchase_date)}</span>
                                                 ) : (
-                                                    <span className="text-xs text-slate-600 italic">Jamais</span>
+                                                    <span className="text-xs text-slate-600 italic">{trWeb('web_text.jamais_f405e1', 'Jamais')}</span>
                                                 )}
                                             </td>
                                             <td className="px-6 py-4 text-right">
@@ -1231,12 +1219,12 @@ export default function CRM({ user }: CRMProps) {
             <Modal
                 isOpen={isAddModalOpen}
                 onClose={() => setIsAddModalOpen(false)}
-                title={t('crm.add_customer') || 'Ajouter un Client'}
+                title={t('crm.add_customer') || trWeb('web_text.ajouter_un_client_a7cc8b', 'Ajouter un Client')}
             >
                 <form onSubmit={handleSaveCustomer} className="space-y-4">
                     <div className="space-y-4">
                         <div className="flex flex-col gap-2">
-                            <label className="text-sm text-slate-400 font-medium">{t('common.name') || 'Nom'}</label>
+                            <label className="text-sm text-slate-400 font-medium">{t('common.name') || trWeb('web_text.nom_7ff203', 'Nom')}</label>
                             <input
                                 required
                                 type="text"
@@ -1267,7 +1255,7 @@ export default function CRM({ user }: CRMProps) {
                             />
                         </div>
                         <div className="flex flex-col gap-2">
-                            <label className="text-sm text-slate-400 font-medium">Catégorie</label>
+                            <label className="text-sm text-slate-400 font-medium">{trWeb('web_text.categorie_6b3830', 'Catégorie')}</label>
                             <select
                                 value={customerForm.category}
                                 onChange={(e) => setCustomerForm({ ...customerForm, category: e.target.value })}
@@ -1279,7 +1267,7 @@ export default function CRM({ user }: CRMProps) {
                             </select>
                         </div>
                         <div className="flex flex-col gap-2">
-                            <label className="text-sm text-slate-400 font-medium">Date de Naissance (Optionnel)</label>
+                            <label className="text-sm text-slate-400 font-medium">{trWeb('web_text.date_de_naissance_optionnel_38ffaa', 'Date de Naissance (Optionnel)')}</label>
                             <input
                                 type="date"
                                 value={customerForm.birthday}
@@ -1294,14 +1282,14 @@ export default function CRM({ user }: CRMProps) {
                             onClick={() => setIsAddModalOpen(false)}
                             className="flex-1 px-4 py-2 text-slate-400 hover:text-white transition-colors font-bold"
                         >
-                            {t('common.cancel') || 'Annuler'}
+                            {t('common.cancel') || trWeb('web_text.annuler_49ba32', 'Annuler')}
                         </button>
                         <button
                             type="submit"
                             disabled={saving}
                             className="flex-1 btn-primary py-2 rounded-lg font-bold shadow-lg shadow-primary/20 disabled:opacity-50"
                         >
-                            {saving ? '...' : (t('common.save') || 'Enregistrer')}
+                            {saving ? '...' : (t('common.save') || trWeb('web_text.enregistrer_f7c8bc', 'Enregistrer'))}
                         </button>
                     </div>
                 </form>
@@ -1342,14 +1330,12 @@ export default function CRM({ user }: CRMProps) {
                                     onClick={() => setDetailTab('info')}
                                     className={`px-5 py-2 rounded-lg text-xs font-bold transition-all ${detailTab === 'info' ? 'bg-primary text-white shadow-lg' : 'text-slate-500 hover:text-white'}`}
                                 >
-                                    Infos
-                                </button>
+                                    {trWeb('web_text.infos_df9161', 'Infos')} </button>
                                 <button
                                     onClick={() => setDetailTab('history')}
                                     className={`px-5 py-2 rounded-lg text-xs font-bold transition-all ${detailTab === 'history' ? 'bg-primary text-white shadow-lg' : 'text-slate-500 hover:text-white'}`}
                                 >
-                                    Dettes
-                                </button>
+                                    {trWeb('web_text.dettes_3f0da6', 'Dettes')} </button>
                                 <button
                                     onClick={() => setDetailTab('purchases')}
                                     className={`px-5 py-2 rounded-lg text-xs font-bold transition-all ${detailTab === 'purchases' ? 'bg-primary text-white shadow-lg' : 'text-slate-500 hover:text-white'}`}
@@ -1368,7 +1354,7 @@ export default function CRM({ user }: CRMProps) {
                                         className="flex flex-col items-center gap-2 p-4 glass-card hover:bg-emerald-500/10 hover:border-emerald-500/30 transition-all text-emerald-400 border border-emerald-500/10"
                                     >
                                         <MessageSquare size={20} />
-                                        <span className="text-[10px] font-bold uppercase">WhatsApp</span>
+                                        <span className="text-[10px] font-bold uppercase">{trWeb('web_text.whatsapp_b336fc', 'WhatsApp')}</span>
                                     </button>
                                     <button
                                         onClick={() => selectedCustomer.phone && window.open(`tel:${selectedCustomer.phone}`, '_self')}
@@ -1376,7 +1362,7 @@ export default function CRM({ user }: CRMProps) {
                                         className="flex flex-col items-center gap-2 p-4 glass-card hover:bg-blue-500/10 hover:border-blue-500/30 transition-all text-blue-400 border border-blue-500/10 disabled:opacity-40 disabled:cursor-not-allowed"
                                     >
                                         <Phone size={20} />
-                                        <span className="text-[10px] font-bold uppercase">Appeler</span>
+                                        <span className="text-[10px] font-bold uppercase">{trWeb('web_text.appeler_de49ee', 'Appeler')}</span>
                                     </button>
                                     <button
                                         onClick={() => selectedCustomer.email && window.open(`mailto:${selectedCustomer.email}`, '_blank')}
@@ -1384,13 +1370,13 @@ export default function CRM({ user }: CRMProps) {
                                         className="flex flex-col items-center gap-2 p-4 glass-card hover:bg-purple-500/10 hover:border-purple-500/30 transition-all text-purple-400 border border-purple-500/10 disabled:opacity-40 disabled:cursor-not-allowed"
                                     >
                                         <Mail size={20} />
-                                        <span className="text-[10px] font-bold uppercase">Email</span>
+                                        <span className="text-[10px] font-bold uppercase">{trWeb('web_text.email_84add5', 'Email')}</span>
                                     </button>
                                     <div className="flex flex-col items-center gap-2 p-4 glass-card bg-primary/5 border-primary/20 text-primary">
                                         <Zap size={20} />
                                         <div className="flex flex-col items-center">
                                             <span className="text-sm font-black">{selectedCustomer.loyalty_points || 0}</span>
-                                            <span className="text-[9px] font-bold uppercase tracking-tighter">Points</span>
+                                            <span className="text-[9px] font-bold uppercase tracking-tighter">{trWeb('web_text.points_4b2a6a', 'Points')}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -1398,14 +1384,14 @@ export default function CRM({ user }: CRMProps) {
                                 {/* Stats & Category */}
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                                     <div className="p-5 bg-white/5 border border-white/5 rounded-3xl space-y-1">
-                                        <p className="text-[10px] font-black text-slate-500 uppercase">Catégorie</p>
+                                        <p className="text-[10px] font-black text-slate-500 uppercase">{trWeb('web_text.categorie_6b3830', 'Catégorie')}</p>
                                         <div className="flex items-center gap-2 text-white font-bold">
                                             <Shield size={16} className="text-primary" />
-                                            {selectedCustomer.category || 'Particulier'}
+                                            {selectedCustomer.category || trWeb('web_text.particulier_281680', 'Particulier')}
                                         </div>
                                     </div>
                                     <div className="p-5 bg-white/5 border border-white/5 rounded-3xl space-y-1">
-                                        <p className="text-[10px] font-black text-slate-500 uppercase">Total Dépensé</p>
+                                        <p className="text-[10px] font-black text-slate-500 uppercase">{trWeb('web_text.total_depense_c75183', 'Total Dépensé')}</p>
                                         <p className="text-xl font-black text-white">{formatCurrency(selectedCustomer.total_spent || 0)}</p>
                                     </div>
                                     <div className="p-5 bg-rose-500/5 border border-rose-500/20 rounded-3xl space-y-1">
@@ -1414,8 +1400,7 @@ export default function CRM({ user }: CRMProps) {
                                             <span>{formatCurrency(selectedCustomer.current_debt || 0)}</span>
                                             {selectedCustomer.offline_pending_debt && (
                                                 <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.18em] text-amber-300">
-                                                    En attente
-                                                </span>
+                                                    {trWeb('web_text.en_attente_523115', 'En attente')} </span>
                                             )}
                                         </p>
                                     </div>
@@ -1426,8 +1411,7 @@ export default function CRM({ user }: CRMProps) {
                                     <div className="flex items-center justify-between">
                                         <p className="text-[10px] font-black text-violet-400 uppercase tracking-widest flex items-center gap-1.5">
                                             <Zap size={12} className="text-violet-400" />
-                                            Résumé IA
-                                        </p>
+                                            {trWeb('web_text.resume_ia_cf9e30', 'Résumé IA')} </p>
                                         <button
                                             onClick={async () => {
                                                 setCustomerSummaryLoading(true);
@@ -1453,13 +1437,13 @@ export default function CRM({ user }: CRMProps) {
                                         </button>
                                     </div>
                                     {customerSummaryLoading && (
-                                        <p className="text-xs text-slate-500 italic">Génération en cours…</p>
+                                        <p className="text-xs text-slate-500 italic">{trWeb('web_text.generation_en_cours_46fb6b', 'Génération en cours…')}</p>
                                     )}
                                     {customerSummaryText && (
                                         <p className="text-sm text-slate-300 leading-relaxed">{customerSummaryText}</p>
                                     )}
                                     {!customerSummaryLoading && !customerSummaryText && (
-                                        <p className="text-xs text-slate-600 italic">Cliquez sur Analyser pour générer un résumé IA de ce client.</p>
+                                        <p className="text-xs text-slate-600 italic">{trWeb('web_text.cliquez_sur_analyser_pour_generer_un_115821', 'Cliquez sur Analyser pour générer un résumé IA de ce client.')}</p>
                                     )}
                                 </div>
 
@@ -1477,9 +1461,9 @@ export default function CRM({ user }: CRMProps) {
                                                 className="text-[10px] font-bold bg-white/10 border border-white/10 text-slate-300 rounded-lg px-2 py-1 outline-none"
                                             >
                                                 <option value="promo">Promotion</option>
-                                                <option value="reengagement">Réactivation</option>
+                                                <option value="reengagement">{trWeb('web_text.reactivation_4f0934', 'Réactivation')}</option>
                                                 <option value="debt_reminder">Rappel dette</option>
-                                                <option value="birthday">Anniversaire</option>
+                                                <option value="birthday">{trWeb('web_text.anniversaire_04f35e', 'Anniversaire')}</option>
                                             </select>
                                             <button
                                                 onClick={async () => {
@@ -1503,12 +1487,11 @@ export default function CRM({ user }: CRMProps) {
                                                 ) : (
                                                     <Zap size={11} />
                                                 )}
-                                                Générer
-                                            </button>
+                                                {trWeb('web_text.generer_bd221c', 'Générer')} </button>
                                         </div>
                                     </div>
                                     {messageLoading && (
-                                        <p className="text-xs text-slate-500 italic">Rédaction en cours…</p>
+                                        <p className="text-xs text-slate-500 italic">{trWeb('web_text.redaction_en_cours_a6e30a', 'Rédaction en cours…')}</p>
                                     )}
                                     {generatedMessage && (
                                         <div className="space-y-2">
@@ -1518,28 +1501,27 @@ export default function CRM({ user }: CRMProps) {
                                                     onClick={() => { navigator.clipboard.writeText(generatedMessage); setMessageCopied(true); setTimeout(() => setMessageCopied(false), 2000); }}
                                                     className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[10px] font-bold transition-all"
                                                 >
-                                                    {messageCopied ? '✓ Copié' : 'Copier'}
+                                                    {messageCopied ? trWeb('web_text.copie_b420e8', '✓ Copié') : trWeb('web_text.copier_cdd28e', 'Copier')}
                                                 </button>
                                                 <button
                                                     onClick={() => selectedCustomer.phone && window.open(`https://wa.me/${selectedCustomer.phone.replace(/\D/g, '')}?text=${encodeURIComponent(generatedMessage)}`, '_blank')}
                                                     disabled={!selectedCustomer.phone}
                                                     className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 text-[10px] font-bold transition-all disabled:opacity-40"
                                                 >
-                                                    WhatsApp
-                                                </button>
+                                                    {trWeb('web_text.whatsapp_b336fc', 'WhatsApp')} </button>
                                             </div>
                                         </div>
                                     )}
                                     {!messageLoading && !generatedMessage && (
-                                        <p className="text-xs text-slate-600 italic">Choisissez un type et cliquez sur Générer.</p>
+                                        <p className="text-xs text-slate-600 italic">{trWeb('web_text.choisissez_un_type_et_cliquez_sur_d1cb21', 'Choisissez un type et cliquez sur Générer.')}</p>
                                     )}
                                 </div>
                             </div>
                         ) : detailTab === 'history' ? (
                             <div className="animate-in fade-in duration-300 space-y-4">
                                 <div className="flex justify-between items-center mb-2">
-                                    <h4 className="text-sm font-black text-white uppercase tracking-widest px-1 border-l-4 border-primary">Dernières Opérations</h4>
-                                    <span className="text-[10px] bg-primary/20 text-primary px-2 py-0.5 rounded font-bold">{debtHistory.length} opérations</span>
+                                    <h4 className="text-sm font-black text-white uppercase tracking-widest px-1 border-l-4 border-primary">{trWeb('web_text.dernieres_operations_d8f063', 'Dernières Opérations')}</h4>
+                                    <span className="text-[10px] bg-primary/20 text-primary px-2 py-0.5 rounded font-bold">{debtHistory.length} {trWeb('web_text.operations_09865a', 'opérations')}</span>
                                 </div>
 
                                 {loadingHistory ? (
@@ -1547,14 +1529,14 @@ export default function CRM({ user }: CRMProps) {
                                         <div className="w-6 h-6 border-2 border-primary/20 border-t-primary rounded-full animate-spin"></div>
                                     </div>
                                 ) : debtHistory.length === 0 ? (
-                                    <EmptyState icon={History} title="Aucun historique trouvé" />
+                                    <EmptyState icon={History} title={trWeb('web_text.aucun_historique_trouve_42ab2c', 'Aucun historique trouvé')} />
                                 ) : (
                                     <div className="space-y-3 max-h-[400px] overflow-y-auto custom-scrollbar pr-2">
                                         {debtHistoryWithBalance.map((rawDebt, idx) => {
                                             const debt = {
                                                 ...rawDebt,
                                                 is_payment: !rawDebt.isDebtIncrease,
-                                                description: rawDebt.details || (rawDebt.isDebtIncrease ? 'Achat à crédit' : 'Remboursement'),
+                                                description: rawDebt.details || (rawDebt.isDebtIncrease ? trWeb('web_text.achat_a_credit_aaa7a4', 'Achat à crédit') : 'Remboursement'),
                                                 remaining: rawDebt.balance_after,
                                                 amount: Math.abs(rawDebt.amount || 0),
                                             };
@@ -1565,7 +1547,7 @@ export default function CRM({ user }: CRMProps) {
                                                         {debt.isDebtIncrease ? <TrendingUp size={18} /> : <TrendingDown size={18} />}
                                                     </div>
                                                     <div>
-                                                        <p className="text-xs font-bold text-white">{debt.description || (debt.is_payment ? 'Remboursement' : 'Achat à crédit')}</p>
+                                                        <p className="text-xs font-bold text-white">{debt.description || (debt.is_payment ? 'Remboursement' : trWeb('web_text.achat_a_credit_aaa7a4', 'Achat à crédit'))}</p>
                                                         <p className="text-[10px] text-slate-500 font-medium">{formatDate(debt.date)} • {debt.reference || '-'}{debt.pending ? ' • Hors ligne' : ''}</p>
                                                     </div>
                                                 </div>
@@ -1598,7 +1580,7 @@ export default function CRM({ user }: CRMProps) {
                         {detailTab === 'purchases' && (
                             <div className="animate-in fade-in duration-300 space-y-3">
                                 <div className="flex justify-between items-center mb-2">
-                                    <h4 className="text-sm font-black text-white uppercase tracking-widest px-1 border-l-4 border-emerald-500">Historique des Achats</h4>
+                                    <h4 className="text-sm font-black text-white uppercase tracking-widest px-1 border-l-4 border-emerald-500">{trWeb('web_text.historique_des_achats_047614', 'Historique des Achats')}</h4>
                                     <span className="text-[10px] bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded font-bold">{customerSales.length} transactions</span>
                                 </div>
                                 {loadingHistory ? (
@@ -1606,7 +1588,7 @@ export default function CRM({ user }: CRMProps) {
                                         <div className="w-6 h-6 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
                                     </div>
                                 ) : customerSales.length === 0 ? (
-                                    <EmptyState icon={ShoppingBag} title="Aucun achat enregistré" />
+                                    <EmptyState icon={ShoppingBag} title={trWeb('web_text.aucun_achat_enregistre_c5b0d3', 'Aucun achat enregistré')} />
                                 ) : (
                                     <div className="space-y-2 max-h-[400px] overflow-y-auto custom-scrollbar pr-2">
                                         {customerSales.map((sale: any, idx: number) => (
@@ -1621,8 +1603,7 @@ export default function CRM({ user }: CRMProps) {
                                                             #{String(sale.order_number || sale.sale_id || '').substring(0, 8).toUpperCase()}
                                                             {sale.source === 'ecommerce' && (
                                                                 <span className="rounded-full border border-cyan-500/20 bg-cyan-500/10 px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.18em] text-cyan-300">
-                                                                    E-com
-                                                                </span>
+                                                                    {trWeb('web_text.e_com_e38d5e', 'E-com')} </span>
                                                             )}
                                                         </p>
                                                         <p className="text-[10px] text-slate-500">{formatDate(sale.created_at)} · {(sale.items || []).length} article(s)</p>
@@ -1639,7 +1620,7 @@ export default function CRM({ user }: CRMProps) {
                                                 <div className="mt-3 space-y-1 border-t border-white/5 pt-3">
                                                     {(sale.items || []).map((item: any, itemIndex: number) => (
                                                         <div key={`${sale.sale_id || idx}-${itemIndex}`} className="flex items-center justify-between gap-3 text-xs">
-                                                            <span className="text-slate-300">{item.product_name || 'Produit'}</span>
+                                                            <span className="text-slate-300">{item.product_name || trWeb('web_text.produit_ff673d', 'Produit')}</span>
                                                             <span className="text-slate-500">x {item.quantity}</span>
                                                             <span className="font-bold text-white">{formatCurrency(item.total || 0)}</span>
                                                         </div>
@@ -1661,15 +1642,14 @@ export default function CRM({ user }: CRMProps) {
                                     onClick={() => setIsDebtModalOpen(true)}
                                     className="mt-4 w-full py-2 bg-rose-500 text-white rounded-lg font-bold text-sm hover:bg-rose-600 transition-colors shadow-lg shadow-rose-500/20"
                                 >
-                                    Gérer la Dette (Manuel)
-                                </button>
+                                    {trWeb('web_text.gerer_la_dette_manuel_52401f', 'Gérer la Dette (Manuel)')} </button>
                             </div>
                             <div className="glass-card p-6 bg-emerald-500/5 border-emerald-500/10">
                                 <span className="text-emerald-400 text-sm font-medium">Total Achats</span>
                                 <div className="text-3xl font-bold text-emerald-500 mt-1">{formatCurrency(selectedCustomer.total_spent || 0)}</div>
                                 <div className="mt-4 flex items-center justify-between text-[10px] text-slate-500 font-bold uppercase tracking-wider">
                                     <span>{selectedCustomer.visit_count || 0} visites</span>
-                                    <span>Dernier: {selectedCustomer.last_purchase_date ? formatDate(selectedCustomer.last_purchase_date) : 'Jamais'}</span>
+                                    <span>Dernier: {selectedCustomer.last_purchase_date ? formatDate(selectedCustomer.last_purchase_date) : trWeb('web_text.jamais_f405e1', 'Jamais')}</span>
                                 </div>
                             </div>
                         </div>
@@ -1679,11 +1659,9 @@ export default function CRM({ user }: CRMProps) {
                             <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                                 <div>
                                     <h4 className="flex items-center gap-2 text-sm font-black uppercase tracking-widest text-slate-300">
-                                        <MoreVertical size={14} /> Note client
-                                    </h4>
+                                        <MoreVertical size={14} /> {trWeb('web_text.note_client_7a324e', 'Note client')} </h4>
                                     <p className="mt-2 text-xs leading-5 text-slate-500">
-                                        Cette note reste dans la fiche CRM. Le bouton Notes crée une copie dans Notes et Rappels pour la retrouver dans l&apos;agenda.
-                                    </p>
+                                        {trWeb('web_text.cette_note_reste_dans_la_fiche_1c80fa', 'Cette note reste dans la fiche CRM. Le bouton Notes crée une copie dans Notes et Rappels pour la retrouver dans l\'agenda.')} </p>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
                                     <button
@@ -1695,8 +1673,7 @@ export default function CRM({ user }: CRMProps) {
                                         }}
                                         className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-black uppercase tracking-[0.16em] text-slate-300 transition-all hover:border-primary/30 hover:text-white"
                                     >
-                                        Modifier
-                                    </button>
+                                        {trWeb('web_text.modifier_f260e7', 'Modifier')} </button>
                                 </div>
                             </div>
 
@@ -1707,7 +1684,7 @@ export default function CRM({ user }: CRMProps) {
                                         onChange={(e) => setCustomerNotesDraft(e.target.value)}
                                         rows={5}
                                         className="w-full resize-none rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-white outline-none transition-all placeholder:text-slate-600 focus:border-primary/50"
-                                        placeholder="Ex : préfère être contacté par WhatsApp le matin, demande toujours la facture, allergie à noter..."
+                                        placeholder={trWeb('web_text.ex_prefere_etre_contacte_par_whatsapp_804445', 'Ex : préfère être contacté par WhatsApp le matin, demande toujours la facture, allergie à noter...')}
                                     />
                                     <div className="flex flex-wrap justify-end gap-2">
                                         <button
@@ -1718,20 +1695,19 @@ export default function CRM({ user }: CRMProps) {
                                             }}
                                             className="rounded-xl px-4 py-2 text-sm font-bold text-slate-400 transition-all hover:text-white"
                                         >
-                                            Annuler
-                                        </button>
+                                            {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                                         <Button variant="primary" size="sm"
                                             type="button"
                                             onClick={handleSaveCustomerNotes}
                                             disabled={customerNotesSaving}
                                             className="text-sm">
-                                            {customerNotesSaving ? 'Enregistrement...' : 'Enregistrer la note'}
+                                            {customerNotesSaving ? trWeb('web_text.enregistrement_9bf105', 'Enregistrement...') : trWeb('web_text.enregistrer_la_note_f03300', 'Enregistrer la note')}
                                         </Button>
                                     </div>
                                 </div>
                             ) : (
                                 <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-300">
-                                    {selectedCustomer.notes || "Aucune note client enregistrée. Cliquez sur Modifier pour ajouter une préférence, une consigne de livraison, un contexte de dette ou une habitude d'achat."}
+                                    {selectedCustomer.notes || trWeb('web_text.aucune_note_client_enregistree_cliquez_sur_7022c7', 'Aucune note client enregistrée. Cliquez sur Modifier pour ajouter une préférence, une consigne de livraison, un contexte de dette ou une habitude d\'achat.')}
                                 </p>
                             )}
                             {customerNoteStatus && (
@@ -1743,8 +1719,7 @@ export default function CRM({ user }: CRMProps) {
                                 <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4">
                                     <div className="mb-3 flex items-center justify-between gap-3">
                                         <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-400">
-                                            Historique des notes
-                                        </p>
+                                            {trWeb('web_text.historique_des_notes_1d68a2', 'Historique des notes')} </p>
                                         <span className="rounded-full border border-white/10 bg-black/20 px-2.5 py-1 text-[11px] font-bold text-slate-300">
                                             {selectedCustomer.note_history.length}
                                         </span>
@@ -1760,8 +1735,7 @@ export default function CRM({ user }: CRMProps) {
                                                         </span>
                                                         {entry.linked_planner_item_id && (
                                                             <span className="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.14em] text-primary">
-                                                                Dans Notes
-                                                            </span>
+                                                                {trWeb('web_text.dans_notes_30a9a8', 'Dans Notes')} </span>
                                                         )}
                                                     </div>
                                                     <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-200">
@@ -1776,7 +1750,7 @@ export default function CRM({ user }: CRMProps) {
 
                         {detailTab === 'contact' && selectedCustomer?.notes && (
                             <div className="glass-card p-5">
-                                <h4 className="text-sm font-black uppercase tracking-widest text-slate-300">Dernier message</h4>
+                                <h4 className="text-sm font-black uppercase tracking-widest text-slate-300">{trWeb('web_text.dernier_message_d1e0c4', 'Dernier message')}</h4>
                                 <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-300">{selectedCustomer.notes}</p>
                             </div>
                         )}
@@ -1811,32 +1785,32 @@ export default function CRM({ user }: CRMProps) {
                     setIsPromotionModalOpen(false);
                     setEditingPromotion(null);
                 }}
-                title={editingPromotion ? 'Modifier la promotion' : 'Nouvelle promotion'}
+                title={editingPromotion ? trWeb('web_text.modifier_la_promotion_b296fc', 'Modifier la promotion') : trWeb('web_text.nouvelle_promotion_32d111', 'Nouvelle promotion')}
             >
                 <form className="space-y-4" onSubmit={handleSavePromotion}>
                     <div className="flex flex-col gap-2">
-                        <label className="text-sm text-slate-400 font-medium">Titre</label>
+                        <label className="text-sm text-slate-400 font-medium">{trWeb('web_text.titre_eb9789', 'Titre')}</label>
                         <input
                             type="text"
                             value={promotionForm.title}
                             onChange={(e) => setPromotionForm((current) => ({ ...current, title: e.target.value }))}
                             className="bg-white/5 border border-white/10 rounded-xl p-3 text-white focus:outline-none focus:border-primary/50 transition-all"
-                            placeholder="Ex : 10 % de remise VIP"
+                            placeholder={trWeb('web_text.ex_10_de_remise_vip_5e4603', 'Ex : 10 % de remise VIP')}
                         />
                     </div>
                     <div className="flex flex-col gap-2">
-                        <label className="text-sm text-slate-400 font-medium">Description</label>
+                        <label className="text-sm text-slate-400 font-medium">{trWeb('web_text.description_55f8eb', 'Description')}</label>
                         <textarea
                             value={promotionForm.description}
                             onChange={(e) => setPromotionForm((current) => ({ ...current, description: e.target.value }))}
                             rows={4}
                             className="bg-white/5 border border-white/10 rounded-xl p-3 text-white focus:outline-none focus:border-primary/50 transition-all resize-none"
-                            placeholder="Explique les conditions ou l’usage conseillé de cette promotion."
+                            placeholder={trWeb('web_text.explique_les_conditions_ou_l_usage_cf32c3', 'Explique les conditions ou l’usage conseillé de cette promotion.')}
                         />
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="flex flex-col gap-2">
-                            <label className="text-sm text-slate-400 font-medium">Remise (%)</label>
+                            <label className="text-sm text-slate-400 font-medium">{trWeb('web_text.remise_35bc2c', 'Remise (%)')}</label>
                             <input
                                 type="number"
                                 min="0"
@@ -1848,7 +1822,7 @@ export default function CRM({ user }: CRMProps) {
                             />
                         </div>
                         <div className="flex flex-col gap-2">
-                            <label className="text-sm text-slate-400 font-medium">Points requis</label>
+                            <label className="text-sm text-slate-400 font-medium">{trWeb('web_text.points_requis_dda15e', 'Points requis')}</label>
                             <input
                                 type="number"
                                 min="0"
@@ -1868,7 +1842,7 @@ export default function CRM({ user }: CRMProps) {
                         />
                         <div>
                             <p className="text-sm font-bold text-white">Promotion active</p>
-                            <p className="text-xs text-slate-500">La promotion pourra être visible immédiatement dans le CRM.</p>
+                            <p className="text-xs text-slate-500">{trWeb('web_text.la_promotion_pourra_etre_visible_immediatement_bf089f', 'La promotion pourra être visible immédiatement dans le CRM.')}</p>
                         </div>
                     </label>
                     <div className="flex gap-4 pt-4 border-t border-white/10">
@@ -1880,14 +1854,13 @@ export default function CRM({ user }: CRMProps) {
                             }}
                             className="flex-1 px-4 py-3 text-slate-400 hover:text-white transition-colors font-bold"
                         >
-                            Annuler
-                        </button>
+                            {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                         <Button variant="primary" size="md"
                             type="submit"
                             disabled={promotionSaving || !promotionForm.title.trim()}
                             className="flex-1"
                         >
-                            {promotionSaving ? 'Enregistrement…' : editingPromotion ? 'Mettre à jour' : 'Créer la promotion'}
+                            {promotionSaving ? trWeb('web_text.enregistrement_e7d5f2', 'Enregistrement…') : editingPromotion ? trWeb('web_text.mettre_a_jour_e97e6c', 'Mettre à jour') : trWeb('web_text.creer_la_promotion_f7f8eb', 'Créer la promotion')}
                         </Button>
                     </div>
                 </form>
@@ -1896,7 +1869,7 @@ export default function CRM({ user }: CRMProps) {
             <Modal
                 isOpen={isDebtModalOpen}
                 onClose={() => setIsDebtModalOpen(false)}
-                title={`Gérer Dette: ${selectedCustomer?.name}`}
+                title={trWeb('web_text.gerer_dette_26edb0', 'Gérer Dette: {{v0}}', { v0: (selectedCustomer?.name) })}
             >
                 <div className="space-y-4">
                     <div className="flex p-1 bg-white/5 rounded-xl border border-white/5 mb-4">
@@ -1916,7 +1889,7 @@ export default function CRM({ user }: CRMProps) {
 
                     <div className="space-y-4">
                         <div className="flex flex-col gap-2">
-                            <label className="text-sm text-slate-400 font-medium">Montant</label>
+                            <label className="text-sm text-slate-400 font-medium">{trWeb('web_text.montant_4adcd9', 'Montant')}</label>
                             <input
                                 type="number"
                                 placeholder="0.00"
@@ -1929,7 +1902,7 @@ export default function CRM({ user }: CRMProps) {
                             <label className="text-sm text-slate-400 font-medium">Motif / Commentaire</label>
                             <input
                                 type="text"
-                                placeholder="Paiement partiel, Achat à crédit..."
+                                placeholder={trWeb('web_text.paiement_partiel_achat_a_credit_c64594', 'Paiement partiel, Achat à crédit...')}
                                 value={debtForm.reason}
                                 onChange={(e) => setDebtForm({ ...debtForm, reason: e.target.value })}
                                 className="bg-white/5 border border-white/10 rounded-xl p-3 text-white focus:outline-none focus:border-primary/50 transition-all font-medium"
@@ -1943,8 +1916,7 @@ export default function CRM({ user }: CRMProps) {
                             onClick={() => setIsDebtModalOpen(false)}
                             className="flex-1 px-4 py-2 text-slate-400 hover:text-white transition-colors font-bold"
                         >
-                            Annuler
-                        </button>
+                            {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                         <button
                             onClick={async () => {
                                 if (!debtForm.amount || !selectedCustomer) return;
@@ -1996,7 +1968,7 @@ export default function CRM({ user }: CRMProps) {
                             disabled={saving}
                             className={`flex-1 py-2 rounded-lg font-bold shadow-lg disabled:opacity-50 ${debtForm.type === 'addition' ? 'bg-rose-500 shadow-rose-500/20' : 'bg-emerald-500 shadow-emerald-500/20'} text-white`}
                         >
-                            {saving ? '...' : 'Confirmer'}
+                            {saving ? '...' : trWeb('web_text.confirmer_80a664', 'Confirmer')}
                         </button>
                     </div>
                 </div>

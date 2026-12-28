@@ -1,3 +1,4 @@
+import { getActiveLocale } from '../../utils/activeLocale';
 ﻿import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -171,7 +172,7 @@ function resolveAccountingRange(
     }
 
     const { year, month } = monthRef;
-    const formatted = new Intl.DateTimeFormat(locale || 'fr-FR', { month: 'long', year: 'numeric' }).format(new Date(year, month - 1, 1));
+    const formatted = new Intl.DateTimeFormat(locale || getActiveLocale(), { month: 'long', year: 'numeric' }).format(new Date(year, month - 1, 1));
     return {
         startDate: toYmd(year, month, 1),
         endDate: toYmd(year, month, daysInCalendarMonth(year, month)),
@@ -193,7 +194,7 @@ function buildExpenseCategories(savedCategories: string[] = [], expenses: Expens
     [...baseCategories, ...savedCategories, ...expenses.map((expense) => expense.category)].forEach((category) => {
         const value = normalizeExpenseCategory(String(category || ''));
         if (!value) return;
-        const key = value.toLocaleLowerCase('fr-FR');
+        const key = value.toLocaleLowerCase(getActiveLocale());
         if (seen.has(key)) return;
         seen.add(key);
         merged.push(value);
@@ -859,7 +860,7 @@ function AccountingWorkspace() {
             return;
         }
 
-        if (expenseCategories.some((category) => category.toLocaleLowerCase('fr-FR') === nextCategory.toLocaleLowerCase('fr-FR'))) {
+        if (expenseCategories.some((category) => category.toLocaleLowerCase(getActiveLocale()) === nextCategory.toLocaleLowerCase(getActiveLocale()))) {
             setExpenseCategory(nextCategory);
             setExpenseCategoryDraft('');
             return;

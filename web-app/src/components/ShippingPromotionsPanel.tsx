@@ -14,6 +14,7 @@ import {
     type Promotion, type PromotionStats, type ShippingSettings,
 } from '../lib/shippingPromotions';
 import { inputClass } from './ui/Field';
+import { trWeb } from '../lib/webText';
 
 function Section({ title, summary, children }: { title: string; summary: string; children: React.ReactNode }) {
     return (
@@ -73,12 +74,13 @@ function ChoiceList({ label, help, options, selected, disabled, onChange }: {
     selected: string[]; disabled: boolean;
     onChange: (next: string[]) => void;
 }) {
+    useTranslation();
     return (
         <fieldset className="col-span-2">
             <legend className="text-xs font-semibold text-slate-600">{label}</legend>
             <p className="mt-0.5 text-xs leading-5 text-slate-500">{help}</p>
             {options.length === 0 ? (
-                <p className="mt-1 text-xs text-slate-500">Rien à choisir pour le moment.</p>
+                <p className="mt-1 text-xs text-slate-500">{trWeb('web_text.rien_a_choisir_pour_le_moment_245fe2', 'Rien à choisir pour le moment.')}</p>
             ) : (
                 <div className="mt-1 flex max-h-36 flex-wrap gap-1.5 overflow-y-auto">
                     {options.map((option) => {
@@ -186,7 +188,7 @@ export default function ShippingPromotionsPanel({ canEdit, readOnlyMessage, onNo
         return (
             <div className="space-y-3">
                 <p className="text-sm text-slate-500">{t('shipping_promos.load_error')}</p>
-                <button type="button" onClick={() => void load()} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-black text-white">Réessayer</button>
+                <button type="button" onClick={() => void load()} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-black text-white">{trWeb('web_text.reessayer_895d41', 'Réessayer')}</button>
             </div>
         );
     }
@@ -369,11 +371,11 @@ export default function ShippingPromotionsPanel({ canEdit, readOnlyMessage, onNo
                                 </button>
                             </div>
                             <p className="text-xs leading-5 text-slate-600">
-                                {promo.kind === 'free_shipping' ? 'Livraison offerte'
-                                    : promo.kind === 'percent' ? `-${promo.value ?? '…'} % sur les produits concernés`
-                                    : `-${promo.value ?? '…'} sur les produits concernés`}
-                                {promo.automatic ? ', appliquée automatiquement au panier.' : promo.code ? `, avec le code ${promo.code}.` : ', code à choisir.'}
-                                {promo.enabled ? '' : ' Promotion éteinte : vos clients ne la voient pas.'}
+                                {promo.kind === 'free_shipping' ? trWeb('web_text.livraison_offerte_4b41a5', 'Livraison offerte')
+                                    : promo.kind === 'percent' ? trWeb('web_text.sur_les_produits_concernes_d83fde', '-{{v0}} % sur les produits concernés', { v0: (promo.value ?? '…') })
+                                    : trWeb('web_text.sur_les_produits_concernes_82ebab', '-{{v0}} sur les produits concernés', { v0: (promo.value ?? '…') })}
+                                {promo.automatic ? trWeb('web_text.appliquee_automatiquement_au_panier_c10abc', ', appliquée automatiquement au panier.') : promo.code ? trWeb('web_text.avec_le_code_a40858', ', avec le code {{v0}}.', { v0: (promo.code) }) : trWeb('web_text.code_a_choisir_fdd431', ', code à choisir.')}
+                                {promo.enabled ? '' : trWeb('web_text.promotion_eteinte_vos_clients_ne_la_5bb802', 'Promotion éteinte : vos clients ne la voient pas.')}
                             </p>
                             <div className="grid grid-cols-2 gap-2">
                                 <label className="block text-xs font-semibold text-slate-600">
@@ -400,14 +402,12 @@ export default function ShippingPromotionsPanel({ canEdit, readOnlyMessage, onNo
                                         onChange={(code) => patch({ code: code.toUpperCase() })} />
                                 )}
                                 <label className="block text-xs font-semibold text-slate-600">
-                                    Commence le (vide = tout de suite)
-                                    <input type="datetime-local" disabled={disabled} value={toLocalInput(promo.starts_at)}
+                                    {trWeb('web_text.commence_le_vide_tout_de_suite_f08c69', 'Commence le (vide = tout de suite)')} <input type="datetime-local" disabled={disabled} value={toLocalInput(promo.starts_at)}
                                         onChange={(event) => patch({ starts_at: fromLocalInput(event.target.value) })}
                                         className={`${inputClass} mt-1`} />
                                 </label>
                                 <label className="block text-xs font-semibold text-slate-600">
-                                    Se termine le (vide = sans fin)
-                                    <input type="datetime-local" disabled={disabled} value={toLocalInput(promo.ends_at)}
+                                    {trWeb('web_text.se_termine_le_vide_sans_fin_f47803', 'Se termine le (vide = sans fin)')} <input type="datetime-local" disabled={disabled} value={toLocalInput(promo.ends_at)}
                                         onChange={(event) => patch({ ends_at: fromLocalInput(event.target.value) })}
                                         className={`${inputClass} mt-1`} />
                                 </label>
@@ -415,10 +415,10 @@ export default function ShippingPromotionsPanel({ canEdit, readOnlyMessage, onNo
                                 <NumField label={t('shipping_promos.min_quantity')} value={promo.min_quantity} onChange={(min_quantity) => patch({ min_quantity })} />
                                 <NumField label={t('shipping_promos.usage_limit_total')} value={promo.usage_limit_total} onChange={(usage_limit_total) => patch({ usage_limit_total })} />
                                 <NumField label={t('shipping_promos.usage_limit_customer')} value={promo.usage_limit_per_customer} onChange={(usage_limit_per_customer) => patch({ usage_limit_per_customer })} />
-                                <ChoiceList label="Produits concernés" help="Aucun produit coché et aucune catégorie cochée = toute la boutique."
+                                <ChoiceList label={trWeb('web_text.produits_concernes_70ba3d', 'Produits concernés')} help="Aucun produit coché et aucune catégorie cochée = toute la boutique."
                                     options={productChoices} selected={promo.product_ids} disabled={disabled}
                                     onChange={(product_ids) => patch({ product_ids })} />
-                                <ChoiceList label="Catégories concernées" help="Tous les produits de la catégorie sont concernés."
+                                <ChoiceList label={trWeb('web_text.categories_concernees_a40ee5', 'Catégories concernées')} help="Tous les produits de la catégorie sont concernés."
                                     options={categoryChoices} selected={promo.category_ids} disabled={disabled}
                                     onChange={(category_ids) => patch({ category_ids })} />
                             </div>

@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../contexts/ThemeContext';
 import { Product, ProductComboComponent, ProductModifierGroup } from '../services/api';
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
+import i18n from '../services/i18n';
 
 type Props = {
   modifierGroups: ProductModifierGroup[];
@@ -106,7 +107,7 @@ export default function DishOptionsEditor({
     <View style={[styles.container, { borderColor: colors.glassBorder, backgroundColor: colors.glass }]}>
       <TouchableOpacity onPress={() => setExpanded((e) => !e)} style={styles.headerRow}>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: colors.text }]}>Options, suppléments & formule</Text>
+          <Text style={[styles.title, { color: colors.text }]}>{i18n.t('dish_options.options_supplements_formule', { defaultValue: "Options, suppléments & formule" }) }</Text>
           <Text style={{ color: colors.textMuted, fontSize: FontSize.xs }}>
             Sauces, cuissons, suppléments payants ou boisson de formule ({modifierGroups.length + comboComponents.length})
           </Text>
@@ -118,7 +119,7 @@ export default function DishOptionsEditor({
         <View style={{ gap: Spacing.md, marginTop: Spacing.sm }}>
           {/* Modifier groups */}
           <View style={{ gap: 8 }}>
-            <Text style={[styles.subTitle, { color: colors.text }]}>Options & Suppléments</Text>
+            <Text style={[styles.subTitle, { color: colors.text }]}>{i18n.t('dish_options.options_supplements', { defaultValue: "Options & Suppléments" }) }</Text>
             {modifierGroups.map((group) => {
               const draft = optionDrafts[group.id] || { name: '', price: '' };
               return (
@@ -137,7 +138,7 @@ export default function DishOptionsEditor({
                         onPress={() => onChangeModifiers(modifierGroups.map((g) => g.id === group.id ? { ...g, required: !g.required } : g))}
                       >
                         <Text style={{ color: group.required ? colors.warning : colors.textMuted, fontSize: 11, fontWeight: '700' }}>
-                          {group.required ? 'Obligatoire' : 'Facultatif'}
+                          {group.required ? i18n.t('dish_options.obligatoire', { defaultValue: "Obligatoire" }) : i18n.t('dish_options.facultatif', { defaultValue: "Facultatif" })}
                         </Text>
                       </TouchableOpacity>
                       <TouchableOpacity
@@ -174,14 +175,14 @@ export default function DishOptionsEditor({
                     <TextInput
                       value={draft.name}
                       onChangeText={(v) => setOptionDrafts((prev) => ({ ...prev, [group.id]: { ...draft, name: v } }))}
-                      placeholder="Ex. : Fromage, Algérienne..."
+                      placeholder={i18n.t('dish_options.ex_fromage_algerienne', { defaultValue: "Ex. : Fromage, Algérienne..." })}
                       placeholderTextColor={colors.textMuted}
                       style={[styles.smallInput, { flex: 2, color: colors.text, borderColor: colors.divider }]}
                     />
                     <TextInput
                       value={draft.price}
                       onChangeText={(v) => setOptionDrafts((prev) => ({ ...prev, [group.id]: { ...draft, price: v } }))}
-                      placeholder="+ Prix"
+                      placeholder={i18n.t('dish_options.prix', { defaultValue: "+ Prix" })}
                       keyboardType="numeric"
                       placeholderTextColor={colors.textMuted}
                       style={[styles.smallInput, { flex: 1, color: colors.text, borderColor: colors.divider }]}
@@ -266,7 +267,7 @@ export default function DishOptionsEditor({
                       </ScrollView>
                       {Boolean(draft.linkedProductId) && (
                         <View style={styles.inlineForm}>
-                          <Text style={{ color: colors.textMuted, fontSize: 11 }}>Quantité déstockée :</Text>
+                          <Text style={{ color: colors.textMuted, fontSize: 11 }}>{i18n.t('dish_options.quantite_destockee', { defaultValue: "Quantité déstockée :" }) }</Text>
                           <TextInput
                             value={draft.linkedQty || '1'}
                             onChangeText={(v) =>
@@ -289,19 +290,19 @@ export default function DishOptionsEditor({
               <TextInput
                 value={newGroupName}
                 onChangeText={setNewGroupName}
-                placeholder="Nouveau groupe (ex. : Sauces, Suppléments)"
+                placeholder={i18n.t('dish_options.nouveau_groupe_ex_sauces_supplements', { defaultValue: "Nouveau groupe (ex. : Sauces, Suppléments)" })}
                 placeholderTextColor={colors.textMuted}
                 style={[styles.smallInput, { flex: 1, color: colors.text, borderColor: colors.divider }]}
               />
               <TouchableOpacity onPress={addGroup} style={[styles.addTextBtn, { backgroundColor: colors.primary + '22', borderColor: colors.primary }]}>
-                <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>+ Groupe</Text>
+                <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>{i18n.t('dish_options.groupe', { defaultValue: "+ Groupe" }) }</Text>
               </TouchableOpacity>
             </View>
           </View>
 
           {/* Combo components */}
           <View style={{ gap: 8 }}>
-            <Text style={[styles.subTitle, { color: colors.text }]}>Formule / Menu (déstocke le choix)</Text>
+            <Text style={[styles.subTitle, { color: colors.text }]}>{i18n.t('dish_options.formule_menu_destocke_le_choix', { defaultValue: "Formule / Menu (déstocke le choix)" }) }</Text>
             {comboComponents.map((comp) => (
               <View key={comp.id} style={[styles.box, { borderColor: colors.divider, backgroundColor: colors.bgMid }]}>
                 <View style={styles.rowBetween}>
@@ -339,12 +340,12 @@ export default function DishOptionsEditor({
               <TextInput
                 value={newComboLabel}
                 onChangeText={setNewComboLabel}
-                placeholder="Ex. : Boisson au choix, Accompagnement..."
+                placeholder={i18n.t('dish_options.ex_boisson_au_choix_accompagnement', { defaultValue: "Ex. : Boisson au choix, Accompagnement..." })}
                 placeholderTextColor={colors.textMuted}
                 style={[styles.smallInput, { flex: 1, color: colors.text, borderColor: colors.divider }]}
               />
               <TouchableOpacity onPress={addComboComponent} style={[styles.addTextBtn, { backgroundColor: colors.secondary + '22', borderColor: colors.secondary }]}>
-                <Text style={{ color: colors.secondary, fontSize: 12, fontWeight: '700' }}>+ Choix formule</Text>
+                <Text style={{ color: colors.secondary, fontSize: 12, fontWeight: '700' }}>{i18n.t('dish_options.choix_formule', { defaultValue: "+ Choix formule" }) }</Text>
               </TouchableOpacity>
             </View>
           </View>

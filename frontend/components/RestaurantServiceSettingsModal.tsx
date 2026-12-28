@@ -29,6 +29,7 @@ import {
 } from '../../shared/restaurant';
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
 import KeyboardOverlay from './KeyboardOverlay';
+import i18n from '../services/i18n';
 
 type Props = {
   visible: boolean;
@@ -73,7 +74,7 @@ export default function RestaurantServiceSettingsModal({
       .catch((error: any) => {
         // Ne jamais présenter des valeurs par défaut comme la configuration réelle :
         // l'enregistrement reste bloqué tant que le chargement n'a pas réussi.
-        setLoadError(error?.message || 'Impossible de charger vos réglages actuels.');
+        setLoadError(error?.message || i18n.t('restaurant_service_settings.impossible_de_charger_vos_reglages_actuels', { defaultValue: "Impossible de charger vos réglages actuels." }));
       })
       .finally(() => setLoading(false));
   }, []);
@@ -93,11 +94,11 @@ export default function RestaurantServiceSettingsModal({
 
   const handleSave = async () => {
     if (loadError) {
-      Alert.alert('Réglages non chargés', 'Rechargez vos réglages actuels avant d’enregistrer, pour ne pas écraser votre configuration.');
+      Alert.alert(i18n.t('restaurant_service_settings.reglages_non_charges', { defaultValue: "Réglages non chargés" }), i18n.t('restaurant_service_settings.rechargez_vos_reglages_actuels_avant_denregistrer_pour_n', { defaultValue: "Rechargez vos réglages actuels avant d’enregistrer, pour ne pas écraser votre configuration." }));
       return;
     }
     if (form.kitchen_warning_minutes >= form.kitchen_urgency_minutes) {
-      Alert.alert('Délais cuisine', 'Le seuil « Attention » doit être inférieur au seuil « Urgent ».');
+      Alert.alert(i18n.t('restaurant_service_settings.delais_cuisine', { defaultValue: "Délais cuisine" }), i18n.t('restaurant_service_settings.le_seuil_attention_doit_etre_inferieur_au_seuil_urgent', { defaultValue: "Le seuil « Attention » doit être inférieur au seuil « Urgent »." }));
       return;
     }
     const parsedStations = stationsText
@@ -106,7 +107,7 @@ export default function RestaurantServiceSettingsModal({
       .filter(Boolean)
       .slice(0, 8);
     if (parsedStations.length === 0) {
-      Alert.alert('Postes de préparation', 'Indiquez au moins un poste (ex. Cuisine, Bar).');
+      Alert.alert(i18n.t('restaurant_service_settings.postes_de_preparation', { defaultValue: "Postes de préparation" }), i18n.t('restaurant_service_settings.indiquez_au_moins_un_poste_ex_cuisine_bar', { defaultValue: "Indiquez au moins un poste (ex. Cuisine, Bar)." }));
       return;
     }
     const payload: Partial<RestaurantServiceSettings> = {
@@ -121,10 +122,10 @@ export default function RestaurantServiceSettingsModal({
         DeviceEventEmitter.emit('restaurant:service-mode-changed', saved.restaurant_service_mode);
       }
       onSaved?.(saved);
-      Alert.alert('Réglages enregistrés', 'Votre fonctionnement de service a bien été mis à jour.');
+      Alert.alert(i18n.t('restaurant_service_settings.reglages_enregistres', { defaultValue: "Réglages enregistrés" }), i18n.t('restaurant_service_settings.votre_fonctionnement_de_service_a_bien_ete_mis_a_jour', { defaultValue: "Votre fonctionnement de service a bien été mis à jour." }));
       onClose();
     } catch (error: any) {
-      Alert.alert('Erreur', error?.message || 'Impossible d’enregistrer les réglages du service.');
+      Alert.alert(i18n.t('common.error', { defaultValue: "Erreur" }), error?.message || i18n.t('restaurant_service_settings.impossible_denregistrer_les_reglages_du_service', { defaultValue: "Impossible d’enregistrer les réglages du service." }));
     } finally {
       setSaving(false);
     }
@@ -151,7 +152,7 @@ export default function RestaurantServiceSettingsModal({
         <LinearGradient colors={[colors.bgDark, colors.bgMid]} style={styles.sheet}>
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.title, { color: colors.text }]}>Réglages du service</Text>
+              <Text style={[styles.title, { color: colors.text }]}>{i18n.t('restaurant_service_settings.reglages_du_service', { defaultValue: "Réglages du service" }) }</Text>
               <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
                 Adaptez Stockman à votre façon de servir et d’encaisser.
               </Text>
@@ -163,12 +164,12 @@ export default function RestaurantServiceSettingsModal({
 
           {loadError && !loading ? (
             <View style={{ padding: Spacing.lg, gap: 12 }}>
-              <Text style={{ color: colors.danger, fontWeight: '800' }}>Réglages actuels non chargés</Text>
+              <Text style={{ color: colors.danger, fontWeight: '800' }}>{i18n.t('restaurant_service_settings.reglages_actuels_non_charges', { defaultValue: "Réglages actuels non chargés" }) }</Text>
               <Text style={{ color: colors.textSecondary }}>
                 {loadError} Les valeurs affichées ne sont pas fiables et l’enregistrement est bloqué pour ne pas écraser votre configuration.
               </Text>
               <TouchableOpacity onPress={loadSettings} style={[styles.footerBtn, { backgroundColor: colors.primary }]}>
-                <Text style={{ color: '#fff', fontWeight: '800' }}>Réessayer</Text>
+                <Text style={{ color: '#fff', fontWeight: '800' }}>{i18n.t('common.retry', { defaultValue: "Réessayer" }) }</Text>
               </TouchableOpacity>
             </View>
           ) : loading ? (
@@ -176,14 +177,14 @@ export default function RestaurantServiceSettingsModal({
           ) : (
             <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.body, { paddingBottom: 28 }]} showsVerticalScrollIndicator={false}>
               {/* NIVEAU 1 : ESSENTIELS */}
-              <Text style={[styles.sectionHeader, { color: colors.primary }]}>Essentiels</Text>
+              <Text style={[styles.sectionHeader, { color: colors.primary }]}>{i18n.t('restaurant_service_settings.essentiels', { defaultValue: "Essentiels" }) }</Text>
 
               {!isBakery && (
                 <View style={styles.block}>
-                  <Text style={[styles.label, { color: colors.text }]}>Mode de service</Text>
+                  <Text style={[styles.label, { color: colors.text }]}>{i18n.t('restaurant_service_settings.mode_de_service', { defaultValue: "Mode de service" }) }</Text>
                   <View style={styles.rowWrap}>
                     {([
-                      { key: 'table', label: 'Service à table' },
+                      { key: 'table', label: i18n.t('restaurant_service_settings.service_a_table', { defaultValue: "Service à table" }) },
                       { key: 'counter', label: 'Comptoir / Fast-food' },
                       { key: 'hybrid', label: 'Hybride' },
                     ] as Array<{ key: RestaurantServiceMode; label: string }>).map((opt) => (
@@ -200,12 +201,12 @@ export default function RestaurantServiceSettingsModal({
               )}
 
               <View style={styles.block}>
-                <Text style={[styles.label, { color: colors.text }]}>Type de commande par défaut en caisse</Text>
+                <Text style={[styles.label, { color: colors.text }]}>{i18n.t('restaurant_service_settings.type_de_commande_par_defaut_en_caisse', { defaultValue: "Type de commande par défaut en caisse" }) }</Text>
                 <View style={styles.rowWrap}>
                   {([
-                    { key: 'dine_in', label: 'Sur place' },
-                    { key: 'takeaway', label: 'À emporter' },
-                    { key: 'delivery', label: 'Livraison' },
+                    { key: 'dine_in', label: i18n.t('restaurant_service_settings.sur_place', { defaultValue: "Sur place" }) },
+                    { key: 'takeaway', label: i18n.t('restaurant_service_settings.a_emporter', { defaultValue: "À emporter" }) },
+                    { key: 'delivery', label: i18n.t('orders_screen.livraison', { defaultValue: "Livraison" }) },
                   ] as Array<{ key: ServiceType; label: string }>).map((opt) => (
                     <TouchableOpacity
                       key={opt.key}
@@ -219,12 +220,12 @@ export default function RestaurantServiceSettingsModal({
               </View>
 
               <View style={styles.block}>
-                <Text style={[styles.label, { color: colors.text }]}>Quand encaisse-t-on le client ?</Text>
+                <Text style={[styles.label, { color: colors.text }]}>{i18n.t('restaurant_service_settings.quand_encaisse_t_on_le_client', { defaultValue: "Quand encaisse-t-on le client ?" }) }</Text>
                 <View style={styles.rowWrap}>
                   {([
-                    { key: 'before_prep', label: 'À la commande' },
+                    { key: 'before_prep', label: i18n.t('pos.production_mode_on_demand', { defaultValue: "À la commande" }) },
                     { key: 'after_meal', label: 'En fin de repas' },
-                    { key: 'both', label: 'Les deux' },
+                    { key: 'both', label: i18n.t('restaurant_service_settings.les_deux', { defaultValue: "Les deux" }) },
                   ] as Array<{ key: PaymentTiming; label: string }>).map((opt) => (
                     <TouchableOpacity
                       key={opt.key}
@@ -257,8 +258,8 @@ export default function RestaurantServiceSettingsModal({
                     placeholderTextColor={colors.textMuted}
                   />
                   {([
-                    { key: 'per_order', label: 'Par commande' },
-                    { key: 'per_item', label: 'Par article' },
+                    { key: 'per_order', label: i18n.t('restaurant_service_settings.par_commande', { defaultValue: "Par commande" }) },
+                    { key: 'per_item', label: i18n.t('restaurant_service_settings.par_article', { defaultValue: "Par article" }) },
                   ] as Array<{ key: PackagingFeeMode; label: string }>).map((opt) => (
                     <TouchableOpacity
                       key={opt.key}
@@ -273,10 +274,10 @@ export default function RestaurantServiceSettingsModal({
 
               {!isBakery && (
                 <View style={styles.block}>
-                  <Text style={[styles.label, { color: colors.text }]}>Délais d’alerte cuisine (en minutes)</Text>
+                  <Text style={[styles.label, { color: colors.text }]}>{i18n.t('restaurant_service_settings.delais_dalerte_cuisine_en_minutes', { defaultValue: "Délais d’alerte cuisine (en minutes)" }) }</Text>
                   <View style={{ flexDirection: 'row', gap: 12, marginTop: 4 }}>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.hint, { color: colors.warning }]}>Attention (orange)</Text>
+                      <Text style={[styles.hint, { color: colors.warning }]}>{i18n.t('restaurant_service_settings.attention_orange', { defaultValue: "Attention (orange)" }) }</Text>
                       <TextInput
                         style={[styles.numInput, { color: colors.text, borderColor: colors.divider, backgroundColor: colors.inputBg, marginTop: 4 }]}
                         keyboardType="numeric"
@@ -288,7 +289,7 @@ export default function RestaurantServiceSettingsModal({
                       />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.hint, { color: colors.danger }]}>Urgent (rouge)</Text>
+                      <Text style={[styles.hint, { color: colors.danger }]}>{i18n.t('restaurant_service_settings.urgent_rouge', { defaultValue: "Urgent (rouge)" }) }</Text>
                       <TextInput
                         style={[styles.numInput, { color: colors.text, borderColor: colors.divider, backgroundColor: colors.inputBg, marginTop: 4 }]}
                         keyboardType="numeric"
@@ -304,11 +305,11 @@ export default function RestaurantServiceSettingsModal({
               )}
 
               <View style={styles.block}>
-                <Text style={[styles.label, { color: colors.text }]}>En cas de rupture de stock sur un plat</Text>
+                <Text style={[styles.label, { color: colors.text }]}>{i18n.t('restaurant_service_settings.en_cas_de_rupture_de_stock_sur_un_plat', { defaultValue: "En cas de rupture de stock sur un plat" }) }</Text>
                 <View style={styles.rowWrap}>
                   {([
-                    { key: 'warn', label: 'Avertir sans bloquer' },
-                    { key: 'block', label: 'Bloquer la vente' },
+                    { key: 'warn', label: i18n.t('restaurant_service_settings.avertir_sans_bloquer', { defaultValue: "Avertir sans bloquer" }) },
+                    { key: 'block', label: i18n.t('restaurant_service_settings.bloquer_la_vente', { defaultValue: "Bloquer la vente" }) },
                   ] as Array<{ key: StockoutBehavior; label: string }>).map((opt) => (
                     <TouchableOpacity
                       key={opt.key}
@@ -323,11 +324,11 @@ export default function RestaurantServiceSettingsModal({
 
               {!isBakery && form.restaurant_service_mode !== 'counter' && (
                 <View style={styles.block}>
-                  <Text style={[styles.label, { color: colors.text }]}>Après l’encaissement d’une table</Text>
+                  <Text style={[styles.label, { color: colors.text }]}>{i18n.t('restaurant_service_settings.apres_lencaissement_dune_table', { defaultValue: "Après l’encaissement d’une table" }) }</Text>
                   <View style={styles.rowWrap}>
                     {([
                       { key: 'free', label: 'Libre tout de suite' },
-                      { key: 'cleaning', label: 'Passer en « À nettoyer »' },
+                      { key: 'cleaning', label: i18n.t('restaurant_service_settings.passer_en_a_nettoyer', { defaultValue: "Passer en « À nettoyer »" }) },
                     ] as Array<{ key: TableStatusAfterPay; label: string }>).map((opt) => (
                       <TouchableOpacity
                         key={opt.key}
@@ -371,7 +372,7 @@ export default function RestaurantServiceSettingsModal({
 
                   {!isBakery && (
                     <View style={styles.block}>
-                      <Text style={[styles.label, { color: colors.text }]}>Frais de service par défaut (%)</Text>
+                      <Text style={[styles.label, { color: colors.text }]}>{i18n.t('restaurant_service_settings.frais_de_service_par_defaut', { defaultValue: "Frais de service par défaut (%)" }) }</Text>
                       <View style={styles.rowWrap}>
                         {[0, 5, 10, 15].map((pct) => (
                           <TouchableOpacity
@@ -388,8 +389,8 @@ export default function RestaurantServiceSettingsModal({
 
                   <View style={styles.switchRow}>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.label, { color: colors.text }]}>Numéro d’appel client (#01, #02…)</Text>
-                      <Text style={[styles.hint, { color: colors.textMuted }]}>Remis à zéro chaque matin</Text>
+                      <Text style={[styles.label, { color: colors.text }]}>{i18n.t('restaurant_service_settings.numero_dappel_client_01_02', { defaultValue: "Numéro d’appel client (#01, #02…)" }) }</Text>
+                      <Text style={[styles.hint, { color: colors.textMuted }]}>{i18n.t('restaurant_service_settings.remis_a_zero_chaque_matin', { defaultValue: "Remis à zéro chaque matin" }) }</Text>
                     </View>
                     <Switch
                       value={form.enable_call_number}
@@ -400,8 +401,8 @@ export default function RestaurantServiceSettingsModal({
                   {!isBakery && (
                     <View style={styles.switchRow}>
                       <View style={{ flex: 1 }}>
-                        <Text style={[styles.label, { color: colors.text }]}>Alerte nouveau ticket en cuisine</Text>
-                        <Text style={[styles.hint, { color: colors.textMuted }]}>Vibration sur mobile, son sur web, à chaque nouveau ticket</Text>
+                        <Text style={[styles.label, { color: colors.text }]}>{i18n.t('restaurant_service_settings.alerte_nouveau_ticket_en_cuisine', { defaultValue: "Alerte nouveau ticket en cuisine" }) }</Text>
+                        <Text style={[styles.hint, { color: colors.textMuted }]}>{i18n.t('restaurant_service_settings.vibration_sur_mobile_son_sur_web_a_chaque_nouveau_ticket', { defaultValue: "Vibration sur mobile, son sur web, à chaque nouveau ticket" }) }</Text>
                       </View>
                       <Switch
                         value={form.kitchen_sound_alert}
@@ -412,14 +413,14 @@ export default function RestaurantServiceSettingsModal({
 
                   <View style={styles.switchRow}>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.label, { color: colors.text }]}>Activer les pourboires en caisse</Text>
+                      <Text style={[styles.label, { color: colors.text }]}>{i18n.t('restaurant_service_settings.activer_les_pourboires_en_caisse', { defaultValue: "Activer les pourboires en caisse" }) }</Text>
                     </View>
                     <Switch value={form.enable_tips} onValueChange={(v) => updateField('enable_tips', v)} />
                   </View>
 
                   <View style={styles.switchRow}>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.label, { color: colors.text }]}>Client obligatoire en livraison</Text>
+                      <Text style={[styles.label, { color: colors.text }]}>{i18n.t('restaurant_service_settings.client_obligatoire_en_livraison', { defaultValue: "Client obligatoire en livraison" }) }</Text>
                       <Text style={[styles.hint, { color: colors.textMuted }]}>
                         Demande d’associer un client avant d’encaisser une livraison
                       </Text>
@@ -433,7 +434,7 @@ export default function RestaurantServiceSettingsModal({
                   {!isBakery && form.restaurant_service_mode !== 'counter' && (
                     <View style={styles.switchRow}>
                       <View style={{ flex: 1 }}>
-                        <Text style={[styles.label, { color: colors.text }]}>Nombre de couverts obligatoire</Text>
+                        <Text style={[styles.label, { color: colors.text }]}>{i18n.t('restaurant_service_settings.nombre_de_couverts_obligatoire', { defaultValue: "Nombre de couverts obligatoire" }) }</Text>
                       </View>
                       <Switch
                         value={form.require_covers}
@@ -496,7 +497,7 @@ export default function RestaurantServiceSettingsModal({
               style={[styles.footerBtn, { backgroundColor: colors.divider }]}
               disabled={saving}
             >
-              <Text style={{ color: colors.text, fontWeight: '700' }}>Annuler</Text>
+              <Text style={{ color: colors.text, fontWeight: '700' }}>{i18n.t('common.cancel', { defaultValue: "Annuler" }) }</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={handleSave}
@@ -506,7 +507,7 @@ export default function RestaurantServiceSettingsModal({
               {saving ? (
                 <ActivityIndicator color="#fff" size="small" />
               ) : (
-                <Text style={{ color: '#fff', fontWeight: '800' }}>Enregistrer les réglages</Text>
+                <Text style={{ color: '#fff', fontWeight: '800' }}>{i18n.t('customer_accounts.save_settings', { defaultValue: "Enregistrer les réglages" }) }</Text>
               )}
             </TouchableOpacity>
           </View>

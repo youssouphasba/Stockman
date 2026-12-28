@@ -5,22 +5,23 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ShieldCheck, ShieldAlert, Download, RefreshCw, FileCheck2, ScrollText } from 'lucide-react';
 import { fiscal } from '../services/api';
+import { trWeb } from '../lib/webText';
 
 type PeriodType = 'day' | 'month' | 'year';
 
 const PAYMENT_LABELS: Record<string, string> = {
-    cash: 'Espèces',
-    mobile_money: 'Mobile Money',
-    wave: 'Wave',
-    orange_money: 'Orange Money',
-    card: 'Carte',
-    transfer: 'Virement',
-    credit: 'À crédit',
-    online: 'En ligne',
-    stripe: 'Stripe',
+    get cash() { return trWeb('web_text.especes_b7679d', 'Espèces'); },
+    get mobile_money() { return trWeb('web_text.mobile_money_6a38d1', 'Mobile Money'); },
+    get wave() { return trWeb('web_text.wave_a24d60', 'Wave'); },
+    get orange_money() { return trWeb('web_text.orange_money_578246', 'Orange Money'); },
+    get card() { return trWeb('web_text.carte_8bb683', 'Carte'); },
+    get transfer() { return trWeb('web_text.virement_afbaf9', 'Virement'); },
+    get credit() { return trWeb('web_text.a_credit_43bb29', 'À crédit'); },
+    get online() { return trWeb('web_text.en_ligne_2810e2', 'En ligne'); },
+    get stripe() { return trWeb('web_text.stripe_4d08ec', 'Stripe'); },
     bank: 'Banque',
-    check: 'Chèque',
-    cheque: 'Chèque',
+    get check() { return trWeb('web_text.cheque_8bbb89', 'Chèque'); },
+    get cheque() { return trWeb('web_text.cheque_8bbb89', 'Chèque'); },
 };
 
 // Registre inaltérable des ventes et règlements (par boutique) :
@@ -146,7 +147,7 @@ export default function FiscalLedgerCard({
                             <h3 className="text-lg font-black text-white">{t('fiscal.title', 'Registre des ventes')}</h3>
                             {status && (
                                 <span className={`rounded-full border px-2 py-0.5 text-[10px] font-black uppercase tracking-widest ${status.signed ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-amber-500/30 bg-amber-500/10 text-amber-300'}`}>
-                                    {status.signed ? 'Signé HMAC' : 'Non signé'}
+                                    {status.signed ? trWeb('web_text.signe_hmac_5a869b', 'Signé HMAC') : trWeb('web_text.non_signe_2aaa47', 'Non signé')}
                                 </span>
                             )}
                         </div>
@@ -165,7 +166,7 @@ export default function FiscalLedgerCard({
                             disabled={attestationLoading}
                             className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold text-slate-200 hover:bg-white/10 disabled:opacity-50"
                         >
-                            <FileCheck2 size={14} /> {attestationLoading ? 'Préparation…' : 'Attestation fiscale'}
+                            <FileCheck2 size={14} /> {attestationLoading ? trWeb('web_text.preparation_47305e', 'Préparation…') : 'Attestation fiscale'}
                         </button>
                     )}
                     <Button variant="primary" size="sm"
@@ -185,7 +186,7 @@ export default function FiscalLedgerCard({
                     <div className="rounded-xl bg-white/5 border border-white/10 p-4">
                         <p className="text-[10px] uppercase tracking-widest text-slate-500">{t('fiscal.entries', 'Inscriptions')}</p>
                         <p className="mt-1 text-xl font-black text-white">{status.entries}</p>
-                        <p className="text-[11px] text-slate-500 mt-0.5">{status.events || 0} événement(s) JET</p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">{status.events || 0} {trWeb('web_text.evenement_s_jet_d7ca05', 'événement(s) JET')}</p>
                     </div>
                     <div className="rounded-xl bg-white/5 border border-white/10 p-4">
                         <p className="text-[10px] uppercase tracking-widest text-slate-500">{t('fiscal.cumulative', 'CA cumulé')}</p>
@@ -249,8 +250,7 @@ export default function FiscalLedgerCard({
                                         <p className="text-sm font-bold text-white">{closure.period_key}</p>
                                         {closure.zero_activity && (
                                             <span className="rounded-full border border-slate-500/40 bg-slate-500/15 px-2 py-0.5 text-[10px] font-bold text-slate-300">
-                                                Aucun mouvement (zéro)
-                                            </span>
+                                                {trWeb('web_text.aucun_mouvement_zero_8910d2', 'Aucun mouvement (zéro)')} </span>
                                         )}
                                     </div>
                                     <p className="text-xs text-slate-400">
@@ -276,7 +276,7 @@ export default function FiscalLedgerCard({
                                     )}
                                     {(closure.totals?.debt_payments_count || 0) + (closure.totals?.debt_payments_cancelled_count || 0) > 0 && (
                                         <p className="text-[11px] text-emerald-300/80">
-                                            Règlements de dettes : {formatCurrency(Number(closure.totals?.debt_payments_net_total) || 0)}
+                                            {trWeb('web_text.reglements_de_dettes_31fe78', 'Règlements de dettes :')} {formatCurrency(Number(closure.totals?.debt_payments_net_total) || 0)}
                                             {debtMethods.length > 0 ? ` (${debtMethods.map(([m, amt]) => `${PAYMENT_LABELS[m] || m} ${formatCurrency(Number(amt) || 0)}`).join(', ')})` : ''}
                                         </p>
                                     )}
@@ -301,12 +301,12 @@ export default function FiscalLedgerCard({
                     onClick={() => void toggleEvents()}
                     className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-widest text-slate-300 hover:text-white"
                 >
-                    <ScrollText size={14} /> {showEvents ? 'Masquer le journal des événements (JET)' : 'Afficher le journal des événements (JET)'}
+                    <ScrollText size={14} /> {showEvents ? trWeb('web_text.masquer_le_journal_des_evenements_jet_8d7bdb', 'Masquer le journal des événements (JET)') : trWeb('web_text.afficher_le_journal_des_evenements_jet_64573f', 'Afficher le journal des événements (JET)')}
                 </button>
                 {showEvents && (
                     <div className="mt-3 max-h-64 overflow-y-auto custom-scrollbar divide-y divide-white/5 rounded-xl border border-white/10 bg-black/20 px-4">
                         {events.length === 0 ? (
-                            <p className="py-3 text-xs text-slate-400">Aucun événement technique enregistré pour l'instant.</p>
+                            <p className="py-3 text-xs text-slate-400">{trWeb('web_text.aucun_evenement_technique_enregistre_pour_l_731115', 'Aucun événement technique enregistré pour l\'instant.')}</p>
                         ) : events.map((ev) => (
                             <div key={ev.seq} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                                 <div>

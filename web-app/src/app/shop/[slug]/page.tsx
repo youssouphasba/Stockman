@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import StorefrontClient from './StorefrontClient';
-import { fetchShopBySlug, requestOrigin, shopJsonLd, shopMetadata } from '../../../storefront/server';
+import { fetchShopBySlug, requestLanguage, requestOrigin, shopJsonLd, shopMetadata } from '../../../storefront/server';
 
 type PageProps = {
   params: Promise<{ slug: string }>;
@@ -9,7 +9,7 @@ type PageProps = {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  return shopMetadata(await fetchShopBySlug(slug), await requestOrigin());
+  return shopMetadata(await fetchShopBySlug(slug), await requestOrigin(), await requestLanguage());
 }
 
 export default async function ShopPage({ params }: PageProps) {
@@ -19,7 +19,7 @@ export default async function ShopPage({ params }: PageProps) {
   if (!payload?.site?.slug) notFound();
   // Ancien préfixe : redirection temporaire vers la nouvelle adresse pendant 90 jours.
   if (payload.site.slug !== slug) redirect(payload.site.base_url);
-  const jsonLd = shopJsonLd(payload, origin);
+  const jsonLd = shopJsonLd(payload, origin, await requestLanguage());
   return (
     <>
       {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />}

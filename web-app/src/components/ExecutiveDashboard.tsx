@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next';
 import KpiCard from './analytics/KpiCard';
 import AnalyticsKpiDetailsModal from './analytics/AnalyticsKpiDetailsModal';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
+import { trWeb, getWebLocale } from '../lib/webText';
 
 interface ExecutiveDashboardProps {
     onNavigate?: (tab: string) => void;
@@ -31,14 +32,14 @@ interface ExecutiveDashboardProps {
 
 function formatCurrency(amount: number, currency = 'XOF') {
     try {
-        return new Intl.NumberFormat('fr-FR', {
+        return new Intl.NumberFormat(getWebLocale(), {
             style: 'currency',
             currency,
             minimumFractionDigits: moneyFractionDigits(amount || 0, currency),
             maximumFractionDigits: moneyFractionDigits(amount || 0, currency),
         }).format(amount || 0);
     } catch {
-        return `${(amount || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
+        return `${(amount || 0).toLocaleString(getWebLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
     }
 }
 
@@ -69,7 +70,7 @@ export default function ExecutiveDashboard({ onNavigate, canUseAdvancedAnalytics
         supplier_id: filters.supplierId || undefined,
     };
     const periodLabel = hasCustomRange
-        ? `Du ${new Date(filters.startDate).toLocaleDateString('fr-FR')} au ${new Date(filters.endDate).toLocaleDateString('fr-FR')}`
+        ? trWeb('web_text.du_au_2e8725', 'Du {{v0}} au {{v1}}', { v0: (new Date(filters.startDate).toLocaleDateString(getWebLocale())), v1: (new Date(filters.endDate).toLocaleDateString(getWebLocale())) })
         : `${filters.days} derniers jours`;
 
     useEffect(() => {
@@ -120,7 +121,7 @@ export default function ExecutiveDashboard({ onNavigate, canUseAdvancedAnalytics
     if (error || !overview) {
         return (
             <div className="m-6 rounded-3xl border border-rose-500/20 bg-rose-500/10 p-6 text-rose-200">
-                {error || 'Aucune donnee analytique disponible.'}
+                {error || trWeb('web_text.aucune_donnee_analytique_disponible_fa4450', 'Aucune donnee analytique disponible.')}
             </div>
         );
     }
@@ -183,22 +184,22 @@ export default function ExecutiveDashboard({ onNavigate, canUseAdvancedAnalytics
 
     const executiveSteps: GuideStep[] = [
         {
-            title: 'Rôle du cockpit exécutif',
-            content: "Ce tableau de bord sert à piloter un commerce avec une lecture consolidée du chiffre d'affaires, de la marge, du stock et des priorités d'action.",
+            title: trWeb('web_text.role_du_cockpit_executif_5ddeb8', 'Rôle du cockpit exécutif'),
+            content: trWeb('web_text.ce_tableau_de_bord_sert_a_08a2a1', 'Ce tableau de bord sert à piloter un commerce avec une lecture consolidée du chiffre d\'affaires, de la marge, du stock et des priorités d\'action.'),
         },
         {
-            title: "Utilisation de l'IA",
-            content: "Les blocs IA de ce dashboard aident à lire la santé du commerce, estimer la fin de mois, explorer les données en langage naturel et faire ressortir les actions utiles.",
+            title: trWeb('web_text.utilisation_de_l_ia_e1b549', 'Utilisation de l\'IA'),
+            content: trWeb('web_text.les_blocs_ia_de_ce_dashboard_2657d3', 'Les blocs IA de ce dashboard aident à lire la santé du commerce, estimer la fin de mois, explorer les données en langage naturel et faire ressortir les actions utiles.'),
             details: [
-                { label: 'Santé business', description: "Le score résume plusieurs signaux métier. Il apparaît quand l'analyse peut être calculée à partir de vos données réelles.", type: 'card' },
-                { label: 'Projection fin de mois', description: "Cette carte estime le chiffre d'affaires de fin de mois. Elle devient utile quand l'historique de ventes est suffisant.", type: 'card' },
-                { label: 'Recherche langage naturel', description: "Posez une question libre pour interroger vos données. Le résultat n'apparaît qu'après clic sur Chercher.", type: 'button' },
-                { label: 'Conseils du moment', description: "Les conseils apparaissent seulement quand une situation utile est détectée. L'absence de conseil ne signifie pas une panne.", type: 'tip' },
+                { label: trWeb('web_text.sante_business_5e14ad', 'Santé business'), description: trWeb('web_text.le_score_resume_plusieurs_signaux_metier_ecebcb', 'Le score résume plusieurs signaux métier. Il apparaît quand l\'analyse peut être calculée à partir de vos données réelles.'), type: 'card' },
+                { label: trWeb('web_text.projection_fin_de_mois_b6fa6d', 'Projection fin de mois'), description: trWeb('web_text.cette_carte_estime_le_chiffre_d_ef69a1', 'Cette carte estime le chiffre d\'affaires de fin de mois. Elle devient utile quand l\'historique de ventes est suffisant.'), type: 'card' },
+                { label: 'Recherche langage naturel', description: trWeb('web_text.posez_une_question_libre_pour_interroger_bce3ed', 'Posez une question libre pour interroger vos données. Le résultat n\'apparaît qu\'après clic sur Chercher.'), type: 'button' },
+                { label: trWeb('web_text.conseils_du_moment_cd8ce8', 'Conseils du moment'), description: trWeb('web_text.les_conseils_apparaissent_seulement_quand_une_f52231', 'Les conseils apparaissent seulement quand une situation utile est détectée. L\'absence de conseil ne signifie pas une panne.'), type: 'tip' },
             ],
         },
         {
-            title: 'KPI et détails',
-            content: "Les cartes KPI du haut donnent la vue de synthèse. Cliquez sur une carte pour ouvrir le détail analytique correspondant.",
+            title: trWeb('web_text.kpi_et_details_965089', 'KPI et détails'),
+            content: trWeb('web_text.les_cartes_kpi_du_haut_donnent_462327', 'Les cartes KPI du haut donnent la vue de synthèse. Cliquez sur une carte pour ouvrir le détail analytique correspondant.'),
         },
     ];
 
@@ -240,7 +241,7 @@ export default function ExecutiveDashboard({ onNavigate, canUseAdvancedAnalytics
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
                 <KpiCard
                     icon={CircleDollarSign}
-                    label="Chiffre d'affaires"
+                    label={trWeb('web_text.chiffre_d_affaires_0a341b', 'Chiffre d\'affaires')}
                     value={formatCurrency(kpis.revenue, currency)}
                     hint={periodLabel}
                     delta={toPercent(kpis.revenue_delta)}
@@ -248,7 +249,7 @@ export default function ExecutiveDashboard({ onNavigate, canUseAdvancedAnalytics
                 />
                 <KpiCard
                     icon={TrendingUp}
-                    label="Marge brute"
+                    label={trWeb('web_text.marge_brute_72223e', 'Marge brute')}
                     value={formatCurrency(kpis.gross_profit, currency)}
                     hint={t('executive_text.margin_hint')}
                     delta={toPercent(kpis.gross_profit_delta)}
@@ -256,7 +257,7 @@ export default function ExecutiveDashboard({ onNavigate, canUseAdvancedAnalytics
                 />
                 <KpiCard
                     icon={ShoppingCart}
-                    label="Panier moyen"
+                    label={trWeb('web_text.panier_moyen_e9ce57', 'Panier moyen')}
                     value={formatCurrency(kpis.average_ticket, currency)}
                     hint={t('executive_text.sales_hint', { count: kpis.sales_count, period: periodLabel })}
                     delta={toPercent(kpis.average_ticket_delta)}
@@ -271,7 +272,7 @@ export default function ExecutiveDashboard({ onNavigate, canUseAdvancedAnalytics
                 />
                 <KpiCard
                     icon={Repeat}
-                    label="Rotation du stock"
+                    label={trWeb('web_text.rotation_du_stock_4cf23a', 'Rotation du stock')}
                     value={`${kpis.stock_turnover_ratio.toFixed(2)}x`}
                     hint={t('executive_text.turnover_hint')}
                     onClick={() => openDetail('stock_turnover_ratio')}
@@ -279,22 +280,22 @@ export default function ExecutiveDashboard({ onNavigate, canUseAdvancedAnalytics
                 <KpiCard
                     icon={Package}
                     label="Produits a stock bas"
-                    value={kpis.low_stock_count.toLocaleString('fr-FR')}
+                    value={kpis.low_stock_count.toLocaleString(getWebLocale())}
                     hint="Produits a traiter rapidement"
                     onClick={() => openDetail('low_stock_count')}
                 />
                 <KpiCard
                     icon={AlertTriangle}
-                    label="Ruptures"
-                    value={kpis.out_of_stock_count.toLocaleString('fr-FR')}
+                    label={trWeb('web_text.ruptures_d11d4f', 'Ruptures')}
+                    value={kpis.out_of_stock_count.toLocaleString(getWebLocale())}
                     hint="Produits a zero stock"
                     onClick={() => openDetail('out_of_stock_count')}
                 />
                 <KpiCard
                     icon={Clock3}
                     label="Stock dormant"
-                    value={kpis.dormant_products_count.toLocaleString('fr-FR')}
-                    hint="Aucune vente depuis 30 jours"
+                    value={kpis.dormant_products_count.toLocaleString(getWebLocale())}
+                    hint={trWeb('web_text.aucune_vente_depuis_30_jours_b58ca2', 'Aucune vente depuis 30 jours')}
                     onClick={() => openDetail('dormant_products_count')}
                 />
             </div>
@@ -304,7 +305,7 @@ export default function ExecutiveDashboard({ onNavigate, canUseAdvancedAnalytics
                 <div className="rounded-3xl border border-emerald-500/15 bg-gradient-to-br from-emerald-500/8 to-transparent p-6">
                     <div className="flex items-center gap-2">
                         <Activity size={18} className="text-emerald-400" />
-                        <p className="text-xs font-black uppercase tracking-[0.2em] text-emerald-300">Santé business</p>
+                        <p className="text-xs font-black uppercase tracking-[0.2em] text-emerald-300">{trWeb('web_text.sante_business_5e14ad', 'Santé business')}</p>
                     </div>
                     {healthScore ? (
                         <>
@@ -332,10 +333,10 @@ export default function ExecutiveDashboard({ onNavigate, canUseAdvancedAnalytics
                                 </div>
                                 <div className="flex-1 space-y-3">
                                     {[
-                                        { key: 'margin', label: 'Marge', max: 30 },
-                                        { key: 'rotation', label: 'Rotation', max: 20 },
-                                        { key: 'debt_recovery', label: 'Recouvrement', max: 20 },
-                                        { key: 'trend', label: 'Tendance CA', max: 30 },
+                                        { key: 'margin', label: trWeb('web_text.marge_d9ef1a', 'Marge'), max: 30 },
+                                        { key: 'rotation', label: trWeb('web_text.rotation_906fe5', 'Rotation'), max: 20 },
+                                        { key: 'debt_recovery', label: trWeb('web_text.recouvrement_0411a0', 'Recouvrement'), max: 20 },
+                                        { key: 'trend', label: trWeb('web_text.tendance_ca_f3a677', 'Tendance CA'), max: 30 },
                                     ].map(({ key, label, max }) => {
                                         const value = healthScore.components?.[key] ?? 0;
                                         const percent = max > 0 ? (value / max) * 100 : 0;
@@ -356,19 +357,19 @@ export default function ExecutiveDashboard({ onNavigate, canUseAdvancedAnalytics
                             </div>
                         </>
                     ) : (
-                        <p className="mt-5 text-sm text-slate-500">Le score apparaîtra dès que l’analyse pourra être calculée à partir de vos données.</p>
+                        <p className="mt-5 text-sm text-slate-500">{trWeb('web_text.le_score_apparaitra_des_que_l_002456', 'Le score apparaîtra dès que l’analyse pourra être calculée à partir de vos données.')}</p>
                     )}
                 </div>
 
                 <div className="rounded-3xl border border-violet-500/15 bg-gradient-to-br from-violet-500/8 to-transparent p-6">
                     <div className="flex items-center gap-2">
                         <Target size={18} className="text-violet-400" />
-                        <p className="text-xs font-black uppercase tracking-[0.2em] text-violet-300">Projection fin de mois</p>
+                        <p className="text-xs font-black uppercase tracking-[0.2em] text-violet-300">{trWeb('web_text.projection_fin_de_mois_b6fa6d', 'Projection fin de mois')}</p>
                     </div>
                     {prediction ? (
                         <div className="mt-5">
                             <p className="text-3xl font-black text-white">{formatCurrency(prediction.projected_revenue, currency)}</p>
-                            <p className="mt-1 text-xs font-bold uppercase tracking-widest text-slate-500">Estimé fin de mois</p>
+                            <p className="mt-1 text-xs font-bold uppercase tracking-widest text-slate-500">{trWeb('web_text.estime_fin_de_mois_ca458d', 'Estimé fin de mois')}</p>
                             <div className="mt-5">
                                 <div className="mb-1 flex items-center justify-between text-[11px] text-slate-400">
                                     <span>Actuel : {formatCurrency(prediction.current_revenue, currency)}</span>
@@ -391,14 +392,14 @@ export default function ExecutiveDashboard({ onNavigate, canUseAdvancedAnalytics
                             </div>
                             <p className="mt-3 text-[10px] font-black uppercase tracking-widest text-slate-600">
                                 {prediction.confidence === 'high'
-                                    ? 'Confiance élevée'
+                                    ? trWeb('web_text.confiance_elevee_bc1e4c', 'Confiance élevée')
                                     : prediction.confidence === 'medium'
-                                        ? 'Confiance moyenne'
-                                        : 'Confiance faible'}
+                                        ? trWeb('web_text.confiance_moyenne_c1e715', 'Confiance moyenne')
+                                        : trWeb('web_text.confiance_faible_6291dd', 'Confiance faible')}
                             </p>
                         </div>
                     ) : (
-                        <p className="mt-5 text-sm text-slate-500">La projection mensuelle s’affichera dès qu’il y aura assez d’historique pour l’estimation.</p>
+                        <p className="mt-5 text-sm text-slate-500">{trWeb('web_text.la_projection_mensuelle_s_affichera_des_fc675d', 'La projection mensuelle s’affichera dès qu’il y aura assez d’historique pour l’estimation.')}</p>
                     )}
                 </div>
             </section>
@@ -418,7 +419,7 @@ export default function ExecutiveDashboard({ onNavigate, canUseAdvancedAnalytics
                                 setNlQuery(e.target.value);
                                 setNlResult(null);
                             }}
-                            placeholder="Posez une question… ex : top produits ce mois, stock bas, dettes clients"
+                            placeholder={trWeb('web_text.posez_une_question_ex_top_produits_855d3e', 'Posez une question… ex : top produits ce mois, stock bas, dettes clients')}
                             className="w-full rounded-2xl border border-white/10 bg-white/5 py-3 pl-11 pr-4 text-sm text-white outline-none transition focus:border-primary/40"
                         />
                     </div>
@@ -439,26 +440,26 @@ export default function ExecutiveDashboard({ onNavigate, canUseAdvancedAnalytics
                                 {nlResult.data.slice(0, 12).map((item: any, index: number) => (
                                     <div key={`${item.label || 'item'}-${index}`} className="rounded-xl border border-white/5 bg-surface/80 p-3">
                                         <p className="truncate text-[10px] font-black uppercase tracking-widest text-slate-500">{item.label}</p>
-                                        <p className="mt-1 text-sm font-black text-white">{typeof item.value === 'number' ? item.value.toLocaleString('fr-FR') : item.value}</p>
-                                        {item.revenue != null && <p className="mt-1 text-[10px] text-slate-500">{item.revenue.toLocaleString('fr-FR')} CA</p>}
-                                        {item.threshold != null && <p className="mt-1 text-[10px] text-rose-400">Seuil : {item.threshold}</p>}
+                                        <p className="mt-1 text-sm font-black text-white">{typeof item.value === 'number' ? item.value.toLocaleString(getWebLocale()) : item.value}</p>
+                                        {item.revenue != null && <p className="mt-1 text-[10px] text-slate-500">{item.revenue.toLocaleString(getWebLocale())} {trWeb('web_text.ca_09acbb', 'CA')}</p>}
+                                        {item.threshold != null && <p className="mt-1 text-[10px] text-rose-400">{trWeb('web_text.seuil_6083b9', 'Seuil :')} {item.threshold}</p>}
                                     </div>
                                 ))}
                             </div>
                         )}
                         {nlResult.resolved_by === 'llm' && (
-                            <p className="mt-3 text-[10px] italic text-slate-600">Interprété par IA</p>
+                            <p className="mt-3 text-[10px] italic text-slate-600">{trWeb('web_text.interprete_par_ia_7979f1', 'Interprété par IA')}</p>
                         )}
                     </div>
                 ) : (
-                    <p className="mt-4 text-sm text-slate-500">Utilise une question libre pour explorer rapidement tes données métier.</p>
+                    <p className="mt-4 text-sm text-slate-500">{trWeb('web_text.utilise_une_question_libre_pour_explorer_6569f0', 'Utilise une question libre pour explorer rapidement tes données métier.')}</p>
                 )}
             </section>
 
             <section className="mt-6 rounded-3xl border border-amber-500/15 bg-amber-500/5 p-6">
                 <div className="flex items-center gap-2">
                     <AlertTriangle size={16} className="text-amber-400" />
-                    <p className="text-xs font-black uppercase tracking-[0.2em] text-amber-300">Conseils du moment</p>
+                    <p className="text-xs font-black uppercase tracking-[0.2em] text-amber-300">{trWeb('web_text.conseils_du_moment_cd8ce8', 'Conseils du moment')}</p>
                 </div>
                 {contextualTips.length > 0 ? (
                     <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
@@ -474,7 +475,7 @@ export default function ExecutiveDashboard({ onNavigate, canUseAdvancedAnalytics
                         ))}
                     </div>
                 ) : (
-                    <p className="mt-4 text-sm text-slate-500">Les conseils proactifs apparaîtront ici dès qu’une situation utile à signaler sera détectée.</p>
+                    <p className="mt-4 text-sm text-slate-500">{trWeb('web_text.les_conseils_proactifs_apparaitront_ici_des_cabc64', 'Les conseils proactifs apparaîtront ici dès qu’une situation utile à signaler sera détectée.')}</p>
                 )}
             </section>
 
@@ -500,21 +501,20 @@ export default function ExecutiveDashboard({ onNavigate, canUseAdvancedAnalytics
                     <div className="flex items-center justify-between gap-3">
                         <div>
                             <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Top produits</p>
-                            <h2 className="mt-2 text-xl font-black text-white">Ce qui tire le chiffre d'affaires</h2>
+                            <h2 className="mt-2 text-xl font-black text-white">{trWeb('web_text.ce_qui_tire_le_chiffre_d_1a3a44', 'Ce qui tire le chiffre d\'affaires')}</h2>
                         </div>
                     </div>
 
                     <div className="mt-5 overflow-hidden rounded-2xl border border-white/10">
                         <div className="grid grid-cols-[1.5fr_0.7fr_0.8fr_0.8fr] bg-white/5 px-4 py-3 text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">
-                            <span>Produit</span>
-                            <span className="text-right">Qte</span>
-                            <span className="text-right">CA</span>
-                            <span className="text-right">Marge</span>
+                            <span>{trWeb('web_text.produit_ff673d', 'Produit')}</span>
+                            <span className="text-right">{trWeb('web_text.qte_17cabb', 'Qte')}</span>
+                            <span className="text-right">{trWeb('web_text.ca_09acbb', 'CA')}</span>
+                            <span className="text-right">{trWeb('web_text.marge_d9ef1a', 'Marge')}</span>
                         </div>
                         {topProducts.length === 0 ? (
                             <div className="px-4 py-8 text-center text-sm text-slate-500">
-                                Aucun produit vendu sur la periode filtree.
-                            </div>
+                                {trWeb('web_text.aucun_produit_vendu_sur_la_periode_f675c8', 'Aucun produit vendu sur la periode filtree.')} </div>
                         ) : (
                             topProducts.map((product) => (
                                 <div
@@ -522,7 +522,7 @@ export default function ExecutiveDashboard({ onNavigate, canUseAdvancedAnalytics
                                     className="grid grid-cols-[1.5fr_0.7fr_0.8fr_0.8fr] items-center border-t border-white/5 px-4 py-3 text-sm"
                                 >
                                     <span className="truncate font-bold text-white">{product.name}</span>
-                                    <span className="text-right text-slate-300">{product.quantity.toLocaleString('fr-FR')}</span>
+                                    <span className="text-right text-slate-300">{product.quantity.toLocaleString(getWebLocale())}</span>
                                     <span className="text-right font-bold text-emerald-400">{formatCurrency(product.revenue, currency)}</span>
                                     <span className="text-right text-slate-300">{formatCurrency(product.gross_profit, currency)}</span>
                                 </div>
@@ -533,7 +533,7 @@ export default function ExecutiveDashboard({ onNavigate, canUseAdvancedAnalytics
 
                 <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-6">
                     <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">{t('executive_text.top_categories')}</p>
-                    <h2 className="mt-2 text-xl font-black text-white">Les rayons qui performent</h2>
+                    <h2 className="mt-2 text-xl font-black text-white">{trWeb('web_text.les_rayons_qui_performent_f86d0c', 'Les rayons qui performent')}</h2>
 
                     <div className="mt-6 space-y-4">
                         {topCategories.length === 0 ? (
@@ -549,7 +549,7 @@ export default function ExecutiveDashboard({ onNavigate, canUseAdvancedAnalytics
                                         <div className="mb-2 flex items-center justify-between gap-4">
                                             <div>
                                                 <p className="font-black text-white">{category.name}</p>
-                                                <p className="text-xs text-slate-500">{category.quantity.toLocaleString('fr-FR')} unites</p>
+                                                <p className="text-xs text-slate-500">{category.quantity.toLocaleString(getWebLocale())} unites</p>
                                             </div>
                                             <div className="text-right">
                                                 <p className="font-black text-emerald-400">{formatCurrency(category.revenue, currency)}</p>

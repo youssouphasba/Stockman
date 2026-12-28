@@ -1,3 +1,4 @@
+import { getActiveLocale } from '../utils/activeLocale';
 ﻿import React, { useEffect, useState, useRef, useCallback } from 'react';
 import {
   View,
@@ -168,7 +169,7 @@ export default function ChatModal({ visible, onClose, partnerId, partnerName }: 
     if (diffHours < 24) return `${diffHours}h`;
     const diffDays = Math.floor(diffHours / 24);
     if (diffDays < 7) return `${diffDays}j`;
-    return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+    return d.toLocaleDateString(getActiveLocale(), { day: 'numeric', month: 'short' });
   }
 
   const renderMessage = useCallback(({ item }: { item: ChatMessage }) => {

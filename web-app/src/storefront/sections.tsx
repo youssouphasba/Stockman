@@ -12,6 +12,7 @@ import { EmptySectionFrame } from './layout';
 import { formatAmount, type ContactForm, type StorefrontCommerce } from './useStorefrontCommerce';
 import { filterCatalogProducts } from './catalogSearch';
 import { useServerCatalogPage } from './catalogPage';
+import { activeLocale, sf } from '../lib/i18nText';
 import {
     booleanSetting, enumSetting, numberSetting, textSetting,
     type StorefrontMedia, type StorefrontPageKind, type StorefrontProduct, type StorefrontSite, type ThemeBlockData, type ThemeSectionData,
@@ -235,7 +236,7 @@ function useCategories(products: StorefrontProduct[]) {
             if (!entry.image && product.image) entry.image = product;
             map.set(product.category, entry);
         }
-        return Array.from(map.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'fr', { numeric: true, sensitivity: 'base' }));
+        return Array.from(map.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, activeLocale(), { numeric: true, sensitivity: 'base' }));
     }, [products]);
 }
 
@@ -252,7 +253,7 @@ function CategoryListSection({ section, context }: { section: ThemeSectionData; 
     const max = numberSetting(section.settings, 'max_items', 3, 12, 6);
     const style = enumSetting(section.settings, 'style', ['tiles', 'chips'] as const, 'tiles');
     const visible = categories.slice(0, max);
-    if (visible.length === 0) return context.preview ? <EmptySectionFrame label="Catégories (aucun produit classé dans une catégorie)" /> : null;
+    if (visible.length === 0) return context.preview ? <EmptySectionFrame label={sf('sections.categories_empty')} /> : null;
     if (style === 'chips') {
         return (
             <section className="py-8 sm:py-10">
@@ -311,23 +312,23 @@ function sortProducts(products: StorefrontProduct[], sort: ProductSort, pinnedRa
     else if (sort === 'newest') sorted.sort((a, b) => (
         productTimestamp(b) - productTimestamp(a)
         || (b.available ? 1 : 0) - (a.available ? 1 : 0)
-        || a.name.localeCompare(b.name, 'fr', { numeric: true, sensitivity: 'base' })
+        || a.name.localeCompare(b.name, activeLocale(), { numeric: true, sensitivity: 'base' })
     ));
     else if (sort === 'best_sellers') sorted.sort((a, b) => (
         (b.sales_count || 0) - (a.sales_count || 0)
         || (b.available ? 1 : 0) - (a.available ? 1 : 0)
         || (b.image ? 1 : 0) - (a.image ? 1 : 0)
-        || a.name.localeCompare(b.name, 'fr', { numeric: true, sensitivity: 'base' })
+        || a.name.localeCompare(b.name, activeLocale(), { numeric: true, sensitivity: 'base' })
     ));
     else if (sort === 'featured') sorted.sort((a, b) => (
         (b.available ? 1 : 0) - (a.available ? 1 : 0)
         || (b.image ? 1 : 0) - (a.image ? 1 : 0)
         || (b.sales_count || 0) - (a.sales_count || 0)
         || productTimestamp(b) - productTimestamp(a)
-        || a.name.localeCompare(b.name, 'fr', { numeric: true, sensitivity: 'base' })
+        || a.name.localeCompare(b.name, activeLocale(), { numeric: true, sensitivity: 'base' })
     ));
     // Tri naturel : « Produit 2 » avant « Produit 10 ».
-    else sorted.sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true, sensitivity: 'base' }));
+    else sorted.sort((a, b) => a.name.localeCompare(b.name, activeLocale(), { numeric: true, sensitivity: 'base' }));
 
     const pins = pinnedRaw.split(',').map((token) => token.trim().toLowerCase()).filter(Boolean);
     if (pins.length === 0) return sorted;
@@ -390,13 +391,13 @@ function ProductGridSection({ section, context }: { section: ThemeSectionData; c
     const pinned = textSetting(settings, 'pinned_products');
     const max = numberSetting(settings, 'max_items', 4, 48, 8);
     const products = useMemo(() => sortProducts(context.products, sort, pinned).slice(0, max), [context.products, sort, pinned, max]);
-    if (products.length === 0) return context.preview ? <EmptySectionFrame label="Sélection de produits (aucun produit publié)" /> : null;
+    if (products.length === 0) return context.preview ? <EmptySectionFrame label={sf('sections.product_selection_empty')} /> : null;
     return (
         <section className="py-10 sm:py-16 lg:py-20">
             <Container>
                 <div className="flex items-end justify-between gap-4">
                     <SectionHeading context={context} section={section} />
-                    {context.products.length > products.length && <SeeAll onClick={() => context.navigate('catalog')} label="Tout voir" />}
+                    {context.products.length > products.length && <SeeAll onClick={() => context.navigate('catalog')} label={sf('sections.see_all')} />}
                 </div>
                 <div className="mt-8"><ProductList products={products} columns={numberSetting(settings, 'columns', 2, 5, 4)} cardStyle={enumSetting(settings, 'card_style', CARD_STYLES, 'minimal')} context={context} carousel={mobileCarousel(settings, 'grid')} /></div>
             </Container>
@@ -416,7 +417,7 @@ function FeaturedCollectionSection({ section, context }: { section: ThemeSection
         return sortProducts(wanted ? context.products.filter((product) => (product.category || '').trim().toLocaleLowerCase('fr') === wanted) : context.products, sort);
     }, [category, context.products, sort]);
     if (products.length === 0) {
-        return context.preview ? <EmptySectionFrame label={category ? `Collection mise en avant (aucun produit dans « ${category} »)` : 'Collection mise en avant (ajoutez des produits publiés)'} /> : null;
+        return context.preview ? <EmptySectionFrame label={category ? sf('sections.featured_collection_empty_named', { name: category }) : sf('sections.featured_collection_empty')} /> : null;
     }
     const categoryName = products[0].category || category;
     return (
@@ -424,7 +425,7 @@ function FeaturedCollectionSection({ section, context }: { section: ThemeSection
             <Container>
                 <div className="flex items-end justify-between gap-4">
                     <SectionHeading context={context} section={section} fallback={categoryName} />
-                    <SeeAll onClick={() => context.navigate('catalog', categoryName)} label="Voir la collection" />
+                    <SeeAll onClick={() => context.navigate('catalog', categoryName)} label={sf('sections.see_collection')} />
                 </div>
                 <div className="mt-8"><ProductList products={products.slice(0, max)} columns={numberSetting(settings, 'columns', 2, 5, 4)} cardStyle={enumSetting(settings, 'card_style', CARD_STYLES, 'minimal')} context={context} carousel={mobileCarousel(settings, 'carousel')} /></div>
             </Container>
@@ -449,7 +450,7 @@ function RestaurantMenuSection({ section, context }: { section: ThemeSectionData
         return sortProducts(filtered, sort, textSetting(settings, 'pinned_products')).slice(0, max);
     }, [category, context.products, max, settings, sort]);
     if (context.products.length === 0) {
-        return context.preview ? <EmptySectionFrame label="Carte du restaurant (ajoutez des plats publiés dans Stockman)" /> : null;
+        return context.preview ? <EmptySectionFrame label={sf('sections.restaurant_menu_empty')} /> : null;
     }
     const add = (product: StorefrontProduct) => {
         if (product.variants && product.variants.length > 0) context.openProduct(product);
@@ -467,7 +468,7 @@ function RestaurantMenuSection({ section, context }: { section: ThemeSectionData
         if (product.is_demo) {
             return (
                 <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#F59E0B] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-[#451A03]">
-                    Démonstration · prix fictif
+                    {sf('sections.demo_fictitious_price')}
                 </span>
             );
         }
@@ -476,7 +477,7 @@ function RestaurantMenuSection({ section, context }: { section: ThemeSectionData
         return (
             <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide ${available ? 'bg-[var(--sf-accent-soft)] text-[var(--sf-text)]' : 'bg-[var(--sf-surface)] text-[var(--sf-muted)]'}`}>
                 <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${available ? 'bg-[var(--sf-accent)]' : 'bg-[var(--sf-muted)]'}`} />
-                {available ? 'Disponible' : 'Épuisé'}
+                {available ? sf('common.available') : sf('common.sold_out')}
             </span>
         );
     };
@@ -484,10 +485,10 @@ function RestaurantMenuSection({ section, context }: { section: ThemeSectionData
         const available = product.available && product.quantity > 0;
         return (
             <button type="button" disabled={!available} onClick={() => add(product)}
-                aria-label={product.is_demo ? `${product.name} : démonstration non commandable` : available ? `Ajouter ${product.name} à la commande` : `${product.name} est épuisé`}
+                aria-label={product.is_demo ? sf('sections.demo_not_orderable_named', { name: product.name }) : available ? sf('sections.add_named_to_order', { name: product.name }) : sf('sections.named_sold_out', { name: product.name })}
                 className={`${accentButtonClass(context.outline)} min-h-11 shrink-0 px-4`}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
-                {product.is_demo ? 'Démo' : available ? 'Ajouter' : 'Épuisé'}
+                {product.is_demo ? sf('common.demo') : available ? sf('common.add') : sf('common.sold_out')}
             </button>
         );
     };
@@ -496,16 +497,16 @@ function RestaurantMenuSection({ section, context }: { section: ThemeSectionData
             <Container>
                 <div className="flex flex-wrap items-end justify-between gap-5">
                     <div className="max-w-2xl">
-                        <SectionHeading context={context} section={section} fallback="La carte" />
+                        <SectionHeading context={context} section={section} fallback={sf('sections.the_menu')} />
                         {hasText(context, settings, 'intro') && <LongText context={context} section={section} settingKey="intro" className="mt-4 text-base leading-7 text-[var(--sf-muted)]" />}
                     </div>
-                    <SeeAll onClick={() => context.navigate('catalog')} label="Toute la carte" />
+                    <SeeAll onClick={() => context.navigate('catalog')} label={sf('sections.whole_menu')} />
                 </div>
                 {showCategories && categories.length > 1 && (
-                    <div className="sf-scroller -mx-4 mt-7 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Catégories de la carte">
+                    <div className="sf-scroller -mx-4 mt-7 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label={sf('sections.menu_categories')}>
                         <button type="button" aria-pressed={category === null} onClick={() => setCategory(null)}
                             className={`min-h-11 shrink-0 rounded-[var(--sf-radius-pill)] border px-5 text-sm font-semibold transition ${category === null ? 'border-[var(--sf-accent)] bg-[var(--sf-accent)] text-[var(--sf-on-accent)]' : 'border-[var(--sf-border)] bg-[var(--sf-bg)] text-[var(--sf-text)] hover:border-[var(--sf-accent)]'}`}>
-                            Tout
+                            {sf('sections.all')}
                         </button>
                         {categories.map((item) => (
                             <button key={item.name} type="button" aria-pressed={category === item.name} onClick={() => setCategory(item.name)}
@@ -516,7 +517,7 @@ function RestaurantMenuSection({ section, context }: { section: ThemeSectionData
                     </div>
                 )}
                 {products.length === 0 ? (
-                    <p className="mt-10 rounded-[var(--sf-radius-lg)] border border-[var(--sf-border)] bg-[var(--sf-surface)] p-6 text-sm text-[var(--sf-muted)]">Aucun plat publié dans cette catégorie pour le moment.</p>
+                    <p className="mt-10 rounded-[var(--sf-radius-lg)] border border-[var(--sf-border)] bg-[var(--sf-surface)] p-6 text-sm text-[var(--sf-muted)]">{sf('sections.no_dish_in_category')}</p>
                 ) : layout === 'cards' ? (
                     <div className="mt-9"><ProductList products={products} columns={3} cardStyle="bordered" context={context} /></div>
                 ) : (
@@ -528,12 +529,12 @@ function RestaurantMenuSection({ section, context }: { section: ThemeSectionData
                                     className={layout === 'editorial'
                                         ? 'sf-card group grid grid-cols-[112px_1fr] gap-4 overflow-hidden rounded-[var(--sf-radius-lg)] border border-[var(--sf-border)] bg-[var(--sf-surface)] p-3 sm:grid-cols-[168px_1fr] sm:gap-6 sm:p-4'
                                         : 'group grid grid-cols-[76px_1fr] gap-4 py-5 sm:grid-cols-[104px_1fr] sm:gap-6'}>
-                                    <button type="button" onClick={() => context.openProduct(product)} aria-label={`Voir ${product.name}`}
+                                    <button type="button" onClick={() => context.openProduct(product)} aria-label={sf('sections.see_named', { name: product.name })}
                                         className={`relative overflow-hidden rounded-[var(--sf-radius)] bg-[var(--sf-bg)] text-left ${layout === 'editorial' ? 'aspect-[4/5] sm:aspect-[4/3]' : 'aspect-square'}`}>
                                         <ProductImage product={product} className={`transition duration-700 group-hover:scale-105 ${available ? '' : 'opacity-55 grayscale'}`} />
                                         {product.is_demo
-                                            ? <span className="absolute inset-x-2 bottom-2 rounded-full bg-[#F59E0B] px-2 py-1 text-center text-[10px] font-bold uppercase tracking-wide text-[#451A03]">Démonstration</span>
-                                            : !available && <span className="absolute inset-x-2 bottom-2 rounded-full bg-[rgba(0,0,0,0.72)] px-2 py-1 text-center text-[10px] font-bold uppercase tracking-wide text-white">Épuisé</span>}
+                                            ? <span className="absolute inset-x-2 bottom-2 rounded-full bg-[#F59E0B] px-2 py-1 text-center text-[10px] font-bold uppercase tracking-wide text-[#451A03]">{sf('common.demonstration')}</span>
+                                            : !available && <span className="absolute inset-x-2 bottom-2 rounded-full bg-[rgba(0,0,0,0.72)] px-2 py-1 text-center text-[10px] font-bold uppercase tracking-wide text-white">{sf('common.sold_out')}</span>}
                                     </button>
                                     <div className="flex min-w-0 flex-col">
                                         <div className="flex items-start justify-between gap-3">
@@ -565,7 +566,7 @@ function RestaurantMenuSection({ section, context }: { section: ThemeSectionData
 function ImageBannerSection({ section, context }: { section: ThemeSectionData; context: SectionContext }) {
     const settings = section.settings;
     const media = mediaOf(context, settings);
-    if (!media) return context.preview ? <EmptySectionFrame label="Bannière promotionnelle (ajoutez une image)" /> : null;
+    if (!media) return context.preview ? <EmptySectionFrame label={sf('sections.promo_banner_empty')} /> : null;
     const height = enumSetting(settings, 'height', ['compact', 'medium', 'tall'] as const, 'medium');
     const centered = enumSetting(settings, 'alignment', ['left', 'center'] as const, 'left') === 'center';
     const minHeight = { compact: 'min-h-[280px]', medium: 'min-h-[400px]', tall: 'min-h-[520px]' }[height];
@@ -597,7 +598,7 @@ function sectionSurfaceClass(settings: Record<string, unknown>) {
 function ImageWithTextSection({ section, context }: { section: ThemeSectionData; context: SectionContext }) {
     const settings = section.settings;
     const media = mediaOf(context, settings);
-    if (!context.edit && !textSetting(settings, 'heading') && !textSetting(settings, 'text') && !media) return context.preview ? <EmptySectionFrame label="Image et texte" /> : null;
+    if (!context.edit && !textSetting(settings, 'heading') && !textSetting(settings, 'text') && !media) return context.preview ? <EmptySectionFrame label={sf('sections.image_text_empty')} /> : null;
     const imageRight = enumSetting(settings, 'image_position', ['left', 'right'] as const, 'left') === 'right';
     return (
         <section className={sectionSurfaceClass(settings)}>
@@ -618,7 +619,7 @@ function ImageWithTextSection({ section, context }: { section: ThemeSectionData;
 }
 
 function RichTextSection({ section, context }: { section: ThemeSectionData; context: SectionContext }) {
-    if (!hasText(context, section.settings, 'text')) return context.preview ? <EmptySectionFrame label={textSetting(section.settings, 'heading') || 'Texte'} /> : null;
+    if (!hasText(context, section.settings, 'text')) return context.preview ? <EmptySectionFrame label={textSetting(section.settings, 'heading') || sf('sections.text_empty')} /> : null;
     const centered = enumSetting(section.settings, 'alignment', ['left', 'center'] as const, 'left') === 'center';
     return (
         <section className={sectionSurfaceClass(section.settings)}>
@@ -644,7 +645,7 @@ function visibleBlocks(section: ThemeSectionData, context: SectionContext, fille
 
 function FeaturesSection({ section, context }: { section: ThemeSectionData; context: SectionContext }) {
     const blocks = visibleBlocks(section, context, (block) => !!(textSetting(block.settings, 'title') || textSetting(block.settings, 'text')));
-    if (blocks.length === 0) return context.preview ? <EmptySectionFrame label="Points forts" /> : null;
+    if (blocks.length === 0) return context.preview ? <EmptySectionFrame label={sf('sections.highlights_empty')} /> : null;
     return (
         <section className={sectionSurfaceClass(section.settings)}>
             <Container>
@@ -673,7 +674,7 @@ function FeaturesSection({ section, context }: { section: ThemeSectionData; cont
 
 function FaqSection({ section, context }: { section: ThemeSectionData; context: SectionContext }) {
     const blocks = visibleBlocks(section, context, (block) => !!(textSetting(block.settings, 'question') && textSetting(block.settings, 'answer')));
-    if (blocks.length === 0) return context.preview ? <EmptySectionFrame label="Questions fréquentes" /> : null;
+    if (blocks.length === 0) return context.preview ? <EmptySectionFrame label={sf('sections.faq')} /> : null;
     return (
         <section className={sectionSurfaceClass(section.settings)}>
             <Container className="max-w-3xl">
@@ -703,7 +704,7 @@ function FaqSection({ section, context }: { section: ThemeSectionData; context: 
 function MarqueeSection({ section, context }: { section: ThemeSectionData; context: SectionContext }) {
     const [paused, setPaused] = useState(false);
     const blocks = visibleBlocks(section, context, (block) => !!textSetting(block.settings, 'text'));
-    if (blocks.length === 0) return context.preview ? <EmptySectionFrame label="Bandeau défilant" /> : null;
+    if (blocks.length === 0) return context.preview ? <EmptySectionFrame label={sf('sections.marquee')} /> : null;
     const accent = enumSetting(section.settings, 'style', ['accent', 'outline'] as const, 'accent') === 'accent';
     // Pas de défilement dans l'éditeur (pour écrire) ni quand les animations sont coupées.
     const moving = context.motion !== 'none' && !context.edit;
@@ -736,7 +737,7 @@ function MarqueeSection({ section, context }: { section: ThemeSectionData; conte
                 <button
                     type="button"
                     onClick={() => setPaused((value) => !value)}
-                    aria-label={paused ? 'Reprendre le défilement' : 'Mettre en pause le défilement'}
+                    aria-label={paused ? sf('sections.resume_scrolling') : sf('sections.pause_scrolling')}
                     className={`sf-marquee-toggle absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full ${accent ? 'bg-[var(--sf-accent)] text-[var(--sf-on-accent)] ring-1 ring-current' : 'bg-[var(--sf-bg)] text-[var(--sf-text)] ring-1 ring-[var(--sf-border)]'}`}
                 >
                     {paused ? <Play className="h-3.5 w-3.5" aria-hidden="true" /> : <Pause className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -750,7 +751,7 @@ function ImageGallerySection({ section, context }: { section: ThemeSectionData; 
     const items = section.blocks.map((block) => ({ block, media: mediaOf(context, block.settings) })).filter((entry) => entry.media || context.edit);
     if (!items.some((entry) => entry.media)) {
         if (!context.preview) return null;
-        if (!context.edit || items.length === 0) return <EmptySectionFrame label="Galerie d'images (ajoutez des images)" />;
+        if (!context.edit || items.length === 0) return <EmptySectionFrame label={sf('sections.gallery_empty')} />;
     }
     const mosaic = enumSetting(section.settings, 'layout', ['grid', 'mosaic'] as const, 'grid') === 'mosaic';
     return (
@@ -765,7 +766,7 @@ function ImageGallerySection({ section, context }: { section: ThemeSectionData; 
                                     <ResponsiveImage media={media} sizes={mosaic && index === 0 ? '(min-width: 1024px) 50vw, 100vw' : '(min-width: 1024px) 33vw, 50vw'} className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
                                 ) : (
                                     <span className="flex h-full min-h-[160px] w-full flex-col items-center justify-center gap-2 border-2 border-dashed border-[var(--sf-border)] text-xs text-[var(--sf-muted)]">
-                                        <ImageIcon className="h-5 w-5" aria-hidden="true" /> Image à choisir dans les réglages
+                                        <ImageIcon className="h-5 w-5" aria-hidden="true" /> {sf('sections.image_to_choose')}
                                     </span>
                                 )}
                                 {media && hasText(context, block.settings, 'caption') && (
@@ -785,7 +786,7 @@ function ImageGallerySection({ section, context }: { section: ThemeSectionData; 
 // Uniquement des avis réels saisis par le commerçant : aucune note ni aucun avis n'est généré.
 function TestimonialsSection({ section, context }: { section: ThemeSectionData; context: SectionContext }) {
     const blocks = visibleBlocks(section, context, (block) => !!textSetting(block.settings, 'quote'));
-    if (blocks.length === 0) return context.preview ? <EmptySectionFrame label="Avis clients (uniquement des avis réels de vos clients)" /> : null;
+    if (blocks.length === 0) return context.preview ? <EmptySectionFrame label={sf('sections.reviews_real_only')} /> : null;
     return (
         <section className={sectionSurfaceClass(section.settings)}>
             <Container>
@@ -829,7 +830,7 @@ function ContactSection({ section, context, first }: { section: ThemeSectionData
         <section className="py-10 sm:py-16 lg:py-20">
             <Container className="grid gap-10 lg:grid-cols-[1fr_1.2fr] lg:gap-16">
                 <div data-sf-reveal>
-                    <Text context={context} section={section} settingKey="heading" as={first ? 'h1' : 'h2'} fallback="Contact" className="block text-3xl font-semibold tracking-tight text-[var(--sf-text)] [font-family:var(--sf-font-heading)] sm:text-4xl" />
+                    <Text context={context} section={section} settingKey="heading" as={first ? 'h1' : 'h2'} fallback={sf('catalog.contact')} className="block text-3xl font-semibold tracking-tight text-[var(--sf-text)] [font-family:var(--sf-font-heading)] sm:text-4xl" />
                     {hasText(context, settings, 'text') && <Text context={context} section={section} settingKey="text" as="p" className="mt-4 block whitespace-pre-line text-base leading-7 text-[var(--sf-muted)]" />}
                     <ul className="mt-6 sm:mt-8 space-y-4 text-sm text-[var(--sf-text)]">
                         {site.address && <li className="flex gap-3"><Store className="mt-0.5 h-5 w-5 shrink-0 text-[var(--sf-muted)]" aria-hidden="true" /><span>{site.address}</span></li>}
@@ -838,25 +839,25 @@ function ContactSection({ section, context, first }: { section: ThemeSectionData
                     </ul>
                     {whatsapp && (
                         <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={`${accentButtonClass(context.outline)} mt-8`}>
-                            <MessageCircle className="h-4 w-4" aria-hidden="true" /> Écrire sur WhatsApp
+                            <MessageCircle className="h-4 w-4" aria-hidden="true" /> {sf('sections.write_whatsapp')}
                         </a>
                     )}
                 </div>
                 {showForm && (
                     <form data-sf-reveal style={delay(1)} className="space-y-4 rounded-[var(--sf-radius-lg)] border border-[var(--sf-border)] bg-[var(--sf-surface)] p-6 sm:p-8" onSubmit={(event) => { event.preventDefault(); void context.commerce.submitContact(form).then((ok) => { if (ok) setForm(EMPTY_CONTACT); }); }}>
                         <div className="grid gap-4 sm:grid-cols-2">
-                            <div><label htmlFor={`${section.id}-name`} className="mb-1 block text-sm font-medium text-[var(--sf-text)]">Nom <span aria-hidden="true">*</span></label><input id={`${section.id}-name`} required autoComplete="name" value={form.name} onChange={update('name')} className={contactField} /></div>
-                            <div><label htmlFor={`${section.id}-email`} className="mb-1 block text-sm font-medium text-[var(--sf-text)]">E-mail <span aria-hidden="true">*</span></label><input id={`${section.id}-email`} required type="email" autoComplete="email" value={form.email} onChange={update('email')} className={contactField} /></div>
-                            <div><label htmlFor={`${section.id}-phone`} className="mb-1 block text-sm font-medium text-[var(--sf-text)]">Téléphone</label><input id={`${section.id}-phone`} type="tel" autoComplete="tel" value={form.phone} onChange={update('phone')} className={contactField} /></div>
-                            <div><label htmlFor={`${section.id}-company`} className="mb-1 block text-sm font-medium text-[var(--sf-text)]">Entreprise</label><input id={`${section.id}-company`} autoComplete="organization" value={form.company} onChange={update('company')} className={contactField} /></div>
+                            <div><label htmlFor={`${section.id}-name`} className="mb-1 block text-sm font-medium text-[var(--sf-text)]">{sf('common.name')} <span aria-hidden="true">*</span></label><input id={`${section.id}-name`} required autoComplete="name" value={form.name} onChange={update('name')} className={contactField} /></div>
+                            <div><label htmlFor={`${section.id}-email`} className="mb-1 block text-sm font-medium text-[var(--sf-text)]">{sf('common.email')} <span aria-hidden="true">*</span></label><input id={`${section.id}-email`} required type="email" autoComplete="email" value={form.email} onChange={update('email')} className={contactField} /></div>
+                            <div><label htmlFor={`${section.id}-phone`} className="mb-1 block text-sm font-medium text-[var(--sf-text)]">{sf('common.phone')}</label><input id={`${section.id}-phone`} type="tel" autoComplete="tel" value={form.phone} onChange={update('phone')} className={contactField} /></div>
+                            <div><label htmlFor={`${section.id}-company`} className="mb-1 block text-sm font-medium text-[var(--sf-text)]">{sf('sections.company')}</label><input id={`${section.id}-company`} autoComplete="organization" value={form.company} onChange={update('company')} className={contactField} /></div>
                         </div>
-                        <div><label htmlFor={`${section.id}-subject`} className="mb-1 block text-sm font-medium text-[var(--sf-text)]">Objet <span aria-hidden="true">*</span></label><input id={`${section.id}-subject`} required value={form.subject} onChange={update('subject')} className={contactField} /></div>
-                        <div><label htmlFor={`${section.id}-message`} className="mb-1 block text-sm font-medium text-[var(--sf-text)]">Message <span aria-hidden="true">*</span></label><textarea id={`${section.id}-message`} required rows={5} value={form.message} onChange={update('message')} className={`${contactField} resize-none`} /></div>
+                        <div><label htmlFor={`${section.id}-subject`} className="mb-1 block text-sm font-medium text-[var(--sf-text)]">{sf('sections.subject')} <span aria-hidden="true">*</span></label><input id={`${section.id}-subject`} required value={form.subject} onChange={update('subject')} className={contactField} /></div>
+                        <div><label htmlFor={`${section.id}-message`} className="mb-1 block text-sm font-medium text-[var(--sf-text)]">{sf('sections.message')} <span aria-hidden="true">*</span></label><textarea id={`${section.id}-message`} required rows={5} value={form.message} onChange={update('message')} className={`${contactField} resize-none`} /></div>
                         {contact.success && <p role="status" className="rounded-[var(--sf-radius)] bg-[var(--sf-accent-soft)] p-3 text-sm font-medium text-[var(--sf-text)]">{contact.success}</p>}
                         {contact.error && <p role="alert" className="rounded-[var(--sf-radius)] border border-[var(--sf-text)] p-3 text-sm font-medium text-[var(--sf-text)]">{contact.error}</p>}
                         <button type="submit" disabled={!canSend} className={accentButtonClass(context.outline)}>
                             <Send className="h-4 w-4" aria-hidden="true" />
-                            {context.preview ? "Messages désactivés dans l'aperçu" : contact.submitting ? 'Envoi...' : 'Envoyer le message'}
+                            {context.preview ? sf('catalog.messages_disabled_preview') : contact.submitting ? sf('checkout.sending') : sf('catalog.send_message')}
                         </button>
                     </form>
                 )}
@@ -908,52 +909,52 @@ function CatalogSection({ section, context, first }: { section: ThemeSectionData
     return (
         <section className="py-12">
             <Container>
-                <Text context={context} section={section} settingKey="heading" as={first ? 'h1' : 'h2'} fallback="Catalogue" className="block text-3xl font-semibold tracking-tight text-[var(--sf-text)] [font-family:var(--sf-font-heading)] sm:text-4xl" />
+                <Text context={context} section={section} settingKey="heading" as={first ? 'h1' : 'h2'} fallback={sf('catalog.catalog')} className="block text-3xl font-semibold tracking-tight text-[var(--sf-text)] [font-family:var(--sf-font-heading)] sm:text-4xl" />
                 <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
                     <div className="flex flex-1 items-center gap-2 rounded-[var(--sf-radius-pill)] border border-[var(--sf-border)] bg-[var(--sf-bg)] px-4 focus-within:border-[var(--sf-text)]">
                         <Search className="h-4 w-4 text-[var(--sf-muted)]" aria-hidden="true" />
-                        <label htmlFor={`${section.id}-query`} className="sr-only">Rechercher dans le catalogue</label>
-                        <input id={`${section.id}-query`} value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Rechercher un produit" className="h-12 w-full bg-transparent text-sm text-[var(--sf-text)] outline-none placeholder:text-[var(--sf-muted)]" />
+                        <label htmlFor={`${section.id}-query`} className="sr-only">{sf('sections.search_catalog')}</label>
+                        <input id={`${section.id}-query`} value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder={sf('common.search_product')} className="h-12 w-full bg-transparent text-sm text-[var(--sf-text)] outline-none placeholder:text-[var(--sf-muted)]" />
                     </div>
-                    <label htmlFor={`${section.id}-sort`} className="sr-only">Trier les produits</label>
+                    <label htmlFor={`${section.id}-sort`} className="sr-only">{sf('sections.sort_products')}</label>
                     <select id={`${section.id}-sort`} value={sort} onChange={(event) => setSort(event.target.value as ProductSort)} className="h-12 rounded-[var(--sf-radius-pill)] border border-[var(--sf-border)] bg-[var(--sf-bg)] px-4 text-sm text-[var(--sf-text)]">
-                        <option value="featured">Recommandés</option>
-                        <option value="newest">Nouveautés</option>
-                        <option value="best_sellers">Meilleures ventes</option>
-                        <option value="price_asc">Prix croissant</option>
-                        <option value="price_desc">Prix décroissant</option>
-                        <option value="name">Ordre alphabétique</option>
+                        <option value="featured">{sf('sections.sort_recommended')}</option>
+                        <option value="newest">{sf('sections.sort_new')}</option>
+                        <option value="best_sellers">{sf('sections.sort_best_sellers')}</option>
+                        <option value="price_asc">{sf('sections.sort_price_asc')}</option>
+                        <option value="price_desc">{sf('sections.sort_price_desc')}</option>
+                        <option value="name">{sf('sections.sort_alpha')}</option>
                     </select>
                 </div>
                 {showFilters && (
                     <div className="mt-4 flex flex-wrap items-center gap-2">
                         <label className="inline-flex h-11 items-center gap-2 rounded-[var(--sf-radius-pill)] border border-[var(--sf-border)] px-4 text-sm text-[var(--sf-text)]">
-                            Prix max.
+                            {sf('catalog.max_price_short')}
                             <input
                                 type="number"
                                 inputMode="decimal"
                                 min="0"
                                 value={maxPrice}
                                 onChange={(event) => { setMaxPrice(event.target.value); setPage(1); }}
-                                placeholder="Sans limite"
-                                aria-label="Prix maximum"
+                                placeholder={sf('catalog.no_limit')}
+                                aria-label={sf('catalog.max_price')}
                                 className="w-24 bg-transparent text-sm outline-none placeholder:text-[var(--sf-muted)]"
                             />
                             <span className="text-xs text-[var(--sf-muted)]">{context.site.currency}</span>
                         </label>
                         <button type="button" aria-pressed={inStockOnly} onClick={() => { setInStockOnly((value) => !value); setPage(1); }} className={`inline-flex min-h-11 items-center rounded-[var(--sf-radius-pill)] border px-4 text-sm font-medium transition ${inStockOnly ? 'border-[var(--sf-accent)] bg-[var(--sf-accent)] text-[var(--sf-on-accent)]' : 'border-[var(--sf-border)] text-[var(--sf-text)] hover:border-[var(--sf-text)]'}`}>
-                            En stock seulement
+                            {sf('catalog.in_stock_only')}
                         </button>
                         {hasActiveFilters && (
                             <button type="button" onClick={clearFilters} className="inline-flex min-h-11 items-center rounded-[var(--sf-radius-pill)] px-3 text-sm font-semibold text-[var(--sf-text)] underline underline-offset-4">
-                                Tout effacer
+                                {sf('catalog.clear_all')}
                             </button>
                         )}
                     </div>
                 )}
                 {showFilters && shownCategories.length > 0 && (
-                    <div className="mt-4 flex gap-2 overflow-x-auto pb-2" role="group" aria-label="Filtrer par catégorie">
-                        {[{ name: null as string | null, label: 'Tout', count: truncated?.total ?? context.products.length }, ...shownCategories.map((item) => ({ name: item.name as string | null, label: item.name, count: item.count }))].map((item) => (
+                    <div className="mt-4 flex gap-2 overflow-x-auto pb-2" role="group" aria-label={sf('catalog.filter_by_category')}>
+                        {[{ name: null as string | null, label: sf('sections.all'), count: truncated?.total ?? context.products.length }, ...shownCategories.map((item) => ({ name: item.name as string | null, label: item.name, count: item.count }))].map((item) => (
                             <button key={item.label} type="button" aria-pressed={category === item.name} onClick={() => { setCategory(item.name); setPage(1); }} className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-[var(--sf-radius-pill)] border px-4 text-sm font-medium transition ${category === item.name ? 'border-[var(--sf-accent)] bg-[var(--sf-accent)] text-[var(--sf-on-accent)]' : 'border-[var(--sf-border)] text-[var(--sf-text)] hover:border-[var(--sf-text)]'}`}>
                                 {item.label}
                                 <span className={`text-xs ${category === item.name ? 'opacity-80' : 'text-[var(--sf-muted)]'}`}>{item.count}</span>
@@ -961,22 +962,22 @@ function CatalogSection({ section, context, first }: { section: ThemeSectionData
                         ))}
                     </div>
                 )}
-                <p className="mt-6 text-sm text-[var(--sf-muted)]" aria-live="polite">{serverMode && serverPage.loading ? 'Recherche…' : `${resultCount} produit${resultCount > 1 ? 's' : ''}`}</p>
+                <p className="mt-6 text-sm text-[var(--sf-muted)]" aria-live="polite">{serverMode && serverPage.loading ? sf('sections.searching') : sf(resultCount > 1 ? 'common.products_count_other' : 'common.products_count_one', { count: resultCount })}</p>
                 {truncated && (
                     <p role="note" className="mt-3 rounded-[var(--sf-radius)] border border-[var(--sf-border)] bg-[var(--sf-surface)] p-3 text-sm text-[var(--sf-text)]">
-                        Catalogue très large ({truncated.total} produits) : la recherche et les filtres portent sur tout le catalogue, page par page.
+                        {sf('catalog.very_large_catalog', { count: truncated.total })}
                     </p>
                 )}
                 {visible.length === 0 ? (
-                    <p className="mt-10 text-center text-sm text-[var(--sf-muted)]">Aucun produit ne correspond à votre recherche.</p>
+                    <p className="mt-10 text-center text-sm text-[var(--sf-muted)]">{sf('catalog.no_product_match')}</p>
                 ) : (
                     <div className="mt-6"><ProductList products={visible} columns={numberSetting(settings, 'columns', 2, 5, 4)} cardStyle={enumSetting(settings, 'card_style', CARD_STYLES, 'minimal')} context={context} reveal={false} /></div>
                 )}
                 {pages > 1 && (
-                    <nav aria-label="Pages du catalogue" className="mt-10 flex items-center justify-center gap-3">
-                        <button type="button" disabled={current === 1} onClick={() => setPage(current - 1)} className="min-h-11 rounded-[var(--sf-radius-pill)] border border-[var(--sf-border)] px-5 text-sm font-medium text-[var(--sf-text)] disabled:opacity-40">Précédent</button>
-                        <span className="text-sm text-[var(--sf-muted)]">Page {current} sur {pages}</span>
-                        <button type="button" disabled={current === pages} onClick={() => setPage(current + 1)} className="min-h-11 rounded-[var(--sf-radius-pill)] border border-[var(--sf-border)] px-5 text-sm font-medium text-[var(--sf-text)] disabled:opacity-40">Suivant</button>
+                    <nav aria-label={sf('sections.catalog_pages')} className="mt-10 flex items-center justify-center gap-3">
+                        <button type="button" disabled={current === 1} onClick={() => setPage(current - 1)} className="min-h-11 rounded-[var(--sf-radius-pill)] border border-[var(--sf-border)] px-5 text-sm font-medium text-[var(--sf-text)] disabled:opacity-40">{sf('common.previous')}</button>
+                        <span className="text-sm text-[var(--sf-muted)]">{sf('common.page_of', { page: current, pages })}</span>
+                        <button type="button" disabled={current === pages} onClick={() => setPage(current + 1)} className="min-h-11 rounded-[var(--sf-radius-pill)] border border-[var(--sf-border)] px-5 text-sm font-medium text-[var(--sf-text)] disabled:opacity-40">{sf('common.next')}</button>
                     </nav>
                 )}
             </Container>
@@ -995,7 +996,7 @@ const TRUST_ICONS = {
 
 function TrustBarSection({ section, context }: { section: ThemeSectionData; context: SectionContext }) {
     const blocks = visibleBlocks(section, context, (block) => !!(textSetting(block.settings, 'title') || textSetting(block.settings, 'text')));
-    if (blocks.length === 0) return context.preview ? <EmptySectionFrame label="Barre de réassurance" /> : null;
+    if (blocks.length === 0) return context.preview ? <EmptySectionFrame label={sf('sections.trust_bar')} /> : null;
     return (
         <section className={sectionSurfaceClass(section.settings)}>
             <Container>
@@ -1033,10 +1034,10 @@ function FeaturedProductSection({ section, context }: { section: ThemeSectionDat
         ? pool.find((p) => p.name.trim().toLowerCase() === query)
             || pool.find((p) => [p.name, p.category].filter(Boolean).some((v) => String(v).toLowerCase().includes(query)))
         : null) || pool[0] || null;
-    if (!product) return context.preview ? <EmptySectionFrame label="Produit vedette" /> : null;
+    if (!product) return context.preview ? <EmptySectionFrame label={sf('sections.featured_product')} /> : null;
     const badge = textSetting(section.settings, 'badge');
     const customHeading = textSetting(section.settings, 'heading');
-    const buttonLabel = textSetting(section.settings, 'button_label') || 'Ajouter au panier';
+    const buttonLabel = textSetting(section.settings, 'button_label') || sf('product.add_to_cart');
     const price = formatAmount(product.selling_price, context.site.currency);
     const unit = unitLabel(product.unit);
 
@@ -1048,7 +1049,7 @@ function FeaturedProductSection({ section, context }: { section: ThemeSectionDat
                     onClick={() => context.openProduct(product)}
                     className="group overflow-hidden rounded-[var(--sf-radius-lg)] bg-[var(--sf-surface)] text-left"
                     style={{ aspectRatio: 'var(--sf-card-ratio, 1 / 1)' }}
-                    aria-label={`Voir ${product.name}`}
+                    aria-label={sf('sections.see_named', { name: product.name })}
                 >
                     <ProductImage product={product} className="transition duration-700 group-hover:scale-105" />
                 </button>
@@ -1067,7 +1068,7 @@ function FeaturedProductSection({ section, context }: { section: ThemeSectionDat
                         {product.compare_at_price != null && product.compare_at_price > product.selling_price && (
                             <span className="ml-2 text-base font-normal text-[var(--sf-muted)] line-through">{formatAmount(product.compare_at_price, context.site.currency)}</span>
                         )}
-                        {unit !== 'pièce' && <span className="text-sm font-normal text-[var(--sf-muted)]"> / {unit}</span>}
+                        {unit !== sf('common.piece') && <span className="text-sm font-normal text-[var(--sf-muted)]"> / {unit}</span>}
                     </p>
                     {product.description && <p className="mt-4 whitespace-pre-line text-sm leading-7 text-[var(--sf-muted)]">{product.description}</p>}
                     <div className="mt-7 flex flex-wrap gap-3">
@@ -1077,7 +1078,7 @@ function FeaturedProductSection({ section, context }: { section: ThemeSectionDat
                             onClick={() => (product.variants && product.variants.length > 0 ? context.openProduct(product) : context.commerce.addToCart(product, 1))}
                             className={accentButtonClass(context.outline)}
                         >
-                            {product.is_demo ? 'Démonstration · non commandable' : product.available ? buttonLabel : 'Indisponible'}
+                            {product.is_demo ? sf('product.demo_not_orderable') : product.available ? buttonLabel : sf('common.unavailable')}
                         </button>
                         <button
                             type="button"
@@ -1108,16 +1109,16 @@ function ClothingRackSection({ section, context }: { section: ThemeSectionData; 
         return [...clothing, ...rest].slice(0, max);
     }, [context.products, sort, max]);
     const intro = textSetting(section.settings, 'intro');
-    if (products.length === 0) return context.preview ? <EmptySectionFrame label="Portant (aucun produit publié)" /> : null;
+    if (products.length === 0) return context.preview ? <EmptySectionFrame label={sf('sections.rack_empty')} /> : null;
     return (
         <section className="overflow-hidden py-10 sm:py-16">
             <Container>
-                <SectionHeading context={context} section={section} fallback="Le portant" />
+                <SectionHeading context={context} section={section} fallback={sf('sections.the_rack')} />
                 {intro && <p className="mt-2 max-w-xl text-sm text-[var(--sf-muted)]">{intro}</p>}
             </Container>
             <div className="sf-rack relative mt-8">
                 <div aria-hidden="true" className="absolute inset-x-0 top-5 h-1.5 bg-[var(--sf-text)] opacity-70" />
-                <div className="sf-scroller flex snap-x snap-mandatory gap-5 overflow-x-auto px-5 pb-4 pt-0 sm:px-10" role="list" aria-label="Pièces sur le portant">
+                <div className="sf-scroller flex snap-x snap-mandatory gap-5 overflow-x-auto px-5 pb-4 pt-0 sm:px-10" role="list" aria-label={sf('sections.pieces_on_rack')}>
                     {products.map((product, index) => (
                         <div key={product.product_id} role="listitem" className="w-[62%] shrink-0 snap-center sm:w-[30%] lg:w-[22%]">
                             <div className="sf-hanger" style={{ animationDelay: `${(index % 5) * 0.35}s` }}>
@@ -1129,20 +1130,20 @@ function ClothingRackSection({ section, context }: { section: ThemeSectionData; 
                                     type="button"
                                     onClick={() => context.openProduct(product)}
                                     className="group block w-full text-left"
-                                    aria-label={`Voir ${product.name}`}
+                                    aria-label={sf('sections.see_named', { name: product.name })}
                                 >
                                     <span className="relative block overflow-hidden rounded-[var(--sf-radius)] bg-[var(--sf-surface)] shadow-sm" style={{ aspectRatio: '3 / 4' }}>
                                         <ProductImage product={product} className="transition duration-700 group-hover:scale-105" />
                                         {product.is_demo && (
-                                            <span className="absolute left-3 top-3 rounded-[var(--sf-radius-pill)] bg-[#F59E0B] px-3 py-1 text-xs font-bold text-[#451A03] shadow-sm">Démonstration</span>
+                                            <span className="absolute left-3 top-3 rounded-[var(--sf-radius-pill)] bg-[#F59E0B] px-3 py-1 text-xs font-bold text-[#451A03] shadow-sm">{sf('common.demonstration')}</span>
                                         )}
                                         {!product.is_demo && !product.available && (
-                                            <span className="absolute left-3 top-3 rounded-[var(--sf-radius-pill)] bg-[var(--sf-bg)] px-3 py-1 text-xs font-semibold text-[var(--sf-text)] shadow-sm">Indisponible</span>
+                                            <span className="absolute left-3 top-3 rounded-[var(--sf-radius-pill)] bg-[var(--sf-bg)] px-3 py-1 text-xs font-semibold text-[var(--sf-text)] shadow-sm">{sf('common.unavailable')}</span>
                                         )}
                                     </span>
                                     <span className="mt-3 block text-sm font-semibold text-[var(--sf-text)] [font-family:var(--sf-font-heading)]">{product.name}</span>
                                     <span className="mt-0.5 block text-sm text-[var(--sf-muted)]">
-                                        {product.is_demo ? 'Prix de démonstration' : formatAmount(product.selling_price, context.site.currency)}
+                                        {product.is_demo ? sf('sections.demo_price_short') : formatAmount(product.selling_price, context.site.currency)}
                                     </span>
                                 </button>
                             </div>

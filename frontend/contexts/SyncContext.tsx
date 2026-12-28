@@ -4,6 +4,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { cache, KEYS } from '../services/cache';
 import { syncService } from '../services/sync';
 import { rawRequest } from '../services/api';
+import i18n from '../services/i18n';
 
 type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
@@ -175,14 +176,14 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     function getLastSyncLabel(): string {
-        if (!lastSyncTime) return 'Jamais synchronisé';
+        if (!lastSyncTime) return i18n.t('sync_context.jamais_synchronise', { defaultValue: "Jamais synchronisé" });
         const diffMs = Date.now() - lastSyncTime;
         const diffMins = Math.floor(diffMs / 60000);
-        if (diffMins < 1) return "Synchro à l'instant";
-        if (diffMins < 60) return `Synchro il y a ${diffMins}min`;
+        if (diffMins < 1) return i18n.t('sync_context.synchro_a_l_instant', { defaultValue: "Synchro à l'instant" });
+        if (diffMins < 60) return i18n.t('sync_context.synchro_il_y_a_minutes', { count: diffMins, defaultValue: "Synchro il y a {{count}}min" });
         const diffHours = Math.floor(diffMins / 60);
-        if (diffHours < 24) return `Synchro il y a ${diffHours}h`;
-        return `Synchro il y a ${Math.floor(diffHours / 24)}j`;
+        if (diffHours < 24) return i18n.t('sync_context.synchro_il_y_a_heures', { count: diffHours, defaultValue: "Synchro il y a {{count}}h" });
+        return i18n.t('sync_context.synchro_il_y_a_jours', { count: Math.floor(diffHours / 24), defaultValue: "Synchro il y a {{count}}j" });
     }
 
     return (

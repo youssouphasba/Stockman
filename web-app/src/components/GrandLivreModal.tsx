@@ -10,6 +10,8 @@ import Modal from './Modal';
 import { accounting as accountingApi } from '../services/api';
 import { exportToExcel, exportToPDF, ExcelColumn } from '../utils/ExportService';
 import { useDateFormatter } from '../hooks/useDateFormatter';
+import { trWeb, getWebLocale } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 interface GrandLivreModalProps {
     isOpen: boolean;
@@ -26,9 +28,10 @@ const TYPE_CONFIG: Record<string, { color: string; bg: string; icon: any }> = {
     purchase: { color: 'text-blue-400', bg: 'bg-blue-500/10', icon: ArrowDownLeft },
 };
 
-const FILTERS = ['Tous', 'Vente', 'Dépense', 'Perte / Démarque', 'Achat Fournisseur'];
+const FILTERS = [trWeb('web_text.tous_b97ae3', 'Tous'), trWeb('web_text.vente_9e7753', 'Vente'), trWeb('web_text.depense_643508', 'Dépense'), trWeb('web_text.perte_demarque_fa1a7f', 'Perte / Démarque'), 'Achat Fournisseur'];
 
 export default function GrandLivreModal({ isOpen, onClose, period, startDate, endDate }: GrandLivreModalProps) {
+    useTranslation();
     const { formatCurrency } = useDateFormatter();
     const [data, setData] = useState<any>(null);
     const [loading, setLoading] = useState(false);
@@ -73,17 +76,17 @@ export default function GrandLivreModal({ isOpen, onClose, period, startDate, en
         if (!data?.entries) return;
         const cols: ExcelColumn[] = [
             { key: 'date', label: 'Date / Heure', width: 22, type: 'date' },
-            { key: 'type', label: 'Type', width: 20 },
-            { key: 'reference', label: 'Référence', width: 16 },
-            { key: 'description', label: 'Description', width: 45 },
+            { key: 'type', label: trWeb('web_text.type_3deb74', 'Type'), width: 20 },
+            { key: 'reference', label: trWeb('web_text.reference_f8130b', 'Référence'), width: 16 },
+            { key: 'description', label: trWeb('web_text.description_55f8eb', 'Description'), width: 45 },
             { key: 'payment_method', label: 'Mode paiement', width: 18 },
-            { key: 'amount_in', label: 'Entrée (+)', width: 18, type: 'number' },
+            { key: 'amount_in', label: trWeb('web_text.entree_8190c5', 'Entrée (+)'), width: 18, type: 'number' },
             { key: 'amount_out', label: 'Sortie (–)', width: 18, type: 'number' },
-            { key: 'balance', label: 'Solde cumulé', width: 18, type: 'number' },
+            { key: 'balance', label: trWeb('web_text.solde_cumule_69af68', 'Solde cumulé'), width: 18, type: 'number' },
         ];
         exportToExcel({
             title: 'Grand Livre Comptable',
-            period: data.period_start ? `${new Date(data.period_start).toLocaleDateString('fr-FR')} → ${new Date(data.period_end).toLocaleDateString('fr-FR')}` : `Derniers ${period} jours`,
+            period: data.period_start ? `${new Date(data.period_start).toLocaleDateString(getWebLocale())} → ${new Date(data.period_end).toLocaleDateString(getWebLocale())}` : `Derniers ${period} jours`,
             filename: 'Stockman_GrandLivre',
             sheets: [
                 {
@@ -91,10 +94,10 @@ export default function GrandLivreModal({ isOpen, onClose, period, startDate, en
                     columns: cols,
                     data: data.entries,
                     summaryRows: [
-                        ['TOTAL ENTRÉES (+)', data.total_in],
+                        [trWeb('web_text.total_entrees_271261', 'TOTAL ENTRÉES (+)'), data.total_in],
                         ['TOTAL SORTIES (–)', data.total_out],
                         ['SOLDE NET', data.net_balance],
-                        ['NOMBRE D\'ÉCRITURES', data.count],
+                        [trWeb('web_text.nombre_d_ecritures_fbbb48', 'NOMBRE D\'ÉCRITURES'), data.count],
                     ],
                 },
                 {
@@ -104,7 +107,7 @@ export default function GrandLivreModal({ isOpen, onClose, period, startDate, en
                     summaryRows: [['TOTAL VENTES', data.entries.filter((e: any) => e.type_code === 'sale').reduce((s: number, e: any) => s + e.amount_in, 0)]],
                 },
                 {
-                    name: 'Dépenses & Pertes',
+                    name: trWeb('web_text.depenses_pertes_681dcd', 'Dépenses & Pertes'),
                     columns: cols,
                     data: data.entries.filter((e: any) => ['expense', 'loss', 'supplier_payment'].includes(e.type_code)),
                     summaryRows: [['TOTAL SORTIES', data.total_out]],
@@ -116,16 +119,16 @@ export default function GrandLivreModal({ isOpen, onClose, period, startDate, en
     const handleExportPDF = () => {
         if (!data?.entries) return;
         const cols: ExcelColumn[] = [
-            { key: 'date', label: 'Date', width: 18, type: 'date' },
-            { key: 'type', label: 'Type', width: 18 },
-            { key: 'reference', label: 'Réf.', width: 14 },
-            { key: 'description', label: 'Description', width: 40 },
-            { key: 'amount_in', label: 'Entrée', width: 16, type: 'number' },
-            { key: 'amount_out', label: 'Sortie', width: 16, type: 'number' },
+            { key: 'date', label: trWeb('web_text.date_eb9a4b', 'Date'), width: 18, type: 'date' },
+            { key: 'type', label: trWeb('web_text.type_3deb74', 'Type'), width: 18 },
+            { key: 'reference', label: trWeb('web_text.ref_7f0a8d', 'Réf.'), width: 14 },
+            { key: 'description', label: trWeb('web_text.description_55f8eb', 'Description'), width: 40 },
+            { key: 'amount_in', label: trWeb('web_text.entree_0ab59c', 'Entrée'), width: 16, type: 'number' },
+            { key: 'amount_out', label: trWeb('web_text.sortie_fbd00e', 'Sortie'), width: 16, type: 'number' },
             { key: 'balance', label: 'Solde', width: 16, type: 'number' },
         ];
         const periodLabel = data.period_start
-            ? `${new Date(data.period_start).toLocaleDateString('fr-FR')} → ${new Date(data.period_end).toLocaleDateString('fr-FR')}`
+            ? `${new Date(data.period_start).toLocaleDateString(getWebLocale())} → ${new Date(data.period_end).toLocaleDateString(getWebLocale())}`
             : `Derniers ${period} jours`;
         exportToPDF({
             title: 'Grand Livre Comptable',
@@ -133,14 +136,14 @@ export default function GrandLivreModal({ isOpen, onClose, period, startDate, en
             filename: 'Stockman_GrandLivre',
             sections: [
                 {
-                    title: 'Résumé',
+                    title: trWeb('web_text.resume_9fb589', 'Résumé'),
                     columns: [],
                     data: [],
                     kpiCards: [
-                        { label: 'Total Entrées', value: formatCurrency(data.total_in || 0) },
+                        { label: trWeb('web_text.total_entrees_e65364', 'Total Entrées'), value: formatCurrency(data.total_in || 0) },
                         { label: 'Total Sorties', value: formatCurrency(data.total_out || 0) },
                         { label: 'Solde Net', value: formatCurrency(data.net_balance || 0) },
-                        { label: 'Nb Écritures', value: String(data.count || 0) },
+                        { label: trWeb('web_text.nb_ecritures_2c604e', 'Nb Écritures'), value: String(data.count || 0) },
                     ],
                 },
                 {
@@ -152,7 +155,7 @@ export default function GrandLivreModal({ isOpen, onClose, period, startDate, en
         });
     };
 
-    const fmt = (n: number) => n?.toLocaleString('fr-FR') ?? '0';
+    const fmt = (n: number) => n?.toLocaleString(getWebLocale()) ?? '0';
 
     return (
         <Modal isOpen={isOpen} onClose={onClose} title="Grand Livre Comptable" maxWidth="xl">
@@ -162,7 +165,7 @@ export default function GrandLivreModal({ isOpen, onClose, period, startDate, en
                 {data && (
                     <div className="grid grid-cols-3 gap-3">
                         <div className="glass-card p-4 border-emerald-500/20 bg-emerald-500/5 flex flex-col gap-1">
-                            <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-widest">Total Entrées</span>
+                            <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-widest">{trWeb('web_text.total_entrees_e65364', 'Total Entrées')}</span>
                             <span className="text-xl font-black text-white">{fmt(data.total_in)} <span className="text-sm font-normal text-slate-400">F</span></span>
                         </div>
                         <div className="glass-card p-4 border-red-500/20 bg-red-500/5 flex flex-col gap-1">
@@ -184,7 +187,7 @@ export default function GrandLivreModal({ isOpen, onClose, period, startDate, en
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
                         <input
                             type="text"
-                            placeholder="Rechercher..."
+                            placeholder={trWeb('web_text.rechercher_8bd64d', 'Rechercher...')}
                             value={search}
                             onChange={e => setSearch(e.target.value)}
                             className="w-full bg-white/5 border border-white/10 rounded-xl py-2 pl-9 pr-3 text-white text-sm focus:outline-none focus:border-primary/50"
@@ -197,7 +200,7 @@ export default function GrandLivreModal({ isOpen, onClose, period, startDate, en
                                 onClick={() => setTypeFilter(f)}
                                 className={`px-3 py-2 rounded-xl text-xs font-bold transition-all ${typeFilter === f ? 'bg-primary text-white' : 'bg-white/5 text-slate-400 hover:text-white border border-white/10'}`}
                             >
-                                {f === 'Tous' ? 'Tous' : f === 'Vente' ? 'Ventes' : f === 'Dépense' ? 'Dépenses' : f === 'Perte / Démarque' ? 'Pertes' : 'Achats'}
+                                {f === 'Tous' ? trWeb('web_text.tous_b97ae3', 'Tous') : f === 'Vente' ? trWeb('web_text.ventes_9087fc', 'Ventes') : f === 'Dépense' ? trWeb('web_text.depenses_fb6674', 'Dépenses') : f === 'Perte / Démarque' ? trWeb('web_text.pertes_2cf271', 'Pertes') : trWeb('web_text.achats_ee5b07', 'Achats')}
                             </button>
                         ))}
                     </div>
@@ -205,7 +208,7 @@ export default function GrandLivreModal({ isOpen, onClose, period, startDate, en
                         onClick={loadData}
                         disabled={loading}
                         className="glass-card px-3 py-2 text-slate-400 hover:text-white transition-colors"
-                        title="Rafraîchir"
+                        title={trWeb('web_text.rafraichir_be30b7', 'Rafraîchir')}
                     >
                         <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
                     </button>
@@ -221,23 +224,23 @@ export default function GrandLivreModal({ isOpen, onClose, period, startDate, en
                         <div className="flex flex-col items-center justify-center py-16 gap-3 text-slate-500">
                             <BookOpen size={36} className="opacity-20" />
                             <p className="text-sm text-red-400 text-center px-4">{error}</p>
-                            <button onClick={loadData} className="text-xs text-primary hover:underline">Réessayer</button>
+                            <button onClick={loadData} className="text-xs text-primary hover:underline">{trWeb('web_text.reessayer_895d41', 'Réessayer')}</button>
                         </div>
                     ) : entries.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-16 gap-3 text-slate-500">
                             <BookOpen size={36} className="opacity-20" />
-                            <p className="text-sm">Aucune écriture trouvée</p>
+                            <p className="text-sm">{trWeb('web_text.aucune_ecriture_trouvee_a2f34b', 'Aucune écriture trouvée')}</p>
                         </div>
                     ) : (
                         <div className="overflow-x-auto max-h-[40vh] md:max-h-[360px] overflow-y-auto custom-scrollbar">
                             <table className="w-full text-xs">
                                 <thead className="sticky top-0 bg-background border-b border-white/10 z-10">
                                     <tr>
-                                        <th className="text-left px-4 py-3 text-slate-400 font-bold uppercase tracking-widest whitespace-nowrap">Date</th>
-                                        <th className="text-left px-4 py-3 text-slate-400 font-bold uppercase tracking-widest">Type</th>
-                                        <th className="text-left px-4 py-3 text-slate-400 font-bold uppercase tracking-widest">Réf.</th>
-                                        <th className="text-left px-4 py-3 text-slate-400 font-bold uppercase tracking-widest">Description</th>
-                                        <th className="text-right px-4 py-3 text-emerald-400 font-bold uppercase tracking-widest whitespace-nowrap">Entrée (+)</th>
+                                        <th className="text-left px-4 py-3 text-slate-400 font-bold uppercase tracking-widest whitespace-nowrap">{trWeb('web_text.date_eb9a4b', 'Date')}</th>
+                                        <th className="text-left px-4 py-3 text-slate-400 font-bold uppercase tracking-widest">{trWeb('web_text.type_3deb74', 'Type')}</th>
+                                        <th className="text-left px-4 py-3 text-slate-400 font-bold uppercase tracking-widest">{trWeb('web_text.ref_7f0a8d', 'Réf.')}</th>
+                                        <th className="text-left px-4 py-3 text-slate-400 font-bold uppercase tracking-widest">{trWeb('web_text.description_55f8eb', 'Description')}</th>
+                                        <th className="text-right px-4 py-3 text-emerald-400 font-bold uppercase tracking-widest whitespace-nowrap">{trWeb('web_text.entree_8190c5', 'Entrée (+)')}</th>
                                         <th className="text-right px-4 py-3 text-red-400 font-bold uppercase tracking-widest whitespace-nowrap">Sortie (–)</th>
                                         <th className="text-right px-4 py-3 text-slate-400 font-bold uppercase tracking-widest whitespace-nowrap">Solde</th>
                                     </tr>
@@ -249,8 +252,8 @@ export default function GrandLivreModal({ isOpen, onClose, period, startDate, en
                                         return (
                                             <tr key={i} className="hover:bg-white/5 transition-colors">
                                                 <td className="px-4 py-3 text-slate-400 whitespace-nowrap font-mono">
-                                                    {new Date(e.date).toLocaleDateString('fr-FR')}<br/>
-                                                    <span className="text-slate-600 text-[10px]">{new Date(e.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+                                                    {new Date(e.date).toLocaleDateString(getWebLocale())}<br/>
+                                                    <span className="text-slate-600 text-[10px]">{new Date(e.date).toLocaleTimeString(getWebLocale(), { hour: '2-digit', minute: '2-digit' })}</span>
                                                 </td>
                                                 <td className="px-4 py-3">
                                                     <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${cfg.bg} ${cfg.color}`}>
@@ -281,16 +284,15 @@ export default function GrandLivreModal({ isOpen, onClose, period, startDate, en
                 {/* Count info */}
                 {data && (
                     <p className="text-xs text-slate-500 text-center">
-                        {entries.length} écriture{entries.length > 1 ? 's' : ''} affichée{entries.length > 1 ? 's' : ''}
-                        {typeFilter !== 'Tous' || search ? ` (filtrées sur ${data.count} total)` : ''}
+                        {entries.length} {trWeb('web_text.ecriture_798df6', 'écriture')}{entries.length > 1 ? 's' : ''} {trWeb('web_text.affichee_86da27', 'affichée')}{entries.length > 1 ? 's' : ''}
+                        {typeFilter !== 'Tous' || search ? trWeb('web_text.filtrees_sur_total_e81d13', '(filtrées sur {{v0}} total)', { v0: (data.count) }) : ''}
                     </p>
                 )}
 
                 {/* Footer actions */}
                 <div className="flex gap-3 pt-2">
                     <button onClick={onClose} className="flex-1 py-3 rounded-2xl border border-white/10 text-white font-bold hover:bg-white/5 transition-all text-sm">
-                        Fermer
-                    </button>
+                        {trWeb('web_text.fermer_5ab4ec', 'Fermer')} </button>
                     <button
                         onClick={handleExportExcel}
                         disabled={!data || loading}

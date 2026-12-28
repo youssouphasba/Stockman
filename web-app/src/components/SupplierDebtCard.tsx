@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { supplier_orders, supplierOrders, SupplierDebt, OrderItem } from '../services/api';
 import { useFeedback } from './ui/Feedback';
+import { trWeb, getWebLocale } from '../lib/webText';
 
 /**
  * Dette partagée commerçant ↔ fournisseur (bloc 3).
@@ -23,16 +24,16 @@ type Props = {
 };
 
 const METHOD_LABELS: Record<string, string> = {
-    cash: 'Espèces',
-    wave: 'Wave',
-    orange_money: 'Orange Money',
-    bank_transfer: 'Virement',
+    get cash() { return trWeb('web_text.especes_b7679d', 'Espèces'); },
+    get wave() { return trWeb('web_text.wave_a24d60', 'Wave'); },
+    get orange_money() { return trWeb('web_text.orange_money_578246', 'Orange Money'); },
+    get bank_transfer() { return trWeb('web_text.virement_afbaf9', 'Virement'); },
     other: 'Autre moyen',
-    credit_note: 'Avoir',
+    get credit_note() { return trWeb('web_text.avoir_8ee247', 'Avoir'); },
 };
 
-const fmt = (n?: number) => `${new Intl.NumberFormat('fr-FR').format(n || 0)} FCFA`;
-const fmtDate = (v?: string | null) => (v ? new Date(v).toLocaleDateString('fr-FR') : '');
+const fmt = (n?: number) => `${new Intl.NumberFormat(getWebLocale()).format(n || 0)} FCFA`;
+const fmtDate = (v?: string | null) => (v ? new Date(v).toLocaleDateString(getWebLocale()) : '');
 
 export default function SupplierDebtCard({ orderId, role, initialDebt, items, orderStatus, onChanged }: Props) {
     const { t } = useTranslation();

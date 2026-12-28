@@ -12,6 +12,7 @@ import {
   useOpenAdminMessageDestination,
 } from './AdminMessagesButton';
 import KeyboardOverlay from './KeyboardOverlay';
+import { getActiveLocale } from '../utils/activeLocale';
 
 // Délai après l'arrivée sur les onglets, une fois les transitions terminées : juste après la connexion,
 // une fenêtre ouverte pendant le passage de l'écran de connexion aux onglets peut n'afficher que son voile.
@@ -99,7 +100,7 @@ export default function AdminMessagePopup({ enabled }: { enabled: boolean }) {
               </Text>
               {!!current.sent_at && (
                 <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 2 }}>
-                  {new Date(current.sent_at).toLocaleDateString('fr-FR')}
+                  {new Date(current.sent_at).toLocaleDateString(getActiveLocale())}
                   {current.sent_by ? ` · ${current.sent_by}` : ''}
                 </Text>
               )}

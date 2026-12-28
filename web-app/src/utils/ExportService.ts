@@ -8,6 +8,7 @@ import ExcelJS from 'exceljs/dist/exceljs.min.js';
 import jsPDF from 'jspdf/dist/jspdf.es.min.js';
 import autoTable from 'jspdf-autotable';
 import { getActiveLocale } from '../services/i18n';
+import { trWeb } from '../lib/webText';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // TYPES
@@ -119,7 +120,7 @@ function buildWorksheet(
     const { columns, data, summaryRows } = sheetConfig;
     const worksheet = workbook.addWorksheet(sheetConfig.name.substring(0, 31));
     const today = new Date().toLocaleDateString(getActiveLocale());
-    const periodStr = meta.period ? `Periode : ${meta.period}` : `Genere le : ${today}`;
+    const periodStr = meta.period ? `Periode : ${meta.period}` : trWeb('web_text.genere_le_ba127f', 'Genere le : {{v0}}', { v0: (today) });
 
     worksheet.views = [{ state: 'frozen', ySplit: 4 }];
 
@@ -139,7 +140,7 @@ function buildWorksheet(
         worksheet.mergeCells(1, 1, 1, columns.length);
     }
 
-    const infoRow = worksheet.addRow([periodStr, '', `Exporte le : ${today}`]);
+    const infoRow = worksheet.addRow([periodStr, '', trWeb('web_text.exporte_le_9ac7f9', 'Exporte le : {{v0}}', { v0: (today) })]);
     infoRow.font = { italic: true, size: 10, color: { argb: 'FF64748B' } };
     worksheet.addRow([]);
 
@@ -422,20 +423,20 @@ export function exportInventory(
     }));
 
     const allCols: ExcelColumn[] = [
-        { key: 'sku', label: 'SKU / Code', width: 16 },
-        { key: 'name', label: 'Nom du Produit', width: 34 },
-        { key: 'category', label: 'Catégorie', width: 20 },
+        { key: 'sku', label: trWeb('web_text.sku_code_971f5b', 'SKU / Code'), width: 16 },
+        { key: 'name', label: trWeb('web_text.nom_du_produit_385119', 'Nom du Produit'), width: 34 },
+        { key: 'category', label: trWeb('web_text.categorie_6b3830', 'Catégorie'), width: 20 },
         { key: 'quantity', label: 'Stock Actuel', width: 14, type: 'number' },
-        { key: 'unit', label: 'Unité', width: 10 },
+        { key: 'unit', label: trWeb('web_text.unite_388fd9', 'Unité'), width: 10 },
         { key: 'min_stock', label: 'Stock Min', width: 12, type: 'number' },
         { key: 'max_stock', label: 'Stock Max', width: 12, type: 'number' },
         { key: 'purchase_price', label: `Prix Achat (${currency})`, width: 20, type: 'number' },
         { key: 'selling_price', label: `Prix Vente (${currency})`, width: 20, type: 'number' },
         { key: 'margin_pct', label: 'Marge %', width: 12 },
         { key: 'stock_value', label: `Val. Stock (${currency})`, width: 20, type: 'number' },
-        { key: 'location', label: 'Emplacement', width: 20 },
+        { key: 'location', label: trWeb('web_text.emplacement_fecbe0', 'Emplacement'), width: 20 },
         { key: 'stock_status', label: 'Statut Stock', width: 14 },
-        { key: 'description', label: 'Description', width: 40 },
+        { key: 'description', label: trWeb('web_text.description_55f8eb', 'Description'), width: 40 },
     ];
 
     const alertCols = allCols.slice(0, 10);
@@ -457,7 +458,7 @@ export function exportInventory(
                     summaryRows: [
                         ['TOTAL PRODUITS', prepared.length],
                         [`VALEUR STOCK TOTAL (${currency})`, totalValue],
-                        ['EN RUPTURE DE STOCK', outOfStock],
+                        [trWeb('web_text.en_rupture_de_stock_ba8c6e', 'EN RUPTURE DE STOCK'), outOfStock],
                         ['STOCK CRITIQUE (< min)', critical],
                         ['PRODUITS NORMAUX', prepared.length - outOfStock - critical],
                     ],
@@ -478,18 +479,18 @@ export function exportInventory(
             filename: 'Stockman_Inventaire',
             sections: [
                 {
-                    title: 'Résumé Inventaire',
+                    title: trWeb('web_text.resume_inventaire_ae3e89', 'Résumé Inventaire'),
                     columns: [],
                     data: [],
                     kpiCards: [
                         { label: 'Total Produits', value: String(prepared.length) },
-                        { label: `Valeur du Stock`, value: `${totalValue.toLocaleString(getActiveLocale())} ${currency}` },
-                        { label: 'Ruptures', value: String(outOfStock) },
+                        { label: trWeb('web_text.valeur_du_stock_9e70b9', 'Valeur du Stock'), value: `${totalValue.toLocaleString(getActiveLocale())} ${currency}` },
+                        { label: trWeb('web_text.ruptures_d11d4f', 'Ruptures'), value: String(outOfStock) },
                         { label: 'Stock Critique', value: String(critical) },
                     ],
                 },
                 {
-                    title: 'Liste Complète',
+                    title: trWeb('web_text.liste_complete_71a3e4', 'Liste Complète'),
                     columns: allCols.slice(0, 10),
                     data: prepared,
                 },
@@ -515,18 +516,18 @@ export function exportCRM(
 
     const columns: ExcelColumn[] = [
         { key: 'name', label: 'Nom Complet', width: 28 },
-        { key: 'phone', label: 'Téléphone', width: 18 },
-        { key: 'email', label: 'Email', width: 30 },
-        { key: 'category', label: 'Catégorie', width: 16 },
-        { key: 'tier_label', label: 'Niveau Fidélité', width: 16 },
-        { key: 'loyalty_points', label: 'Points', width: 12, type: 'number' },
-        { key: 'total_spent', label: `Total Dépensé (${currency})`, width: 22, type: 'number' },
+        { key: 'phone', label: trWeb('web_text.telephone_d3b023', 'Téléphone'), width: 18 },
+        { key: 'email', label: trWeb('web_text.email_84add5', 'Email'), width: 30 },
+        { key: 'category', label: trWeb('web_text.categorie_6b3830', 'Catégorie'), width: 16 },
+        { key: 'tier_label', label: trWeb('web_text.niveau_fidelite_5ef6c6', 'Niveau Fidélité'), width: 16 },
+        { key: 'loyalty_points', label: trWeb('web_text.points_4b2a6a', 'Points'), width: 12, type: 'number' },
+        { key: 'total_spent', label: trWeb('web_text.total_depense_8df8af', 'Total Dépensé ({{v0}})', { v0: (currency) }), width: 22, type: 'number' },
         { key: 'total_debt', label: `Dette (${currency})`, width: 18, type: 'number' },
-        { key: 'birthday', label: 'Anniversaire', width: 16, type: 'date' },
-        { key: 'notes', label: 'Notes', width: 35 },
+        { key: 'birthday', label: trWeb('web_text.anniversaire_04f35e', 'Anniversaire'), width: 16, type: 'date' },
+        { key: 'notes', label: trWeb('web_text.notes_704400', 'Notes'), width: 35 },
     ];
 
-    const vipList = prepared.filter(c => ['Or', 'Platine'].includes(c.tier_label));
+    const vipList = prepared.filter(c => [trWeb('web_text.or_e72184', 'Or'), trWeb('web_text.platine_919466', 'Platine')].includes(c.tier_label));
     const totalDebt = prepared.reduce((s, c) => s + (c.total_debt || 0), 0);
     const totalRevenue = prepared.reduce((s, c) => s + (c.total_spent || 0), 0);
 
@@ -536,18 +537,18 @@ export function exportCRM(
             filename: 'Stockman_CRM',
             sheets: [
                 {
-                    name: 'Tous les Clients',
+                    name: trWeb('web_text.tous_les_clients_11933a', 'Tous les Clients'),
                     columns,
                     data: prepared,
                     summaryRows: [
                         ['TOTAL CLIENTS', prepared.length],
                         [`DETTE TOTALE (${currency})`, totalDebt],
-                        [`REVENUS GÉNÉRÉS (${currency})`, totalRevenue],
+                        [trWeb('web_text.revenus_generes_8bc7b1', 'REVENUS GÉNÉRÉS ({{v0}})', { v0: (currency) }), totalRevenue],
                         ['CLIENTS VIP (Or + Platine)', vipList.length],
                     ],
                 },
                 {
-                    name: 'Clients VIP',
+                    name: trWeb('web_text.clients_vip_d5532a', 'Clients VIP'),
                     columns,
                     data: vipList,
                     summaryRows: [
@@ -563,18 +564,18 @@ export function exportCRM(
             filename: 'Stockman_CRM',
             sections: [
                 {
-                    title: 'Indicateurs Clés',
+                    title: trWeb('web_text.indicateurs_cles_dbb900', 'Indicateurs Clés'),
                     columns: [],
                     data: [],
                     kpiCards: [
                         { label: 'Total Clients', value: String(prepared.length) },
                         { label: `CA Clients`, value: `${totalRevenue.toLocaleString(getActiveLocale())} ${currency}` },
                         { label: `Dette Totale`, value: `${totalDebt.toLocaleString(getActiveLocale())} ${currency}` },
-                        { label: 'Clients VIP', value: String(vipList.length) },
+                        { label: trWeb('web_text.clients_vip_d5532a', 'Clients VIP'), value: String(vipList.length) },
                     ],
                 },
                 {
-                    title: 'Liste des Clients',
+                    title: trWeb('web_text.liste_des_clients_cd1b9d', 'Liste des Clients'),
                     columns: columns.slice(0, 8),
                     data: prepared,
                 },
@@ -605,18 +606,18 @@ export function exportAccounting(
         }));
 
     const perfCols: ExcelColumn[] = [
-        { key: 'name', label: 'Produit', width: 32 },
-        { key: 'qty_sold', label: 'Qté Vendue', width: 14, type: 'number' },
+        { key: 'name', label: trWeb('web_text.produit_ff673d', 'Produit'), width: 32 },
+        { key: 'qty_sold', label: trWeb('web_text.qte_vendue_d80e49', 'Qté Vendue'), width: 14, type: 'number' },
         { key: 'revenue', label: `Ventes (${currency})`, width: 20, type: 'number' },
-        { key: 'cogs', label: `Coût (${currency})`, width: 20, type: 'number' },
+        { key: 'cogs', label: trWeb('web_text.cout_511894', 'Coût ({{v0}})', { v0: (currency) }), width: 20, type: 'number' },
         { key: 'margin', label: `Marge (${currency})`, width: 20, type: 'number' },
         { key: 'margin_pct', label: 'Marge %', width: 12 },
     ];
 
     const expCols: ExcelColumn[] = [
-        { key: 'created_at', label: 'Date', width: 16, type: 'date' },
-        { key: 'category', label: 'Catégorie', width: 22 },
-        { key: 'description', label: 'Description', width: 38 },
+        { key: 'created_at', label: trWeb('web_text.date_eb9a4b', 'Date'), width: 16, type: 'date' },
+        { key: 'category', label: trWeb('web_text.categorie_6b3830', 'Catégorie'), width: 22 },
+        { key: 'description', label: trWeb('web_text.description_55f8eb', 'Description'), width: 38 },
         { key: 'amount', label: `Montant (${currency})`, width: 20, type: 'number' },
     ];
 
@@ -634,11 +635,11 @@ export function exportAccounting(
 
     const summaryData = [
         { label: 'Chiffre d\'affaires (CA)', value: totalRevenue },
-        { label: 'Coût des marchandises vendues (COGS)', value: cogs },
-        { label: 'Marge brute', value: grossProfit },
+        { label: trWeb('web_text.cout_des_marchandises_vendues_cogs_a9bb87', 'Coût des marchandises vendues (COGS)'), value: cogs },
+        { label: trWeb('web_text.marge_brute_72223e', 'Marge brute'), value: grossProfit },
         { label: 'Marge brute %', value: totalRevenue > 0 ? `${((grossProfit / totalRevenue) * 100).toFixed(1)}%` : '0%' },
-        { label: 'Dépenses opérationnelles', value: totalExpenses },
-        { label: 'Bénéfice net', value: netProfit },
+        { label: trWeb('web_text.depenses_operationnelles_e598e3', 'Dépenses opérationnelles'), value: totalExpenses },
+        { label: trWeb('web_text.benefice_net_b5837c', 'Bénéfice net'), value: netProfit },
         { label: 'Marge nette %', value: netMarginPct },
     ];
 
@@ -649,7 +650,7 @@ export function exportAccounting(
             filename: 'Stockman_Comptabilite',
             sheets: [
                 {
-                    name: 'Résumé Financier',
+                    name: trWeb('web_text.resume_financier_1ffa69', 'Résumé Financier'),
                     columns: summCols,
                     data: summaryData,
                 },
@@ -663,11 +664,11 @@ export function exportAccounting(
                     ],
                 },
                 {
-                    name: 'Dépenses',
+                    name: trWeb('web_text.depenses_fb6674', 'Dépenses'),
                     columns: expCols,
                     data: expenses,
                     summaryRows: [
-                        [`TOTAL DÉPENSES (${currency})`, totalExpenses],
+                        [trWeb('web_text.total_depenses_ebc445', 'TOTAL DÉPENSES ({{v0}})', { v0: (currency) }), totalExpenses],
                     ],
                 },
             ],
@@ -679,28 +680,28 @@ export function exportAccounting(
             filename: 'Stockman_Comptabilite',
             sections: [
                 {
-                    title: 'Résumé Financier',
+                    title: trWeb('web_text.resume_financier_1ffa69', 'Résumé Financier'),
                     columns: [],
                     data: [],
                     kpiCards: [
-                        { label: 'Chiffre d\'Affaires', value: `${totalRevenue.toLocaleString(getActiveLocale())} ${currency}` },
+                        { label: trWeb('web_text.chiffre_d_affaires_c2a496', 'Chiffre d\'Affaires'), value: `${totalRevenue.toLocaleString(getActiveLocale())} ${currency}` },
                         { label: 'Marge Brute', value: `${grossProfit.toLocaleString(getActiveLocale())} ${currency}` },
-                        { label: 'Dépenses', value: `${totalExpenses.toLocaleString(getActiveLocale())} ${currency}` },
-                        { label: 'Bénéfice Net', value: `${netProfit.toLocaleString(getActiveLocale())} ${currency}` },
+                        { label: trWeb('web_text.depenses_fb6674', 'Dépenses'), value: `${totalExpenses.toLocaleString(getActiveLocale())} ${currency}` },
+                        { label: trWeb('web_text.benefice_net_365e3e', 'Bénéfice Net'), value: `${netProfit.toLocaleString(getActiveLocale())} ${currency}` },
                     ],
                 },
                 {
-                    title: 'Indicateurs Financiers Détaillés',
+                    title: trWeb('web_text.indicateurs_financiers_detailles_680624', 'Indicateurs Financiers Détaillés'),
                     columns: summCols,
                     data: summaryData,
                 },
                 {
-                    title: 'Top Produits par Performance',
+                    title: trWeb('web_text.top_produits_par_performance_5cbd38', 'Top Produits par Performance'),
                     columns: perfCols,
                     data: productPerf.slice(0, 30),
                 },
                 {
-                    title: 'Dépenses Opérationnelles',
+                    title: trWeb('web_text.depenses_operationnelles_b7fb37', 'Dépenses Opérationnelles'),
                     columns: expCols,
                     data: expenses,
                 },
@@ -736,12 +737,12 @@ export function exportOrders(
 
     const columns: ExcelColumn[] = [
         { key: 'order_number', label: 'N° Commande', width: 18 },
-        { key: 'supplier_name', label: 'Fournisseur', width: 26 },
-        { key: 'created_at', label: 'Date', width: 16, type: 'date' },
-        { key: 'status_label', label: 'Statut', width: 16 },
+        { key: 'supplier_name', label: trWeb('web_text.fournisseur_97d91d', 'Fournisseur'), width: 26 },
+        { key: 'created_at', label: trWeb('web_text.date_eb9a4b', 'Date'), width: 16, type: 'date' },
+        { key: 'status_label', label: trWeb('web_text.statut_659499', 'Statut'), width: 16 },
         { key: 'items_count', label: 'Nb Articles', width: 14, type: 'number' },
         { key: 'total_amount', label: `Montant (${currency})`, width: 20, type: 'number' },
-        { key: 'notes', label: 'Notes', width: 35 },
+        { key: 'notes', label: trWeb('web_text.notes_704400', 'Notes'), width: 35 },
     ];
 
     const totalAmount = prepared.reduce((s, o) => s + (o.total_amount || 0), 0);
@@ -750,26 +751,26 @@ export function exportOrders(
 
     if (format === 'excel') {
         exportToExcel({
-            title: 'Commandes Fournisseurs',
+            title: trWeb('web_text.commandes_fournisseurs_8d920b', 'Commandes Fournisseurs'),
             filename: 'Stockman_Commandes',
             sheets: [
                 {
-                    name: 'Commandes',
+                    name: trWeb('web_text.commandes_172759', 'Commandes'),
                     columns,
                     data: prepared,
                     summaryRows: [
                         ['TOTAL COMMANDES', prepared.length],
                         [`MONTANT TOTAL (${currency})`, totalAmount],
-                        ['EN ATTENTE / EN COURS', pending],
-                        ['REÇUES', received],
-                        ['ANNULÉES', prepared.filter(o => o.status === 'cancelled').length],
+                        [trWeb('web_text.en_attente_en_cours_1727ef', 'EN ATTENTE / EN COURS'), pending],
+                        [trWeb('web_text.recues_6e259b', 'REÇUES'), received],
+                        [trWeb('web_text.annulees_b158d4', 'ANNULÉES'), prepared.filter(o => o.status === 'cancelled').length],
                     ],
                 },
             ],
         });
     } else {
         exportToPDF({
-            title: 'Commandes Fournisseurs',
+            title: trWeb('web_text.commandes_fournisseurs_8d920b', 'Commandes Fournisseurs'),
             filename: 'Stockman_Commandes',
             sections: [
                 {
@@ -779,12 +780,12 @@ export function exportOrders(
                     kpiCards: [
                         { label: 'Total Commandes', value: String(prepared.length) },
                         { label: `Montant Total`, value: `${totalAmount.toLocaleString(getActiveLocale())} ${currency}` },
-                        { label: 'En Attente', value: String(pending) },
-                        { label: 'Reçues', value: String(received) },
+                        { label: trWeb('web_text.en_attente_304f67', 'En Attente'), value: String(pending) },
+                        { label: trWeb('web_text.recues_4323e8', 'Reçues'), value: String(received) },
                     ],
                 },
                 {
-                    title: 'Liste des Commandes',
+                    title: trWeb('web_text.liste_des_commandes_f60d49', 'Liste des Commandes'),
                     columns,
                     data: prepared,
                 },
@@ -801,9 +802,9 @@ export function exportActivity(
     const columns: ExcelColumn[] = [
         { key: 'created_at', label: 'Date / Heure', width: 22, type: 'date' },
         { key: 'module', label: 'Module', width: 16 },
-        { key: 'action', label: 'Action', width: 28 },
-        { key: 'user_name', label: 'Utilisateur', width: 24 },
-        { key: 'description', label: 'Détails', width: 48 },
+        { key: 'action', label: trWeb('web_text.action_97c89a', 'Action'), width: 28 },
+        { key: 'user_name', label: trWeb('web_text.utilisateur_0b20cd', 'Utilisateur'), width: 24 },
+        { key: 'description', label: trWeb('web_text.details_aaa029', 'Détails'), width: 48 },
     ];
 
     const prepared = logs.map(l => ({
@@ -815,23 +816,23 @@ export function exportActivity(
 
     if (format === 'excel') {
         exportToExcel({
-            title: 'Journal d\'Activité',
+            title: trWeb('web_text.journal_d_activite_d7d8d3', 'Journal d\'Activité'),
             filename: 'Stockman_Activite',
             sheets: [
                 {
-                    name: 'Journal',
+                    name: trWeb('web_text.journal_57d7f7', 'Journal'),
                     columns,
                     data: prepared,
                     summaryRows: [
-                        ['TOTAL ENTRÉES', prepared.length],
-                        ['PÉRIODE', `${prepared.length > 0 ? new Date(prepared[prepared.length - 1].created_at).toLocaleDateString(getActiveLocale()) : '–'} → ${prepared.length > 0 ? new Date(prepared[0].created_at).toLocaleDateString(getActiveLocale()) : '–'}`],
+                        [trWeb('web_text.total_entrees_aaab9d', 'TOTAL ENTRÉES'), prepared.length],
+                        [trWeb('web_text.periode_44dbd7', 'PÉRIODE'), `${prepared.length > 0 ? new Date(prepared[prepared.length - 1].created_at).toLocaleDateString(getActiveLocale()) : '–'} → ${prepared.length > 0 ? new Date(prepared[0].created_at).toLocaleDateString(getActiveLocale()) : '–'}`],
                     ],
                 },
             ],
         });
     } else {
         exportToPDF({
-            title: 'Journal d\'Activité Système',
+            title: trWeb('web_text.journal_d_activite_systeme_2a6219', 'Journal d\'Activité Système'),
             filename: 'Stockman_Activite',
             sections: [
                 {
@@ -854,17 +855,17 @@ export function exportDashboard(
     const kpiRows = [
         { label: 'CA Aujourd\'hui', valeur: data?.today_revenue || 0 },
         { label: 'Ventes Aujourd\'hui (nb)', valeur: data?.today_sales_count || 0 },
-        { label: 'CA du Mois en cours', valeur: data?.month_revenue || 0 },
-        { label: 'Valeur totale du Stock', valeur: data?.total_stock_value || 0 },
-        { label: 'Produits en Rupture', valeur: data?.out_of_stock_count || 0 },
+        { label: trWeb('web_text.ca_du_mois_en_cours_e17908', 'CA du Mois en cours'), valeur: data?.month_revenue || 0 },
+        { label: trWeb('web_text.valeur_totale_du_stock_7da385', 'Valeur totale du Stock'), valeur: data?.total_stock_value || 0 },
+        { label: trWeb('web_text.produits_en_rupture_d5c7af', 'Produits en Rupture'), valeur: data?.out_of_stock_count || 0 },
         { label: 'Stock Faible (< min)', valeur: data?.low_stock_count || 0 },
-        { label: 'Nouveaux Clients (mois)', valeur: data?.new_customers_month || 0 },
-        { label: 'Marge Brute Estimée', valeur: data?.gross_profit || 0 },
+        { label: trWeb('web_text.nouveaux_clients_mois_a17c6f', 'Nouveaux Clients (mois)'), valeur: data?.new_customers_month || 0 },
+        { label: trWeb('web_text.marge_brute_estimee_24350c', 'Marge Brute Estimée'), valeur: data?.gross_profit || 0 },
     ];
 
     const kpiCols: ExcelColumn[] = [
         { key: 'label', label: 'Indicateur', width: 38 },
-        { key: 'valeur', label: `Valeur (${currency} ou nb)`, width: 24, type: 'number' },
+        { key: 'valeur', label: trWeb('web_text.valeur_ou_nb_6b1848', 'Valeur ({{v0}} ou nb)', { v0: (currency) }), width: 24, type: 'number' },
     ];
 
     const rawSales = data?.sales_chart || data?.daily_revenue || data?.revenue_chart || [];
@@ -875,7 +876,7 @@ export function exportDashboard(
     }));
 
     const salesCols: ExcelColumn[] = [
-        { key: 'date', label: 'Date', width: 18 },
+        { key: 'date', label: trWeb('web_text.date_eb9a4b', 'Date'), width: 18 },
         { key: 'revenue', label: `CA (${currency})`, width: 20, type: 'number' },
         { key: 'orders', label: 'Nb Ventes', width: 14, type: 'number' },
     ];
@@ -896,7 +897,7 @@ export function exportDashboard(
             });
         }
         exportToExcel({
-            title: 'Tableau de Bord',
+            title: trWeb('web_text.tableau_de_bord_28cd5d', 'Tableau de Bord'),
             period: `Derniers ${period} jours`,
             filename: 'Stockman_Dashboard',
             sheets,
@@ -904,23 +905,23 @@ export function exportDashboard(
     } else {
         const sections: PDFSection[] = [
             {
-                title: 'Indicateurs Clés de Performance',
+                title: trWeb('web_text.indicateurs_cles_de_performance_586263', 'Indicateurs Clés de Performance'),
                 columns: [],
                 data: [],
                 kpiCards: [
                     { label: 'CA Aujourd\'hui', value: `${(data?.today_revenue || 0).toLocaleString(getActiveLocale())} ${currency}` },
-                    { label: 'CA du Mois', value: `${(data?.month_revenue || 0).toLocaleString(getActiveLocale())} ${currency}` },
-                    { label: 'Valeur Stock', value: `${(data?.total_stock_value || 0).toLocaleString(getActiveLocale())} ${currency}` },
-                    { label: 'Ruptures', value: String(data?.out_of_stock_count || 0) },
+                    { label: trWeb('web_text.ca_du_mois_ba06ba', 'CA du Mois'), value: `${(data?.month_revenue || 0).toLocaleString(getActiveLocale())} ${currency}` },
+                    { label: trWeb('web_text.valeur_stock_5f2fe6', 'Valeur Stock'), value: `${(data?.total_stock_value || 0).toLocaleString(getActiveLocale())} ${currency}` },
+                    { label: trWeb('web_text.ruptures_d11d4f', 'Ruptures'), value: String(data?.out_of_stock_count || 0) },
                 ],
             },
-            { title: 'Détail des Métriques', columns: kpiCols, data: kpiRows },
+            { title: trWeb('web_text.detail_des_metriques_1e0a41', 'Détail des Métriques'), columns: kpiCols, data: kpiRows },
         ];
         if (salesData.length > 0) {
-            sections.push({ title: 'Évolution des Ventes', columns: salesCols, data: salesData });
+            sections.push({ title: trWeb('web_text.evolution_des_ventes_f29330', 'Évolution des Ventes'), columns: salesCols, data: salesData });
         }
         exportToPDF({
-            title: 'Tableau de Bord',
+            title: trWeb('web_text.tableau_de_bord_28cd5d', 'Tableau de Bord'),
             period: `Derniers ${period} jours`,
             filename: 'Stockman_Dashboard',
             sections,

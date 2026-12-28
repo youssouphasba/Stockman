@@ -7,12 +7,17 @@ import publicEn from '../../public/locales/en.json';
 import publicFr from '../../public/locales/fr.json';
 import en from '../locales/en.json';
 import fr from '../locales/fr.json';
+import publicWebTextEn from '../../public/locales/web-text/en.json';
+import publicWebTextFr from '../../public/locales/web-text/fr.json';
+import publicGuideEn from '../../public/locales/guide/en.json';
+import publicGuideFr from '../../public/locales/guide/fr.json';
 import { setOrderPaymentTranslator } from '../lib/orderPayment';
 import { setDenkmaShippingTranslator } from '../lib/denkmaShipping';
 import { setBoxtalShippingTranslator } from '../lib/boxtalShipping';
 import { setEcommerceAppearanceTranslator } from '../lib/ecommerceAppearance';
 import { setEcommerceDomainTranslator } from '../lib/ecommerceDomain';
 import { setEcommerceSetupTranslator } from '../lib/ecommerceSetup';
+import { setSharedRestaurantTranslator } from '../../../shared/restaurant';
 
 function mergeTranslations(base: Record<string, unknown>, updates: Record<string, unknown>): Record<string, unknown> {
     return Object.fromEntries(Array.from(new Set([...Object.keys(base), ...Object.keys(updates)]), (key) => {
@@ -98,13 +103,24 @@ if (!i18n.isInitialized) {
             fallbackLng: 'fr',
             lng: initialLng,
             supportedLngs: Array.from(SUPPORTED_CODE_SET),
+            // web_text (lot 4) et guide vivent dans des fichiers séparés par
+            // langue pour ne pas alourdir le dictionnaire principal ; les clés
+            // restent web_text.* et guide.* grâce à fallbackNS.
+            ns: ['translation', 'web_text', 'guide'],
+            defaultNS: 'translation',
+            fallbackNS: ['web_text', 'guide'],
             resources: {
-                fr: { translation: mergeTranslations(publicFr, fr) },
-                en: { translation: mergeTranslations(publicEn, en) },
+                fr: { translation: mergeTranslations(publicFr, fr), web_text: publicWebTextFr, guide: publicGuideFr },
+                en: { translation: mergeTranslations(publicEn, en), web_text: publicWebTextEn, guide: publicGuideEn },
             },
             partialBundledLanguages: true,
             backend: {
-                loadPath: '/locales/{{lng}}.json',
+                loadPath: (languages: string[], namespaces: string[]) => {
+                    const lng = languages[0];
+                    if (namespaces[0] === 'web_text') return `/locales/web-text/${lng}.json`;
+                    if (namespaces[0] === 'guide') return `/locales/guide/${lng}.json`;
+                    return `/locales/${lng}.json`;
+                },
             },
             interpolation: {
                 escapeValue: false,
@@ -128,5 +144,6 @@ setBoxtalShippingTranslator(translateShared);
 setEcommerceAppearanceTranslator(translateShared);
 setEcommerceDomainTranslator(translateShared);
 setEcommerceSetupTranslator(translateShared);
+setSharedRestaurantTranslator(translateShared);
 
 export default i18n;

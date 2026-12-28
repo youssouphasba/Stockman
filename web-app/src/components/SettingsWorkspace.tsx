@@ -69,6 +69,7 @@ import AiConnectionsPanel from './AiConnectionsPanel';
 import WhatsAppConsentPanel from './WhatsAppConsentPanel';
 import EmailTagsInput from './EmailTagsInput';
 import DataMigrationModal from './DataMigrationModal';
+import { trWeb, getWebLocale } from '../lib/webText';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
 
@@ -103,7 +104,7 @@ function getTvaPresets(countryCode?: string | null, currencyCode?: string): numb
 
 function formatMoneySample(value: number, currencyCode?: string): string {
     const curr = (currencyCode || 'XOF').toUpperCase();
-    const formatted = value.toLocaleString('fr-FR', { minimumFractionDigits: curr === 'XOF' || curr === 'XAF' ? 0 : 2, maximumFractionDigits: 2 });
+    const formatted = value.toLocaleString(getWebLocale(), { minimumFractionDigits: curr === 'XOF' || curr === 'XAF' ? 0 : 2, maximumFractionDigits: 2 });
     if (curr === 'XOF' || curr === 'XAF') return `${formatted} FCFA`;
     if (curr === 'EUR') return `${formatted} €`;
     if (curr === 'USD') return `${formatted} $`;
@@ -112,18 +113,18 @@ function formatMoneySample(value: number, currencyCode?: string): string {
 }
 
 const MODULE_DESCRIPTIONS: Record<string, string> = {
-    stock_management: 'Catalogue produits, quantités, variantes et mouvements de stock.',
-    alerts: 'Alertes de rupture, stock bas et anomalies importantes.',
-    history: 'Journal chronologique des entrées, sorties et ajustements.',
-    statistics: 'Tableaux de bord de chiffre d’affaires, marges et rotations.',
-    rules: 'Règles automatiques d’alerte et seuils personnalisés.',
-    export: 'Exports CSV, Excel et comptables des données de la boutique.',
-    crm: 'Fiches clients, fidélité, historique d’achats et dettes.',
-    suppliers: 'Gestion des fournisseurs, commandes d’achat et réceptions.',
-    orders: 'Suivi des commandes clients et ventes en ligne.',
-    accounting: 'Journaux comptables, TVA, dépenses et exports fiscaux.',
-    reservations: 'Prise et suivi des réservations de tables.',
-    kitchen: 'Écran de préparation cuisine (KDS) et suivi des tickets.',
+    get stock_management() { return trWeb('web_text.catalogue_produits_quantites_variantes_et_mouvem_1c56da', 'Catalogue produits, quantités, variantes et mouvements de stock.'); },
+    get alerts() { return trWeb('web_text.alertes_de_rupture_stock_bas_et_92df18', 'Alertes de rupture, stock bas et anomalies importantes.'); },
+    get history() { return trWeb('web_text.journal_chronologique_des_entrees_sorties_et_33bfa0', 'Journal chronologique des entrées, sorties et ajustements.'); },
+    get statistics() { return trWeb('web_text.tableaux_de_bord_de_chiffre_d_bf219b', 'Tableaux de bord de chiffre d’affaires, marges et rotations.'); },
+    get rules() { return trWeb('web_text.regles_automatiques_d_alerte_et_seuils_ed974b', 'Règles automatiques d’alerte et seuils personnalisés.'); },
+    get export() { return trWeb('web_text.exports_csv_excel_et_comptables_des_2fcb18', 'Exports CSV, Excel et comptables des données de la boutique.'); },
+    get crm() { return trWeb('web_text.fiches_clients_fidelite_historique_d_achats_a8be3c', 'Fiches clients, fidélité, historique d’achats et dettes.'); },
+    get suppliers() { return trWeb('web_text.gestion_des_fournisseurs_commandes_d_achat_3cc8d4', 'Gestion des fournisseurs, commandes d’achat et réceptions.'); },
+    get orders() { return trWeb('web_text.suivi_des_commandes_clients_et_ventes_d7954f', 'Suivi des commandes clients et ventes en ligne.'); },
+    get accounting() { return trWeb('web_text.journaux_comptables_tva_depenses_et_exports_8966bb', 'Journaux comptables, TVA, dépenses et exports fiscaux.'); },
+    get reservations() { return trWeb('web_text.prise_et_suivi_des_reservations_de_b2b903', 'Prise et suivi des réservations de tables.'); },
+    get kitchen() { return trWeb('web_text.ecran_de_preparation_cuisine_kds_et_e3f69f', 'Écran de préparation cuisine (KDS) et suivi des tickets.'); },
 };
 
 type SettingsWorkspaceProps = {
@@ -217,15 +218,15 @@ const TAB_ICONS: Record<TabId, React.ComponentType<{ size?: number; className?: 
 
 const TAB_KEYWORDS: Record<TabId, string[]> = {
     service: ['service', 'table', 'salle', 'comptoir', 'cuisine', 'pin', 'emballage', 'restaurant'],
-    pos_hardware: ['caisse', 'materiel', 'matériel', 'imprimante', 'thermique', 'ticket', 'tiroir', 'rj11', 'balance', 'ean', 'lecteur', 'douchette', 'scanner', 'nfc', 'tap to pay', 'sans contact', 'stripe', 'terminal', 'poste'],
-    documents: ['tva', 'taxe', 'ttc', 'ht', 'ticket', 'facture', 'siret', 'ninea', 'rccm', 'avoir', 'prefixe', 'préfixe', 'mentions'],
+    get pos_hardware() { return ['caisse', 'materiel', 'matériel', 'imprimante', 'thermique', 'ticket', 'tiroir', 'rj11', 'balance', 'ean', 'lecteur', 'douchette', 'scanner', 'nfc', 'tap to pay', 'sans contact', 'stripe', 'terminal', 'poste']; },
+    get documents() { return ['tva', 'taxe', 'ttc', 'ht', 'ticket', 'facture', 'siret', 'ninea', 'rccm', 'avoir', 'prefixe', 'préfixe', 'mentions']; },
     ecommerce: ['site', 'boutique en ligne', 'ecommerce', 'e-commerce', 'domaine', 'dns', 'livraison', 'boxtal', 'denkma', 'promotion', 'stripe', 'wave', 'orange money', 'seo', 'google', 'marketing', 'apparence'],
-    stores: ['boutique', 'magasin', 'adresse', 'orange money', 'code marchand', 'qr', 'caisse', 'materiel', 'matériel', 'imprimante', 'thermique', 'tiroir', 'rj11', 'lecteur', 'douchette', 'scanner', 'balance', 'balances', 'ean', 'poste', 'postes', 'nfc', 'tap to pay', 'sans contact', 'documents', 'ticket', 'facture', 'tva', 'fiscalité', 'ia', 'claude', 'chatgpt', 'connexions ia'],
-    organization: ['organisation', 'module', 'rappel', 'equipe', 'équipe', 'plan'],
+    get stores() { return ['boutique', 'magasin', 'adresse', 'orange money', 'code marchand', 'qr', 'caisse', 'materiel', 'matériel', 'imprimante', 'thermique', 'tiroir', 'rj11', 'lecteur', 'douchette', 'scanner', 'balance', 'balances', 'ean', 'poste', 'postes', 'nfc', 'tap to pay', 'sans contact', 'documents', 'ticket', 'facture', 'tva', 'fiscalité', 'ia', 'claude', 'chatgpt', 'connexions ia']; },
+    get organization() { return ['organisation', 'module', 'rappel', 'equipe', trWeb('web_text.equipe_e85e3a', 'équipe'), 'plan']; },
     notifications: ['notification', 'alerte', 'email', 'e-mail', 'push', 'destinataire'],
     account: ['compte', 'profil', 'nom', 'langue', 'devise', 'facturation', 'abonnement'],
     support: ['support', 'aide', 'ticket', 'litige', 'whatsapp'],
-    security: ['securite', 'sécurité', 'mot de passe', 'confidentialite', 'confidentialité', 'cgu', 'deconnexion', 'déconnexion', 'supprimer', 'reprise', 'import', 'migration', 'excel', 'cahier'],
+    get security() { return ['securite', trWeb('web_text.securite_6d1300', 'sécurité'), 'mot de passe', 'confidentialite', trWeb('web_text.confidentialite_11cdce', 'confidentialité'), 'cgu', 'deconnexion', trWeb('web_text.deconnexion_5f12ae', 'déconnexion'), 'supprimer', 'reprise', 'import', 'migration', 'excel', 'cahier']; },
 };
 
 
@@ -347,8 +348,8 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
     // Même règle que l'accès web en consultation : Starter et Pro personnalisent l'apparence depuis le mobile.
     const webConsultationOnly = user?.role !== 'admin' && user?.role !== 'superadmin' && user?.role !== 'supplier' && (user?.effective_plan || user?.plan) !== 'enterprise';
     const appearanceReadOnlyMessage = webConsultationOnly
-        ? "Personnalisez l'apparence depuis l'application mobile Stockman. L'édition web, l'aperçu web et l'historique des versions sont disponibles avec Enterprise."
-        : "L'apparence ne peut pas être modifiée pour le moment : votre accès est en lecture seule.";
+        ? trWeb('web_text.personnalisez_l_apparence_depuis_l_application_6bc7cc', 'Personnalisez l\'apparence depuis l\'application mobile Stockman. L\'édition web, l\'aperçu web et l\'historique des versions sont disponibles avec Enterprise.')
+        : trWeb('web_text.l_apparence_ne_peut_pas_etre_bfc000', 'L\'apparence ne peut pas être modifiée pour le moment : votre accès est en lecture seule.');
 
     const [requestedTab, setRequestedTab] = useState<TabId | null>(null);
     const [loading, setLoading] = useState(true);
@@ -429,28 +430,28 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
         if (tab.id === 'service') {
             return {
                 ...tab,
-                label: 'Réglages du service',
-                description: 'Mode salle/comptoir, moment d’encaissement, emballage, délais cuisine et sécurité PIN.',
+                label: trWeb('web_text.reglages_du_service_eeb76b', 'Réglages du service'),
+                description: trWeb('web_text.mode_salle_comptoir_moment_d_encaissement_b6726d', 'Mode salle/comptoir, moment d’encaissement, emballage, délais cuisine et sécurité PIN.'),
             };
         }
         if (tab.id === 'pos_hardware') {
             return {
                 ...tab,
-                label: 'Matériel de caisse',
-                description: 'Imprimante de tickets, tiroir-caisse, lecteur de codes-barres, balances et postes.',
+                label: trWeb('web_text.materiel_de_caisse_45264a', 'Matériel de caisse'),
+                description: trWeb('web_text.imprimante_de_tickets_tiroir_caisse_lecteur_d71443', 'Imprimante de tickets, tiroir-caisse, lecteur de codes-barres, balances et postes.'),
             };
         }
         if (tab.id === 'ecommerce') {
             return {
                 ...tab,
-                label: 'Site e-commerce',
-                description: 'Mise en ligne, apparence, coordonnées, livraison, paiement et domaine.',
+                label: trWeb('web_text.site_e_commerce_d00979', 'Site e-commerce'),
+                description: trWeb('web_text.mise_en_ligne_apparence_coordonnees_livraison_4a8934', 'Mise en ligne, apparence, coordonnées, livraison, paiement et domaine.'),
             };
         }
         if (tab.id === 'support') {
             return {
                 ...tab,
-                label: `${t('support.title')} et ${t('admin.disputes.title').toLowerCase()}`,
+                label: trWeb('web_text.et_9eed32', '{{v0}} et {{v1}}', { v0: (t('support.title')), v1: (t('admin.disputes.title').toLowerCase()) }),
                 description: t('settings.help_support'),
             };
         }
@@ -489,8 +490,8 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
             ? 'Coordonnées complètes'
             : `${ecommerceContactCount} sur 4 ${ecommerceContactCount > 1 ? 'renseignées' : 'renseignée'}`;
     const ecommerceWallets = ecommerceSite?.mobile_money_available === false ? [] : [
-        ecommerceSite?.wave_platform_enabled !== false && (ecommerceDraft.wave_phone || '').trim() ? 'Wave' : '',
-        ecommerceSite?.orange_money_platform_enabled !== false && ((ecommerceDraft.orange_money_phone || '').trim() || (ecommerceDraft.orange_money_merchant_code || '').trim()) ? 'Orange Money' : '',
+        ecommerceSite?.wave_platform_enabled !== false && (ecommerceDraft.wave_phone || '').trim() ? trWeb('web_text.wave_a24d60', 'Wave') : '',
+        ecommerceSite?.orange_money_platform_enabled !== false && ((ecommerceDraft.orange_money_phone || '').trim() || (ecommerceDraft.orange_money_merchant_code || '').trim()) ? trWeb('web_text.orange_money_578246', 'Orange Money') : '',
     ].filter(Boolean);
     // Le paiement en ligne Stripe compte dans le résumé comme les comptes Wave et Orange Money : une boutique
     // française carte seule n'est pas « à compléter ». Avant l'ouverture du panneau, l'état vient
@@ -502,9 +503,9 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
         ? stripeStatus.eligible && stripeStatus.platform_enabled && stripeStatus.configured
         : Boolean(ecommerceSite?.stripe_connect_eligible);
     const ecommercePaymentParts = [
-        stripeCardAvailable ? 'Paiement en ligne (Stripe)' : stripeEligible ? 'Stripe à connecter' : '',
+        stripeCardAvailable ? trWeb('web_text.paiement_en_ligne_stripe_a3eb53', 'Paiement en ligne (Stripe)') : stripeEligible ? trWeb('web_text.stripe_a_connecter_6882da', 'Stripe à connecter') : '',
         ...ecommerceWallets,
-        ecommerceDraft.pay_on_delivery === true ? 'à la livraison' : '',
+        ecommerceDraft.pay_on_delivery === true ? trWeb('web_text.a_la_livraison_0bf67e', 'à la livraison') : '',
     ].filter(Boolean);
     const ecommercePaymentSummary = ecommercePaymentParts.length
         ? ecommercePaymentParts.join(', ')
@@ -712,7 +713,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                     <button
                         type="button"
                         onClick={() => setBanner(null)}
-                        aria-label="Fermer la notification"
+                        aria-label={trWeb('web_text.fermer_la_notification_2877c2', 'Fermer la notification')}
                         className="rounded-lg px-1.5 py-0.5 text-xs opacity-70 hover:opacity-100"
                     >
                         ✕
@@ -722,7 +723,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
 
             <div className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs text-slate-300">
                 <span>
-                    <strong className="text-slate-500 uppercase tracking-wider mr-1.5">Compte</strong>
+                    <strong className="text-slate-500 uppercase tracking-wider mr-1.5">{trWeb('web_text.compte_c45740', 'Compte')}</strong>
                     {user?.name || settings?.user_name || t('settings_workspace.summary.account.empty_name')}
                 </span>
                 <span>
@@ -732,7 +733,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                         : t('settings_workspace.summary.organization.read_only')}
                 </span>
                 <span>
-                    <strong className="text-slate-500 uppercase tracking-wider mr-1.5">Boutique</strong>
+                    <strong className="text-slate-500 uppercase tracking-wider mr-1.5">{trWeb('web_text.boutique_05236d', 'Boutique')}</strong>
                     {activeStore?.name || t('settings_workspace.summary.store.empty')}
                 </span>
                 {user?.plan ? (
@@ -750,12 +751,12 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                             type="search"
                             value={settingsQuery}
                             onChange={(e) => setSettingsQuery(e.target.value)}
-                            placeholder="Rechercher un réglage…"
-                            aria-label="Rechercher un réglage"
+                            placeholder={trWeb('web_text.rechercher_un_reglage_ec7041', 'Rechercher un réglage…')}
+                            aria-label={trWeb('web_text.rechercher_un_reglage_ba1857', 'Rechercher un réglage')}
                             className="w-full rounded-2xl border border-white/10 bg-white/[0.04] py-2.5 pl-9 pr-3 text-xs text-white placeholder:text-slate-500 outline-none focus:border-primary/50"
                         />
                     </div>
-                    <nav aria-label="Sections des paramètres" className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
+                    <nav aria-label={trWeb('web_text.sections_des_parametres_1b8ce1', 'Sections des paramètres')} className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
                         {tabs
                             .filter((tab) => {
                                 const q = settingsQuery.trim().toLowerCase();
@@ -798,12 +799,12 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                     return (
                     <SectionCard
                         icon={<Printer size={24} className="text-primary" />}
-                        title={isEuroZoneHardware ? 'Matériel de caisse & sans contact' : 'Matériel de caisse'}
+                        title={isEuroZoneHardware ? trWeb('web_text.materiel_de_caisse_sans_contact_a5954d', 'Matériel de caisse & sans contact') : trWeb('web_text.materiel_de_caisse_45264a', 'Matériel de caisse')}
                         scope={t('settings_workspace.scopes.store')}
                         description={
                             isEuroZoneHardware
-                                ? 'Configurez simplement vos équipements de caisse : paiement sans contact sur smartphone, imprimante de tickets, tiroir-caisse, lecteur de codes-barres, balances et postes.'
-                                : 'Configurez simplement vos équipements de caisse : imprimante de tickets, tiroir-caisse, lecteur de codes-barres, balances et postes.'
+                                ? trWeb('web_text.configurez_simplement_vos_equipements_de_caisse_25d95f', 'Configurez simplement vos équipements de caisse : paiement sans contact sur smartphone, imprimante de tickets, tiroir-caisse, lecteur de codes-barres, balances et postes.')
+                                : trWeb('web_text.configurez_simplement_vos_equipements_de_caisse_7e5528', 'Configurez simplement vos équipements de caisse : imprimante de tickets, tiroir-caisse, lecteur de codes-barres, balances et postes.')
                         }
                     >
                         {user?.platform_modules?.tap_to_pay_nfc !== false && (
@@ -815,7 +816,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                         {user?.platform_modules?.thermal_printer !== false && (
                             <ThermalPrinterSettingsCard
                                 initialConfig={settings?.thermal_printer_config}
-                                storeName={receiptName || settings?.receipt_business_name || storeList.find((s: any) => s.store_id === user?.active_store_id)?.name || 'Mon commerce'}
+                                storeName={receiptName || settings?.receipt_business_name || storeList.find((s: any) => s.store_id === user?.active_store_id)?.name || trWeb('web_text.mon_commerce_77819e', 'Mon commerce')}
                                 onSaved={syncFromSettings}
                                 onFeedback={(tone, message) => setBanner({ tone, message })}
                             />
@@ -878,15 +879,15 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                 {activeTab === 'support' ? (
                     <SectionCard
                         icon={<HelpCircle size={24} className="text-primary" />}
-                        title={`${t('support.title')} et ${t('admin.disputes.title').toLowerCase()}`}
+                        title={trWeb('web_text.et_9eed32', '{{v0}} et {{v1}}', { v0: (t('support.title')), v1: (t('admin.disputes.title').toLowerCase()) })}
                         scope={t('settings_workspace.scopes.user')}
                         description={t('settings.help_support')}
                         actionHint={t('settings.contact_admin_desc')}
                     >
                         <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm">
                             <Mail size={16} className="shrink-0 text-primary" />
-                            <span className="text-slate-400">Adresse de réponse du support :</span>
-                            <span className="font-bold text-white">{settings?.email || user?.email || 'Non renseignée'}</span>
+                            <span className="text-slate-400">{trWeb('web_text.adresse_de_reponse_du_support_237689', 'Adresse de réponse du support :')}</span>
+                            <span className="font-bold text-white">{settings?.email || user?.email || trWeb('web_text.non_renseignee_d6a3c5', 'Non renseignée')}</span>
                         </div>
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                             <div className="flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
@@ -895,7 +896,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                         <HelpCircle size={18} />
                                     </div>
                                     <p className="text-sm font-black text-white">Ticket support</p>
-                                    <p className="mt-1 text-xs leading-5 text-slate-400">Ouvrez une demande suivie avec notre équipe technique ou signalez un litige.</p>
+                                    <p className="mt-1 text-xs leading-5 text-slate-400">{trWeb('web_text.ouvrez_une_demande_suivie_avec_notre_96fdb1', 'Ouvrez une demande suivie avec notre équipe technique ou signalez un litige.')}</p>
                                 </div>
                                 <Button variant="primary" size="sm" type="button" onClick={onOpenSupport} disabled={!onOpenSupport}>
                                     {t('support.newTicket')}
@@ -907,9 +908,9 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                         <MessageSquare size={18} />
                                     </div>
                                     <p className="text-sm font-black text-white">WhatsApp Stockman Pro</p>
-                                    <p className="mt-1 text-xs leading-5 text-slate-400">Gérez votre consentement WhatsApp juste en dessous pour échanger directement.</p>
+                                    <p className="mt-1 text-xs leading-5 text-slate-400">{trWeb('web_text.gerez_votre_consentement_whatsapp_juste_en_7d2f17', 'Gérez votre consentement WhatsApp juste en dessous pour échanger directement.')}</p>
                                 </div>
-                                <span className="text-xs font-bold text-emerald-300">Réglage ci-dessous ↓</span>
+                                <span className="text-xs font-bold text-emerald-300">{trWeb('web_text.reglage_ci_dessous_65005c', 'Réglage ci-dessous ↓')}</span>
                             </div>
                             <div className="flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
                                 <div>
@@ -917,7 +918,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                         <BookOpen size={18} />
                                     </div>
                                     <p className="text-sm font-black text-white">Guides &amp; Academy</p>
-                                    <p className="mt-1 text-xs leading-5 text-slate-400">Retrouvez nos modules de formation pas à pas pour maîtriser Stockman.</p>
+                                    <p className="mt-1 text-xs leading-5 text-slate-400">{trWeb('web_text.retrouvez_nos_modules_de_formation_pas_8abe2a', 'Retrouvez nos modules de formation pas à pas pour maîtriser Stockman.')}</p>
                                 </div>
                                 <a
                                     href="/academy"
@@ -966,7 +967,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 onClick={() => void runSave('profile', async () => {
                                     const trimmed = profileName.trim();
                                     if (!trimmed) {
-                                        throw new Error('Le nom complet ne peut pas être vide.');
+                                        throw new Error(trWeb('web_text.le_nom_complet_ne_peut_pas_0083aa', 'Le nom complet ne peut pas être vide.'));
                                     }
                                     await authApi.updateProfile({ name: trimmed });
                                     setProfileName(trimmed);
@@ -997,7 +998,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                         ))}
                                     </select>
                                 </Field>
-                                <Field label={t('settings_workspace.account.regional.currency_label')} hint="Définie à l’inscription pour la cohérence comptable et de facturation. Contactez le support pour toute demande de changement.">
+                                <Field label={t('settings_workspace.account.regional.currency_label')} hint={trWeb('web_text.definie_a_l_inscription_pour_la_58b88d', 'Définie à l’inscription pour la cohérence comptable et de facturation. Contactez le support pour toute demande de changement.')}>
                                     <select value={currency} disabled className={`${selectClass} cursor-not-allowed text-slate-400`}>
                                         {currencies.map((currencyOption) => (
                                             <option key={currencyOption.code} value={currencyOption.code}>{currencyOption.label}</option>
@@ -1006,8 +1007,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 </Field>
                             </div>
                             <p className="text-xs leading-5 text-slate-400">
-                                La langue s&apos;applique immédiatement à votre interface web. La devise du compte est définie à l&apos;inscription afin de garantir la cohérence comptable et fiscale.
-                            </p>
+                                {trWeb('web_text.la_langue_s_applique_immediatement_a_973006', 'La langue s\'applique immédiatement à votre interface web. La devise du compte est définie à l\'inscription afin de garantir la cohérence comptable et fiscale.')} </p>
                             <button
                                 type="button"
                                 onClick={() => void runSave('regional', async () => {
@@ -1055,7 +1055,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     onClick={() => void runSave('billing', async () => {
                                         const trimmedEmail = billingContactEmail.trim();
                                         if (trimmedEmail && !EMAIL_REGEX.test(trimmedEmail)) {
-                                            throw new Error('Veuillez saisir une adresse e-mail de facturation valide.');
+                                            throw new Error(trWeb('web_text.veuillez_saisir_une_adresse_e_mail_0d5d29', 'Veuillez saisir une adresse e-mail de facturation valide.'));
                                         }
                                         const updated = await settingsApi.update({
                                             billing_contact_name: billingContactName.trim(),
@@ -1125,7 +1125,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                                             : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
                                                     }`}
                                                 >
-                                                    {preset.toLocaleString('fr-FR')} %
+                                                    {preset.toLocaleString(getWebLocale())} %
                                                 </button>
                                             );
                                         })}
@@ -1149,10 +1149,10 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 const ttc = taxMode === 'ttc' ? base : base + tva;
                                 return (
                                     <div className="mt-5 rounded-2xl border border-primary/20 bg-primary/[0.06] p-4 text-xs">
-                                        <p className="font-bold text-white">Aperçu sur un prix affiché de {formatMoneySample(base, currency || user?.currency)} ({taxMode.toUpperCase()})</p>
+                                        <p className="font-bold text-white">{trWeb('web_text.apercu_sur_un_prix_affiche_de_b1eb7f', 'Aperçu sur un prix affiché de')} {formatMoneySample(base, currency || user?.currency)} ({taxMode.toUpperCase()})</p>
                                         <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-slate-300">
                                             <span>HT : <strong className="text-white">{formatMoneySample(ht, currency || user?.currency)}</strong></span>
-                                            <span>TVA ({Number(taxRate || 0).toLocaleString('fr-FR')} %) : <strong className="text-white">{formatMoneySample(tva, currency || user?.currency)}</strong></span>
+                                            <span>TVA ({Number(taxRate || 0).toLocaleString(getWebLocale())} %) : <strong className="text-white">{formatMoneySample(tva, currency || user?.currency)}</strong></span>
                                             <span>TTC : <strong className="text-primary">{formatMoneySample(ttc, currency || user?.currency)}</strong></span>
                                         </div>
                                     </div>
@@ -1178,8 +1178,8 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                     <div ref={ecommerceSectionRef}>
                         <SectionCard
                             icon={<Globe size={24} className="text-primary" />}
-                            title="Site e-commerce"
-                            description="Mise en ligne, apparence, coordonnées, livraison, paiement et domaine."
+                            title={trWeb('web_text.site_e_commerce_d00979', 'Site e-commerce')}
+                            description={trWeb('web_text.mise_en_ligne_apparence_coordonnees_livraison_4a8934', 'Mise en ligne, apparence, coordonnées, livraison, paiement et domaine.')}
                         >
                             {ecommerceSite ? <>
                             <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
@@ -1187,7 +1187,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     <div className="min-w-0">
                                         <p className="flex items-center gap-2 text-sm font-black text-white">
                                             <span className={`h-2.5 w-2.5 rounded-full ${ecommerceSite.enabled ? 'bg-emerald-400' : 'bg-slate-500'}`} aria-hidden="true" />
-                                            {ecommerceSite.enabled ? 'Votre site est en ligne' : 'Votre site est hors ligne'}
+                                            {ecommerceSite.enabled ? trWeb('web_text.votre_site_est_en_ligne_0314f3', 'Votre site est en ligne') : trWeb('web_text.votre_site_est_hors_ligne_d924e1', 'Votre site est hors ligne')}
                                         </p>
                                         <span className="mt-2 flex flex-wrap items-center gap-2">
                                             <a href={`${ecommercePublicUrl}?preview=1`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 break-all text-sm text-primary hover:underline">
@@ -1195,13 +1195,13 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                                 <ExternalLink size={14} className="shrink-0" aria-hidden="true" />
                                             </a>
                                             <button type="button" onClick={() => { void navigator.clipboard.writeText(ecommercePublicUrl).then(() => setSiteUrlCopied(true)); }} className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2 py-1 text-xs font-bold text-slate-200 hover:bg-white/10">
-                                                <Copy size={13} aria-hidden="true" /> {siteUrlCopied ? 'Copié' : 'Copier'}
+                                                <Copy size={13} aria-hidden="true" /> {siteUrlCopied ? trWeb('web_text.copie_b3ae01', 'Copié') : trWeb('web_text.copier_cdd28e', 'Copier')}
                                             </button>
                                         </span>
                                         <p className="mt-2 text-xs leading-5 text-slate-500">
                                             {ecommerceSite.enabled
-                                                ? 'Vos clients peuvent consulter le catalogue et passer commande.'
-                                                : 'Mettez-le en ligne quand vous êtes prêt à recevoir des commandes.'}
+                                                ? trWeb('web_text.vos_clients_peuvent_consulter_le_catalogue_add9d8', 'Vos clients peuvent consulter le catalogue et passer commande.')
+                                                : trWeb('web_text.mettez_le_en_ligne_quand_vous_8eda42', 'Mettez-le en ligne quand vous êtes prêt à recevoir des commandes.')}
                                         </p>
                                     </div>
                                     <button
@@ -1210,7 +1210,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                             if (!ecommerceSite.enabled && ecommerceSite.readiness && !ecommerceSite.readiness.ready) {
                                                 const first = ecommerceSite.readiness.items.find((item: any) => !item.done);
                                                 if (first) openEcommerceStep(first.step as EcommerceStepId);
-                                                setBanner({ tone: 'error', message: 'Votre boutique n\'est pas encore prête à vendre : complétez les points de la liste ci-dessous.' });
+                                                setBanner({ tone: 'error', message: trWeb('web_text.votre_boutique_n_est_pas_encore_10a808', 'Votre boutique n\'est pas encore prête à vendre : complétez les points de la liste ci-dessous.') });
                                                 return;
                                             }
                                             void runSave('ecommerce-enabled', async () => {
@@ -1222,23 +1222,23 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                         disabled={savingKey === 'ecommerce-enabled'}
                                         className={`shrink-0 rounded-2xl px-5 py-3 text-sm font-black transition-colors disabled:opacity-50 ${ecommerceSite.enabled ? 'bg-white/10 text-slate-200 hover:bg-white/15' : 'bg-primary text-white hover:bg-primary/90'}`}
                                     >
-                                        {ecommerceSite.enabled ? 'Mettre hors ligne' : 'Mettre en ligne'}
+                                        {ecommerceSite.enabled ? 'Mettre hors ligne' : trWeb('web_text.mettre_en_ligne_ead8a6', 'Mettre en ligne')}
                                     </button>
                                 </div>
                             </div>
 
                             {ecommerceDirty && (
                                 <div role="alert" className="mb-3 rounded-2xl border border-primary/30 bg-primary/10 p-4">
-                                    <p className="text-sm font-bold text-white">Modifications non enregistrées</p>
-                                    <p className="mt-1 text-sm text-slate-300">Les résumés ci-dessous montrent vos modifications, pas encore l’état en ligne. « Mettre en ligne / hors ligne » les enregistre aussi.</p>
+                                    <p className="text-sm font-bold text-white">{trWeb('web_text.modifications_non_enregistrees_ca4fbc', 'Modifications non enregistrées')}</p>
+                                    <p className="mt-1 text-sm text-slate-300">{trWeb('web_text.les_resumes_ci_dessous_montrent_vos_1b942f', 'Les résumés ci-dessous montrent vos modifications, pas encore l’état en ligne. « Mettre en ligne / hors ligne » les enregistre aussi.')}</p>
                                 </div>
                             )}
                             {ecommerceSite.readiness && (
-                                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5" aria-label="Prête à vendre">
+                                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5" aria-label={trWeb('web_text.prete_a_vendre_2d2246', 'Prête à vendre')}>
                                     <p className="text-sm font-black text-white">
                                         {ecommerceSite.readiness.ready
-                                            ? 'Votre boutique est prête à vendre'
-                                            : `Prête à vendre : ${ecommerceSite.readiness.done_count} sur ${ecommerceSite.readiness.total_count}`}
+                                            ? trWeb('web_text.votre_boutique_est_prete_a_vendre_a5092f', 'Votre boutique est prête à vendre')
+                                            : trWeb('web_text.prete_a_vendre_sur_af4b37', 'Prête à vendre : {{v0}} sur {{v1}}', { v0: (ecommerceSite.readiness.done_count), v1: (ecommerceSite.readiness.total_count) })}
                                     </p>
                                     <ul className="mt-3 space-y-2">
                                         {ecommerceSite.readiness.items.map((item: any) => (
@@ -1248,14 +1248,13 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                                 {!item.done && (
                                                     <button type="button" onClick={() => openEcommerceStep(item.step as EcommerceStepId)}
                                                         className="shrink-0 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-bold text-slate-100 hover:bg-white/10">
-                                                        Compléter
-                                                    </button>
+                                                        {trWeb('web_text.completer_449b50', 'Compléter')} </button>
                                                 )}
                                             </li>
                                         ))}
                                     </ul>
                                     {!ecommerceSite.enabled && !ecommerceSite.readiness.ready && (
-                                        <p className="mt-3 text-xs leading-5 text-slate-400">La mise en ligne s'ouvrira quand ces points seront complets : vos clients ne doivent pas arriver sur une boutique sans produit, sans paiement ou sans conditions.</p>
+                                        <p className="mt-3 text-xs leading-5 text-slate-400">{trWeb('web_text.la_mise_en_ligne_s_ouvrira_601c56', 'La mise en ligne s\'ouvrira quand ces points seront complets : vos clients ne doivent pas arriver sur une boutique sans produit, sans paiement ou sans conditions.')}</p>
                                     )}
                                 </div>
                             )}
@@ -1263,14 +1262,14 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 <EcommerceStep
                                     stepId="products"
                                     icon={<Package size={18} />}
-                                    title="Produits affichés"
+                                    title={trWeb('web_text.produits_affiches_ba3f00', 'Produits affichés')}
                                     summary={`${ecommerceDraft.show_out_of_stock_products ? 'ruptures affichées' : 'ruptures masquées'} · ${ecommerceDraft.show_stock_quantity !== false ? 'stock affiché' : 'stock masqué'}`}
-                                    guide={{ todo: "Choisissez ce que vos clients voient.", where: "Page boutique et fiches produits.", impact: "Évite les commandes de produits indisponibles." }}
+                                    guide={{ todo: trWeb('web_text.choisissez_ce_que_vos_clients_voient_632298', 'Choisissez ce que vos clients voient.'), where: "Page boutique et fiches produits.", impact: trWeb('web_text.evite_les_commandes_de_produits_indisponibles_dc2949', 'Évite les commandes de produits indisponibles.') }}
                                     open={ecommerceStep === 'products'}
                                     onToggle={() => toggleEcommerceStep('products')}
                                 >
                                     {storeList.length > 1 ? (
-                                        <Field label="Boutique liée" hint="Les produits du site proviennent de cette boutique.">
+                                        <Field label={trWeb('web_text.boutique_liee_b4f219', 'Boutique liée')} hint={trWeb('web_text.les_produits_du_site_proviennent_de_9ff103', 'Les produits du site proviennent de cette boutique.')}>
                                             <select value={ecommerceDraft.store_id || ''} onChange={(event) => setEcommerceDraft((draft: any) => ({ ...draft, store_id: event.target.value }))} className={inputClass}>
                                                 {storeList.map((store) => (
                                                     <option key={store.store_id} value={store.store_id}>{store.name}</option>
@@ -1280,14 +1279,14 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     ) : null}
                                     <div className="flex items-start justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
                                         <div>
-                                            <span className="block text-sm font-black text-white">Afficher les produits en rupture</span>
-                                            <span className="mt-1 block text-sm leading-6 text-slate-400">Ils restent visibles, mais ne peuvent pas être commandés. Désactivez pour les masquer.</span>
+                                            <span className="block text-sm font-black text-white">{trWeb('web_text.afficher_les_produits_en_rupture_6116df', 'Afficher les produits en rupture')}</span>
+                                            <span className="mt-1 block text-sm leading-6 text-slate-400">{trWeb('web_text.ils_restent_visibles_mais_ne_peuvent_abc1ae', 'Ils restent visibles, mais ne peuvent pas être commandés. Désactivez pour les masquer.')}</span>
                                         </div>
                                         <button
                                             type="button"
                                             role="switch"
                                             aria-checked={Boolean(ecommerceDraft.show_out_of_stock_products)}
-                                            aria-label="Afficher les produits en rupture"
+                                            aria-label={trWeb('web_text.afficher_les_produits_en_rupture_6116df', 'Afficher les produits en rupture')}
                                             onClick={() => setEcommerceDraft((draft: any) => ({ ...draft, show_out_of_stock_products: !draft.show_out_of_stock_products }))}
                                             className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors ${ecommerceDraft.show_out_of_stock_products ? 'bg-primary' : 'bg-white/15'}`}
                                         >
@@ -1296,14 +1295,14 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     </div>
                                     <div className="flex items-start justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
                                         <div>
-                                            <span className="block text-sm font-black text-white">Afficher le nombre de pièces en stock</span>
-                                            <span className="mt-1 block text-sm leading-6 text-slate-400">Désactivez pour afficher seulement « Disponible », sans le nombre exact.</span>
+                                            <span className="block text-sm font-black text-white">{trWeb('web_text.afficher_le_nombre_de_pieces_en_f4340a', 'Afficher le nombre de pièces en stock')}</span>
+                                            <span className="mt-1 block text-sm leading-6 text-slate-400">{trWeb('web_text.desactivez_pour_afficher_seulement_disponible_sa_439887', 'Désactivez pour afficher seulement « Disponible », sans le nombre exact.')}</span>
                                         </div>
                                         <button
                                             type="button"
                                             role="switch"
                                             aria-checked={ecommerceDraft.show_stock_quantity !== false}
-                                            aria-label="Afficher le nombre de pièces en stock"
+                                            aria-label={trWeb('web_text.afficher_le_nombre_de_pieces_en_f4340a', 'Afficher le nombre de pièces en stock')}
                                             onClick={() => setEcommerceDraft((draft: any) => ({ ...draft, show_stock_quantity: !(draft.show_stock_quantity !== false) }))}
                                             className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors ${ecommerceDraft.show_stock_quantity !== false ? 'bg-primary' : 'bg-white/15'}`}
                                         >
@@ -1315,9 +1314,9 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
 <EcommerceStep
                                     stepId="appearance"
                                     icon={<Palette size={18} />}
-                                    title="Apparence"
-                                    summary={ecommerceSite.model_name ? `Modèle ${ecommerceSite.model_name}` : 'Modèle, couleurs, textes et images'}
-                                    guide={{ todo: "Personnalisez modèle, couleurs et textes.", where: "Page d'accueil de votre boutique.", impact: "Une boutique claire inspire confiance." }}
+                                    title={trWeb('web_text.apparence_80b37d', 'Apparence')}
+                                    summary={ecommerceSite.model_name ? trWeb('web_text.modele_5f1ffe', 'Modèle {{v0}}', { v0: (ecommerceSite.model_name) }) : trWeb('web_text.modele_couleurs_textes_et_images_d91242', 'Modèle, couleurs, textes et images')}
+                                    guide={{ todo: trWeb('web_text.personnalisez_modele_couleurs_et_textes_c6569e', 'Personnalisez modèle, couleurs et textes.'), where: "Page d'accueil de votre boutique.", impact: trWeb('web_text.une_boutique_claire_inspire_confiance_b6f8f6', 'Une boutique claire inspire confiance.') }}
                                     open={ecommerceStep === 'appearance'}
                                     onToggle={() => toggleEcommerceStep('appearance')}
                                 >
@@ -1338,24 +1337,24 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
 <EcommerceStep
                                     stepId="contact"
                                     icon={<Phone size={18} />}
-                                    title="Coordonnées"
+                                    title={trWeb('web_text.coordonnees_7c309d', 'Coordonnées')}
                                     summary={ecommerceContactSummary}
                                     incomplete={ecommerceContactCount === 0}
-                                    guide={{ todo: "Ajoutez e-mail, téléphone et adresse.", where: "Pied de page et page contact.", impact: "Vos clients peuvent vous joindre." }}
+                                    guide={{ todo: trWeb('web_text.ajoutez_e_mail_telephone_et_adresse_ace5d5', 'Ajoutez e-mail, téléphone et adresse.'), where: "Pied de page et page contact.", impact: trWeb('web_text.vos_clients_peuvent_vous_joindre_a1012a', 'Vos clients peuvent vous joindre.') }}
                                     open={ecommerceStep === 'contact'}
                                     onToggle={() => toggleEcommerceStep('contact')}
                                 >
                                     <div className="grid gap-4 md:grid-cols-2">
-                                        <Field label="E-mail" hint="Affiché sur le site ; reçoit les messages des clients.">
+                                        <Field label={trWeb('web_text.e_mail_0d01e2', 'E-mail')} hint={trWeb('web_text.affiche_sur_le_site_recoit_les_ae0212', 'Affiché sur le site ; reçoit les messages des clients.')}>
                                             <input type="email" value={ecommerceDraft.contact_email || ''} onChange={(event) => setEcommerceDraft((draft: any) => ({ ...draft, contact_email: event.target.value }))} className={inputClass} />
                                         </Field>
-                                        <Field label="Téléphone" hint="Numéro affiché sur le site.">
+                                        <Field label={trWeb('web_text.telephone_d3b023', 'Téléphone')} hint={trWeb('web_text.numero_affiche_sur_le_site_f2e575', 'Numéro affiché sur le site.')}>
                                             <input type="tel" value={ecommerceDraft.contact_phone || ''} onChange={(event) => setEcommerceDraft((draft: any) => ({ ...draft, contact_phone: event.target.value }))} className={inputClass} />
                                         </Field>
-                                        <Field label="WhatsApp" hint="Numéro du bouton WhatsApp du site.">
+                                        <Field label={trWeb('web_text.whatsapp_b336fc', 'WhatsApp')} hint={trWeb('web_text.numero_du_bouton_whatsapp_du_site_1ecb61', 'Numéro du bouton WhatsApp du site.')}>
                                             <input type="tel" value={ecommerceDraft.whatsapp_phone || ''} onChange={(event) => setEcommerceDraft((draft: any) => ({ ...draft, whatsapp_phone: event.target.value }))} className={inputClass} />
                                         </Field>
-                                        <Field label="Adresse" hint="Adresse affichée dans « Contactez-nous ».">
+                                        <Field label={trWeb('web_text.adresse_522e14', 'Adresse')} hint={trWeb('web_text.adresse_affichee_dans_contactez_nous_d987d4', 'Adresse affichée dans « Contactez-nous ».')}>
                                             <input value={ecommerceDraft.contact_address || ''} onChange={(event) => setEcommerceDraft((draft: any) => ({ ...draft, contact_address: event.target.value }))} className={inputClass} />
                                         </Field>
                                     </div>
@@ -1364,31 +1363,31 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
 <EcommerceStep
                                     stepId="delivery"
                                     icon={<Truck size={18} />}
-                                    title="Livraison"
-                                    summary={boxtalReady || ecommerceSite?.boxtal_delivery ? 'Livraison Boxtal proposée à vos clients' : (ecommerceDraft.delivery_info || '').trim() ? 'Consignes renseignées' : 'Consignes à compléter'}
+                                    title={trWeb('web_text.livraison_5755a8', 'Livraison')}
+                                    summary={boxtalReady || ecommerceSite?.boxtal_delivery ? trWeb('web_text.livraison_boxtal_proposee_a_vos_clients_d53621', 'Livraison Boxtal proposée à vos clients') : (ecommerceDraft.delivery_info || '').trim() ? trWeb('web_text.consignes_renseignees_a1b059', 'Consignes renseignées') : trWeb('web_text.consignes_a_completer_9e462d', 'Consignes à compléter')}
                                     incomplete={!boxtalReady && !ecommerceSite?.boxtal_delivery && !(ecommerceDraft.delivery_info || '').trim()}
-                                    guide={{ todo: "Indiquez zones, délais et frais.", where: "Panier et commande.", impact: "Moins de questions et d'abandons." }}
+                                    guide={{ todo: trWeb('web_text.indiquez_zones_delais_et_frais_1c3ad0', 'Indiquez zones, délais et frais.'), where: "Panier et commande.", impact: trWeb('web_text.moins_de_questions_et_d_abandons_8d2ca8', 'Moins de questions et d\'abandons.') }}
                                     open={ecommerceStep === 'delivery'}
                                     onToggle={() => toggleEcommerceStep('delivery')}
                                 >
-                                    <Field label="Consignes de livraison" hint="Zones desservies, retrait, délais et frais.">
+                                    <Field label={trWeb('web_text.consignes_de_livraison_c1ae1b', 'Consignes de livraison')} hint={trWeb('web_text.zones_desservies_retrait_delais_et_frais_71325e', 'Zones desservies, retrait, délais et frais.')}>
                                         <textarea value={ecommerceDraft.delivery_info || ''} onChange={(event) => setEcommerceDraft((draft: any) => ({ ...draft, delivery_info: event.target.value }))} rows={3} className={textareaClass} />
                                     </Field>
                                     <DenkmaSettingsPanel
                                         canEdit={canManageOrgSettings && !webConsultationOnly}
-                                        readOnlyMessage={webConsultationOnly ? "Starter et Pro connectent Denkma depuis l'application mobile Stockman. La gestion web est disponible avec Enterprise." : "Votre accès ne permet pas de modifier la livraison Denkma."}
+                                        readOnlyMessage={webConsultationOnly ? trWeb('web_text.starter_et_pro_connectent_denkma_depuis_47f93c', 'Starter et Pro connectent Denkma depuis l\'application mobile Stockman. La gestion web est disponible avec Enterprise.') : trWeb('web_text.votre_acces_ne_permet_pas_de_e063c3', 'Votre accès ne permet pas de modifier la livraison Denkma.')}
                                         onNotice={(tone, message) => setBanner({ tone, message })}
                                     />
                                     <BoxtalSettingsPanel
                                         canEdit={canManageOrgSettings && !webConsultationOnly}
-                                        readOnlyMessage={webConsultationOnly ? "Starter et Pro règlent la livraison Boxtal depuis l'application mobile Stockman. La gestion web est disponible avec Enterprise." : "Votre accès ne permet pas de modifier la livraison Boxtal."}
+                                        readOnlyMessage={webConsultationOnly ? trWeb('web_text.starter_et_pro_reglent_la_livraison_71931c', 'Starter et Pro règlent la livraison Boxtal depuis l\'application mobile Stockman. La gestion web est disponible avec Enterprise.') : trWeb('web_text.votre_acces_ne_permet_pas_de_7abb56', 'Votre accès ne permet pas de modifier la livraison Boxtal.')}
                                         onNotice={(tone, message) => setBanner({ tone, message })}
                                         onStatusChange={(status) => setBoxtalReady(Boolean(status?.connected && status.enabled && status.setup_complete))}
                                     />
                                     <ShippingPromotionsPanel
                                         section="shipping"
                                         canEdit={canManageOrgSettings && !webConsultationOnly}
-                                        readOnlyMessage={webConsultationOnly ? "Starter et Pro règlent la livraison depuis l'application mobile Stockman. La gestion web est disponible avec Enterprise." : "Votre accès ne permet pas de modifier la livraison."}
+                                        readOnlyMessage={webConsultationOnly ? trWeb('web_text.starter_et_pro_reglent_la_livraison_4ac70e', 'Starter et Pro règlent la livraison depuis l\'application mobile Stockman. La gestion web est disponible avec Enterprise.') : trWeb('web_text.votre_acces_ne_permet_pas_de_e9190c', 'Votre accès ne permet pas de modifier la livraison.')}
                                         onNotice={(tone, message) => setBanner({ tone, message })}
                                     />
                                 </EcommerceStep>
@@ -1396,16 +1395,16 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
 <EcommerceStep
                                     stepId="promotions"
                                     icon={<Package size={18} />}
-                                    title="Promotions"
+                                    title={trWeb('web_text.promotions_086e09', 'Promotions')}
                                     summary="Codes et remises de votre boutique"
-                                    guide={{ todo: "Créez un code ou une remise automatique.", where: "Panier de vos clients.", impact: "Donner envie d'acheter, sans baisser tous vos prix." }}
+                                    guide={{ todo: trWeb('web_text.creez_un_code_ou_une_remise_66518c', 'Créez un code ou une remise automatique.'), where: "Panier de vos clients.", impact: trWeb('web_text.donner_envie_d_acheter_sans_baisser_035394', 'Donner envie d\'acheter, sans baisser tous vos prix.') }}
                                     open={ecommerceStep === 'promotions'}
                                     onToggle={() => toggleEcommerceStep('promotions')}
                                 >
                                     <ShippingPromotionsPanel
                                         section="promotions"
                                         canEdit={canManageOrgSettings && !webConsultationOnly}
-                                        readOnlyMessage={webConsultationOnly ? "Starter et Pro règlent les promotions depuis l'application mobile Stockman. La gestion web est disponible avec Enterprise." : "Votre accès ne permet pas de modifier les promotions."}
+                                        readOnlyMessage={webConsultationOnly ? trWeb('web_text.starter_et_pro_reglent_les_promotions_06deeb', 'Starter et Pro règlent les promotions depuis l\'application mobile Stockman. La gestion web est disponible avec Enterprise.') : trWeb('web_text.votre_acces_ne_permet_pas_de_721715', 'Votre accès ne permet pas de modifier les promotions.')}
                                         onNotice={(tone, message) => setBanner({ tone, message })}
                                     />
                                 </EcommerceStep>
@@ -1413,10 +1412,10 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
 <EcommerceStep
                                     stepId="payment"
                                     icon={<CreditCard size={18} />}
-                                    title="Paiement"
-                                    summary={ecommercePaymentSummary || 'À compléter'}
+                                    title={trWeb('web_text.paiement_0564e9', 'Paiement')}
+                                    summary={ecommercePaymentSummary || trWeb('web_text.a_completer_b06198', 'À compléter')}
                                     incomplete={!ecommercePaymentSummary || (stripeEligible && !stripeCardAvailable && ecommerceWallets.length === 0 && !(ecommerceDraft.payment_instructions || '').trim())}
-                                    guide={{ todo: "Activez les moyens que vous acceptez.", where: "Étape de paiement de la commande.", impact: "Vos clients paient sans vous appeler." }}
+                                    guide={{ todo: trWeb('web_text.activez_les_moyens_que_vous_acceptez_40b9e1', 'Activez les moyens que vous acceptez.'), where: "Étape de paiement de la commande.", impact: trWeb('web_text.vos_clients_paient_sans_vous_appeler_f6432b', 'Vos clients paient sans vous appeler.') }}
                                     open={ecommerceStep === 'payment'}
                                     onToggle={() => toggleEcommerceStep('payment')}
                                 >
@@ -1431,9 +1430,9 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
 <EcommerceStep
                                     stepId="domain"
                                     icon={<Link2 size={18} />}
-                                    title="Nom de domaine"
+                                    title={trWeb('web_text.nom_de_domaine_3e9e09', 'Nom de domaine')}
                                     summary={ecommerceSite.custom_domain ? `${ecommerceSite.custom_domain}${ecommerceSite.domain_status === 'verified' ? '' : ' · en attente d’activation'}` : 'Adresse Stockman'}
-                                    guide={{ todo: "Gardez l'adresse Stockman ou connectez votre domaine.", where: "Adresse que vous partagez à vos clients.", impact: "Votre marque, facile à retenir." }}
+                                    guide={{ todo: trWeb('web_text.gardez_l_adresse_stockman_ou_connectez_8b6d66', 'Gardez l\'adresse Stockman ou connectez votre domaine.'), where: "Adresse que vous partagez à vos clients.", impact: trWeb('web_text.votre_marque_facile_a_retenir_307a8c', 'Votre marque, facile à retenir.') }}
                                     open={ecommerceStep === 'domain'}
                                     onToggle={() => toggleEcommerceStep('domain')}
                                 >
@@ -1455,13 +1454,13 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     icon={<Package size={18} />}
                                     title={t('collections_policies.step_title')}
                                     summary="Optionnel · à créer si utile"
-                                    guide={{ todo: "Regroupez vos produits ; écrivez vos conditions.", where: "Menu, pages collections, pied de page.", impact: "Navigation claire, règles visibles avant la commande." }}
+                                    guide={{ todo: trWeb('web_text.regroupez_vos_produits_ecrivez_vos_conditions_2d1897', 'Regroupez vos produits ; écrivez vos conditions.'), where: "Menu, pages collections, pied de page.", impact: trWeb('web_text.navigation_claire_regles_visibles_avant_la_469e22', 'Navigation claire, règles visibles avant la commande.') }}
                                     open={ecommerceStep === 'collections-policies'}
                                     onToggle={() => toggleEcommerceStep('collections-policies')}
                                 >
                                     <CollectionsPoliciesPanel
                                         canEdit={canManageOrgSettings && !webConsultationOnly}
-                                        readOnlyMessage={webConsultationOnly ? "Starter et Pro règlent les collections et les politiques depuis l'application mobile Stockman. La gestion web est disponible avec Enterprise." : "Votre accès ne permet pas de modifier les collections et les politiques."}
+                                        readOnlyMessage={webConsultationOnly ? trWeb('web_text.starter_et_pro_reglent_les_collections_d49c78', 'Starter et Pro règlent les collections et les politiques depuis l\'application mobile Stockman. La gestion web est disponible avec Enterprise.') : trWeb('web_text.votre_acces_ne_permet_pas_de_51adbb', 'Votre accès ne permet pas de modifier les collections et les politiques.')}
                                         onNotice={(tone, message) => setBanner({ tone, message })}
                                     />
                                 </EcommerceStep>
@@ -1469,15 +1468,15 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
 <EcommerceStep
                                     stepId="customer-accounts"
                                     icon={<Link2 size={18} />}
-                                    title="Comptes clients et avis"
+                                    title={trWeb('web_text.comptes_clients_et_avis_878adf', 'Comptes clients et avis')}
                                     summary="Comptes et avis à régler"
-                                    guide={{ todo: "Activez les comptes ; modérez les avis.", where: "Compte client et fiches produits.", impact: "Fidélité et confiance, avis sous votre contrôle." }}
+                                    guide={{ todo: trWeb('web_text.activez_les_comptes_moderez_les_avis_72333a', 'Activez les comptes ; modérez les avis.'), where: "Compte client et fiches produits.", impact: trWeb('web_text.fidelite_et_confiance_avis_sous_votre_919761', 'Fidélité et confiance, avis sous votre contrôle.') }}
                                     open={ecommerceStep === 'customer-accounts'}
                                     onToggle={() => toggleEcommerceStep('customer-accounts')}
                                 >
                                     <CustomerAccountsPanel
                                         canEdit={canManageOrgSettings && !webConsultationOnly}
-                                        readOnlyMessage={webConsultationOnly ? "Starter et Pro modèrent les avis depuis l'application mobile Stockman. La gestion web est disponible avec Enterprise." : "Votre accès ne permet pas de gérer les comptes clients et les avis."}
+                                        readOnlyMessage={webConsultationOnly ? trWeb('web_text.starter_et_pro_moderent_les_avis_2ae3a2', 'Starter et Pro modèrent les avis depuis l\'application mobile Stockman. La gestion web est disponible avec Enterprise.') : trWeb('web_text.votre_acces_ne_permet_pas_de_384af5', 'Votre accès ne permet pas de gérer les comptes clients et les avis.')}
                                         onNotice={(tone, message) => setBanner({ tone, message })}
                                     />
                                 </EcommerceStep>
@@ -1485,26 +1484,26 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
 <EcommerceStep
                                     stepId="seo"
                                     icon={<Search size={18} />}
-                                    title="Référencement Google"
-                                    summary={(ecommerceDraft.seo_title || '').trim() || (ecommerceDraft.seo_description || '').trim() ? 'Personnalisé' : 'Automatique · rien à faire'}
-                                    guide={{ todo: "Laissez en automatique ou personnalisez.", where: "Google et aperçus WhatsApp/Facebook.", impact: "Votre boutique est plus facile à trouver." }}
+                                    title={trWeb('web_text.referencement_google_548f70', 'Référencement Google')}
+                                    summary={(ecommerceDraft.seo_title || '').trim() || (ecommerceDraft.seo_description || '').trim() ? trWeb('web_text.personnalise_8504df', 'Personnalisé') : trWeb('web_text.automatique_rien_a_faire_d0295d', 'Automatique · rien à faire')}
+                                    guide={{ todo: trWeb('web_text.laissez_en_automatique_ou_personnalisez_1c182c', 'Laissez en automatique ou personnalisez.'), where: "Google et aperçus WhatsApp/Facebook.", impact: trWeb('web_text.votre_boutique_est_plus_facile_a_7de70a', 'Votre boutique est plus facile à trouver.') }}
                                     open={ecommerceStep === 'seo'}
                                     onToggle={() => toggleEcommerceStep('seo')}
                                 >
-                                    <p className="text-sm leading-6 text-slate-400">Vide = automatique depuis votre boutique. Remplissez seulement pour personnaliser.</p>
-                                    <Field label="Titre Google" hint={(ecommerceDraft.seo_title || '').trim() ? `${(ecommerceDraft.seo_title || '').length}/120 caractères, idéalement 60 maximum.` : 'Automatique : nom de votre boutique.'}>
-                                        <input value={ecommerceDraft.seo_title || ''} maxLength={120} onChange={(event) => setEcommerceDraft((draft: any) => ({ ...draft, seo_title: event.target.value }))} placeholder={ecommerceSite.site_name || ecommerceSite.store_name || 'Nom de ma boutique'} className={inputClass} />
+                                    <p className="text-sm leading-6 text-slate-400">{trWeb('web_text.vide_automatique_depuis_votre_boutique_remplisse_c3cecd', 'Vide = automatique depuis votre boutique. Remplissez seulement pour personnaliser.')}</p>
+                                    <Field label={trWeb('web_text.titre_google_fd6622', 'Titre Google')} hint={(ecommerceDraft.seo_title || '').trim() ? trWeb('web_text.120_caracteres_idealement_60_maximum_e05e1c', '{{v0}}/120 caractères, idéalement 60 maximum.', { v0: ((ecommerceDraft.seo_title || '').length) }) : trWeb('web_text.automatique_nom_de_votre_boutique_59cebc', 'Automatique : nom de votre boutique.')}>
+                                        <input value={ecommerceDraft.seo_title || ''} maxLength={120} onChange={(event) => setEcommerceDraft((draft: any) => ({ ...draft, seo_title: event.target.value }))} placeholder={ecommerceSite.site_name || ecommerceSite.store_name || trWeb('web_text.nom_de_ma_boutique_994025', 'Nom de ma boutique')} className={inputClass} />
                                     </Field>
-                                    <Field label="Description Google" hint={(ecommerceDraft.seo_description || '').trim() ? `${(ecommerceDraft.seo_description || '').length}/320 caractères, idéalement 160 maximum.` : 'Automatique : texte d’accueil de votre boutique.'}>
-                                        <textarea value={ecommerceDraft.seo_description || ''} maxLength={320} rows={3} onChange={(event) => setEcommerceDraft((draft: any) => ({ ...draft, seo_description: event.target.value }))} placeholder="Produits, prix à jour et commande en ligne." className={textareaClass} />
+                                    <Field label={trWeb('web_text.description_google_d8cf72', 'Description Google')} hint={(ecommerceDraft.seo_description || '').trim() ? trWeb('web_text.320_caracteres_idealement_160_maximum_2391e8', '{{v0}}/320 caractères, idéalement 160 maximum.', { v0: ((ecommerceDraft.seo_description || '').length) }) : trWeb('web_text.automatique_texte_d_accueil_de_votre_806fe2', 'Automatique : texte d’accueil de votre boutique.')}>
+                                        <textarea value={ecommerceDraft.seo_description || ''} maxLength={320} rows={3} onChange={(event) => setEcommerceDraft((draft: any) => ({ ...draft, seo_description: event.target.value }))} placeholder={trWeb('web_text.produits_prix_a_jour_et_commande_811a72', 'Produits, prix à jour et commande en ligne.')} className={textareaClass} />
                                     </Field>
-                                    <p className="text-sm font-black text-white">Aperçu dans Google</p>
+                                    <p className="text-sm font-black text-white">{trWeb('web_text.apercu_dans_google_9d00b1', 'Aperçu dans Google')}</p>
                                     <div className="rounded-2xl border border-white/10 bg-white p-4">
                                         <p className="truncate text-xs text-slate-500">{ecommercePublicUrl}</p>
-                                        <p className="mt-1 truncate text-base font-medium text-[#1a0dab]">{(ecommerceDraft.seo_title || '').trim() || ecommerceSite.site_name || ecommerceSite.store_name || 'Nom de ma boutique'}</p>
-                                        <p className="mt-1 line-clamp-2 text-sm leading-5 text-slate-600">{(ecommerceDraft.seo_description || '').trim() || ecommerceSite.welcome_message || 'Catalogue en ligne, prix et disponibilité à jour, commande en ligne.'}</p>
+                                        <p className="mt-1 truncate text-base font-medium text-[#1a0dab]">{(ecommerceDraft.seo_title || '').trim() || ecommerceSite.site_name || ecommerceSite.store_name || trWeb('web_text.nom_de_ma_boutique_994025', 'Nom de ma boutique')}</p>
+                                        <p className="mt-1 line-clamp-2 text-sm leading-5 text-slate-600">{(ecommerceDraft.seo_description || '').trim() || ecommerceSite.welcome_message || trWeb('web_text.catalogue_en_ligne_prix_et_disponibilite_d39f84', 'Catalogue en ligne, prix et disponibilité à jour, commande en ligne.')}</p>
                                     </div>
-                                    <details className="text-xs leading-5 text-slate-500"><summary className="cursor-pointer font-bold text-slate-400">En savoir plus</summary><p className="mt-2">Chaque produit publié a sa propre page référencée, avec prix et disponibilité. Plan du site : <a href={`${ecommercePublicUrl}/sitemap.xml`} target="_blank" rel="noreferrer" className="text-primary hover:underline">{`${ecommercePublicUrl}/sitemap.xml`}</a></p></details>
+                                    <details className="text-xs leading-5 text-slate-500"><summary className="cursor-pointer font-bold text-slate-400">{trWeb('web_text.en_savoir_plus_6b59e1', 'En savoir plus')}</summary><p className="mt-2">{trWeb('web_text.chaque_produit_publie_a_sa_propre_95cdb2', 'Chaque produit publié a sa propre page référencée, avec prix et disponibilité. Plan du site :')} <a href={`${ecommercePublicUrl}/sitemap.xml`} target="_blank" rel="noreferrer" className="text-primary hover:underline">{`${ecommercePublicUrl}/sitemap.xml`}</a></p></details>
                                 </EcommerceStep>
 
 <EcommerceStep
@@ -1517,7 +1516,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 >
                                     <MarketingSettingsPanel
                                         canEdit={canManageOrgSettings && !webConsultationOnly}
-                                        readOnlyMessage={webConsultationOnly ? "Starter et Pro règlent le marketing depuis l'application mobile Stockman. La gestion web est disponible avec Enterprise." : "Votre accès ne permet pas de modifier le marketing."}
+                                        readOnlyMessage={webConsultationOnly ? trWeb('web_text.starter_et_pro_reglent_le_marketing_d20dae', 'Starter et Pro règlent le marketing depuis l\'application mobile Stockman. La gestion web est disponible avec Enterprise.') : trWeb('web_text.votre_acces_ne_permet_pas_de_2d1a6f', 'Votre accès ne permet pas de modifier le marketing.')}
                                         onNotice={(tone, message) => setBanner({ tone, message })}
                                     />
                                 </EcommerceStep>
@@ -1525,7 +1524,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
 
                             {ecommerceDirty ? (
                                 <div role="status" className="sticky bottom-4 z-10 flex flex-col gap-3 rounded-2xl border border-primary/40 bg-background p-4 shadow-2xl md:flex-row md:items-center md:justify-between">
-                                    <p className="text-sm font-semibold text-white">Vous avez des modifications non enregistrées.</p>
+                                    <p className="text-sm font-semibold text-white">{trWeb('web_text.vous_avez_des_modifications_non_enregistrees_80479b', 'Vous avez des modifications non enregistrées.')}</p>
                                     <div className="flex flex-wrap gap-3">
                                         <button
                                             type="button"
@@ -1533,8 +1532,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                             disabled={savingKey === 'ecommerce-settings'}
                                             className="rounded-2xl bg-white/10 px-5 py-3 text-sm font-black text-slate-200 transition-colors hover:bg-white/15 disabled:opacity-50"
                                         >
-                                            Annuler
-                                        </button>
+                                            {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                                         <button
                                             type="button"
                                             onClick={() => void runSave('ecommerce-settings', async () => {
@@ -1546,15 +1544,15 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                             className="btn-primary inline-flex items-center gap-2 rounded-2xl px-6 py-3 disabled:opacity-50"
                                         >
                                             <Save size={18} />
-                                            {savingKey === 'ecommerce-settings' ? t('settings_workspace.actions.saving') : 'Enregistrer'}
+                                            {savingKey === 'ecommerce-settings' ? t('settings_workspace.actions.saving') : trWeb('web_text.enregistrer_f7c8bc', 'Enregistrer')}
                                         </button>
                                     </div>
                                 </div>
                             ) : null}
                             </> : (
                                 <div className="space-y-3">
-                                    <p className="text-sm text-slate-300" role="status">Les réglages du site n’ont pas pu être chargés.</p>
-                                    <button type="button" className="btn-primary" onClick={() => void loadSettings()}>Réessayer</button>
+                                    <p className="text-sm text-slate-300" role="status">{trWeb('web_text.les_reglages_du_site_n_ont_2cd627', 'Les réglages du site n’ont pas pu être chargés.')}</p>
+                                    <button type="button" className="btn-primary" onClick={() => void loadSettings()}>{trWeb('web_text.reessayer_895d41', 'Réessayer')}</button>
                                     <StripeConnectPanel
                                         onStatusChange={setStripeStatus}
                                         onNotice={(tone, message) => setBanner({ tone, message })}
@@ -1573,7 +1571,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 icon={<QrCode size={24} className="text-[#FF7900]" />}
                                 title="Encaissement Orange Money (Caisse & Boutique)"
                                 scope={t('settings_workspace.scopes.organization')}
-                                description="Branchez votre code marchand Orange Money Sénégal à 6 chiffres pour encaisser par QR dynamique en caisse physique (POS) et sur votre boutique en ligne."
+                                description={trWeb('web_text.branchez_votre_code_marchand_orange_money_10516f', 'Branchez votre code marchand Orange Money Sénégal à 6 chiffres pour encaisser par QR dynamique en caisse physique (POS) et sur votre boutique en ligne.')}
                                 actionHint="Synchronisé avec le réglage de paiement de votre boutique en ligne."
                             >
                                 <div className="space-y-4">
@@ -1592,14 +1590,14 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                                                     : 'border-white/15 bg-white/5 text-slate-400'
                                                         }`}
                                                     >
-                                                        {omStatus === 'active' ? 'Actif' : omStatus === 'incomplete' ? 'Incomplet' : 'Non configuré'}
+                                                        {omStatus === 'active' ? trWeb('web_text.actif_2eb75f', 'Actif') : omStatus === 'incomplete' ? 'Incomplet' : trWeb('web_text.non_configure_309abd', 'Non configuré')}
                                                     </span>
                                                     <span className="text-xs font-semibold text-slate-400">{omDigits.length}/6 chiffres</span>
                                                 </div>
                                                 <Field
                                                     label="Code marchand Orange Money (6 chiffres)"
-                                                    hint="Saisissez uniquement les 6 chiffres de votre code marchand Sonatel (laissez vide pour le retirer)."
-                                                    error={omStatus === 'incomplete' ? 'Le code marchand doit contenir exactement 6 chiffres.' : undefined}
+                                                    hint={trWeb('web_text.saisissez_uniquement_les_6_chiffres_de_0608dd', 'Saisissez uniquement les 6 chiffres de votre code marchand Sonatel (laissez vide pour le retirer).')}
+                                                    error={omStatus === 'incomplete' ? trWeb('web_text.le_code_marchand_doit_contenir_exactement_de8f6b', 'Le code marchand doit contenir exactement 6 chiffres.') : undefined}
                                                 >
                                                     <input
                                                         type="text"
@@ -1608,7 +1606,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                                         value={omDigits}
                                                         aria-invalid={omStatus === 'incomplete'}
                                                         onChange={(event) => setOmMerchantCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
-                                                        placeholder="Code marchand à 6 chiffres"
+                                                        placeholder={trWeb('web_text.code_marchand_a_6_chiffres_821fea', 'Code marchand à 6 chiffres')}
                                                         className={inputClass}
                                                     />
                                                 </Field>
@@ -1616,7 +1614,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                                     type="button"
                                                     onClick={() => void runSave('om-merchant-code', async () => {
                                                         if (omDigits.length > 0 && omDigits.length !== 6) {
-                                                            throw new Error('Le code marchand Orange Money doit contenir exactement 6 chiffres.');
+                                                            throw new Error(trWeb('web_text.le_code_marchand_orange_money_doit_531c30', 'Le code marchand Orange Money doit contenir exactement 6 chiffres.'));
                                                         }
                                                         const saved = await orangeMoneyApi.updateMerchantCode(omDigits || null);
                                                         setOmMerchantCode(saved.merchant_code || '');
@@ -1627,7 +1625,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                                     className="btn-primary inline-flex items-center gap-2 rounded-2xl px-6 py-3 disabled:opacity-50"
                                                 >
                                                     <Save size={18} />
-                                                    {savingKey === 'om-merchant-code' ? t('settings_workspace.actions.saving') : 'Enregistrer le code marchand'}
+                                                    {savingKey === 'om-merchant-code' ? t('settings_workspace.actions.saving') : trWeb('web_text.enregistrer_le_code_marchand_940cef', 'Enregistrer le code marchand')}
                                                 </button>
                                             </>
                                         );
@@ -1656,8 +1654,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                                         <p className="text-sm font-black text-white">{store.name}</p>
                                                         {store.store_id === user?.active_store_id ? (
                                                             <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-200">
-                                                                Boutique active
-                                                            </span>
+                                                                {trWeb('web_text.boutique_active_e513a5', 'Boutique active')} </span>
                                                         ) : null}
                                                     </div>
                                                     <p className="mt-1 text-xs text-slate-400">{store.address || t('settings_workspace.stores.profile.empty_address')}</p>
@@ -1714,9 +1711,9 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     </Field>
                                 </div>
                                 <div className="rounded-2xl border border-dashed border-white/15 bg-black/20 p-4 text-center font-mono text-xs text-slate-300">
-                                    <p className="text-[10px] font-sans font-bold uppercase tracking-widest text-slate-500">Aperçu en-tête / pied de ticket</p>
-                                    <p className="mt-2 font-bold text-white">{receiptName.trim() || activeStore?.name || 'Mon commerce'}</p>
-                                    <p className="mt-3 border-t border-white/10 pt-2 text-slate-400">{receiptFooter.trim() || 'Merci de votre visite !'}</p>
+                                    <p className="text-[10px] font-sans font-bold uppercase tracking-widest text-slate-500">{trWeb('web_text.apercu_en_tete_pied_de_ticket_0aaf17', 'Aperçu en-tête / pied de ticket')}</p>
+                                    <p className="mt-2 font-bold text-white">{receiptName.trim() || activeStore?.name || trWeb('web_text.mon_commerce_77819e', 'Mon commerce')}</p>
+                                    <p className="mt-3 border-t border-white/10 pt-2 text-slate-400">{receiptFooter.trim() || trWeb('web_text.merci_de_votre_visite_04eb56', 'Merci de votre visite !')}</p>
                                 </div>
                                 <button
                                     type="button"
@@ -1749,7 +1746,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     <Field label={t('settings_workspace.documents.invoice.prefix_label')} hint={t('settings_workspace.documents.invoice.prefix_hint')}>
                                         <input type="text" value={invoicePrefix} onChange={(event) => setInvoicePrefix(event.target.value)} className={inputClass} />
                                         <p className="mt-1.5 text-xs text-slate-400">
-                                            Aperçu de numérotation :{' '}
+                                            {trWeb('web_text.apercu_de_numerotation_0c86d7', 'Aperçu de numérotation :')}{' '}
                                             <span className="font-mono font-bold text-primary">
                                                 {(invoicePrefix.trim() || 'FAC').toUpperCase()}-2026-0001
                                             </span>
@@ -2057,7 +2054,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                         <button
                                             type="button"
                                             onClick={() => setShowPasswords((current) => ({ ...current, old: !current.old }))}
-                                            aria-label={showPasswords.old ? 'Masquer le mot de passe actuel' : 'Afficher le mot de passe actuel'}
+                                            aria-label={showPasswords.old ? trWeb('web_text.masquer_le_mot_de_passe_actuel_d438a0', 'Masquer le mot de passe actuel') : trWeb('web_text.afficher_le_mot_de_passe_actuel_321f4d', 'Afficher le mot de passe actuel')}
                                             className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
                                         >
                                             {showPasswords.old ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -2075,7 +2072,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                         <button
                                             type="button"
                                             onClick={() => setShowPasswords((current) => ({ ...current, next: !current.next }))}
-                                            aria-label={showPasswords.next ? 'Masquer le nouveau mot de passe' : 'Afficher le nouveau mot de passe'}
+                                            aria-label={showPasswords.next ? trWeb('web_text.masquer_le_nouveau_mot_de_passe_a7e032', 'Masquer le nouveau mot de passe') : trWeb('web_text.afficher_le_nouveau_mot_de_passe_a15f22', 'Afficher le nouveau mot de passe')}
                                             className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
                                         >
                                             {showPasswords.next ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -2093,7 +2090,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                         <button
                                             type="button"
                                             onClick={() => setShowPasswords((current) => ({ ...current, confirm: !current.confirm }))}
-                                            aria-label={showPasswords.confirm ? 'Masquer la confirmation' : 'Afficher la confirmation'}
+                                            aria-label={showPasswords.confirm ? trWeb('web_text.masquer_la_confirmation_1b9123', 'Masquer la confirmation') : trWeb('web_text.afficher_la_confirmation_aafb6e', 'Afficher la confirmation')}
                                             className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
                                         >
                                             {showPasswords.confirm ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -2104,18 +2101,16 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                             <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs">
                                 <span className={`inline-flex items-center gap-1.5 font-semibold ${passwordForm.newPassword.length >= 8 ? 'text-emerald-300' : 'text-slate-400'}`}>
                                     {passwordForm.newPassword.length >= 8 ? <Check size={14} /> : <AlertCircle size={14} />}
-                                    Au moins 8 caractères
-                                </span>
+                                    {trWeb('web_text.au_moins_8_caracteres_748180', 'Au moins 8 caractères')} </span>
                                 <span className={`inline-flex items-center gap-1.5 font-semibold ${passwordForm.confirmPassword && passwordForm.newPassword === passwordForm.confirmPassword ? 'text-emerald-300' : passwordForm.confirmPassword ? 'text-rose-400' : 'text-slate-400'}`}>
                                     {passwordForm.confirmPassword && passwordForm.newPassword === passwordForm.confirmPassword ? <Check size={14} /> : <AlertCircle size={14} />}
-                                    Les deux mots de passe correspondent
-                                </span>
+                                    {trWeb('web_text.les_deux_mots_de_passe_correspondent_0882ed', 'Les deux mots de passe correspondent')} </span>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => void runSave('password', async () => {
                                     if (passwordForm.newPassword.length < 8) {
-                                        throw new Error('Le nouveau mot de passe doit contenir au moins 8 caractères.');
+                                        throw new Error(trWeb('web_text.le_nouveau_mot_de_passe_doit_b0219c', 'Le nouveau mot de passe doit contenir au moins 8 caractères.'));
                                     }
                                     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
                                         throw new Error(t('settings_workspace.feedback.password_mismatch'));
@@ -2139,9 +2134,9 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
 
                         <SectionCard
                             icon={<FileText size={24} className="text-primary" />}
-                            title="Mentions légales"
+                            title={trWeb('web_text.mentions_legales_414291', 'Mentions légales')}
                             scope={t('settings_workspace.scopes.user')}
-                            description="Consultez les conditions générales d'utilisation et la politique de confidentialité de Stockman."
+                            description={trWeb('web_text.consultez_les_conditions_generales_d_utilisation_b6f937', 'Consultez les conditions générales d\'utilisation et la politique de confidentialité de Stockman.')}
                             actionHint="Ces documents sont mis à jour régulièrement."
                         >
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -2155,8 +2150,8 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                         <FileText size={18} className="text-primary" />
                                     </div>
                                     <div>
-                                        <p className="text-sm font-black text-white">Conditions Générales</p>
-                                        <p className="mt-0.5 text-xs text-slate-500">CGU &mdash; Lire le document</p>
+                                        <p className="text-sm font-black text-white">{trWeb('web_text.conditions_generales_e01276', 'Conditions Générales')}</p>
+                                        <p className="mt-0.5 text-xs text-slate-500">{trWeb('web_text.cgu_mdash_lire_le_document_5f855e', 'CGU &mdash; Lire le document')}</p>
                                     </div>
                                     <ChevronRight size={16} className="ml-auto text-slate-500" />
                                 </a>
@@ -2170,8 +2165,8 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                         <Eye size={18} className="text-primary" />
                                     </div>
                                     <div>
-                                        <p className="text-sm font-black text-white">Politique de Confidentialité</p>
-                                        <p className="mt-0.5 text-xs text-slate-500">Vie privée &mdash; Lire le document</p>
+                                        <p className="text-sm font-black text-white">{trWeb('web_text.politique_de_confidentialite_a8ebb0', 'Politique de Confidentialité')}</p>
+                                        <p className="mt-0.5 text-xs text-slate-500">{trWeb('web_text.vie_privee_mdash_lire_le_document_cb31f7', 'Vie privée &mdash; Lire le document')}</p>
                                     </div>
                                     <ChevronRight size={16} className="ml-auto text-slate-500" />
                                 </a>
@@ -2181,14 +2176,13 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                         {!user?.parent_user_id && (
                             <SectionCard
                                 icon={<FileUp size={24} className="text-primary" />}
-                                title="Reprise de données"
+                                title={trWeb('web_text.reprise_de_donnees_e4d535', 'Reprise de données')}
                                 scope={t('settings_workspace.scopes.store')}
-                                description="Importez vos produits, fournisseurs, clients, ventes ou dépenses depuis Excel, ODS, CSV, PDF, photo de cahier ou dictée vocale."
+                                description={trWeb('web_text.importez_vos_produits_fournisseurs_clients_vente_dc5f02', 'Importez vos produits, fournisseurs, clients, ventes ou dépenses depuis Excel, ODS, CSV, PDF, photo de cahier ou dictée vocale.')}
                                 actionHint="Chaque import peut être relu ligne par ligne et annulé pendant 30 jours."
                             >
                                 <Button variant="primary" size="md" onClick={() => setShowMigrationModal(true)}>
-                                    <FileUp size={16} /> Reprendre mes données
-                                </Button>
+                                    <FileUp size={16} /> {trWeb('web_text.reprendre_mes_donnees_570fac', 'Reprendre mes données')} </Button>
                                 <DataMigrationModal
                                     isOpen={showMigrationModal}
                                     onClose={() => setShowMigrationModal(false)}

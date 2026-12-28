@@ -5,24 +5,25 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { useTheme } from '../contexts/ThemeContext';
 import { accounting as accountingApi, API_URL, getToken } from '../services/api';
+import i18n from '../services/i18n';
 
 type Standard = 'fec' | 'syscohada' | 'standard';
 
 const STANDARD_LABELS: Record<Standard, { title: string; pickerLabel: string; subtitle: string }> = {
   fec: {
-    title: 'Export comptable FEC (France)',
-    pickerLabel: 'FEC (France)',
-    subtitle: 'Fichier DGFiP 18 colonnes et classeur Excel PCG (mode formation et annulations exclus).',
+    get title() { return i18n.t('accounting_exports.export_comptable_fec_france', { defaultValue: "Export comptable FEC (France)" }); },
+    get pickerLabel() { return i18n.t('accounting_exports.fec_france', { defaultValue: "FEC (France)" }); },
+    get subtitle() { return i18n.t('accounting_exports.fichier_dgfip_18_colonnes_et_classeur_excel_pcg_mode_for', { defaultValue: "Fichier DGFiP 18 colonnes et classeur Excel PCG (mode formation et annulations exclus)." }); },
   },
   syscohada: {
-    title: 'Export comptable SYSCOHADA',
-    pickerLabel: 'SYSCOHADA (OHADA)',
-    subtitle: 'Journal, Balance Générale et Synthèse TVA adaptés à la zone OHADA / UEMOA.',
+    get title() { return i18n.t('accounting_exports.export_comptable_syscohada', { defaultValue: "Export comptable SYSCOHADA" }); },
+    get pickerLabel() { return i18n.t('accounting_exports.syscohada_ohada', { defaultValue: "SYSCOHADA (OHADA)" }); },
+    get subtitle() { return i18n.t('accounting_exports.journal_balance_generale_et_synthese_tva_adaptes_a_la_zo', { defaultValue: "Journal, Balance Générale et Synthèse TVA adaptés à la zone OHADA / UEMOA." }); },
   },
   standard: {
-    title: 'Export comptable standard',
-    pickerLabel: 'Journal standard',
-    subtitle: 'Écritures en partie double (Débit = Crédit) prêtes pour votre expert-comptable.',
+    get title() { return i18n.t('accounting_exports.export_comptable_standard', { defaultValue: "Export comptable standard" }); },
+    get pickerLabel() { return i18n.t('accounting_exports.journal_standard', { defaultValue: "Journal standard" }); },
+    get subtitle() { return i18n.t('accounting_exports.ecritures_en_partie_double_debit_credit_pretes_pour_votr', { defaultValue: "Écritures en partie double (Débit = Crédit) prêtes pour votre expert-comptable." }); },
   },
 };
 
@@ -81,12 +82,12 @@ export default function AccountingExportsPanel({
     setDownloading(tag);
     try {
       const token = await getToken();
-      if (!token) throw new Error('Session expirée');
+      if (!token) throw new Error(i18n.t('auth.session_expired_title', { defaultValue: "Session expirée" }));
       const fullUrl = `${API_URL}/api${endpoint}`;
 
       if (Platform.OS === 'web' && typeof window !== 'undefined') {
         const res = await fetch(fullUrl, { headers: { Authorization: `Bearer ${token}` } });
-        if (!res.ok) throw new Error('Export impossible');
+        if (!res.ok) throw new Error(i18n.t('accounting_exports.export_impossible', { defaultValue: "Export impossible" }));
         const blob = await res.blob();
         const url = window.URL.createObjectURL(blob);
         const anchor = document.createElement('a');
@@ -98,19 +99,19 @@ export default function AccountingExportsPanel({
       }
 
       const baseDir = FileSystem.cacheDirectory || FileSystem.documentDirectory;
-      if (!baseDir) throw new Error('Stockage indisponible');
+      if (!baseDir) throw new Error(i18n.t('accounting_exports.stockage_indisponible', { defaultValue: "Stockage indisponible" }));
       const fileUri = `${baseDir}${filename}`;
       const result = await FileSystem.downloadAsync(fullUrl, fileUri, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (result.status !== 200) throw new Error('Export impossible');
+      if (result.status !== 200) throw new Error(i18n.t('accounting_exports.export_impossible', { defaultValue: "Export impossible" }));
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(result.uri, { mimeType, UTI: uti });
       } else {
-        Alert.alert('Export prêt', `Fichier enregistré : ${filename}`);
+        Alert.alert(i18n.t('accounting_exports.export_pret', { defaultValue: "Export prêt" }), i18n.t('accounting_exports.fichier_enregistre', { filename, defaultValue: "Fichier enregistré : {{filename}}" }));
       }
     } catch (err: any) {
-      Alert.alert('Erreur', err?.message || "Impossible de télécharger l'export comptable.");
+      Alert.alert(i18n.t('common.error', { defaultValue: "Erreur" }), err?.message || i18n.t('accounting_exports.impossible_de_telecharger_l_export_comptable', { defaultValue: "Impossible de télécharger l'export comptable." }));
     } finally {
       setDownloading(null);
     }
@@ -149,7 +150,7 @@ export default function AccountingExportsPanel({
             }}
           >
             <Text style={{ color: preview.balanced ? '#10b981' : '#ef4444', fontSize: 10, fontWeight: '800' }}>
-              {preview.balanced ? 'Équilibré' : 'À vérifier'}
+              {preview.balanced ? i18n.t('accounting_exports.equilibre', { defaultValue: "Équilibré" }) : i18n.t('accounting_exports.a_verifier', { defaultValue: "À vérifier" })}
             </Text>
           </View>
         )}
@@ -202,13 +203,13 @@ export default function AccountingExportsPanel({
         <>
           <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
             <View style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.divider }}>
-              <Text style={{ color: colors.textMuted, fontSize: 10, fontWeight: '700' }}>ÉCRITURES</Text>
+              <Text style={{ color: colors.textMuted, fontSize: 10, fontWeight: '700' }}>{i18n.t('accounting_exports.ecritures', { defaultValue: "ÉCRITURES" }) }</Text>
               <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800', marginTop: 2 }}>
                 {preview.entries_count ?? 0}
               </Text>
             </View>
             <View style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.divider }}>
-              <Text style={{ color: colors.textMuted, fontSize: 10, fontWeight: '700' }}>DÉBIT = CRÉDIT</Text>
+              <Text style={{ color: colors.textMuted, fontSize: 10, fontWeight: '700' }}>{i18n.t('accounting_exports.debit_credit', { defaultValue: "DÉBIT = CRÉDIT" }) }</Text>
               <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800', marginTop: 2 }} numberOfLines={1}>
                 {formatCurrency(Number(preview.total_debit || 0))}
               </Text>

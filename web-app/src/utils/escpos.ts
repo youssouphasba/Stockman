@@ -1,3 +1,5 @@
+import { trWeb, getWebLocale } from '../lib/webText';
+
 /**
  * Encodeur ESC/POS pur TypeScript (58 mm & 80 mm) + générateur HTML thermique.
  * Sans dépendance externe — fonctionne sur Web (WebUSB, WebSerial, Bridge, CSS) et Mobile.
@@ -278,7 +280,7 @@ export function buildCashDrawerPulse(pin: 0 | 1 = 0): Uint8Array {
 function fmtMoneyPlain(value: number, currency?: string): string {
     const num = Number(value || 0);
     const cur = String(currency || 'F').trim();
-    const formatted = new Intl.NumberFormat('fr-FR', {
+    const formatted = new Intl.NumberFormat(getWebLocale(), {
         minimumFractionDigits: cur === 'EUR' || cur === 'USD' ? 2 : 0,
         maximumFractionDigits: 2,
     })
@@ -338,16 +340,16 @@ export function buildReceiptEscPos(
         b.separator('=');
     }
 
-    b.bold(true).size(false, true).line((options.businessName || 'Mon commerce').toUpperCase()).size(false, false).bold(false);
+    b.bold(true).size(false, true).line((options.businessName || trWeb('web_text.mon_commerce', 'Mon commerce')).toUpperCase()).size(false, false).bold(false);
     if (options.copyLabel) {
         b.bold(true).line(`[ ${options.copyLabel} ]`).bold(false);
     }
 
     b.feed(1);
     const dt = sale?.created_at ? new Date(sale.created_at) : new Date();
-    b.line(`Date : ${dt.toLocaleString('fr-FR')}`);
+    b.line(`Date : ${dt.toLocaleString(getWebLocale())}`);
     if (sale?.offline_occurred_at) {
-        b.line(`Hors ligne : ${new Date(sale.offline_occurred_at).toLocaleString('fr-FR')}`);
+        b.line(`Hors ligne : ${new Date(sale.offline_occurred_at).toLocaleString(getWebLocale())}`);
     }
     const ticketId = String(sale?.sale_id || '').slice(0, 8).toUpperCase();
     if (ticketId) b.line(`Ticket : #${ticketId}`);
@@ -409,7 +411,7 @@ export function buildReceiptEscPos(
         b.feed(1).line('Recu numerique :').qrCode(options.receiptUrl, config.paper_width === 58 ? 4 : 5);
     }
 
-    b.feed(1).line(options.footer || 'Merci de votre visite !');
+    b.feed(1).line(options.footer || trWeb('web_text.merci_visite', 'Merci de votre visite !'));
     b.line('Propulse par Stockman');
 
     if (config.auto_cut) {
@@ -437,7 +439,7 @@ export function buildKitchenTicketEscPos(
     if (order.table_name) b.bold(true).size(false, true).line(order.table_name).size(false, false).bold(false);
     if (order.service_type) b.line(order.service_type.toUpperCase());
     if (order.covers) b.line(`Couverts : ${order.covers}`);
-    b.line(new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
+    b.line(new Date().toLocaleTimeString(getWebLocale(), { hour: '2-digit', minute: '2-digit' }));
     b.separator('=').align('left');
 
     for (const item of order.items || []) {
@@ -470,7 +472,7 @@ export function buildTestTicketEscPos(
     b.pair('Encodage', config.encoding.toUpperCase());
     b.pair('Coupe auto', config.auto_cut ? 'Oui' : 'Non');
     b.pair('Tiroir RJ11', config.cash_drawer_enabled ? `Pin ${config.cash_drawer_pin === 1 ? '5' : '2'}` : 'Desactive');
-    b.pair('Date', new Date().toLocaleString('fr-FR'));
+    b.pair('Date', new Date().toLocaleString(getWebLocale()));
     b.separator('-').align('center');
     b.line('Test accents : éèêàç €');
     b.line('0123456789 ABCDEFGHIJ');
@@ -508,7 +510,7 @@ export function buildThermalReceiptHtml(
         if (item?.voided) return '';
         const unitPrice = Number(item?.selling_price ?? item?.price ?? item?.product?.selling_price ?? 0);
         const lineTotal = Number(item?.total ?? Number(item?.quantity || 0) * unitPrice);
-        const name = (item?.product_name || item?.product?.name || 'Article') + (item?.variant_name ? ` — ${item.variant_name}` : '');
+        const name = (item?.product_name || item?.product?.name || trWeb('web_text.article_4360c2', 'Article')) + (item?.variant_name ? ` — ${item.variant_name}` : '');
         const qtyText = item?.sold_quantity_input != null
             ? `${item.sold_quantity_input} ${item.sold_unit || ''}`.trim()
             : `${item?.quantity || 0}`;
@@ -532,10 +534,10 @@ export function buildThermalReceiptHtml(
         : `<p class="center muted">Paiement : ${escapeHtml(String(sale?.payment_method || 'cash').replace('_', ' '))}</p>`;
 
     return `<!DOCTYPE html>
-<html lang="fr">
+<html lang="${getWebLocale()}">
 <head>
 <meta charset="utf-8" />
-<title>Ticket ${escapeHtml(String(sale?.sale_id || ''))}</title>
+<title>${trWeb('web_text.ticket_label', 'Ticket')} ${escapeHtml(String(sale?.sale_id || ''))}</title>
 <style>
   @page { size: ${widthMm}mm auto; margin: 0; }
   * { box-sizing: border-box; }
@@ -560,29 +562,29 @@ export function buildThermalReceiptHtml(
 </head>
 <body>
 <div class="ticket">
-  ${isTraining ? '<div class="training">*** TICKET FACTICE ***<br/>MODE FORMATION</div>' : ''}
-  <h1>${escapeHtml(options.businessName || 'Mon commerce')}</h1>
+  ${isTraining ? `<div class="training">${trWeb('web_text.ticket_factice', '*** TICKET FACTICE ***')}<br/>${trWeb('web_text.mode_formation', 'MODE FORMATION')}</div>` : ''}
+  <h1>${escapeHtml(options.businessName || trWeb('web_text.mon_commerce', 'Mon commerce'))}</h1>
   <div class="center"><span class="badge">${escapeHtml(copyLabel)}</span></div>
   <div class="center muted">
-    <p>${escapeHtml(new Date(sale?.created_at || Date.now()).toLocaleString('fr-FR'))}</p>
-    ${sale?.offline_occurred_at ? `<p>Hors ligne : ${escapeHtml(new Date(sale.offline_occurred_at).toLocaleString('fr-FR'))}</p>` : ''}
-    ${sale?.sale_id ? `<p>Ticket : #${escapeHtml(String(sale.sale_id).slice(0, 8).toUpperCase())}</p>` : ''}
-    ${seq ? `<p>N° fiscal : #${escapeHtml(String(seq))}</p>` : ''}
-    ${sale?.terminal_id ? `<p>Caisse : ${escapeHtml(String(sale.terminal_id))}</p>` : ''}
-    ${sale?.customer_name ? `<p>Client : ${escapeHtml(String(sale.customer_name))}</p>` : ''}
+    <p>${escapeHtml(new Date(sale?.created_at || Date.now()).toLocaleString(getWebLocale()))}</p>
+    ${sale?.offline_occurred_at ? `<p>${trWeb('web_text.hors_ligne', 'Hors ligne')} : ${escapeHtml(new Date(sale.offline_occurred_at).toLocaleString(getWebLocale()))}</p>` : ''}
+    ${sale?.sale_id ? `<p>${trWeb('web_text.ticket_label', 'Ticket')} : #${escapeHtml(String(sale.sale_id).slice(0, 8).toUpperCase())}</p>` : ''}
+    ${seq ? `<p>${trWeb('web_text.numero_fiscal', 'N° fiscal')} : #${escapeHtml(String(seq))}</p>` : ''}
+    ${sale?.terminal_id ? `<p>${trWeb('web_text.caisse_label', 'Caisse')} : ${escapeHtml(String(sale.terminal_id))}</p>` : ''}
+    ${sale?.customer_name ? `<p>${trWeb('web_text.client_label', 'Client')} : ${escapeHtml(String(sale.customer_name))}</p>` : ''}
   </div>
   <div class="sep"></div>
   ${itemsHtml}
   <div class="sep"></div>
-  ${Number(sale?.discount_amount || 0) > 0 ? `<div class="row muted"><span>Remise</span><span>-${escapeHtml(fmtMoneyPlain(Number(sale.discount_amount || 0), cur))}</span></div>` : ''}
+  ${Number(sale?.discount_amount || 0) > 0 ? `<div class="row muted"><span>${trWeb('web_text.remise_label', 'Remise')}</span><span>-${escapeHtml(fmtMoneyPlain(Number(sale.discount_amount || 0), cur))}</span></div>` : ''}
   ${taxHtml}
-  <div class="row total"><span>TOTAL TTC</span><span>${escapeHtml(fmtMoneyPlain(Number(sale?.total_amount || 0), cur))}</span></div>
+  <div class="row total"><span>${trWeb('web_text.total_ttc', 'TOTAL TTC')}</span><span>${escapeHtml(fmtMoneyPlain(Number(sale?.total_amount || 0), cur))}</span></div>
   <div class="sep"></div>
   ${paymentsHtml}
-  ${hashShort ? `<p class="hash">Empreinte : ${escapeHtml(hashShort)}</p>` : ''}
+  ${hashShort ? `<p class="hash">${trWeb('web_text.empreinte_label', 'Empreinte')} : ${escapeHtml(hashShort)}</p>` : ''}
   <div class="sep"></div>
-  <p class="center">${escapeHtml(options.footer || 'Merci de votre visite !')}</p>
-  <p class="center muted">Logiciel propulsé par Stockman</p>
+  <p class="center">${escapeHtml(options.footer || trWeb('web_text.merci_visite', 'Merci de votre visite !'))}</p>
+  <p class="center muted">${trWeb('web_text.propulse_par_stockman', 'Logiciel propulsé par Stockman')}</p>
 </div>
 </body>
 </html>`;

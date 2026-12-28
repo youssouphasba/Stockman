@@ -4,12 +4,15 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Globe, Loader2, X } from 'lucide-react';
 import { dataMigration, type WebsiteImportJob } from '../services/api';
 import DataMigrationModal from './DataMigrationModal';
+import { trWeb } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 type Props = {
     onImported?: () => void;
 };
 
 export default function WebsiteImportBanner({ onImported }: Props) {
+    useTranslation();
     const [job, setJob] = useState<WebsiteImportJob | null>(null);
     const [modalOpen, setModalOpen] = useState(false);
     const [dismissing, setDismissing] = useState(false);
@@ -85,17 +88,16 @@ export default function WebsiteImportBanner({ onImported }: Props) {
                     <Loader2 size={18} className="shrink-0 animate-spin text-sky-300" />
                     <div className="min-w-0 flex-1">
                         <p className="font-bold text-white">
-                            Préparation de votre catalogue depuis {domainLabel} en cours…
-                        </p>
+                            {trWeb('web_text.preparation_de_votre_catalogue_depuis_3c10e1', 'Préparation de votre catalogue depuis')} {domainLabel} {trWeb('web_text.en_cours_2a487e', 'en cours…')} </p>
                         <p className="text-xs text-sky-200/90">
-                            {job.stage || 'Analyse des produits, catégories, variantes et photos.'}
+                            {job.stage || trWeb('web_text.analyse_des_produits_categories_variantes_et_ea82e0', 'Analyse des produits, catégories, variantes et photos.')}
                             {(job.discovered || 0) > 0 ? ` (${job.extracted || 0}/${job.discovered})` : ''}
                         </p>
                     </div>
                     <button
                         type="button"
                         onClick={() => void handleDismiss()}
-                        aria-label="Masquer"
+                        aria-label={trWeb('web_text.masquer_adb05f', 'Masquer')}
                         className="rounded-lg p-1 text-slate-300 hover:bg-white/10 hover:text-white"
                     >
                         <X size={16} />
@@ -108,13 +110,11 @@ export default function WebsiteImportBanner({ onImported }: Props) {
                     <CheckCircle2 size={20} className="shrink-0 text-emerald-300" />
                     <div className="min-w-0 flex-1">
                         <p className="font-bold text-white">
-                            Votre catalogue depuis {domainLabel} est prêt !
-                        </p>
+                            {trWeb('web_text.votre_catalogue_depuis_0d42d2', 'Votre catalogue depuis')} {domainLabel} {trWeb('web_text.est_pret_ff5aa7', 'est prêt !')} </p>
                         <p className="text-xs text-emerald-100/90">
-                            {readyCount > 0 ? `${readyCount} produit(s) préparé(s)` : 'Aperçu prêt'}
+                            {readyCount > 0 ? trWeb('web_text.produit_s_prepare_s_cb3dac', '{{v0}} produit(s) préparé(s)', { v0: (readyCount) }) : trWeb('web_text.apercu_pret_700fa9', 'Aperçu prêt')}
                             {collectionsCount > 0 ? ` · ${collectionsCount} collection(s)` : ''}
-                            {' · '}Rien n&apos;est enregistré avant votre validation.
-                        </p>
+                            {' · '}{trWeb('web_text.rien_n_est_enregistre_avant_votre_d7d99b', 'Rien n\'est enregistré avant votre validation.')} </p>
                     </div>
                     <button
                         type="button"
@@ -122,12 +122,11 @@ export default function WebsiteImportBanner({ onImported }: Props) {
                         className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
                     >
                         <Globe size={14} />
-                        Vérifier et importer
-                    </button>
+                        {trWeb('web_text.verifier_et_importer_2a4144', 'Vérifier et importer')} </button>
                     <button
                         type="button"
                         onClick={() => void handleDismiss()}
-                        aria-label="Masquer"
+                        aria-label={trWeb('web_text.masquer_adb05f', 'Masquer')}
                         className="rounded-lg p-1 text-slate-300 hover:bg-white/10 hover:text-white"
                     >
                         <X size={16} />
@@ -140,10 +139,10 @@ export default function WebsiteImportBanner({ onImported }: Props) {
                     <AlertCircle size={18} className="shrink-0 text-amber-300" />
                     <div className="min-w-0 flex-1">
                         <p className="font-bold text-white">
-                            Import depuis {domainLabel} interrompu
+                            {trWeb('web_text.import_depuis_f5f557', 'Import depuis')} {domainLabel} interrompu
                         </p>
                         <p className="text-xs text-amber-100/90">
-                            {job.error || "Nous n'avons pas pu lire ce site automatiquement."}
+                            {job.error || trWeb('web_text.nous_n_avons_pas_pu_lire_7c7aa5', 'Nous n\'avons pas pu lire ce site automatiquement.')}
                         </p>
                     </div>
                     <button
@@ -156,7 +155,7 @@ export default function WebsiteImportBanner({ onImported }: Props) {
                     <button
                         type="button"
                         onClick={() => void handleDismiss()}
-                        aria-label="Masquer"
+                        aria-label={trWeb('web_text.masquer_adb05f', 'Masquer')}
                         className="rounded-lg p-1 text-slate-300 hover:bg-white/10 hover:text-white"
                     >
                         <X size={16} />
