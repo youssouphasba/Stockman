@@ -28,6 +28,9 @@ import {
     Tag,
     RotateCcw,
     Utensils,
+    Bluetooth,
+    Usb,
+    Camera,
 } from 'lucide-react';
 import {
     products as productsApi,
@@ -119,6 +122,9 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
 
     // Modals & UI state
     const [isScannerOpen, setIsScannerOpen] = useState(false);
+    const [showReaderSetupModal, setShowReaderSetupModal] = useState(false);
+    const [readerTestInput, setReaderTestInput] = useState('');
+    const [readerTestLastCode, setReaderTestLastCode] = useState<string | null>(null);
     const [scannerGunMode, setScannerGunMode] = useState<boolean>(() => {
         if (typeof window === 'undefined') return true;
         return window.localStorage.getItem('stockman_pos_gun_mode') !== '0';
@@ -1198,7 +1204,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
     useEffect(() => {
         if (!scannerGunMode || restaurantMode) return;
         const onKeyDown = (event: KeyboardEvent) => {
-            if (isScannerOpen || isCustomerModalOpen || isReceiptOpen || showWeightedModal || showChangeCalc || showLineDiscount || Boolean(customizingProduct) || Boolean(variantPickerProduct)) {
+            if (isScannerOpen || showReaderSetupModal || isCustomerModalOpen || isReceiptOpen || showWeightedModal || showChangeCalc || showLineDiscount || Boolean(customizingProduct) || Boolean(variantPickerProduct)) {
                 return;
             }
             if (event.ctrlKey || event.altKey || event.metaKey) return;
@@ -1471,16 +1477,16 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                             <button
                                 type="button"
                                 onClick={() => {
-                                    const next = !scannerGunMode;
-                                    setScannerGunMode(next);
-                                    if (typeof window !== 'undefined') window.localStorage.setItem('stockman_pos_gun_mode', next ? '1' : '0');
+                                    setReaderTestInput('');
+                                    setReaderTestLastCode(null);
+                                    setShowReaderSetupModal(true);
                                 }}
                                 className={`inline-flex items-center gap-2 px-3.5 py-3.5 rounded-2xl border text-xs font-black whitespace-nowrap transition-all ${
                                     scannerGunMode
                                         ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
                                         : 'border-white/10 bg-white/5 text-slate-400 hover:text-white'
                                 }`}
-                                title="Mode lecteur USB / Bluetooth (capture automatique rapide)"
+                                title="Configurer ou tester un lecteur USB / Bluetooth"
                             >
                                 <span className={`h-2 w-2 rounded-full ${scannerGunMode ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`} />
                                 <ScanBarcode size={18} />
@@ -2776,6 +2782,133 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                             >
                                 {voidSubmitting ? 'Annulation…' : trWeb('web_text.confirmer_80a664', 'Confirmer')}
                             </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {showReaderSetupModal && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="pos-reader-setup-title"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
+                    onClick={(e) => { if (e.target === e.currentTarget) setShowReaderSetupModal(false); }}
+                >
+                    <div className="w-full max-w-md overflow-hidden rounded-3xl border border-white/15 bg-slate-900 shadow-2xl">
+                        <div className="flex items-start justify-between gap-3 border-b border-white/10 p-5">
+                            <div className="flex items-center gap-2.5">
+                                <ScanBarcode size={20} className="shrink-0 text-emerald-400" />
+                                <div>
+                                    <h3 id="pos-reader-setup-title" className="text-base font-black text-white">
+                                        Connecter un lecteur (USB / Bluetooth)
+                                    </h3>
+                                    <span className={`mt-1 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                                        scannerGunMode
+                                            ? 'bg-emerald-500/15 text-emerald-300'
+                                            : 'bg-white/10 text-slate-300'
+                                    }`}>
+                                        <span className={`h-1.5 w-1.5 rounded-full ${scannerGunMode ? 'bg-emerald-400' : 'bg-slate-400'}`} />
+                                        {scannerGunMode ? 'Mode lecteur actif' : 'Mode lecteur désactivé'}
+                                    </span>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowReaderSetupModal(false)}
+                                aria-label="Fermer"
+                                className="rounded-xl p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <div className="space-y-4 p-5">
+                            <div className="space-y-2.5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-xs leading-5 text-slate-300">
+                                <div className="flex items-start gap-2.5">
+                                    <Usb size={16} className="mt-0.5 shrink-0 text-sky-400" />
+                                    <p>
+                                        <strong className="text-white">En USB :</strong> branchez le lecteur sur votre ordinateur, il est prêt immédiatement.
+                                    </p>
+                                </div>
+                                <div className="flex items-start gap-2.5">
+                                    <Bluetooth size={16} className="mt-0.5 shrink-0 text-primary" />
+                                    <p>
+                                        <strong className="text-white">En Bluetooth :</strong> appairez le lecteur en mode clavier (HID) dans les réglages Bluetooth de votre ordinateur.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                                <label htmlFor="pos-reader-test-input" className="block text-xs font-bold text-slate-300">
+                                    Tester votre lecteur
+                                </label>
+                                <input
+                                    id="pos-reader-test-input"
+                                    type="text"
+                                    autoFocus
+                                    value={readerTestInput}
+                                    onChange={(e) => setReaderTestInput(e.target.value)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter' || e.key === 'Tab') {
+                                            e.preventDefault();
+                                            const code = readerTestInput.trim();
+                                            setReaderTestInput('');
+                                            if (code) setReaderTestLastCode(code);
+                                        }
+                                    }}
+                                    placeholder="Bipez un code-barres ici pour vérifier…"
+                                    className={`w-full rounded-xl border bg-slate-950 px-3.5 py-2.5 text-sm font-semibold text-white outline-none transition-colors ${
+                                        readerTestLastCode ? 'border-emerald-500' : 'border-white/15 focus:border-primary'
+                                    }`}
+                                />
+                                {readerTestLastCode && (
+                                    <div className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-300">
+                                        <CheckCircle size={15} className="shrink-0" />
+                                        <span className="truncate">Lecteur détecté : {readerTestLastCode}</span>
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="space-y-2">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setScannerGunMode(true);
+                                        if (typeof window !== 'undefined') window.localStorage.setItem('stockman_pos_gun_mode', '1');
+                                        setShowReaderSetupModal(false);
+                                    }}
+                                    className="w-full rounded-xl bg-teal-600 py-3 text-sm font-black text-white transition-colors hover:bg-teal-500"
+                                >
+                                    {scannerGunMode ? 'Continuer avec le mode lecteur' : 'Activer le mode lecteur'}
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowReaderSetupModal(false);
+                                        setIsScannerOpen(true);
+                                    }}
+                                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-white/10"
+                                >
+                                    <Camera size={15} />
+                                    Scanner avec la caméra à la place
+                                </button>
+
+                                {scannerGunMode && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setScannerGunMode(false);
+                                            if (typeof window !== 'undefined') window.localStorage.setItem('stockman_pos_gun_mode', '0');
+                                            setShowReaderSetupModal(false);
+                                        }}
+                                        className="w-full py-2 text-xs font-semibold text-slate-400 transition-colors hover:text-rose-300"
+                                    >
+                                        Désactiver le mode lecteur
+                                    </button>
+                                )}
+                            </div>
                         </div>
                     </div>
                 </div>
