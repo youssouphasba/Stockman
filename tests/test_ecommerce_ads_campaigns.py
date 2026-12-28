@@ -118,7 +118,42 @@ def test_api_creation_ready_on_meta_when_connected_with_page_and_permissions():
     assert payloads_fr["adset"]["daily_budget"] == 1500  # EUR : centimes x100
     assert payloads_fr["campaign"]["objective"] == "OUTCOME_SALES"
 
-    # Google : toujours mode Pixel + Catalogue + ouverture gestionnaire pour le moment.
+    # TikTok : lancement direct ouvert dès que le compte publicitaire + permission "2" sont présents.
+    tiktok_conn = {
+        "status": "connected",
+        "selected": {"ad_account": "adv_789", "pixel": "pix_123"},
+        "granted_scopes": ["2", "4", "5", "8", "9"],
+    }
+    tiktok_state = campaigns.api_creation_state(
+        "tiktok", tiktok_conn, platform_enabled=True, configured=True)
+    assert tiktok_state["can_create_api"] is True
+    assert tiktok_state["status"] == "ready"
+    tt_draft = build(draft_data(provider="tiktok", objective="website_traffic", budget_amount=20, target_countries=["FR"]), country="FR")
+    tt_payloads = campaigns.build_tiktok_campaign_payloads(tt_draft, tiktok_conn["selected"], activate_now=True)
+    assert tt_payloads["advertiser_id"] == "adv_789"
+    assert tt_payloads["campaign"]["operation_status"] == "ENABLE"
+    assert tt_payloads["adgroup"]["budget"] == 20.0
+
+    # Google / YouTube : lancement direct ouvert si Google Ads sélectionné + developer token configuré.
+    google_conn = {
+        "status": "connected",
+        "selected": {"google_ads_account": "123-456-7890"},
+        "granted_scopes": ["https://www.googleapis.com/auth/adwords"],
+    }
+    google_no_dev = campaigns.api_creation_state(
+        "google", google_conn, platform_enabled=True, configured=True, google_dev_token_configured=False)
+    assert google_no_dev["can_create_api"] is False
+    google_ready = campaigns.api_creation_state(
+        "google", google_conn, platform_enabled=True, configured=True, google_dev_token_configured=True)
+    assert google_ready["can_create_api"] is True
+    assert google_ready["status"] == "ready"
+    g_draft = build(draft_data(provider="google", objective="sales", budget_amount=15, target_countries=["FR"]), country="FR")
+    g_payloads = campaigns.build_google_ads_payloads(g_draft, google_conn["selected"], activate_now=False)
+    assert g_payloads["customer_id"] == "1234567890"
+    assert g_payloads["budget"]["operations"][0]["create"]["amountMicros"] == "15000000"
+    assert g_payloads["campaign_create"]["status"] == "PAUSED"
+    assert g_payloads["campaign_create"]["advertisingChannelType"] == "SEARCH"
+
     closed = campaigns.api_creation_state(
         "google", None, platform_enabled=False, configured=False)
     assert closed["can_create_api"] is False

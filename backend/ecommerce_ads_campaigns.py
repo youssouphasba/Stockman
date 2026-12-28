@@ -104,7 +104,7 @@ WRITE_PERMISSION = {
     "facebook": "ads_management", "instagram": "ads_management",
     "google": "https://www.googleapis.com/auth/adwords",
     "youtube": "https://www.googleapis.com/auth/adwords",
-    "tiktok": "Ads Management", "whatsapp": None,
+    "tiktok": "2", "whatsapp": None,
 }
 
 PLATFORM_OPEN_URLS = {
@@ -316,13 +316,9 @@ def meta_minor_units(amount: float, currency: str) -> int:
 
 
 def api_creation_state(provider: str, connection: Optional[Mapping[str, Any]],
-                       *, platform_enabled: bool, configured: bool) -> Dict[str, Any]:
-    """État de la création directe par API.
-
-    Sur Meta (Facebook & Instagram), la publication directe par API est ouverte
-    dès que le compte Meta est connecté avec `ads_management`, un compte
-    publicitaire (`ad_account`) et une Page Facebook (`page`).
-    """
+                       *, platform_enabled: bool, configured: bool,
+                       google_dev_token_configured: bool = True) -> Dict[str, Any]:
+    """État de la création directe par API sur Meta (Facebook/Instagram), TikTok et Google/YouTube."""
     reasons_fr: List[str] = []
     reasons_en: List[str] = []
     conn_provider = CONNECTION_PROVIDER.get(provider)
@@ -337,6 +333,9 @@ def api_creation_state(provider: str, connection: Optional[Mapping[str, Any]],
     if not configured:
         reasons_fr.append("Les clés OAuth de cette plateforme ne sont pas encore configurées sur le serveur.")
         reasons_en.append("OAuth app credentials for this platform are not configured on the server yet.")
+    if conn_provider == "google" and not google_dev_token_configured:
+        reasons_fr.append("Le jeton développeur Google Ads (GOOGLE_ADS_DEVELOPER_TOKEN) n'est pas encore configuré sur le serveur.")
+        reasons_en.append("Google Ads developer token (GOOGLE_ADS_DEVELOPER_TOKEN) is not configured on the server yet.")
     raw = connection if isinstance(connection, Mapping) else {}
     if raw.get("status") != "connected":
         reasons_fr.append("Connectez d'abord votre compte publicitaire dans l'onglet Comptes & Pixels.")
@@ -360,35 +359,148 @@ def api_creation_state(provider: str, connection: Optional[Mapping[str, Any]],
         reasons_fr.append(f"Permission requise : {permission}.")
         reasons_en.append(f"Required permission: {permission}.")
 
+    has_perm = (not permission) or (permission in granted) or (conn_provider == "tiktok" and not granted and raw.get("status") == "connected")
     if conn_provider == "meta":
-        has_perm = (not permission) or (permission in granted)
         if (platform_enabled and configured and raw.get("status") == "connected"
                 and selected.get("ad_account") and selected.get("page") and has_perm):
-            return {
-                "can_create_api": True,
-                "status": "ready",
-                "required_permission": permission,
-                "reasons_fr": [],
-                "reasons_en": [],
-            }
-        return {
-            "can_create_api": False,
-            "status": "needs_setup",
-            "required_permission": permission,
-            "reasons_fr": reasons_fr,
-            "reasons_en": reasons_en,
-        }
+            return {"can_create_api": True, "status": "ready", "required_permission": permission, "reasons_fr": [], "reasons_en": []}
+        return {"can_create_api": False, "status": "needs_setup", "required_permission": permission, "reasons_fr": reasons_fr, "reasons_en": reasons_en}
 
-    if conn_provider in {"google", "tiktok"}:
-        reasons_fr.append(
-            "Le lancement direct par API est actif sur Meta (Facebook & Instagram). "
-            "Pour Google et TikTok, Stockman synchronise votre Pixel, votre catalogue et vos ventes attribuées, puis ouvre le gestionnaire d'annonces.")
-        reasons_en.append(
-            "Direct API campaign launch is live on Meta (Facebook & Instagram). "
-            "For Google and TikTok, Stockman syncs your Pixel, catalog and attributed sales, then opens Ads Manager.")
+    if conn_provider == "tiktok":
+        if (platform_enabled and configured and raw.get("status") == "connected"
+                and selected.get("ad_account") and has_perm):
+            return {"can_create_api": True, "status": "ready", "required_permission": permission, "reasons_fr": [], "reasons_en": []}
+        return {"can_create_api": False, "status": "needs_setup", "required_permission": permission, "reasons_fr": reasons_fr, "reasons_en": reasons_en}
+
+    if conn_provider == "google":
+        if (platform_enabled and configured and google_dev_token_configured
+                and raw.get("status") == "connected" and selected.get("google_ads_account") and has_perm):
+            return {"can_create_api": True, "status": "ready", "required_permission": permission, "reasons_fr": [], "reasons_en": []}
+        return {"can_create_api": False, "status": "needs_setup", "required_permission": permission, "reasons_fr": reasons_fr, "reasons_en": reasons_en}
+
     return {"can_create_api": False, "status": "closed_permissions",
             "required_permission": permission,
             "reasons_fr": reasons_fr, "reasons_en": reasons_en}
+
+
+def build_tiktok_campaign_payloads(
+    draft: Mapping[str, Any],
+    selected: Mapping[str, Any],
+    *,
+    activate_now: bool = False,
+) -> Dict[str, Any]:
+    """Construit les payloads officiels TikTok Marketing API v1.3 (Campaign + AdGroup)."""
+    advertiser_id = str(selected.get("ad_account") or "").strip()
+    if not advertiser_id:
+        raise CampaignDraftError(409, "tiktok_ad_account_missing", "Sélectionnez d'abord un compte publicitaire TikTok.")
+
+    op_status = "ENABLE" if activate_now else "DISABLE"
+    objective = str(draft.get("objective") or "website_traffic")
+    pixel_id = str(selected.get("pixel") or "").strip() or None
+
+    if objective == "sales" and pixel_id:
+        objective_type = "WEB_CONVERSIONS"
+        optimization_goal = "CONVERT"
+        billing_event = "OCPM"
+    elif objective == "video_views":
+        objective_type = "VIDEO_VIEWS"
+        optimization_goal = "VIDEO_VIEW"
+        billing_event = "CPV"
+    else:
+        objective_type = "TRAFFIC"
+        optimization_goal = "CLICK"
+        billing_event = "CPC"
+
+    budget_type = str(draft.get("budget_type") or "daily")
+    budget_mode = "BUDGET_MODE_TOTAL" if budget_type == "total" else "BUDGET_MODE_DAY"
+    budget_val = round(float(draft.get("budget_amount") or 0), 2)
+
+    campaign_payload: Dict[str, Any] = {
+        "advertiser_id": advertiser_id,
+        "campaign_name": str(draft.get("name") or "Campagne Stockman")[:150],
+        "objective_type": objective_type,
+        "budget_mode": budget_mode,
+        "budget": budget_val,
+        "operation_status": op_status,
+    }
+
+    adgroup_payload: Dict[str, Any] = {
+        "advertiser_id": advertiser_id,
+        "adgroup_name": f"{draft.get('name') or 'Campagne'} — Groupe"[:150],
+        "placement_type": "PLACEMENT_TYPE_AUTOMATIC",
+        "budget_mode": budget_mode,
+        "budget": budget_val,
+        "schedule_type": "SCHEDULE_START_END",
+        "schedule_start_time": f"{draft.get('start_date')} 00:00:00",
+        "schedule_end_time": f"{draft.get('end_date')} 23:59:59",
+        "optimization_goal": optimization_goal,
+        "billing_event": billing_event,
+        "operation_status": op_status,
+    }
+    if pixel_id and objective_type == "WEB_CONVERSIONS":
+        adgroup_payload["pixel_id"] = pixel_id
+        adgroup_payload["optimization_event"] = "COMPLETE_PAYMENT"
+
+    return {
+        "advertiser_id": advertiser_id,
+        "operation_status": op_status,
+        "campaign": campaign_payload,
+        "adgroup": adgroup_payload,
+    }
+
+
+def build_google_ads_payloads(
+    draft: Mapping[str, Any],
+    selected: Mapping[str, Any],
+    *,
+    activate_now: bool = False,
+) -> Dict[str, Any]:
+    """Construit les payloads officiels Google Ads REST API v18 (CampaignBudget + Campaign)."""
+    raw_customer = str(selected.get("google_ads_account") or "").strip()
+    customer_id = re.sub(r"[^\d]", "", raw_customer)
+    if not customer_id:
+        raise CampaignDraftError(409, "google_ads_account_missing", "Sélectionnez d'abord un compte Google Ads.")
+
+    status_value = "ENABLED" if activate_now else "PAUSED"
+    provider = str(draft.get("provider") or "google")
+    channel_type = "VIDEO" if provider == "youtube" else "SEARCH"
+
+    budget_val = float(draft.get("budget_amount") or 0)
+    duration = max(1, int(draft.get("duration_days") or 1))
+    daily_amount = budget_val if str(draft.get("budget_type") or "daily") == "daily" else (budget_val / duration)
+    amount_micros = str(max(10_000, int(round(daily_amount * 1_000_000))))
+
+    budget_payload = {
+        "operations": [{
+            "create": {
+                "name": f"Budget {draft.get('name') or 'Stockman'} ({draft.get('draft_id')})"[:120],
+                "amountMicros": amount_micros,
+                "deliveryMethod": "STANDARD",
+                "explicitlyShared": False,
+            }
+        }]
+    }
+
+    start_date_compact = str(draft.get("start_date") or "").replace("-", "")
+    end_date_compact = str(draft.get("end_date") or "").replace("-", "")
+
+    campaign_create: Dict[str, Any] = {
+        "name": str(draft.get("name") or "Campagne Stockman")[:150],
+        "advertisingChannelType": channel_type,
+        "status": status_value,
+        "manualCpc": {},
+    }
+    if start_date_compact:
+        campaign_create["startDate"] = start_date_compact
+    if end_date_compact:
+        campaign_create["endDate"] = end_date_compact
+
+    return {
+        "customer_id": customer_id,
+        "status": status_value,
+        "budget": budget_payload,
+        "campaign_create": campaign_create,
+    }
 
 
 def build_meta_graph_payloads(
@@ -515,6 +627,19 @@ def draft_view(draft: Mapping[str, Any], api_state: Mapping[str, Any]) -> Dict[s
         msg = draft.get("primary_text") or draft.get("product_name")
         text = f"{msg}\n{draft.get('destination_url')}"
         open_url = f"https://wa.me/?text={quote(text)}"
+    external_id = (
+        draft.get("meta_campaign_id")
+        or draft.get("tiktok_campaign_id")
+        or draft.get("google_campaign_id")
+        or draft.get("external_campaign_id")
+    )
+    external_platform = (
+        "meta" if draft.get("meta_campaign_id")
+        else "tiktok" if draft.get("tiktok_campaign_id")
+        else "google" if draft.get("google_campaign_id")
+        else draft.get("external_platform")
+    )
+    insights = draft.get("platform_insights") or draft.get("meta_insights")
     return {
         "provider": provider,
         **{key: draft.get(key) for key in (
@@ -524,7 +649,12 @@ def draft_view(draft: Mapping[str, Any], api_state: Mapping[str, Any]) -> Dict[s
             "duration_days", "start_date", "end_date",
             "target_countries", "target_city", "destination_url", "created_at",
             "meta_campaign_id", "meta_adset_id", "meta_creative_id", "meta_ad_id",
+            "tiktok_campaign_id", "tiktok_adgroup_id",
+            "google_campaign_id", "google_budget_resource",
             "meta_status", "published_at", "meta_insights", "last_error")},
+        "external_campaign_id": external_id,
+        "external_platform": external_platform,
+        "platform_insights": insights,
         "provider_label_fr": PROVIDER_LABELS.get(provider, {}).get("fr", provider),
         "provider_label_en": PROVIDER_LABELS.get(provider, {}).get("en", provider),
         "open_url": open_url,
@@ -597,7 +727,7 @@ def options_view(shop_country: Any, api_states: Mapping[str, Any]) -> Dict[str, 
         })
     return {"country_code": country or None, "verified_at": VERIFIED_AT,
             "providers": providers,
-            "note_fr": ("Créez et pilotez vos publicités directement depuis Stockman sur Facebook & Instagram (compte Meta connecté), "
-                        "ou partagez en 1 clic sur WhatsApp. Votre budget est payé directement à la plateforme, sans aucun montant imposé."),
-            "note_en": ("Create and manage your ads directly from Stockman on Facebook & Instagram (connected Meta account), "
-                        "or share in 1 click on WhatsApp. Your budget is paid directly to the platform, with no suggested amount.")}
+            "note_fr": ("Créez et pilotez vos publicités directement depuis Stockman sur Facebook, Instagram, TikTok et Google/YouTube "
+                        "(dès que votre compte publicitaire est connecté), ou partagez en 1 clic sur WhatsApp. Votre budget est payé directement à la plateforme, sans aucun montant imposé."),
+            "note_en": ("Create and manage your ads directly from Stockman on Facebook, Instagram, TikTok, and Google/YouTube "
+                        "(once your ad account is connected), or share in 1 click on WhatsApp. Your budget is paid directly to the platform, with no suggested amount.")}

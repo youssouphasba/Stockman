@@ -51,7 +51,7 @@ def test_authorization_urls_scopes_pkce_and_country():
     tiktok = a.authorization_url("tiktok", state="state-4",
                                  api_public_base_url="https://api.example",
                                  shop_country="FR", env=ENV)
-    assert parse_qs(urlparse(tiktok).query)["scope"] == ["4,5,8,9"]
+    assert parse_qs(urlparse(tiktok).query)["scope"] == ["2,4,5,8,9"]
 
 
 def test_secret_box_versioned_and_token_record_never_plain():

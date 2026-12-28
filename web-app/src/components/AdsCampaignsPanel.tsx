@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 type Props = {
     canEdit: boolean;
     onNotice: (tone: 'success' | 'error', message: string) => void;
-    onOpenConnections?: () => void;
+    onOpenConnections?: (provider?: string) => void;
 };
 
 const inputClass = 'w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white outline-none focus:border-primary';
@@ -79,12 +79,15 @@ export default function AdsCampaignsPanel({ canEdit, onNotice, onOpenConnections
     }
 
     const isWhatsApp = form.provider === 'whatsapp';
-    const isMetaChannel = form.provider === 'facebook' || form.provider === 'instagram';
-    const canPublishMetaDirect = Boolean(isMetaChannel && provider?.api_creation?.can_create_api);
+    const isApiChannel = !isWhatsApp;
+    const canPublishDirect = Boolean(isApiChannel && provider?.api_creation?.can_create_api);
+    const providerName = provider?.label_fr || 'la plateforme';
     const budgetValue = Number(form.budget_amount.replace(',', '.')) || 0;
     const durationValue = Number(form.duration_days) || 0;
     const totalBudget = form.budget_type === 'daily' ? budgetValue * durationValue : budgetValue;
-    const hasPublishedMeta = (data.drafts || []).some((d: any) => Boolean(d.meta_campaign_id));
+    const hasPublishedExternal = (data.drafts || []).some(
+        (d: any) => Boolean(d.external_campaign_id || d.meta_campaign_id || d.tiktok_campaign_id || d.google_campaign_id),
+    );
 
     const patch = (values: Partial<typeof form>) => setForm((current) => ({ ...current, ...values }));
 
@@ -117,7 +120,7 @@ export default function AdsCampaignsPanel({ canEdit, onNotice, onOpenConnections
         }
     };
 
-    const saveAndOptionallyPublish = async (mode: 'draft' | 'meta_active' | 'meta_paused') => {
+    const saveAndOptionallyPublish = async (mode: 'draft' | 'publish_active' | 'publish_paused') => {
         if (!form.product_id) {
             onNotice('error', 'Choisissez un produit publié de votre boutique.');
             return;
@@ -147,14 +150,14 @@ export default function AdsCampaignsPanel({ canEdit, onNotice, onOpenConnections
                 target_city: form.target_city.trim() || null,
             });
 
-            if (mode === 'meta_active' || mode === 'meta_paused') {
-                const activateNow = mode === 'meta_active';
+            if (mode === 'publish_active' || mode === 'publish_paused') {
+                const activateNow = mode === 'publish_active';
                 await ecommerceApi.publishMetaCampaign(created.draft_id, activateNow);
                 onNotice(
                     'success',
                     activateNow
-                        ? 'Publicité lancée en direct sur Meta Ads.'
-                        : 'Campagne créée en pause dans votre compte Meta Ads.',
+                        ? `Publicité lancée en direct sur ${providerName}.`
+                        : `Campagne créée en pause sur ${providerName}.`,
                 );
             } else if (isWhatsApp && created.open_url) {
                 window.open(created.open_url, '_blank', 'noopener,noreferrer');
@@ -170,37 +173,49 @@ export default function AdsCampaignsPanel({ canEdit, onNotice, onOpenConnections
         }
     };
 
-    const toggleMetaStatus = async (draft: any) => {
-        if (!draft.meta_campaign_id || actionId) return;
+    const toggleCampaignStatus = async (draft: any) => {
+        const isPublished = Boolean(draft.external_campaign_id || draft.meta_campaign_id || draft.tiktok_campaign_id || draft.google_campaign_id);
+        if (!isPublished || actionId) return;
         const nextStatus = draft.status === 'active' ? 'PAUSED' : 'ACTIVE';
         setActionId(draft.draft_id);
         try {
             await ecommerceApi.setMetaCampaignStatus(draft.draft_id, nextStatus);
-            onNotice('success', nextStatus === 'ACTIVE' ? 'Campagne relancée sur Meta.' : 'Campagne mise en pause sur Meta.');
+            onNotice(
+                'success',
+                nextStatus === 'ACTIVE'
+                    ? `Campagne relancée sur ${draft.provider_label_fr}.`
+                    : `Campagne mise en pause sur ${draft.provider_label_fr}.`,
+            );
             await load();
         } catch (error: any) {
-            onNotice('error', error?.message || 'Impossible de modifier le statut Meta.');
+            onNotice('error', error?.message || 'Impossible de modifier le statut de la campagne.');
         } finally {
             setActionId(null);
         }
     };
 
-    const publishExistingToMeta = async (draft: any, activateNow: boolean) => {
+    const publishExisting = async (draft: any, activateNow: boolean) => {
         if (actionId) return;
         setActionId(draft.draft_id);
         try {
             await ecommerceApi.publishMetaCampaign(draft.draft_id, activateNow);
-            onNotice('success', activateNow ? 'Campagne publiée et activée sur Meta.' : 'Campagne envoyée en pause sur Meta.');
+            onNotice(
+                'success',
+                activateNow
+                    ? `Campagne publiée et activée sur ${draft.provider_label_fr}.`
+                    : `Campagne envoyée en pause sur ${draft.provider_label_fr}.`,
+            );
             await load();
         } catch (error: any) {
-            onNotice('error', error?.message || 'Publication Meta impossible.');
+            onNotice('error', error?.message || `Publication sur ${draft.provider_label_fr} impossible.`);
         } finally {
             setActionId(null);
         }
     };
 
     const removeCampaign = async (draft: any) => {
-        if (!(await confirmDialog(`Supprimer « ${draft.name} » ?${draft.meta_campaign_id ? ' Elle sera d’abord mise en pause sur Meta.' : ''}`))) return;
+        const isPublished = Boolean(draft.external_campaign_id || draft.meta_campaign_id || draft.tiktok_campaign_id || draft.google_campaign_id);
+        if (!(await confirmDialog(`Supprimer « ${draft.name} » ?${isPublished ? ` Elle sera d’abord mise en pause sur ${draft.provider_label_fr}.` : ''}`))) return;
         setActionId(draft.draft_id);
         try {
             await ecommerceApi.deleteAdsCampaignDraft(draft.draft_id);
@@ -219,9 +234,9 @@ export default function AdsCampaignsPanel({ canEdit, onNotice, onOpenConnections
         try {
             const res = await ecommerceApi.syncMetaCampaignInsights();
             setData((prev: any) => (prev ? { ...prev, drafts: res.drafts } : prev));
-            onNotice('success', `Statistiques Meta actualisées (${res.synced} campagne(s)).`);
+            onNotice('success', `Performances actualisées (${res.synced} campagne(s)).`);
         } catch (error: any) {
-            onNotice('error', error?.message || 'Actualisation Meta impossible.');
+            onNotice('error', error?.message || 'Actualisation des performances impossible.');
         } finally {
             setSyncBusy(false);
         }
@@ -233,29 +248,29 @@ export default function AdsCampaignsPanel({ canEdit, onNotice, onOpenConnections
 
     return (
         <section aria-label="Création et suivi de publicités" className="space-y-5">
-            {/* En-tête de statut Meta */}
-            {isMetaChannel && (
+            {/* En-tête de statut de connexion publicitaire */}
+            {isApiChannel && (
                 <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 ${
-                    canPublishMetaDirect
+                    canPublishDirect
                         ? 'border-emerald-400/30 bg-emerald-500/[0.08]'
                         : 'border-sky-400/30 bg-sky-500/[0.07]'
                 }`}>
                     <div className="min-w-0 flex-1">
                         <p className="text-sm font-black text-white">
-                            {canPublishMetaDirect
-                                ? 'Meta Ads connecté · Lancement direct actif'
-                                : 'Connectez Meta pour publier et piloter en 1 clic'}
+                            {canPublishDirect
+                                ? `${providerName} connecté · Lancement direct actif`
+                                : `Connectez ${providerName} pour publier et piloter en 1 clic`}
                         </p>
                         <p className="mt-0.5 text-xs leading-5 text-slate-300">
-                            {canPublishMetaDirect
-                                ? 'Vos publicités Facebook & Instagram sont créées directement sur votre compte Meta et facturées par Meta.'
-                                : (provider?.api_creation?.reasons_fr?.[0] || 'Sélectionnez votre compte publicitaire et votre Page Facebook dans Comptes & Pixels.')}
+                            {canPublishDirect
+                                ? `Vos publicités ${providerName} sont créées directement sur votre compte publicitaire et facturées par ${providerName}.`
+                                : (provider?.api_creation?.reasons_fr?.[0] || `Connectez votre compte ${providerName} dans Comptes & Pixels.`)}
                         </p>
                     </div>
-                    {!canPublishMetaDirect && onOpenConnections && (
+                    {!canPublishDirect && onOpenConnections && (
                         <button
                             type="button"
-                            onClick={onOpenConnections}
+                            onClick={() => onOpenConnections(provider?.connection_provider || 'meta')}
                             className="shrink-0 rounded-xl bg-primary px-3.5 py-2 text-xs font-black text-white hover:bg-primary/90"
                         >
                             Comptes & Pixels
@@ -308,7 +323,7 @@ export default function AdsCampaignsPanel({ canEdit, onNotice, onOpenConnections
                                         >
                                             <div className="flex items-center justify-between gap-1">
                                                 <span className="text-xs font-black">{item.label_fr}</span>
-                                                {(item.provider === 'facebook' || item.provider === 'instagram') && item.api_creation?.can_create_api && (
+                                                {item.provider !== 'whatsapp' && item.api_creation?.can_create_api && (
                                                     <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">Direct</span>
                                                 )}
                                             </div>
@@ -525,24 +540,24 @@ export default function AdsCampaignsPanel({ canEdit, onNotice, onOpenConnections
 
                         {/* Boutons d'action */}
                         <div className="flex flex-wrap items-center gap-2.5 pt-2">
-                            {canPublishMetaDirect ? (
+                            {canPublishDirect ? (
                                 <>
                                     <button
                                         type="button"
                                         disabled={!canEdit || busy || !form.product_id}
-                                        onClick={() => void saveAndOptionallyPublish('meta_active')}
+                                        onClick={() => void saveAndOptionallyPublish('publish_active')}
                                         className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-primary px-5 py-2.5 text-sm font-black text-white hover:bg-primary/90 disabled:opacity-50"
                                     >
                                         <Rocket size={16} />
-                                        {busy ? 'Publication sur Meta…' : `Lancer la publicité sur ${provider?.label_fr}`}
+                                        {busy ? `Publication sur ${providerName}…` : `Lancer la publicité sur ${providerName}`}
                                     </button>
                                     <button
                                         type="button"
                                         disabled={!canEdit || busy || !form.product_id}
-                                        onClick={() => void saveAndOptionallyPublish('meta_paused')}
+                                        onClick={() => void saveAndOptionallyPublish('publish_paused')}
                                         className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/10 disabled:opacity-50"
                                     >
-                                        Créer en pause sur Meta
+                                        Créer en pause sur {providerName}
                                     </button>
                                 </>
                             ) : isWhatsApp ? (
@@ -575,7 +590,7 @@ export default function AdsCampaignsPanel({ canEdit, onNotice, onOpenConnections
                 <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <h4 className="text-sm font-black text-white">Mes campagnes ({data.drafts.length})</h4>
-                        {hasPublishedMeta && (
+                        {hasPublishedExternal && (
                             <button
                                 type="button"
                                 disabled={syncBusy}
@@ -583,7 +598,7 @@ export default function AdsCampaignsPanel({ canEdit, onNotice, onOpenConnections
                                 className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/10 disabled:opacity-50"
                             >
                                 <RefreshCw size={13} className={syncBusy ? 'animate-spin' : ''} />
-                                Actualiser les performances Meta
+                                Actualiser les performances
                             </button>
                         )}
                     </div>
@@ -591,8 +606,11 @@ export default function AdsCampaignsPanel({ canEdit, onNotice, onOpenConnections
                     <div className="space-y-3">
                         {(data.drafts || []).map((draft: any) => {
                             const isRowBusy = actionId === draft.draft_id;
-                            const isPublishedMeta = Boolean(draft.meta_campaign_id);
-                            const canPublishDraftNow = !isPublishedMeta && (draft.provider === 'facebook' || draft.provider === 'instagram') && draft.api_creation?.can_create_api;
+                            const isPublishedExternal = Boolean(
+                                draft.external_campaign_id || draft.meta_campaign_id || draft.tiktok_campaign_id || draft.google_campaign_id,
+                            );
+                            const canPublishDraftNow = !isPublishedExternal && draft.provider !== 'whatsapp' && draft.api_creation?.can_create_api;
+                            const insights = draft.platform_insights || draft.meta_insights;
                             const badge = draft.status === 'active'
                                 ? { label: 'Active', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30' }
                                 : draft.status === 'paused'
@@ -621,11 +639,11 @@ export default function AdsCampaignsPanel({ canEdit, onNotice, onOpenConnections
                                         </div>
 
                                         <div className="flex flex-wrap items-center gap-2">
-                                            {isPublishedMeta && canEdit && (
+                                            {isPublishedExternal && canEdit && (
                                                 <button
                                                     type="button"
                                                     disabled={isRowBusy}
-                                                    onClick={() => void toggleMetaStatus(draft)}
+                                                    onClick={() => void toggleCampaignStatus(draft)}
                                                     className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/10 disabled:opacity-50"
                                                 >
                                                     {draft.status === 'active' ? <Pause size={13} /> : <Play size={13} />}
@@ -636,10 +654,10 @@ export default function AdsCampaignsPanel({ canEdit, onNotice, onOpenConnections
                                                 <button
                                                     type="button"
                                                     disabled={isRowBusy}
-                                                    onClick={() => void publishExistingToMeta(draft, true)}
+                                                    onClick={() => void publishExisting(draft, true)}
                                                     className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-xs font-black text-white hover:bg-primary/90 disabled:opacity-50"
                                                 >
-                                                    <Rocket size={13} />Publier sur Meta
+                                                    <Rocket size={13} />Publier sur {draft.provider_label_fr}
                                                 </button>
                                             )}
                                             {draft.open_url && (
@@ -666,23 +684,23 @@ export default function AdsCampaignsPanel({ canEdit, onNotice, onOpenConnections
                                         </div>
                                     </div>
 
-                                    {draft.meta_insights && (
+                                    {insights && (
                                         <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/10 pt-3 sm:grid-cols-4">
                                             <div className="rounded-xl bg-slate-950/60 px-3 py-2">
                                                 <p className="text-[10px] font-bold uppercase text-slate-400">Dépensé</p>
-                                                <p className="text-sm font-black text-white">{draft.meta_insights.spend} {draft.currency}</p>
+                                                <p className="text-sm font-black text-white">{insights.spend} {draft.currency}</p>
                                             </div>
                                             <div className="rounded-xl bg-slate-950/60 px-3 py-2">
                                                 <p className="text-[10px] font-bold uppercase text-slate-400">Impressions</p>
-                                                <p className="text-sm font-black text-white">{Number(draft.meta_insights.impressions || 0).toLocaleString()}</p>
+                                                <p className="text-sm font-black text-white">{Number(insights.impressions || 0).toLocaleString()}</p>
                                             </div>
                                             <div className="rounded-xl bg-slate-950/60 px-3 py-2">
                                                 <p className="text-[10px] font-bold uppercase text-slate-400">Clics</p>
-                                                <p className="text-sm font-black text-white">{Number(draft.meta_insights.clicks || 0).toLocaleString()}</p>
+                                                <p className="text-sm font-black text-white">{Number(insights.clicks || 0).toLocaleString()}</p>
                                             </div>
                                             <div className="rounded-xl bg-slate-950/60 px-3 py-2">
                                                 <p className="text-[10px] font-bold uppercase text-slate-400">Coût / clic</p>
-                                                <p className="text-sm font-black text-white">{Number(draft.meta_insights.cpc || 0).toFixed(2)} {draft.currency}</p>
+                                                <p className="text-sm font-black text-white">{Number(insights.cpc || 0).toFixed(2)} {draft.currency}</p>
                                             </div>
                                         </div>
                                     )}

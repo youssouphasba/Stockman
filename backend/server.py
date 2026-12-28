@@ -29051,6 +29051,7 @@ async def ads_campaign_api_states(account_doc: Dict[str, Any]) -> Dict[str, Dict
     policy = await ads_connections_policy()
     marketing_policy = await marketing_platform_policy()
     connections = account_doc.get("ecommerce_ads_connections") or {}
+    google_dev_token_ok = bool((os.environ.get("GOOGLE_ADS_DEVELOPER_TOKEN") or "").strip())
     states = {}
     for provider in ecommerce_ads_campaigns.PROVIDERS:
         connection = ecommerce_ads_campaigns.CONNECTION_PROVIDER[provider]
@@ -29060,6 +29061,7 @@ async def ads_campaign_api_states(account_doc: Dict[str, Any]) -> Dict[str, Dict
             platform_enabled=bool(policy.get(connection, True)
                                   and marketing_policy.get(connection, True)),
             configured=ecommerce_ads_connections.provider_configured(connection),
+            google_dev_token_configured=google_dev_token_ok,
         )
     return states
 
@@ -29220,6 +29222,7 @@ async def generate_ads_campaign_ai_copy(
     }
 
 
+@api_router.post("/ecommerce/marketing/campaigns/{draft_id}/publish")
 @api_router.post("/ecommerce/marketing/campaigns/{draft_id}/create-api")
 @api_router.post("/ecommerce/marketing/campaigns/{draft_id}/publish-meta")
 async def create_ads_campaign_via_api(
@@ -29228,93 +29231,201 @@ async def create_ads_campaign_via_api(
     request: Request = None,
     user: User = Depends(require_auth),
 ):
-    """Crée et publie réellement la campagne sur Meta Marketing API (Facebook / Instagram)."""
+    """Crée et publie réellement la campagne par API sur Meta (Facebook/Instagram), TikTok ou Google Ads."""
     account_doc = await get_marketing_account(user, write=True, request=request)
     draft = await db.ecommerce_ad_campaign_drafts.find_one(
         {"draft_id": draft_id, "account_id": account_doc.get("account_id")}, {"_id": 0})
     if not draft:
         raise HTTPException(status_code=404, detail="Campagne introuvable.")
     provider = ecommerce_ads_campaigns.LEGACY_PROVIDERS.get(draft.get("provider"), draft.get("provider"))
+    conn_key = ecommerce_ads_campaigns.CONNECTION_PROVIDER.get(provider)
     states = await ads_campaign_api_states(account_doc)
     state = states.get(provider) or {}
     if not state.get("can_create_api"):
         return JSONResponse(status_code=403, content={
             "detail": (state.get("reasons_fr") or [
-                "Connectez d'abord votre compte Meta et sélectionnez votre compte publicitaire ainsi que votre Page Facebook."
+                "Connectez d'abord votre compte publicitaire dans Comptes & Pixels."
             ])[0],
             "code": "ads_campaign_api_closed",
             "api_creation": state,
         })
 
     connections = account_doc.get("ecommerce_ads_connections") or {}
-    meta_conn = connections.get("meta") if isinstance(connections, dict) else None
-    if not isinstance(meta_conn, dict) or not meta_conn.get("sealed_access_token"):
-        raise HTTPException(status_code=409, detail="Jeton Meta introuvable : reconnectez votre compte Meta.")
+    conn = connections.get(conn_key) if isinstance(connections, dict) else None
+    if not isinstance(conn, dict) or not conn.get("sealed_access_token"):
+        raise HTTPException(status_code=409, detail="Jeton introuvable : reconnectez votre compte publicitaire.")
+
+    activate_now = bool(body.activate_now) if body else False
+    now_iso = datetime.now(timezone.utc).isoformat()
 
     try:
         box = ecommerce_ads_connections.SecretBox()
-        access_token = box.open(meta_conn["sealed_access_token"])
-        activate_now = bool(body.activate_now) if body else False
-        payloads = ecommerce_ads_campaigns.build_meta_graph_payloads(
-            draft,
-            meta_conn.get("selected") or {},
-            activate_now=activate_now,
-            whatsapp_phone=account_doc.get("ecommerce_whatsapp_phone") or account_doc.get("ecommerce_contact_phone"),
-        )
-    except (ecommerce_ads_connections.AdsConnectionError, ecommerce_ads_campaigns.CampaignDraftError) as exc:
-        raise HTTPException(status_code=exc.status, detail=exc.message)
-
-    version = (os.environ.get("META_GRAPH_VERSION") or "v22.0").strip().lstrip("/")
-    base = f"https://graph.facebook.com/{version}"
-    headers = {"Authorization": f"Bearer {access_token}"}
-    act_id = payloads["act_id"]
-
-    try:
-        camp_res = await ads_http("POST", f"{base}/{act_id}/campaigns", json=payloads["campaign"], headers=headers)
-        meta_campaign_id = str(camp_res.get("id") or "").strip()
-        if not meta_campaign_id:
-            raise HTTPException(status_code=502, detail="Meta n'a pas renvoyé d'identifiant de campagne.")
-
-        adset_body = {**payloads["adset"], "campaign_id": meta_campaign_id}
-        adset_res = await ads_http("POST", f"{base}/{act_id}/adsets", json=adset_body, headers=headers)
-        meta_adset_id = str(adset_res.get("id") or "").strip()
-
-        creative_res = await ads_http("POST", f"{base}/{act_id}/adcreatives", json=payloads["creative"], headers=headers)
-        meta_creative_id = str(creative_res.get("id") or "").strip()
-
-        meta_ad_id = None
-        if meta_adset_id and meta_creative_id:
-            ad_body = {
-                "name": f"{draft.get('name') or 'Publicité'} — Annonce"[:150],
-                "adset_id": meta_adset_id,
-                "creative": {"creative_id": meta_creative_id},
-                "status": payloads["status"],
-            }
-            ad_res = await ads_http("POST", f"{base}/{act_id}/ads", json=ad_body, headers=headers)
-            meta_ad_id = str(ad_res.get("id") or "").strip() or None
+        access_token = box.open(conn["sealed_access_token"])
     except ecommerce_ads_connections.AdsConnectionError as exc:
-        await db.ecommerce_ad_campaign_drafts.update_one(
-            {"draft_id": draft_id},
-            {"$set": {"last_error": exc.message, "updated_at": datetime.now(timezone.utc).isoformat()}},
-        )
         raise HTTPException(status_code=exc.status, detail=exc.message)
 
-    now_iso = datetime.now(timezone.utc).isoformat()
-    updates = {
-        "status": "active" if payloads["status"] == "ACTIVE" else "paused",
-        "meta_status": payloads["status"],
-        "meta_campaign_id": meta_campaign_id,
-        "meta_adset_id": meta_adset_id or None,
-        "meta_creative_id": meta_creative_id or None,
-        "meta_ad_id": meta_ad_id,
-        "published_at": now_iso,
-        "last_error": None,
-    }
-    await db.ecommerce_ad_campaign_drafts.update_one({"draft_id": draft_id}, {"$set": updates})
-    updated = {**draft, **updates}
-    return ecommerce_ads_campaigns.draft_view(updated, state)
+    # --- 1) META (Facebook & Instagram) ---
+    if conn_key == "meta":
+        try:
+            payloads = ecommerce_ads_campaigns.build_meta_graph_payloads(
+                draft,
+                conn.get("selected") or {},
+                activate_now=activate_now,
+                whatsapp_phone=account_doc.get("ecommerce_whatsapp_phone") or account_doc.get("ecommerce_contact_phone"),
+            )
+        except ecommerce_ads_campaigns.CampaignDraftError as exc:
+            raise HTTPException(status_code=exc.status, detail=exc.message)
+
+        version = (os.environ.get("META_GRAPH_VERSION") or "v22.0").strip().lstrip("/")
+        base = f"https://graph.facebook.com/{version}"
+        headers = {"Authorization": f"Bearer {access_token}"}
+        act_id = payloads["act_id"]
+
+        try:
+            camp_res = await ads_http("POST", f"{base}/{act_id}/campaigns", json=payloads["campaign"], headers=headers)
+            meta_campaign_id = str(camp_res.get("id") or "").strip()
+            if not meta_campaign_id:
+                raise HTTPException(status_code=502, detail="Meta n'a pas renvoyé d'identifiant de campagne.")
+
+            adset_body = {**payloads["adset"], "campaign_id": meta_campaign_id}
+            adset_res = await ads_http("POST", f"{base}/{act_id}/adsets", json=adset_body, headers=headers)
+            meta_adset_id = str(adset_res.get("id") or "").strip()
+
+            creative_res = await ads_http("POST", f"{base}/{act_id}/adcreatives", json=payloads["creative"], headers=headers)
+            meta_creative_id = str(creative_res.get("id") or "").strip()
+
+            meta_ad_id = None
+            if meta_adset_id and meta_creative_id:
+                ad_body = {
+                    "name": f"{draft.get('name') or 'Publicité'} — Annonce"[:150],
+                    "adset_id": meta_adset_id,
+                    "creative": {"creative_id": meta_creative_id},
+                    "status": payloads["status"],
+                }
+                ad_res = await ads_http("POST", f"{base}/{act_id}/ads", json=ad_body, headers=headers)
+                meta_ad_id = str(ad_res.get("id") or "").strip() or None
+        except ecommerce_ads_connections.AdsConnectionError as exc:
+            await db.ecommerce_ad_campaign_drafts.update_one(
+                {"draft_id": draft_id},
+                {"$set": {"last_error": exc.message, "updated_at": now_iso}},
+            )
+            raise HTTPException(status_code=exc.status, detail=exc.message)
+
+        updates = {
+            "status": "active" if payloads["status"] == "ACTIVE" else "paused",
+            "meta_status": payloads["status"],
+            "meta_campaign_id": meta_campaign_id,
+            "meta_adset_id": meta_adset_id or None,
+            "meta_creative_id": meta_creative_id or None,
+            "meta_ad_id": meta_ad_id,
+            "external_campaign_id": meta_campaign_id,
+            "external_platform": "meta",
+            "published_at": now_iso,
+            "last_error": None,
+        }
+        await db.ecommerce_ad_campaign_drafts.update_one({"draft_id": draft_id}, {"$set": updates})
+        return ecommerce_ads_campaigns.draft_view({**draft, **updates}, state)
+
+    # --- 2) TIKTOK MARKETING API v1.3 ---
+    if conn_key == "tiktok":
+        try:
+            tt_payloads = ecommerce_ads_campaigns.build_tiktok_campaign_payloads(
+                draft, conn.get("selected") or {}, activate_now=activate_now,
+            )
+        except ecommerce_ads_campaigns.CampaignDraftError as exc:
+            raise HTTPException(status_code=exc.status, detail=exc.message)
+
+        headers = {"Access-Token": access_token, "Content-Type": "application/json"}
+        try:
+            camp_res = await ads_http(
+                "POST", "https://business-api.tiktok.com/open_api/v1.3/campaign/create/",
+                json=tt_payloads["campaign"], headers=headers,
+            )
+            if camp_res.get("code") not in (0, "0", None):
+                raise ecommerce_ads_connections.AdsConnectionError(
+                    502, "tiktok_campaign_error", str(camp_res.get("message") or "TikTok a refusé la création de campagne."))
+            tt_campaign_id = str(((camp_res.get("data") or {}).get("campaign_id")) or "").strip()
+            if not tt_campaign_id:
+                raise HTTPException(status_code=502, detail="TikTok n'a pas renvoyé d'identifiant de campagne.")
+
+            adgroup_body = {**tt_payloads["adgroup"], "campaign_id": tt_campaign_id}
+            ag_res = await ads_http(
+                "POST", "https://business-api.tiktok.com/open_api/v1.3/adgroup/create/",
+                json=adgroup_body, headers=headers,
+            )
+            tt_adgroup_id = str(((ag_res.get("data") or {}).get("adgroup_id")) or "").strip() or None
+        except ecommerce_ads_connections.AdsConnectionError as exc:
+            await db.ecommerce_ad_campaign_drafts.update_one(
+                {"draft_id": draft_id},
+                {"$set": {"last_error": exc.message, "updated_at": now_iso}},
+            )
+            raise HTTPException(status_code=exc.status, detail=exc.message)
+
+        updates = {
+            "status": "active" if activate_now else "paused",
+            "tiktok_campaign_id": tt_campaign_id,
+            "tiktok_adgroup_id": tt_adgroup_id,
+            "external_campaign_id": tt_campaign_id,
+            "external_platform": "tiktok",
+            "published_at": now_iso,
+            "last_error": None,
+        }
+        await db.ecommerce_ad_campaign_drafts.update_one({"draft_id": draft_id}, {"$set": updates})
+        return ecommerce_ads_campaigns.draft_view({**draft, **updates}, state)
+
+    # --- 3) GOOGLE ADS API v18 (Google Search & YouTube) ---
+    if conn_key == "google":
+        developer_token = (os.environ.get("GOOGLE_ADS_DEVELOPER_TOKEN") or "").strip()
+        if not developer_token:
+            raise HTTPException(status_code=503, detail="GOOGLE_ADS_DEVELOPER_TOKEN non configuré sur le serveur.")
+        try:
+            g_payloads = ecommerce_ads_campaigns.build_google_ads_payloads(
+                draft, conn.get("selected") or {}, activate_now=activate_now,
+            )
+        except ecommerce_ads_campaigns.CampaignDraftError as exc:
+            raise HTTPException(status_code=exc.status, detail=exc.message)
+
+        customer_id = g_payloads["customer_id"]
+        headers = {
+            "Authorization": f"Bearer {access_token}",
+            "developer-token": developer_token,
+            "Content-Type": "application/json",
+        }
+        g_base = f"https://googleads.googleapis.com/v18/customers/{customer_id}"
+        try:
+            b_res = await ads_http("POST", f"{g_base}/campaignBudgets:mutate", json=g_payloads["budget"], headers=headers)
+            budget_resource = str((((b_res.get("results") or [{}])[0]).get("resourceName")) or "").strip()
+            if not budget_resource:
+                raise HTTPException(status_code=502, detail="Google Ads n'a pas renvoyé de ressource budget.")
+            c_body = {"operations": [{"create": {**g_payloads["campaign_create"], "campaignBudget": budget_resource}}]}
+            c_res = await ads_http("POST", f"{g_base}/campaigns:mutate", json=c_body, headers=headers)
+            camp_resource = str((((c_res.get("results") or [{}])[0]).get("resourceName")) or "").strip()
+            if not camp_resource:
+                raise HTTPException(status_code=502, detail="Google Ads n'a pas renvoyé d'identifiant de campagne.")
+            g_campaign_id = camp_resource.split("/")[-1]
+        except ecommerce_ads_connections.AdsConnectionError as exc:
+            await db.ecommerce_ad_campaign_drafts.update_one(
+                {"draft_id": draft_id},
+                {"$set": {"last_error": exc.message, "updated_at": now_iso}},
+            )
+            raise HTTPException(status_code=exc.status, detail=exc.message)
+
+        updates = {
+            "status": "active" if activate_now else "paused",
+            "google_campaign_id": g_campaign_id,
+            "google_budget_resource": budget_resource,
+            "external_campaign_id": g_campaign_id,
+            "external_platform": "google",
+            "published_at": now_iso,
+            "last_error": None,
+        }
+        await db.ecommerce_ad_campaign_drafts.update_one({"draft_id": draft_id}, {"$set": updates})
+        return ecommerce_ads_campaigns.draft_view({**draft, **updates}, state)
+
+    raise HTTPException(status_code=422, detail="Plateforme non prise en charge pour la publication directe.")
 
 
+@api_router.post("/ecommerce/marketing/campaigns/{draft_id}/status")
 @api_router.post("/ecommerce/marketing/campaigns/{draft_id}/meta-status")
 async def update_meta_ads_campaign_status(
     data: AdsCampaignStatusRequest,
@@ -29322,33 +29433,58 @@ async def update_meta_ads_campaign_status(
     request: Request = None,
     user: User = Depends(require_auth),
 ):
-    """Active ou met en pause une campagne publiée sur Meta."""
+    """Active ou met en pause une campagne publiée (Meta, TikTok ou Google Ads)."""
     account_doc = await get_marketing_account(user, write=True, request=request)
     draft = await db.ecommerce_ad_campaign_drafts.find_one(
         {"draft_id": draft_id, "account_id": account_doc.get("account_id")}, {"_id": 0})
-    if not draft or not draft.get("meta_campaign_id"):
-        raise HTTPException(status_code=404, detail="Campagne Meta publiée introuvable.")
+    ext_platform = (
+        "meta" if (draft or {}).get("meta_campaign_id")
+        else "tiktok" if (draft or {}).get("tiktok_campaign_id")
+        else "google" if (draft or {}).get("google_campaign_id")
+        else None
+    )
+    if not draft or not ext_platform:
+        raise HTTPException(status_code=404, detail="Campagne publiée introuvable.")
     connections = account_doc.get("ecommerce_ads_connections") or {}
-    meta_conn = connections.get("meta") if isinstance(connections, dict) else None
-    if not isinstance(meta_conn, dict) or not meta_conn.get("sealed_access_token"):
-        raise HTTPException(status_code=409, detail="Reconnectez votre compte Meta pour piloter cette campagne.")
+    conn = connections.get(ext_platform) if isinstance(connections, dict) else None
+    if not isinstance(conn, dict) or not conn.get("sealed_access_token"):
+        raise HTTPException(status_code=409, detail="Reconnectez votre compte publicitaire pour piloter cette campagne.")
     try:
         box = ecommerce_ads_connections.SecretBox()
-        access_token = box.open(meta_conn["sealed_access_token"])
-        version = (os.environ.get("META_GRAPH_VERSION") or "v22.0").strip().lstrip("/")
-        base = f"https://graph.facebook.com/{version}"
-        headers = {"Authorization": f"Bearer {access_token}"}
-        await ads_http("POST", f"{base}/{draft['meta_campaign_id']}", json={"status": data.status}, headers=headers)
-        if draft.get("meta_adset_id"):
-            try:
-                await ads_http("POST", f"{base}/{draft['meta_adset_id']}", json={"status": data.status}, headers=headers)
-            except Exception:
-                pass
-        if draft.get("meta_ad_id"):
-            try:
-                await ads_http("POST", f"{base}/{draft['meta_ad_id']}", json={"status": data.status}, headers=headers)
-            except Exception:
-                pass
+        access_token = box.open(conn["sealed_access_token"])
+        if ext_platform == "meta":
+            version = (os.environ.get("META_GRAPH_VERSION") or "v22.0").strip().lstrip("/")
+            base = f"https://graph.facebook.com/{version}"
+            headers = {"Authorization": f"Bearer {access_token}"}
+            await ads_http("POST", f"{base}/{draft['meta_campaign_id']}", json={"status": data.status}, headers=headers)
+            if draft.get("meta_adset_id"):
+                try:
+                    await ads_http("POST", f"{base}/{draft['meta_adset_id']}", json={"status": data.status}, headers=headers)
+                except Exception:
+                    pass
+            if draft.get("meta_ad_id"):
+                try:
+                    await ads_http("POST", f"{base}/{draft['meta_ad_id']}", json={"status": data.status}, headers=headers)
+                except Exception:
+                    pass
+        elif ext_platform == "tiktok":
+            advertiser_id = str((conn.get("selected") or {}).get("ad_account") or "").strip()
+            op = "ENABLE" if data.status == "ACTIVE" else "DISABLE"
+            await ads_http(
+                "POST", "https://business-api.tiktok.com/open_api/v1.3/campaign/status/update/",
+                json={"advertiser_id": advertiser_id, "campaign_ids": [draft["tiktok_campaign_id"]], "operation_status": op},
+                headers={"Access-Token": access_token, "Content-Type": "application/json"},
+            )
+        elif ext_platform == "google":
+            developer_token = (os.environ.get("GOOGLE_ADS_DEVELOPER_TOKEN") or "").strip()
+            customer_id = re.sub(r"[^\d]", "", str((conn.get("selected") or {}).get("google_ads_account") or ""))
+            g_status = "ENABLED" if data.status == "ACTIVE" else "PAUSED"
+            resource_name = f"customers/{customer_id}/campaigns/{draft['google_campaign_id']}"
+            await ads_http(
+                "POST", f"https://googleads.googleapis.com/v18/customers/{customer_id}/campaigns:mutate",
+                json={"operations": [{"update": {"resourceName": resource_name, "status": g_status}, "updateMask": "status"}]},
+                headers={"Authorization": f"Bearer {access_token}", "developer-token": developer_token, "Content-Type": "application/json"},
+            )
     except ecommerce_ads_connections.AdsConnectionError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message)
 
@@ -29363,59 +29499,125 @@ async def update_meta_ads_campaign_status(
     return ecommerce_ads_campaigns.draft_view({**draft, **updates}, states.get(provider) or {})
 
 
+@api_router.post("/ecommerce/marketing/campaigns/sync-insights")
 @api_router.post("/ecommerce/marketing/campaigns/sync-meta-insights")
 async def sync_meta_ads_campaigns_insights(
     request: Request = None,
     user: User = Depends(require_auth),
 ):
-    """Synchronise les performances réelles (dépensé, impressions, clics) depuis Meta Graph API."""
+    """Synchronise les performances réelles (dépensé, impressions, clics) depuis Meta, TikTok et Google Ads."""
     account_doc = await get_marketing_account(user, write=True, request=request)
     connections = account_doc.get("ecommerce_ads_connections") or {}
-    meta_conn = connections.get("meta") if isinstance(connections, dict) else None
-    if not isinstance(meta_conn, dict) or not meta_conn.get("sealed_access_token"):
-        raise HTTPException(status_code=409, detail="Connectez votre compte Meta pour actualiser les statistiques.")
     try:
         box = ecommerce_ads_connections.SecretBox()
-        access_token = box.open(meta_conn["sealed_access_token"])
     except ecommerce_ads_connections.AdsConnectionError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message)
 
-    version = (os.environ.get("META_GRAPH_VERSION") or "v22.0").strip().lstrip("/")
-    base = f"https://graph.facebook.com/{version}"
-    headers = {"Authorization": f"Bearer {access_token}"}
-
     published = await db.ecommerce_ad_campaign_drafts.find(
-        {"account_id": account_doc.get("account_id"), "meta_campaign_id": {"$ne": None}},
+        {
+            "account_id": account_doc.get("account_id"),
+            "$or": [
+                {"meta_campaign_id": {"$ne": None}},
+                {"tiktok_campaign_id": {"$ne": None}},
+                {"google_campaign_id": {"$ne": None}},
+            ],
+        },
         {"_id": 0},
-    ).limit(30).to_list(30)
+    ).limit(40).to_list(40)
 
     synced = 0
     now_iso = datetime.now(timezone.utc).isoformat()
+    version = (os.environ.get("META_GRAPH_VERSION") or "v22.0").strip().lstrip("/")
+
     for row in published:
-        cid = row.get("meta_campaign_id")
-        if not cid:
-            continue
         try:
-            res = await ads_http(
-                "GET",
-                f"{base}/{cid}/insights",
-                params={"fields": "spend,impressions,clicks,cpc,ctr", "date_preset": "maximum"},
-                headers=headers,
-            )
-            first = ((res.get("data") or [None])[0]) or {}
-            insights = {
-                "spend": float(first.get("spend") or 0),
-                "impressions": int(float(first.get("impressions") or 0)),
-                "clicks": int(float(first.get("clicks") or 0)),
-                "cpc": float(first.get("cpc") or 0),
-                "ctr": float(first.get("ctr") or 0),
-                "synced_at": now_iso,
-            }
-            await db.ecommerce_ad_campaign_drafts.update_one(
-                {"draft_id": row["draft_id"]},
-                {"$set": {"meta_insights": insights}},
-            )
-            synced += 1
+            if row.get("meta_campaign_id"):
+                meta_conn = connections.get("meta") if isinstance(connections, dict) else None
+                if not isinstance(meta_conn, dict) or not meta_conn.get("sealed_access_token"):
+                    continue
+                token = box.open(meta_conn["sealed_access_token"])
+                res = await ads_http(
+                    "GET",
+                    f"https://graph.facebook.com/{version}/{row['meta_campaign_id']}/insights",
+                    params={"fields": "spend,impressions,clicks,cpc,ctr", "date_preset": "maximum"},
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+                first = ((res.get("data") or [None])[0]) or {}
+                insights = {
+                    "spend": float(first.get("spend") or 0),
+                    "impressions": int(float(first.get("impressions") or 0)),
+                    "clicks": int(float(first.get("clicks") or 0)),
+                    "cpc": float(first.get("cpc") or 0),
+                    "ctr": float(first.get("ctr") or 0),
+                    "synced_at": now_iso,
+                }
+                await db.ecommerce_ad_campaign_drafts.update_one(
+                    {"draft_id": row["draft_id"]},
+                    {"$set": {"meta_insights": insights, "platform_insights": insights}},
+                )
+                synced += 1
+            elif row.get("tiktok_campaign_id"):
+                tt_conn = connections.get("tiktok") if isinstance(connections, dict) else None
+                if not isinstance(tt_conn, dict) or not tt_conn.get("sealed_access_token"):
+                    continue
+                token = box.open(tt_conn["sealed_access_token"])
+                adv_id = str((tt_conn.get("selected") or {}).get("ad_account") or "").strip()
+                res = await ads_http(
+                    "GET",
+                    "https://business-api.tiktok.com/open_api/v1.3/report/integrated/get/",
+                    params={
+                        "advertiser_id": adv_id,
+                        "report_type": "BASIC",
+                        "dimensions": json.dumps(["campaign_id"]),
+                        "data_level": "AUCTION_CAMPAIGN",
+                        "metrics": json.dumps(["spend", "impressions", "clicks", "cpc", "ctr"]),
+                        "filtering": json.dumps([{"field_name": "campaign_ids", "filter_type": "IN", "filter_value": json.dumps([row["tiktok_campaign_id"]])}]),
+                        "lifetime": "true",
+                    },
+                    headers={"Access-Token": token},
+                )
+                first = ((((res.get("data") or {}).get("list")) or [{}])[0]).get("metrics") or {}
+                insights = {
+                    "spend": float(first.get("spend") or 0),
+                    "impressions": int(float(first.get("impressions") or 0)),
+                    "clicks": int(float(first.get("clicks") or 0)),
+                    "cpc": float(first.get("cpc") or 0),
+                    "ctr": float(first.get("ctr") or 0),
+                    "synced_at": now_iso,
+                }
+                await db.ecommerce_ad_campaign_drafts.update_one(
+                    {"draft_id": row["draft_id"]},
+                    {"$set": {"platform_insights": insights}},
+                )
+                synced += 1
+            elif row.get("google_campaign_id"):
+                g_conn = connections.get("google") if isinstance(connections, dict) else None
+                dev_token = (os.environ.get("GOOGLE_ADS_DEVELOPER_TOKEN") or "").strip()
+                if not isinstance(g_conn, dict) or not g_conn.get("sealed_access_token") or not dev_token:
+                    continue
+                token = box.open(g_conn["sealed_access_token"])
+                cid = re.sub(r"[^\d]", "", str((g_conn.get("selected") or {}).get("google_ads_account") or ""))
+                gaql = f"SELECT metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.average_cpc, metrics.ctr FROM campaign WHERE campaign.id = {row['google_campaign_id']}"
+                res = await ads_http(
+                    "POST",
+                    f"https://googleads.googleapis.com/v18/customers/{cid}/googleAds:search",
+                    json={"query": gaql},
+                    headers={"Authorization": f"Bearer {token}", "developer-token": dev_token, "Content-Type": "application/json"},
+                )
+                metrics = ((((res.get("results") or [{}])[0]).get("metrics")) or {})
+                insights = {
+                    "spend": round(float(metrics.get("costMicros") or 0) / 1_000_000, 2),
+                    "impressions": int(float(metrics.get("impressions") or 0)),
+                    "clicks": int(float(metrics.get("clicks") or 0)),
+                    "cpc": round(float(metrics.get("averageCpc") or 0) / 1_000_000, 2),
+                    "ctr": float(metrics.get("ctr") or 0),
+                    "synced_at": now_iso,
+                }
+                await db.ecommerce_ad_campaign_drafts.update_one(
+                    {"draft_id": row["draft_id"]},
+                    {"$set": {"platform_insights": insights}},
+                )
+                synced += 1
         except Exception:
             continue
 
@@ -29433,22 +29635,65 @@ async def delete_ads_campaign_draft(
         {"draft_id": draft_id, "account_id": account_doc.get("account_id")}, {"_id": 0})
     if not draft:
         raise HTTPException(status_code=404, detail="Campagne introuvable.")
-    if draft.get("meta_campaign_id"):
-        connections = account_doc.get("ecommerce_ads_connections") or {}
-        meta_conn = connections.get("meta") if isinstance(connections, dict) else None
-        if isinstance(meta_conn, dict) and meta_conn.get("sealed_access_token"):
-            try:
-                box = ecommerce_ads_connections.SecretBox()
-                access_token = box.open(meta_conn["sealed_access_token"])
-                version = (os.environ.get("META_GRAPH_VERSION") or "v22.0").strip().lstrip("/")
-                await ads_http(
-                    "POST",
-                    f"https://graph.facebook.com/{version}/{draft['meta_campaign_id']}",
-                    json={"status": "PAUSED"},
-                    headers={"Authorization": f"Bearer {access_token}"},
-                )
-            except Exception:
-                pass
+    connections = account_doc.get("ecommerce_ads_connections") or {}
+    if isinstance(connections, dict):
+        if draft.get("meta_campaign_id"):
+            meta_conn = connections.get("meta")
+            if isinstance(meta_conn, dict) and meta_conn.get("sealed_access_token"):
+                try:
+                    box = ecommerce_ads_connections.SecretBox()
+                    access_token = box.open(meta_conn["sealed_access_token"])
+                    version = (os.environ.get("META_GRAPH_VERSION") or "v22.0").strip().lstrip("/")
+                    await ads_http(
+                        "POST",
+                        f"https://graph.facebook.com/{version}/{draft['meta_campaign_id']}",
+                        json={"status": "PAUSED"},
+                        headers={"Authorization": f"Bearer {access_token}"},
+                    )
+                except Exception:
+                    pass
+        elif draft.get("tiktok_campaign_id"):
+            tt_conn = connections.get("tiktok")
+            if isinstance(tt_conn, dict) and tt_conn.get("sealed_access_token"):
+                try:
+                    box = ecommerce_ads_connections.SecretBox()
+                    access_token = box.open(tt_conn["sealed_access_token"])
+                    adv_id = str((tt_conn.get("selected") or {}).get("ad_account") or "").strip()
+                    if adv_id:
+                        await ads_http(
+                            "POST",
+                            "https://business-api.tiktok.com/open_api/v1.3/campaign/status/update/",
+                            json={
+                                "advertiser_id": adv_id,
+                                "campaign_ids": [draft["tiktok_campaign_id"]],
+                                "operation_status": "DISABLE",
+                            },
+                            headers={"Access-Token": access_token},
+                        )
+                except Exception:
+                    pass
+        elif draft.get("google_campaign_id"):
+            g_conn = connections.get("google")
+            dev_token = (os.environ.get("GOOGLE_ADS_DEVELOPER_TOKEN") or "").strip()
+            if isinstance(g_conn, dict) and g_conn.get("sealed_access_token") and dev_token:
+                try:
+                    box = ecommerce_ads_connections.SecretBox()
+                    access_token = box.open(g_conn["sealed_access_token"])
+                    cid = re.sub(r"[^\d]", "", str((g_conn.get("selected") or {}).get("google_ads_account") or ""))
+                    if cid:
+                        resource_name = f"customers/{cid}/campaigns/{draft['google_campaign_id']}"
+                        await ads_http(
+                            "POST",
+                            f"https://googleads.googleapis.com/v18/customers/{cid}/campaigns:mutate",
+                            json={"operations": [{"update": {"resourceName": resource_name, "status": "PAUSED"}, "updateMask": "status"}]},
+                            headers={
+                                "Authorization": f"Bearer {access_token}",
+                                "developer-token": dev_token,
+                                "Content-Type": "application/json",
+                            },
+                        )
+                except Exception:
+                    pass
     await db.ecommerce_ad_campaign_drafts.delete_one(
         {"draft_id": draft_id, "account_id": account_doc.get("account_id")})
     return {"deleted": True}

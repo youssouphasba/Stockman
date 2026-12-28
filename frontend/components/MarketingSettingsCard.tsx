@@ -223,9 +223,9 @@ export default function MarketingSettingsCard({ canEdit, onFeedback }: Props) {
         <AdsCampaignsCard
           canEdit={canEdit}
           onFeedback={onFeedback}
-          onOpenConnections={() => {
+          onOpenConnections={(providerKey) => {
             setActiveTab('connections');
-            setOpenChannel('meta');
+            setOpenChannel(providerKey || 'meta');
           }}
         />
       ) : null}

@@ -47,9 +47,9 @@ GOOGLE_SCOPES_SN = (
     "https://www.googleapis.com/auth/adwords",
 )
 GOOGLE_SCOPES_FR = GOOGLE_SCOPES_SN + ("https://www.googleapis.com/auth/content",)
-# Familles TikTok : Reporting 4, Measurement 5, Pixel Management 8,
-# DPA Catalog Management 9. Pas Ads Management 2 en première phase.
-TIKTOK_SCOPES = ("4", "5", "8", "9")
+# Familles TikTok : Ads Management 2, Reporting 4, Measurement 5,
+# Pixel Management 8, DPA Catalog Management 9.
+TIKTOK_SCOPES = ("2", "4", "5", "8", "9")
 
 ENV_KEYS = {
     "meta": ("META_ADS_APP_ID", "META_ADS_APP_SECRET"),

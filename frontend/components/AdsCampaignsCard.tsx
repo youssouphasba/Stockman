@@ -8,7 +8,7 @@ import { ecommerce } from '../services/api';
 type Props = {
   canEdit: boolean;
   onFeedback: (message: string, tone?: 'success' | 'error') => void;
-  onOpenConnections?: () => void;
+  onOpenConnections?: (provider?: string) => void;
 };
 
 export default function AdsCampaignsCard({ canEdit, onFeedback, onOpenConnections }: Props) {
@@ -100,12 +100,15 @@ export default function AdsCampaignsCard({ canEdit, onFeedback, onOpenConnection
   }
 
   const isWhatsApp = form.provider === 'whatsapp';
-  const isMetaChannel = form.provider === 'facebook' || form.provider === 'instagram';
-  const canPublishMetaDirect = Boolean(isMetaChannel && provider?.api_creation?.can_create_api);
+  const isApiChannel = !isWhatsApp;
+  const canPublishDirect = Boolean(isApiChannel && provider?.api_creation?.can_create_api);
+  const providerName = provider?.label_fr || 'la plateforme';
   const budgetValue = Number(form.budget_amount.replace(',', '.')) || 0;
   const durationValue = Number(form.duration_days) || 0;
   const totalBudget = form.budget_type === 'daily' ? budgetValue * durationValue : budgetValue;
-  const hasPublishedMeta = (data.drafts || []).some((d: any) => Boolean(d.meta_campaign_id));
+  const hasPublishedExternal = (data.drafts || []).some(
+    (d: any) => Boolean(d.external_campaign_id || d.meta_campaign_id || d.tiktok_campaign_id || d.google_campaign_id),
+  );
 
   const patch = (values: Partial<typeof form>) => setForm((current) => ({ ...current, ...values }));
 
@@ -130,7 +133,7 @@ export default function AdsCampaignsCard({ canEdit, onFeedback, onOpenConnection
     }
   };
 
-  const saveAndPublish = async (mode: 'draft' | 'meta_active' | 'meta_paused') => {
+  const saveAndPublish = async (mode: 'draft' | 'publish_active' | 'publish_paused') => {
     if (!form.product_id) {
       onFeedback('Choisissez un produit publié de votre boutique.', 'error');
       return;
@@ -158,10 +161,14 @@ export default function AdsCampaignsCard({ canEdit, onFeedback, onOpenConnection
         target_city: form.target_city.trim() || null,
       });
 
-      if (mode === 'meta_active' || mode === 'meta_paused') {
-        const activateNow = mode === 'meta_active';
+      if (mode === 'publish_active' || mode === 'publish_paused') {
+        const activateNow = mode === 'publish_active';
         await ecommerce.publishMetaCampaign(created.draft_id, activateNow);
-        onFeedback(activateNow ? 'Publicité lancée en direct sur Meta Ads.' : 'Campagne créée en pause dans Meta Ads.');
+        onFeedback(
+          activateNow
+            ? `Publicité lancée en direct sur ${providerName}.`
+            : `Campagne créée en pause sur ${providerName}.`,
+        );
       } else if (isWhatsApp && created.open_url) {
         void Linking.openURL(created.open_url);
         onFeedback('Annonce prête sur WhatsApp.');
@@ -176,13 +183,18 @@ export default function AdsCampaignsCard({ canEdit, onFeedback, onOpenConnection
     }
   };
 
-  const toggleMetaStatus = async (draft: any) => {
-    if (!draft.meta_campaign_id || actionId) return;
+  const toggleCampaignStatus = async (draft: any) => {
+    const isPublished = Boolean(draft.external_campaign_id || draft.meta_campaign_id || draft.tiktok_campaign_id || draft.google_campaign_id);
+    if (!isPublished || actionId) return;
     const nextStatus = draft.status === 'active' ? 'PAUSED' : 'ACTIVE';
     setActionId(draft.draft_id);
     try {
       await ecommerce.setMetaCampaignStatus(draft.draft_id, nextStatus);
-      onFeedback(nextStatus === 'ACTIVE' ? 'Campagne relancée sur Meta.' : 'Campagne mise en pause sur Meta.');
+      onFeedback(
+        nextStatus === 'ACTIVE'
+          ? `Campagne relancée sur ${draft.provider_label_fr}.`
+          : `Campagne mise en pause sur ${draft.provider_label_fr}.`,
+      );
       await load();
     } catch (error: any) {
       onFeedback(error?.message || 'Impossible de modifier le statut.', 'error');
@@ -192,10 +204,11 @@ export default function AdsCampaignsCard({ canEdit, onFeedback, onOpenConnection
   };
 
   const removeCampaign = (draft: any) => {
+    const isPublished = Boolean(draft.external_campaign_id || draft.meta_campaign_id || draft.tiktok_campaign_id || draft.google_campaign_id);
     Alert.alert(
       'Supprimer cette campagne ?',
-      draft.meta_campaign_id
-        ? `« ${draft.name} » sera d’abord mise en pause sur Meta avant suppression.`
+      isPublished
+        ? `« ${draft.name} » sera d’abord mise en pause sur ${draft.provider_label_fr} avant suppression.`
         : `Supprimer « ${draft.name} » ?`,
       [
         { text: 'Annuler', style: 'cancel' },
@@ -225,7 +238,7 @@ export default function AdsCampaignsCard({ canEdit, onFeedback, onOpenConnection
     try {
       const res = await ecommerce.syncMetaCampaignInsights();
       setData((prev: any) => (prev ? { ...prev, drafts: res.drafts } : prev));
-      onFeedback(`Statistiques Meta actualisées (${res.synced}).`);
+      onFeedback(`Performances actualisées (${res.synced}).`);
     } catch (error: any) {
       onFeedback(error?.message || 'Actualisation impossible.', 'error');
     } finally {
@@ -239,29 +252,29 @@ export default function AdsCampaignsCard({ canEdit, onFeedback, onOpenConnection
 
   return (
     <View style={{ gap: Spacing.md }}>
-      {isMetaChannel && (
+      {isApiChannel && (
         <View style={{
           padding: Spacing.md,
           borderRadius: BorderRadius.md,
           borderWidth: 1,
-          borderColor: canPublishMetaDirect ? (colors.success || '#10b981') + '55' : colors.info + '55',
-          backgroundColor: canPublishMetaDirect ? (colors.success || '#10b981') + '12' : colors.info + '12',
+          borderColor: canPublishDirect ? (colors.success || '#10b981') + '55' : colors.info + '55',
+          backgroundColor: canPublishDirect ? (colors.success || '#10b981') + '12' : colors.info + '12',
           gap: 6,
         }}>
           <Text style={label}>
-            {canPublishMetaDirect
-              ? 'Meta Ads connecté · Lancement direct actif'
-              : 'Connectez Meta pour publier et piloter en 1 clic'}
+            {canPublishDirect
+              ? `${providerName} connecté · Lancement direct actif`
+              : `Connectez ${providerName} pour publier et piloter en 1 clic`}
           </Text>
           <Text style={muted}>
-            {canPublishMetaDirect
-              ? 'Vos publicités Facebook & Instagram sont créées directement sur votre compte Meta.'
-              : (provider?.api_creation?.reasons_fr?.[0] || 'Sélectionnez votre compte publicitaire et votre Page Facebook dans Comptes & Pixels.')}
+            {canPublishDirect
+              ? `Vos publicités ${providerName} sont créées directement sur votre compte publicitaire.`
+              : (provider?.api_creation?.reasons_fr?.[0] || `Connectez votre compte ${providerName} dans Comptes & Pixels.`)}
           </Text>
-          {!canPublishMetaDirect && onOpenConnections ? (
+          {!canPublishDirect && onOpenConnections ? (
             <TouchableOpacity
               accessibilityRole="button"
-              onPress={onOpenConnections}
+              onPress={() => onOpenConnections(provider?.connection_provider || 'meta')}
               style={[button, { backgroundColor: colors.primary, borderColor: colors.primary, alignSelf: 'flex-start', minHeight: 36, marginTop: 4 }]}
             >
               <Text style={{ color: '#fff', fontSize: FontSize.xs, fontWeight: '800' }}>Comptes & Pixels</Text>
@@ -494,26 +507,26 @@ export default function AdsCampaignsCard({ canEdit, onFeedback, onOpenConnection
               style={input}
             />
 
-            {canPublishMetaDirect ? (
+            {canPublishDirect ? (
               <View style={{ gap: 8, marginTop: 4 }}>
                 <TouchableOpacity
                   accessibilityRole="button"
                   disabled={!canEdit || busy || !form.product_id}
                   style={[button, { backgroundColor: colors.primary, borderColor: colors.primary, minHeight: 48 }]}
-                  onPress={() => void saveAndPublish('meta_active')}
+                  onPress={() => void saveAndPublish('publish_active')}
                 >
                   <Ionicons name="rocket-outline" size={18} color="#fff" />
                   <Text style={{ color: '#fff', fontWeight: '800' }}>
-                    {busy ? 'Publication sur Meta…' : `Lancer sur ${provider?.label_fr}`}
+                    {busy ? `Publication sur ${providerName}…` : `Lancer sur ${providerName}`}
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   accessibilityRole="button"
                   disabled={!canEdit || busy || !form.product_id}
                   style={button}
-                  onPress={() => void saveAndPublish('meta_paused')}
+                  onPress={() => void saveAndPublish('publish_paused')}
                 >
-                  <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>Créer en pause sur Meta</Text>
+                  <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>Créer en pause sur {providerName}</Text>
                 </TouchableOpacity>
               </View>
             ) : (
@@ -542,11 +555,11 @@ export default function AdsCampaignsCard({ canEdit, onFeedback, onOpenConnection
         <View style={{ gap: Spacing.sm }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={label}>Mes campagnes ({data.drafts.length})</Text>
-            {hasPublishedMeta ? (
+            {hasPublishedExternal ? (
               <TouchableOpacity disabled={syncBusy} onPress={() => void syncInsights()} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Ionicons name="refresh-outline" size={15} color={colors.primary} />
                 <Text style={{ color: colors.primary, fontSize: FontSize.xs, fontWeight: '700' }}>
-                  {syncBusy ? 'Actualisation…' : 'Actualiser stats Meta'}
+                  {syncBusy ? 'Actualisation…' : 'Actualiser les stats'}
                 </Text>
               </TouchableOpacity>
             ) : null}
@@ -554,8 +567,11 @@ export default function AdsCampaignsCard({ canEdit, onFeedback, onOpenConnection
 
           {(data.drafts || []).map((draft: any) => {
             const isRowBusy = actionId === draft.draft_id;
-            const isPublishedMeta = Boolean(draft.meta_campaign_id);
-            const canPublishDraftNow = !isPublishedMeta && (draft.provider === 'facebook' || draft.provider === 'instagram') && draft.api_creation?.can_create_api;
+            const isPublishedExternal = Boolean(
+              draft.external_campaign_id || draft.meta_campaign_id || draft.tiktok_campaign_id || draft.google_campaign_id,
+            );
+            const canPublishDraftNow = !isPublishedExternal && draft.provider !== 'whatsapp' && draft.api_creation?.can_create_api;
+            const insights = draft.platform_insights || draft.meta_insights;
             const statusColor = draft.status === 'active'
               ? (colors.success || '#10b981')
               : draft.status === 'paused'
@@ -578,28 +594,28 @@ export default function AdsCampaignsCard({ canEdit, onFeedback, onOpenConnection
                   </View>
                 </View>
 
-                {draft.meta_insights ? (
+                {insights ? (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: colors.border }}>
                     <View style={{ flex: 1, minWidth: 90 }}>
                       <Text style={muted}>Dépensé</Text>
-                      <Text style={label}>{draft.meta_insights.spend} {draft.currency}</Text>
+                      <Text style={label}>{insights.spend} {draft.currency}</Text>
                     </View>
                     <View style={{ flex: 1, minWidth: 90 }}>
                       <Text style={muted}>Impressions</Text>
-                      <Text style={label}>{draft.meta_insights.impressions}</Text>
+                      <Text style={label}>{insights.impressions}</Text>
                     </View>
                     <View style={{ flex: 1, minWidth: 70 }}>
                       <Text style={muted}>Clics</Text>
-                      <Text style={label}>{draft.meta_insights.clicks}</Text>
+                      <Text style={label}>{insights.clicks}</Text>
                     </View>
                   </View>
                 ) : null}
 
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  {isPublishedMeta && canEdit ? (
+                  {isPublishedExternal && canEdit ? (
                     <TouchableOpacity
                       disabled={isRowBusy}
-                      onPress={() => void toggleMetaStatus(draft)}
+                      onPress={() => void toggleCampaignStatus(draft)}
                       style={[button, { flex: 1, minHeight: 38 }]}
                     >
                       <Ionicons name={draft.status === 'active' ? 'pause-outline' : 'play-outline'} size={15} color={colors.text} />
@@ -616,7 +632,7 @@ export default function AdsCampaignsCard({ canEdit, onFeedback, onOpenConnection
                         setActionId(draft.draft_id);
                         try {
                           await ecommerce.publishMetaCampaign(draft.draft_id, true);
-                          onFeedback('Campagne publiée sur Meta.');
+                          onFeedback(`Campagne publiée sur ${draft.provider_label_fr}.`);
                           await load();
                         } catch (error: any) {
                           onFeedback(error?.message || 'Publication impossible.', 'error');
@@ -627,7 +643,7 @@ export default function AdsCampaignsCard({ canEdit, onFeedback, onOpenConnection
                       style={[button, { flex: 1, minHeight: 38, backgroundColor: colors.primary, borderColor: colors.primary }]}
                     >
                       <Ionicons name="rocket-outline" size={15} color="#fff" />
-                      <Text style={{ color: '#fff', fontSize: FontSize.xs, fontWeight: '800' }}>Publier sur Meta</Text>
+                      <Text style={{ color: '#fff', fontSize: FontSize.xs, fontWeight: '800' }}>Publier sur {draft.provider_label_fr}</Text>
                     </TouchableOpacity>
                   ) : null}
 

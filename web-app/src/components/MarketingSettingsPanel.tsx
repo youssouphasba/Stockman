@@ -194,9 +194,9 @@ export default function MarketingSettingsPanel({ canEdit, readOnlyMessage, onNot
                 <AdsCampaignsPanel
                     canEdit={canEdit}
                     onNotice={onNotice}
-                    onOpenConnections={() => {
+                    onOpenConnections={(providerKey) => {
                         setActiveTab('connections');
-                        setOpenChannel('meta');
+                        setOpenChannel(providerKey || 'meta');
                     }}
                 />
             )}
