@@ -204,6 +204,9 @@ function POSWorkspace() {
     const [isScannerVisible, setIsScannerVisible] = useState(false);
     const [gunMode, setGunMode] = useState(false);
     const [gunInput, setGunInput] = useState('');
+    const [showReaderSetupModal, setShowReaderSetupModal] = useState(false);
+    const [readerTestInput, setReaderTestInput] = useState('');
+    const [readerTestLastCode, setReaderTestLastCode] = useState<string | null>(null);
     const [thermalPrinterConfig, setThermalPrinterConfig] = useState<ThermalPrinterConfig>(() =>
         normalizeThermalPrinterConfig(null),
     );
@@ -1931,6 +1934,26 @@ function POSWorkspace() {
         setIsScannerVisible(true);
     };
 
+    const openReaderSetupModal = () => {
+        setReaderTestInput('');
+        setReaderTestLastCode(null);
+        setShowReaderSetupModal(true);
+    };
+
+    const openBluetoothSettings = () => {
+        if (Platform.OS === 'android') {
+            Linking.sendIntent('android.settings.BLUETOOTH_SETTINGS').catch(() => {
+                Linking.openSettings().catch(() => {
+                    Alert.alert('Paramètres', 'Ouvrez les réglages Bluetooth de votre téléphone pour appairer votre lecteur.');
+                });
+            });
+            return;
+        }
+        Linking.openSettings().catch(() => {
+            Alert.alert('Paramètres', 'Ouvrez les réglages Bluetooth de votre téléphone pour appairer votre lecteur.');
+        });
+    };
+
     const showScanBanner = (tone: 'ok' | 'scale' | 'error', title: string, detail: string) => {
         setLastScanBanner({ tone, title, detail });
         if (scanBannerTimerRef.current) clearTimeout(scanBannerTimerRef.current);
@@ -2597,6 +2620,13 @@ function POSWorkspace() {
                         }}
                         style={{ flex: 1, color: colors.text, fontSize: 12, fontWeight: '700', paddingVertical: 2 }}
                     />
+                    <TouchableOpacity
+                        onPress={openReaderSetupModal}
+                        accessibilityLabel="Configurer ou tester le lecteur"
+                        style={{ padding: 2 }}
+                    >
+                        <Ionicons name="help-circle-outline" size={18} color={colors.textMuted} />
+                    </TouchableOpacity>
                     <TouchableOpacity onPress={() => { setGunMode(false); setGunInput(''); }}>
                         <Ionicons name="close-circle" size={18} color={colors.textMuted} />
                     </TouchableOpacity>
@@ -3314,7 +3344,14 @@ function POSWorkspace() {
                                 {!restaurantMode && (
                                     <TouchableOpacity
                                         style={[styles.mobileFloatingAction, { backgroundColor: gunMode ? '#0d9488' : colors.glass, borderWidth: 1, borderColor: gunMode ? '#14b8a6' : colors.divider }]}
-                                        onPress={() => setGunMode((v) => !v)}
+                                        onPress={() => {
+                                            if (gunMode) {
+                                                setGunMode(false);
+                                                setGunInput('');
+                                            } else {
+                                                openReaderSetupModal();
+                                            }
+                                        }}
                                     >
                                         <Ionicons name="hardware-chip-outline" size={18} color={gunMode ? '#fff' : colors.text} />
                                         <Text style={[styles.mobileFloatingActionText, { color: gunMode ? '#fff' : colors.text }]} numberOfLines={1} ellipsizeMode="tail">Lecteur</Text>
@@ -3350,6 +3387,142 @@ function POSWorkspace() {
                     void handleCheckout('cash');
                 }}
             />
+
+            {showReaderSetupModal && (
+                <KeyboardAwareModal
+                    visible={showReaderSetupModal}
+                    onClose={() => setShowReaderSetupModal(false)}
+                    backgroundColor={colors.bgMid}
+                    borderColor={colors.glassBorder}
+                    maxHeightRatio={0.85}
+                >
+                    <View style={styles.modalHeader}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                            <Ionicons name="hardware-chip-outline" size={22} color="#10b981" />
+                            <Text style={[styles.modalTitle, { flex: 1 }]} numberOfLines={2}>
+                                Connecter un lecteur (Bluetooth / USB)
+                            </Text>
+                        </View>
+                        <TouchableOpacity onPress={() => setShowReaderSetupModal(false)} hitSlop={8}>
+                            <Ionicons name="close" size={24} color={colors.text} />
+                        </TouchableOpacity>
+                    </View>
+
+                    <View style={{ gap: 12 }}>
+                        <View style={{ padding: 12, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.background, gap: 10 }}>
+                            <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                                <Ionicons name="link-outline" size={18} color={colors.info} style={{ marginTop: 2 }} />
+                                <Text style={{ flex: 1, color: colors.text, fontSize: 13, lineHeight: 19 }}>
+                                    <Text style={{ fontWeight: '700' }}>En USB (OTG) : </Text>
+                                    branchez le lecteur sur le téléphone, il est prêt immédiatement.
+                                </Text>
+                            </View>
+                            <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                                <Ionicons name="bluetooth-outline" size={18} color={colors.primary} style={{ marginTop: 2 }} />
+                                <Text style={{ flex: 1, color: colors.text, fontSize: 13, lineHeight: 19 }}>
+                                    <Text style={{ fontWeight: '700' }}>En Bluetooth : </Text>
+                                    appairez le lecteur en mode clavier (HID) dans les réglages Bluetooth du téléphone.
+                                </Text>
+                            </View>
+                            <TouchableOpacity
+                                onPress={openBluetoothSettings}
+                                style={{
+                                    marginTop: 2,
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: 8,
+                                    paddingVertical: 10,
+                                    paddingHorizontal: 14,
+                                    borderRadius: BorderRadius.md,
+                                    borderWidth: 1,
+                                    borderColor: colors.primary + '66',
+                                    backgroundColor: colors.primary + '18',
+                                }}
+                            >
+                                <Ionicons name="bluetooth-outline" size={18} color={colors.primary} />
+                                <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '700' }}>
+                                    Ouvrir le Bluetooth du téléphone
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        <View style={{ padding: 12, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.background, gap: 8 }}>
+                            <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: '700' }}>
+                                Tester votre lecteur
+                            </Text>
+                            <TextInput
+                                value={readerTestInput}
+                                onChangeText={setReaderTestInput}
+                                autoFocus
+                                blurOnSubmit={false}
+                                showSoftInputOnFocus={false}
+                                placeholder="Bipez un code-barres ici pour vérifier…"
+                                placeholderTextColor={colors.textMuted}
+                                onSubmitEditing={() => {
+                                    const code = readerTestInput.trim();
+                                    setReaderTestInput('');
+                                    if (code) setReaderTestLastCode(code);
+                                }}
+                                style={{
+                                    backgroundColor: colors.bgMid,
+                                    borderRadius: BorderRadius.sm,
+                                    borderWidth: 1,
+                                    borderColor: readerTestLastCode ? '#10b981' : colors.divider,
+                                    paddingHorizontal: 12,
+                                    paddingVertical: 10,
+                                    color: colors.text,
+                                    fontSize: 13,
+                                    fontWeight: '600',
+                                }}
+                            />
+                            {readerTestLastCode && (
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: BorderRadius.sm, backgroundColor: '#10b98120', borderWidth: 1, borderColor: '#10b98166' }}>
+                                    <Ionicons name="checkmark-circle" size={16} color="#10b981" />
+                                    <Text style={{ color: '#10b981', fontSize: 12, fontWeight: '700', flex: 1 }} numberOfLines={1}>
+                                        Lecteur détecté : {readerTestLastCode}
+                                    </Text>
+                                </View>
+                            )}
+                        </View>
+
+                        <TouchableOpacity
+                            style={[styles.createBtn, { backgroundColor: '#0d9488', marginTop: 4 }]}
+                            onPress={() => {
+                                setShowReaderSetupModal(false);
+                                setGunMode(true);
+                                setGunInput('');
+                            }}
+                        >
+                            <Text style={styles.createBtnText}>Activer le mode lecteur</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            onPress={() => {
+                                setShowReaderSetupModal(false);
+                                openPosScanner();
+                            }}
+                            style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: 8,
+                                paddingVertical: 11,
+                                paddingHorizontal: 14,
+                                borderRadius: BorderRadius.md,
+                                borderWidth: 1,
+                                borderColor: colors.divider,
+                                backgroundColor: colors.glass,
+                            }}
+                        >
+                            <Ionicons name="camera-outline" size={18} color={colors.text} />
+                            <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700' }}>
+                                Scanner avec la caméra à la place
+                            </Text>
+                        </TouchableOpacity>
+                    </View>
+                </KeyboardAwareModal>
+            )}
 
             {showDiscountModal && selectedCartItem && (
                 <LineDiscountModal
