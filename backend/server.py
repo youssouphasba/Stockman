@@ -48901,15 +48901,27 @@ class Conversation(BaseModel):
     unread_supplier: int = 0
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+async def _filter_verified_conversations(convos: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    verified: List[Dict[str, Any]] = []
+    for convo in convos:
+        shopkeeper_id = convo.get("shopkeeper_id")
+        supplier_id = convo.get("supplier_id")
+        if not shopkeeper_id or not supplier_id:
+            continue
+        if await _verified_supplier_relation(shopkeeper_id, supplier_id):
+            verified.append(convo)
+    return verified
+
+
 @api_router.get("/conversations")
 async def list_conversations(user: User = Depends(require_auth)):
-    """List all conversations for the current user"""
+    """List verified conversations for the current user"""
     query = {"$or": [
         {"shopkeeper_id": user.user_id},
         {"supplier_id": user.user_id}
     ]}
     convos = await db.conversations.find(query, {"_id": 0}).sort("last_message_at", -1).to_list(100)
-    return convos
+    return await _filter_verified_conversations(convos)
 
 async def _verified_supplier_relation(shopkeeper_id: str, supplier_id: str) -> bool:
     """Relation vérifiée entre un commerçant et un fournisseur connecté :
@@ -48983,6 +48995,8 @@ async def get_messages(conversation_id: str, skip: int = 0, limit: int = 50, use
     })
     if not convo:
         raise HTTPException(status_code=404, detail="Conversation non trouvée")
+    if not await _verified_supplier_relation(convo.get("shopkeeper_id"), convo.get("supplier_id")):
+        raise HTTPException(status_code=403, detail="Relation fournisseur inactive ou non vérifiée")
 
     # Mark messages as read
     is_supplier = user.user_id == convo.get("supplier_id")
@@ -49050,16 +49064,17 @@ async def send_message(conversation_id: str, msg: ChatMessageCreate, user: User 
 
 @api_router.get("/conversations/unread-count")
 async def get_unread_count(user: User = Depends(require_auth)):
-    """Get total unread message count for the user"""
+    """Get total unread message count for verified conversations of the user"""
     is_supplier = user.role == "supplier"
     unread_field = "unread_supplier" if is_supplier else "unread_shopkeeper"
 
-    pipeline = [
-        {"$match": {"$or": [{"shopkeeper_id": user.user_id}, {"supplier_id": user.user_id}]}},
-        {"$group": {"_id": None, "total": {"$sum": f"${unread_field}"}}}
-    ]
-    result = await db.conversations.aggregate(pipeline).to_list(1)
-    return {"unread": result[0]["total"] if result else 0}
+    convos = await db.conversations.find(
+        {"$or": [{"shopkeeper_id": user.user_id}, {"supplier_id": user.user_id}]},
+        {"_id": 0, "shopkeeper_id": 1, "supplier_id": 1, unread_field: 1},
+    ).to_list(200)
+    verified = await _filter_verified_conversations(convos)
+    total = sum(int(c.get(unread_field) or 0) for c in verified)
+    return {"unread": total}
 
 
 # ===================== SMART REMINDERS =====================
