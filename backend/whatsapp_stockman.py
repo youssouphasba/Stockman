@@ -121,15 +121,14 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
     "first_sale_done": {
         "account_type": "shop",
         "env": "WHATSAPP_STOCKMAN_TEMPLATE_FIRST_SALE_DONE",
-        "default_name": "stockman_premiere_vente_faite_v1",
+        "default_name": "stockman_premiere_vente_faite_v2",
         "category": "utility",
         "language": "fr",
         "body": (
-            "Bravo {{1}}, votre première vente est enregistrée dans Stockman Pro. "
-            "Touchez Voir mes chiffres pour suivre vos ventes, votre stock et vos "
-            "dettes. Répondez AIDE si vous avez une question, STOP pour arrêter."
+            "Bonjour {{1}}, votre première vente a été enregistrée dans Stockman. "
+            "Touchez Voir la vente pour consulter son détail. Répondez STOP pour arrêter."
         ),
-        "button_label": "Voir mes chiffres",
+        "button_label": "Voir la vente",
         "deeplink_path": "dashboard",
         "deeplink_params": {"source": "whatsapp_first_sale_done"},
         "params": ["name"],
@@ -200,15 +199,14 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
     "first_order_done": {
         "account_type": "restaurant",
         "env": "WHATSAPP_STOCKMAN_TEMPLATE_FIRST_ORDER_DONE",
-        "default_name": "stockman_premiere_commande_faite_v1",
+        "default_name": "stockman_premiere_commande_faite_v2",
         "category": "utility",
         "language": "fr",
         "body": (
-            "Bravo {{1}}, votre première commande est enregistrée dans Stockman Pro. "
-            "Touchez Voir mes chiffres pour suivre vos commandes, votre service et votre "
-            "résultat du jour. Répondez AIDE si vous avez une question, STOP pour arrêter."
+            "Bonjour {{1}}, votre première commande a été enregistrée dans Stockman. "
+            "Touchez Voir la commande pour consulter son détail. Répondez STOP pour arrêter."
         ),
-        "button_label": "Voir mes chiffres",
+        "button_label": "Voir la commande",
         "deeplink_path": "dashboard",
         "deeplink_params": {"source": "whatsapp_first_order_done"},
         "params": ["name"],
@@ -337,14 +335,12 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
     "first_supplier_order_done": {
         "account_type": "supplier",
         "env": "WHATSAPP_STOCKMAN_TEMPLATE_FIRST_SUPPLIER_ORDER_DONE",
-        "default_name": "stockman_premiere_commande_fournisseur_faite_v1",
+        "default_name": "stockman_premiere_commande_fournisseur_faite_v2",
         "category": "utility",
         "language": "fr",
         "body": (
-            "Bravo {{1}}, vous avez reçu votre première commande de commerçant dans "
-            "Stockman Pro. Touchez Voir la commande pour la confirmer, préparer les "
-            "produits et suivre la livraison et le paiement. Répondez AIDE si vous avez "
-            "une question, STOP pour arrêter."
+            "Bonjour {{1}}, une première commande de commerçant a été reçue dans Stockman. "
+            "Touchez Voir la commande pour la consulter et la traiter. Répondez STOP pour arrêter."
         ),
         "button_label": "Voir la commande",
         "deeplink_path": "orders",
@@ -418,12 +414,12 @@ TEMPLATE_VARIANTS_EN: Dict[str, Dict[str, str]] = {
     "verification_reminder": {"body": "Hello {{1}}, your Stockman Pro account still needs verification. Tap Resume to finish it. We help you create your products and manage your shop with precision. Reply HELP if you are stuck, STOP to stop.", "button_label": "Resume"},
     "add_first_products": {"body": "Hello {{1}}, your Stockman shop still has no products. Add them however you like: paste a text list, import a CSV or Excel file, or bring over the data from your old software. Stockman prepares your catalogue, you check it, then you sell. Tap Start, or reply HELP and we will guide you step by step. Reply STOP to stop.", "button_label": "Start"},
     "first_sale_reminder": {"body": "Hello {{1}}, your products are ready in Stockman Pro. Tap Till to record your first sale and see today's result. We help you manage your shop with precision. Reply HELP if you are stuck, STOP to stop.", "button_label": "Till"},
-    "first_sale_done": {"body": "Well done {{1}}, your first sale is recorded in Stockman Pro. Tap See my figures to follow your sales, stock and debts. Reply HELP if you have a question, STOP to stop.", "button_label": "See my figures"},
+    "first_sale_done": {"body": "Hello {{1}}, your first sale has been recorded in Stockman. Tap View sale to see its details. Reply STOP to stop.", "button_label": "View sale"},
     "welcome_restaurant": {"body": "Welcome to Stockman Pro. We help you create your menu and manage your restaurant with precision. Tap Start to add your dishes and drinks, or reply HELP and we will guide you step by step. Reply STOP to stop.", "button_label": "Start"},
     "verification_reminder_restaurant": {"body": "Hello {{1}}, your Stockman Pro account still needs verification. Tap Resume to finish it. We help you create your menu and manage your restaurant with precision. Reply HELP if you are stuck, STOP to stop.", "button_label": "Resume"},
     "add_first_dishes": {"body": "Hello {{1}}, your Stockman Pro restaurant menu is still empty. We help you create your menu and manage your restaurant with precision. Tap Start to add your most requested dishes and drinks, or reply HELP and we will guide you step by step. Reply STOP to stop.", "button_label": "Start"},
     "first_order_reminder": {"body": "Hello {{1}}, your menu is ready in Stockman Pro. Tap Till to take your first order and see today's result. We help you manage your restaurant with precision. Reply HELP if you are stuck, STOP to stop.", "button_label": "Till"},
-    "first_order_done": {"body": "Well done {{1}}, your first order is recorded in Stockman Pro. Tap See my figures to follow your orders, service and today's result. Reply HELP if you have a question, STOP to stop.", "button_label": "See my figures"},
+    "first_order_done": {"body": "Hello {{1}}, your first order has been recorded in Stockman. Tap View order to see its details. Reply STOP to stop.", "button_label": "View order"},
     "welcome_bakery": {"body": "Hello {{1}}, welcome to Stockman. Your bakery is ready. To get started, add your breads, pastries and cakes however you like: paste a text list, import a CSV or Excel file, or bring over the data from your old software. Stockman prepares your showcase, you check it, then you sell. Our team supports you until your first sale. Tap Start, or reply HELP if you need help. Reply STOP to stop.", "button_label": "Start"},
     "verification_reminder_bakery": {"body": "Hello {{1}}, your Stockman Pro account still needs verification. Tap Resume to finish it. We help you create your breads, pastries and cakes and manage your bakery with precision. Reply HELP if you are stuck, STOP to stop.", "button_label": "Resume"},
     "add_first_bakery_products": {"body": "Hello {{1}}, your Stockman bakery still has no products. Add your breads, pastries and cakes however you like: paste a text list, import a CSV or Excel file, or bring over the data from your old software. Stockman prepares your showcase, you check it, then you sell. Tap Start, or reply HELP and we will guide you step by step. Reply STOP to stop.", "button_label": "Start"},
@@ -433,7 +429,7 @@ TEMPLATE_VARIANTS_EN: Dict[str, Dict[str, str]] = {
     "verification_reminder_supplier": {"body": "Hello {{1}}, your Stockman Pro supplier account still needs verification. Tap Resume to finish it, publish your catalogue and sell your products to merchants. Reply HELP if you are stuck, STOP to stop.", "button_label": "Resume"},
     "publish_supplier_catalog": {"body": "Hello {{1}}, your supplier catalogue is not visible to merchants yet. Publish your products with FCFA prices, stock and photos so they can order from you. Tap Publish my catalogue, or reply HELP and we will guide you step by step. Reply STOP to stop.", "button_label": "Publish my catalogue"},
     "first_supplier_order_reminder": {"body": "Hello {{1}}, your catalogue is visible to merchants. Check your prices, stock, photos and delivery areas to receive your first order. Tap See my catalogue, or reply HELP if you are stuck. Reply STOP to stop.", "button_label": "See my catalogue"},
-    "first_supplier_order_done": {"body": "Well done {{1}}, you received your first merchant order in Stockman Pro. Tap See the order to confirm it, prepare the products and follow delivery and payment. Reply HELP if you have a question, STOP to stop.", "button_label": "See the order"},
+    "first_supplier_order_done": {"body": "Hello {{1}}, a first merchant order has been received in Stockman. Tap View order to review and process it. Reply STOP to stop.", "button_label": "View order"},
     "support_reopen": {"body": "Hello {{1}}, the Stockman Pro team is replying about your request. Reply to this message to continue the conversation. Reply STOP to stop.", "button_label": ""},
     "denkma_order_received": {"body": "Hello {{1}}, your order {{2}} from {{3}} has been received: {{4}}. Denkma tracking code: {{5}}. Track it without an account or app: {{6}}. Reply STOP to stop.", "button_label": ""},
     "denkma_delivery_update": {"body": "Hello {{1}}, your order {{2}} from {{3}}: {{4}}. Denkma tracking code: {{5}}. Track your parcel without an app: {{6}}. Reply STOP to stop.", "button_label": ""},
