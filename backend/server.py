@@ -12565,11 +12565,12 @@ def _hash_pos_pin(pin: Optional[str]) -> Optional[str]:
     return pwd_context.hash(cleaned)
 
 
-# Profils métier restaurant (miroir de STAFF_ROLE_PRESETS dans shared/restaurant.ts).
+# Profils métier restaurant et commerce (miroir de STAFF_ROLE_PRESETS / COMMERCE_STAFF_ROLE_PRESETS dans shared/restaurant.ts).
 STAFF_ROLE_PRESET_PERMISSIONS: Dict[str, Dict[str, str]] = {
     "waiter": {"dashboard": "none", "pos": "write", "kitchen": "read", "stock": "none", "accounting": "none", "crm": "read", "suppliers": "none", "staff": "none"},
-    "cashier": {"dashboard": "read", "pos": "write", "kitchen": "read", "stock": "none", "accounting": "read", "crm": "write", "suppliers": "none", "staff": "none"},
+    "cashier": {"dashboard": "read", "pos": "write", "kitchen": "none", "stock": "none", "accounting": "read", "crm": "write", "suppliers": "none", "staff": "none"},
     "kitchen": {"dashboard": "none", "pos": "none", "kitchen": "write", "stock": "read", "accounting": "none", "crm": "none", "suppliers": "none", "staff": "none"},
+    "stock_manager": {"dashboard": "read", "pos": "none", "kitchen": "none", "stock": "write", "accounting": "none", "crm": "none", "suppliers": "write", "staff": "none"},
     "manager": {"dashboard": "write", "pos": "write", "kitchen": "write", "stock": "write", "accounting": "write", "crm": "write", "suppliers": "write", "staff": "write"},
 }
 

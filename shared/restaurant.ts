@@ -237,7 +237,7 @@ export type SelectedComboChoice = {
 
 export type StaffPermissionLevel = 'none' | 'read' | 'write';
 
-export type StaffRolePresetKey = 'waiter' | 'cashier' | 'kitchen' | 'manager';
+export type StaffRolePresetKey = 'waiter' | 'cashier' | 'kitchen' | 'stock_manager' | 'manager';
 
 export type StaffRolePreset = {
   key: StaffRolePresetKey;
@@ -323,6 +323,66 @@ export const TABLE_STATUS_LABELS: Record<TableStatus, string> = {
   reserved: 'Réservée',
   cleaning: 'Nettoyage',
 };
+
+export const COMMERCE_STAFF_ROLE_PRESETS: StaffRolePreset[] = [
+  {
+    key: 'cashier',
+    label: 'Caissier / Vendeur',
+    description: 'Encaissement en caisse, ventes et gestion des clients',
+    permissions: {
+      dashboard: 'read',
+      pos: 'write',
+      kitchen: 'none',
+      stock: 'none',
+      accounting: 'read',
+      crm: 'write',
+      suppliers: 'none',
+      staff: 'none',
+    },
+  },
+  {
+    key: 'stock_manager',
+    label: 'Gestionnaire de stock',
+    description: 'Produits, inventaire, mouvements de stock et fournisseurs',
+    permissions: {
+      dashboard: 'read',
+      pos: 'none',
+      kitchen: 'none',
+      stock: 'write',
+      accounting: 'none',
+      crm: 'none',
+      suppliers: 'write',
+      staff: 'none',
+    },
+  },
+  {
+    key: 'manager',
+    label: 'Gérant',
+    description: 'Accès complet au magasin (caisse, stock, compta, équipe)',
+    permissions: {
+      dashboard: 'write',
+      pos: 'write',
+      kitchen: 'none',
+      stock: 'write',
+      accounting: 'write',
+      crm: 'write',
+      suppliers: 'write',
+      staff: 'write',
+    },
+  },
+];
+
+export function staffRolePresetsForBusiness(isRestaurant: boolean): StaffRolePreset[] {
+  return isRestaurant ? STAFF_ROLE_PRESETS : COMMERCE_STAFF_ROLE_PRESETS;
+}
+
+export function staffRoleLabel(key?: string | null, isRestaurant = false): string {
+  if (!key) return 'Équipe';
+  const primary = staffRolePresetsForBusiness(isRestaurant).find((p) => p.key === key);
+  if (primary) return primary.label;
+  const fallback = [...COMMERCE_STAFF_ROLE_PRESETS, ...STAFF_ROLE_PRESETS].find((p) => p.key === key);
+  return fallback ? fallback.label : 'Équipe';
+}
 
 export const STAFF_ROLE_PRESETS: StaffRolePreset[] = [
   {

@@ -26,7 +26,7 @@ import { subUsers as subUsersApi, staffPin, User, UserPermissions, stores as sto
 import { Spacing, BorderRadius, FontSize } from '../../constants/theme';
 import { useTranslation } from 'react-i18next';
 import KeyboardOverlay from '../../components/KeyboardOverlay';
-import { STAFF_ROLE_PRESETS, StaffRolePresetKey } from '../../../shared/restaurant';
+import { staffRoleLabel, staffRolePresetsForBusiness, StaffRolePresetKey } from '../../../shared/restaurant';
 
 const getDefaultPermissions = () => ({
     dashboard: 'read' as const,
@@ -83,25 +83,9 @@ export default function UsersScreen() {
     const canManageStaff = isOrgAdmin || hasPermission('staff', 'write');
     // Équipe incluse dès Starter : opérateurs PIN prénom/rôle sans e-mail (limite serveur par plan).
     const canCreateStaff = canManageStaff;
-    const [pinName, setPinName] = useState('');
-    const [pinPreset, setPinPreset] = useState<StaffRolePresetKey>('waiter');
-    const [pinCode, setPinCode] = useState('');
-    const [creatingPin, setCreatingPin] = useState(false);
+    const [createAccessMode, setCreateAccessMode] = useState<'account' | 'pin_only'>('account');
     const [loadError, setLoadError] = useState<string | null>(null);
-
-    const handleCreatePinOperator = async () => {
-        if (!pinName.trim()) { Alert.alert(t('common.error'), 'Indiquez le prénom de l’opérateur.'); return; }
-        if (!/^\d{4,6}$/.test(pinCode.trim())) { Alert.alert(t('common.error'), 'Le code PIN doit contenir entre 4 et 6 chiffres, unique par personne.'); return; }
-        try {
-            setCreatingPin(true);
-            await staffPin.createOperator({ name: pinName.trim(), staff_role_preset: pinPreset, pos_pin: pinCode.trim() });
-            Alert.alert('Opérateur créé', `${pinName.trim()} peut basculer avec son PIN depuis Salle, Cuisine, Réservations ou Caisse.`);
-            setPinName(''); setPinCode('');
-            loadUsers();
-        } catch (e: any) {
-            Alert.alert(t('common.error'), e?.message || 'Impossible de créer l’opérateur.');
-        } finally { setCreatingPin(false); }
-    };
+    const rolePresets = staffRolePresetsForBusiness(isRestaurant);
 
     const loadUsers = useCallback(async () => {
         try {
@@ -126,18 +110,20 @@ export default function UsersScreen() {
     );
 
     const resetForm = useCallback(() => {
+        setCreateAccessMode('account');
         setEmail('');
         setPassword('');
         setName('');
         setPosPin('');
-        setRolePreset(null);
-        setPermissions(getDefaultPermissions());
+        const defaultPreset = staffRolePresetsForBusiness(isRestaurant)[0];
+        setRolePreset(defaultPreset?.key || 'cashier');
+        setPermissions(defaultPreset ? { ...defaultPreset.permissions } : getDefaultPermissions());
         setAccountRoles([]);
         setAssignedStoreIds(getDefaultAssignedStores(currentUser));
         setStorePermissions({});
         setExpandedStoreId(null);
         setEditingUser(null);
-    }, [currentUser]);
+    }, [currentUser, isRestaurant]);
 
     const handleShareInvitation = (user: User, pass?: string) => {
         const mobileAppUrl = Constants.expoConfig?.extra?.mobileAppUrl || 'https://stockman.pro/app';
@@ -171,6 +157,30 @@ export default function UsersScreen() {
     const handleCreateOrUpdate = async () => {
         if (!editingUser && !canCreateStaff) {
             Alert.alert(t('common.error'), t('users.starter_staff_locked'));
+            return;
+        }
+        if (!editingUser && createAccessMode === 'pin_only') {
+            if (!name.trim()) {
+                Alert.alert(t('common.error'), 'Indiquez le prénom ou nom de l’employé.');
+                return;
+            }
+            if (!/^\d{4,6}$/.test(posPin.trim())) {
+                Alert.alert(t('common.error'), 'Le code PIN doit contenir entre 4 et 6 chiffres, unique par personne.');
+                return;
+            }
+            try {
+                await staffPin.createOperator({
+                    name: name.trim(),
+                    staff_role_preset: rolePreset || rolePresets[0]?.key || 'cashier',
+                    pos_pin: posPin.trim(),
+                });
+                Alert.alert('Employé créé', `${name.trim()} peut désormais basculer avec son PIN sur la caisse partagée.`);
+                setModalVisible(false);
+                resetForm();
+                loadUsers();
+            } catch (e: any) {
+                Alert.alert(t('common.error'), e?.message || 'Impossible de créer cet employé.');
+            }
             return;
         }
         if (!name || !email || (!editingUser && !password)) {
@@ -406,27 +416,6 @@ export default function UsersScreen() {
                         <Text style={styles.planNoticeText}>Équipe non chargée : {loadError} Touchez pour réessayer.</Text>
                     </TouchableOpacity>
                 )}
-                {canManageStaff && (
-                    <View style={[styles.userCard, { flexDirection: 'column', alignItems: 'stretch', gap: 8 }]}>
-                        <Text style={styles.userName}>Ajouter un opérateur PIN (sans e-mail)</Text>
-                        <Text style={styles.userEmail}>Prénom, rôle et PIN unique. Inclus dès Starter (3 opérateurs), bascule depuis Salle, Cuisine, Réservations et Caisse.</Text>
-                        <TextInput style={styles.input} value={pinName} onChangeText={setPinName} placeholder="Prénom (ex. Awa)" placeholderTextColor={colors.textMuted} />
-                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                            {STAFF_ROLE_PRESETS.map((preset) => (
-                                <TouchableOpacity
-                                    key={preset.key}
-                                    onPress={() => setPinPreset(preset.key)}
-                                    style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: pinPreset === preset.key ? colors.primary : colors.divider, backgroundColor: pinPreset === preset.key ? colors.primary + '20' : 'transparent' }}
-                                >
-                                    <Text style={{ color: pinPreset === preset.key ? colors.primary : colors.textSecondary, fontWeight: '700', fontSize: FontSize.xs }}>{preset.label}</Text>
-                                </TouchableOpacity>
-                            ))}
-                        </View>
-                        <Text style={styles.userEmail}>{STAFF_ROLE_PRESETS.find((preset) => preset.key === pinPreset)?.description}</Text>
-                        <TextInput style={styles.input} value={pinCode} onChangeText={(v) => setPinCode(v.replace(/\D/g, '').slice(0, 6))} placeholder="PIN unique (4 à 6 chiffres)" placeholderTextColor={colors.textMuted} keyboardType="number-pad" secureTextEntry />
-                        <Button label={creatingPin ? 'Création…' : 'Créer l’opérateur PIN'} onPress={handleCreatePinOperator} disabled={creatingPin} />
-                    </View>
-                )}
                 {loading ? (
                     <ActivityIndicator color={colors.primary} style={{ marginTop: 50 }} />
                 ) : users.length === 0 ? (
@@ -442,8 +431,8 @@ export default function UsersScreen() {
                                 <Text style={styles.avatarText}>{(u.name || '?').charAt(0).toUpperCase()}</Text>
                             </View>
                             <View style={styles.userInfo}>
-                                <Text style={styles.userName}>{u.name}</Text>
-                                <Text style={styles.userEmail}>{u.email?.endsWith('@operators.stockman.local') ? `Opérateur PIN · ${STAFF_ROLE_PRESETS.find((preset) => preset.key === u.staff_role_preset)?.label || 'Équipe'}` : u.email}</Text>
+                                <Text style={styles.userName}>{u.name}{u.has_pos_pin ? ' · PIN actif' : ''}</Text>
+                                <Text style={styles.userEmail}>{u.email?.endsWith('@operators.stockman.local') ? `Caisse partagée (PIN) · ${staffRoleLabel(u.staff_role_preset, isRestaurant)}` : u.email}</Text>
                                 {!!(u.store_ids || []).length && (
                                     <Text style={styles.storeSummary}>
                                         {(u.store_ids || []).length} {t('users_screen.magasin_s_assigne_s')}
@@ -497,6 +486,37 @@ export default function UsersScreen() {
                             </View>
 
                             <ScrollView style={{ padding: Spacing.md }}>
+                                {!editingUser && (
+                                    <View style={{ marginBottom: 12, gap: 6 }}>
+                                        <Text style={styles.inputLabel}>Mode d’accès</Text>
+                                        <View style={{ flexDirection: 'row', gap: 8 }}>
+                                            {([
+                                                { id: 'account', label: 'Son appareil (e-mail)' },
+                                                { id: 'pin_only', label: 'Caisse partagée (PIN seul)' },
+                                            ] as const).map((mode) => (
+                                                <TouchableOpacity
+                                                    key={mode.id}
+                                                    onPress={() => setCreateAccessMode(mode.id)}
+                                                    style={{
+                                                        flex: 1,
+                                                        paddingVertical: 10,
+                                                        paddingHorizontal: 8,
+                                                        borderRadius: BorderRadius.md,
+                                                        borderWidth: 1,
+                                                        borderColor: createAccessMode === mode.id ? colors.primary : colors.divider,
+                                                        backgroundColor: createAccessMode === mode.id ? colors.primary + '22' : 'transparent',
+                                                        alignItems: 'center',
+                                                    }}
+                                                >
+                                                    <Text style={{ color: createAccessMode === mode.id ? colors.primary : colors.textSecondary, fontSize: 12, fontWeight: '700' }}>
+                                                        {mode.label}
+                                                    </Text>
+                                                </TouchableOpacity>
+                                            ))}
+                                        </View>
+                                    </View>
+                                )}
+
                                 <Text style={styles.inputLabel}>{t('users.full_name_label')}</Text>
                                 <TextInput
                                     style={styles.input}
@@ -506,7 +526,7 @@ export default function UsersScreen() {
                                     placeholderTextColor={colors.textMuted}
                                 />
 
-                                {!editingUser && (
+                                {!editingUser && createAccessMode === 'account' && (
                                     <>
                                         <Text style={styles.inputLabel}>{t('users.email_label')}</Text>
                                         <TextInput
@@ -530,7 +550,11 @@ export default function UsersScreen() {
                                     </>
                                 )}
 
-                                <Text style={styles.inputLabel}>Code PIN rapide caisse (4 à 6 chiffres, optionnel)</Text>
+                                <Text style={styles.inputLabel}>
+                                    {!editingUser && createAccessMode === 'pin_only'
+                                        ? 'Code PIN unique caisse (4 à 6 chiffres) *'
+                                        : 'Code PIN caisse (4 à 6 chiffres, optionnel)'}
+                                </Text>
                                 <TextInput
                                     style={styles.input}
                                     value={posPin}
@@ -542,9 +566,11 @@ export default function UsersScreen() {
                                     placeholderTextColor={colors.textMuted}
                                 />
 
-                                <Text style={styles.sectionTitle}>Profil métier rapide</Text>
+                                <Text style={styles.sectionTitle}>
+                                    {isRestaurant ? 'Rôle métier (Restaurant)' : 'Rôle métier (Boutique)'}
+                                </Text>
                                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-                                    {STAFF_ROLE_PRESETS.map((preset) => {
+                                    {rolePresets.map((preset) => {
                                         const active = rolePreset === preset.key;
                                         return (
                                             <TouchableOpacity

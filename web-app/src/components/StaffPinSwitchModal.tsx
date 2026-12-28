@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { KeyRound, X, Delete, UserCheck } from 'lucide-react';
 import { staffPin, type PinOperator, type User } from '../services/api';
-import { STAFF_ROLE_PRESETS } from '../../../shared/restaurant';
+import { COMMERCE_STAFF_ROLE_PRESETS, STAFF_ROLE_PRESETS } from '../../../shared/restaurant';
 import { trWeb } from '../lib/webText';
 import { useTranslation } from 'react-i18next';
 
@@ -15,7 +15,7 @@ interface Props {
 }
 
 const ROLE_LABELS: Record<string, string> = Object.fromEntries(
-    STAFF_ROLE_PRESETS.map((p) => [p.key, p.label]),
+    [...STAFF_ROLE_PRESETS, ...COMMERCE_STAFF_ROLE_PRESETS].map((p) => [p.key, p.label]),
 );
 
 export default function StaffPinSwitchModal({ isOpen, currentUser, onClose, onSwitched }: Props) {

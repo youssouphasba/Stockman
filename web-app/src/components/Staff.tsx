@@ -28,7 +28,7 @@ import type { PermissionLevel, UserPermissions, StorePermissions } from '../serv
 import Modal from './Modal';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
 import { hasPlatformModule } from '../utils/access';
-import { STAFF_ROLE_PRESETS, type StaffRolePresetKey } from '../../../shared/restaurant';
+import { staffRoleLabel, staffRolePresetsForBusiness, type StaffRolePresetKey } from '../../../shared/restaurant';
 import { trWeb } from '../lib/webText';
 
 const MODULE_LABEL_KEYS: Record<string, string> = {
@@ -109,10 +109,8 @@ export default function Staff() {
     const [currentUser, setCurrentUser] = useState<any>(null);
     const [isRestaurantAccount, setIsRestaurantAccount] = useState(false);
     const [consultationOnly, setConsultationOnly] = useState(false);
-    const [pinName, setPinName] = useState('');
-    const [pinPreset, setPinPreset] = useState<StaffRolePresetKey>('waiter');
-    const [pinCode, setPinCode] = useState('');
-    const [creatingPin, setCreatingPin] = useState(false);
+    const [createAccessMode, setCreateAccessMode] = useState<'account' | 'pin_only'>('account');
+    const rolePresets = staffRolePresetsForBusiness(isRestaurantAccount);
 
     // Modal & Form State
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -177,24 +175,15 @@ export default function Staff() {
         }
     };
 
-    const handleCreatePinOperator = async () => {
-        if (consultationOnly) { notify(trWeb('web_text.web_en_consultation_starter_pro_creez_e7d2c7', 'Web en consultation (Starter/Pro) : créez l’opérateur PIN depuis l’application mobile.'), 'error'); return; }
-        if (!pinName.trim()) { notify(trWeb('web_text.indiquez_le_prenom_de_l_operateur_3fa6b0', 'Indiquez le prénom de l’opérateur.'), 'error'); return; }
-        if (!/^\d{4,6}$/.test(pinCode.trim())) { notify(trWeb('web_text.le_code_pin_doit_contenir_entre_2156c9', 'Le code PIN doit contenir entre 4 et 6 chiffres, unique par personne.'), 'error'); return; }
-        setCreatingPin(true);
-        try {
-            await staffPin.createOperator({ name: pinName.trim(), staff_role_preset: pinPreset, pos_pin: pinCode.trim() });
-            notify(trWeb('web_text.operateur_pin_cree_f3a946', 'Opérateur PIN {{v0}} créé.', { v0: (pinName.trim()) }), 'success');
-            setPinName(''); setPinCode('');
-            loadUsers();
-        } catch (err: any) {
-            notify(err?.message || trWeb('web_text.impossible_de_creer_l_operateur_pin_f97b6a', 'Impossible de créer l’opérateur PIN.'), 'error');
-        } finally { setCreatingPin(false); }
-    };
-
     const handleOpenAdd = () => {
         setEditingUser(null);
-        const baseline: StaffFormState = createEmptyStaffForm();
+        setCreateAccessMode('account');
+        const defaultPreset = rolePresets[0];
+        const baseline: StaffFormState = {
+            ...createEmptyStaffForm(),
+            staffRolePreset: defaultPreset?.key || 'cashier',
+            permissions: defaultPreset ? { ...defaultPreset.permissions } : createEmptyStaffForm().permissions,
+        };
         setForm(baseline);
         setExpandedStoreId(null);
         formBaselineRef.current = JSON.stringify({ ...baseline, editingId: '' });
@@ -223,6 +212,26 @@ export default function Staff() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (consultationOnly) { notify(trWeb('web_text.web_en_consultation_starter_pro_modifications_817a07', 'Web en consultation (Starter/Pro) : modifications équipe depuis l’application mobile.'), 'error'); return; }
+        if (!editingUser && createAccessMode === 'pin_only') {
+            if (!form.name.trim()) { notify('Indiquez le prénom ou nom de l’employé.', 'error'); return; }
+            if (!/^\d{4,6}$/.test(form.posPin.trim())) { notify('Le code PIN doit contenir entre 4 et 6 chiffres, unique par personne.', 'error'); return; }
+            setSaving(true);
+            try {
+                await staffPin.createOperator({
+                    name: form.name.trim(),
+                    staff_role_preset: form.staffRolePreset || rolePresets[0]?.key || 'cashier',
+                    pos_pin: form.posPin.trim(),
+                });
+                notify(`Employé ${form.name.trim()} créé avec son code PIN caisse.`, 'success');
+                setIsModalOpen(false);
+                loadUsers();
+            } catch (err: any) {
+                notify(err?.message || 'Impossible de créer cet employé.', 'error');
+            } finally {
+                setSaving(false);
+            }
+            return;
+        }
         setSaving(true);
         try {
             if (editingUser) {
@@ -430,27 +439,6 @@ export default function Staff() {
                     {trWeb('web_text.web_en_consultation_starter_pro_l_ee244e', 'Web en consultation (Starter/Pro) : l’équipe se crée et se modifie depuis l’application mobile. Le serveur refuse les modifications web sur ces plans.')} </div>
             )}
 
-            <section className="glass-card p-6 mb-8 space-y-4">
-                <div>
-                    <h2 className="text-lg font-black text-white">{trWeb('web_text.ajouter_un_operateur_pin_sans_e_77424b', 'Ajouter un opérateur PIN (sans e-mail)')}</h2>
-                    <p className="text-sm text-slate-400">{trWeb('web_text.prenom_role_et_pin_unique_inclus_5ddeee', 'Prénom, rôle et PIN unique. Inclus dès Starter (3 opérateurs), bascule depuis Salle, Cuisine, Réservations et Caisse.')}</p>
-                </div>
-                <div className="flex flex-wrap gap-3 items-end">
-                    <label className="flex flex-col gap-1 text-xs text-slate-400">{trWeb('web_text.prenom_e4387a', 'Prénom')} <input value={pinName} onChange={(ev) => setPinName(ev.target.value)} placeholder="Awa" disabled={consultationOnly} className="bg-white/5 border border-white/10 rounded-xl p-3 text-white text-sm outline-none disabled:opacity-50" />
-                    </label>
-                    <label className="flex flex-col gap-1 text-xs text-slate-400">{trWeb('web_text.role_8b8247', 'Rôle')} <select value={pinPreset} onChange={(ev) => setPinPreset(ev.target.value as StaffRolePresetKey)} disabled={consultationOnly} className="bg-background border border-white/10 rounded-xl p-3 text-white text-sm outline-none disabled:opacity-50">
-                            {STAFF_ROLE_PRESETS.map((preset) => <option key={preset.key} value={preset.key}>{preset.label}</option>)}
-                        </select>
-                    </label>
-                    <label className="flex flex-col gap-1 text-xs text-slate-400">{trWeb('web_text.pin_unique_4_a_6_chiffres_db457c', 'PIN unique (4 à 6 chiffres)')} <input value={pinCode} onChange={(ev) => setPinCode(ev.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" type="password" disabled={consultationOnly} className="bg-white/5 border border-white/10 rounded-xl p-3 text-white text-sm outline-none disabled:opacity-50" />
-                    </label>
-                    <button type="button" onClick={handleCreatePinOperator} disabled={creatingPin || consultationOnly} className="btn-primary rounded-xl px-5 py-3 text-sm font-bold disabled:opacity-50">
-                        {creatingPin ? trWeb('web_text.creation_2a06d1', 'Création…') : trWeb('web_text.creer_l_operateur_pin_35d996', 'Créer l’opérateur PIN')}
-                    </button>
-                </div>
-                <p className="text-xs text-slate-500">{STAFF_ROLE_PRESETS.find((preset) => preset.key === pinPreset)?.description}</p>
-            </section>
-
             <header className="flex justify-between items-center mb-10">
                 <div>
                     <h1 className="text-3xl font-bold text-white mb-2">{t('users.title') || trWeb('web_text.gestion_de_l_equipe_41fe78', 'Gestion de l\'Équipe')}</h1>
@@ -474,8 +462,19 @@ export default function Staff() {
                                     {(user.name || '?').charAt(0).toUpperCase()}
                                 </div>
                                 <div>
-                                    <h3 className="text-white font-bold">{user.name}</h3>
-                                    <p className="text-xs text-slate-400">{user.email?.endsWith('@operators.stockman.local') ? trWeb('web_text.operateur_pin_e4c10e', 'Opérateur PIN · {{v0}}', { v0: (STAFF_ROLE_PRESETS.find((preset) => preset.key === user.staff_role_preset)?.label || 'Équipe') }) : user.email}</p>
+                                    <h3 className="text-white font-bold flex items-center gap-2">
+                                        {user.name}
+                                        {user.has_pos_pin && (
+                                            <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                                                PIN actif
+                                            </span>
+                                        )}
+                                    </h3>
+                                    <p className="text-xs text-slate-400">
+                                        {user.email?.endsWith('@operators.stockman.local')
+                                            ? `Caisse partagée (PIN) · ${staffRoleLabel(user.staff_role_preset, isRestaurantAccount)}`
+                                            : user.email}
+                                    </p>
                                     {!!(user.store_ids || []).length && (
                                         <p className="text-[11px] text-slate-500 mt-1">{user.store_ids.length} {trWeb('web_text.magasin_s_assignes_92bf9b', 'magasin(s) assignés')}</p>
                                     )}
@@ -537,26 +536,58 @@ export default function Staff() {
                 onClose={requestCloseModal}
                 title={editingUser ? t('users.edit_access_title') : t('users.new_employee_title')}
             >
-                <form onSubmit={handleSubmit} className="space-y-6">
+                <form onSubmit={handleSubmit} autoComplete="off" className="space-y-6">
+                    {!editingUser && (
+                        <div className="space-y-2">
+                            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Mode d’accès</p>
+                            <div className="grid grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-1">
+                                <button
+                                    type="button"
+                                    onClick={() => setCreateAccessMode('account')}
+                                    className={`rounded-xl px-3 py-2 text-xs font-bold transition-colors ${createAccessMode === 'account' ? 'bg-primary text-white' : 'text-slate-300 hover:bg-white/5'}`}
+                                >
+                                    Son propre appareil (e-mail)
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setCreateAccessMode('pin_only')}
+                                    className={`rounded-xl px-3 py-2 text-xs font-bold transition-colors ${createAccessMode === 'pin_only' ? 'bg-primary text-white' : 'text-slate-300 hover:bg-white/5'}`}
+                                >
+                                    Caisse partagée (PIN seul)
+                                </button>
+                            </div>
+                            <p className="text-xs text-slate-400">
+                                {createAccessMode === 'pin_only'
+                                    ? 'L’employé bascule uniquement par code PIN sur l’appareil du magasin (sans e-mail ni mot de passe).'
+                                    : 'L’employé se connecte sur son appareil avec son e-mail, et peut aussi avoir un PIN pour la caisse partagée.'}
+                            </p>
+                        </div>
+                    )}
+
                     <div className="space-y-4">
                         <div className="flex flex-col gap-2">
                             <label className="text-sm text-slate-400 font-medium">{t('users.full_name_label')}</label>
                             <input
                                 required
                                 type="text"
+                                autoComplete="off"
+                                name="staff_full_name"
                                 value={form.name}
                                 onChange={e => setForm({ ...form, name: e.target.value })}
+                                placeholder="Ex. : Awa Diallo"
                                 className="bg-white/5 border border-white/10 rounded-xl p-3 text-white focus:outline-none focus:border-primary/50 transition-all font-medium"
                             />
                         </div>
 
-                        {!editingUser && (
+                        {!editingUser && createAccessMode === 'account' && (
                             <>
                                 <div className="flex flex-col gap-2">
                                     <label className="text-sm text-slate-400 font-medium">{t('users.email_label')}</label>
                                     <input
                                         required
                                         type="email"
+                                        autoComplete="off"
+                                        name="staff_email"
                                         value={form.email}
                                         onChange={e => setForm({ ...form, email: e.target.value })}
                                         className="bg-white/5 border border-white/10 rounded-xl p-3 text-white focus:outline-none focus:border-primary/50 transition-all font-medium"
@@ -567,6 +598,8 @@ export default function Staff() {
                                     <input
                                         required
                                         type="password"
+                                        autoComplete="new-password"
+                                        name="staff_password"
                                         value={form.password}
                                         onChange={e => setForm({ ...form, password: e.target.value })}
                                         className="bg-white/5 border border-white/10 rounded-xl p-3 text-white focus:outline-none focus:border-primary/50 transition-all font-medium"
@@ -577,11 +610,18 @@ export default function Staff() {
                     </div>
 
                     <div className="flex flex-col gap-2">
-                        <label className="text-sm text-slate-400 font-medium">{trWeb('web_text.code_pin_rapide_caisse_4_a_bb047e', 'Code PIN rapide caisse (4 à 6 chiffres, optionnel)')}</label>
+                        <label className="text-sm text-slate-400 font-medium">
+                            {!editingUser && createAccessMode === 'pin_only'
+                                ? 'Code PIN unique pour changer d’opérateur en caisse (4 à 6 chiffres) *'
+                                : 'Code PIN caisse (4 à 6 chiffres, optionnel — changement rapide d’employé sur un appareil partagé)'}
+                        </label>
                         <input
                             type="password"
                             inputMode="numeric"
+                            autoComplete="new-password"
+                            name="staff_pos_pin"
                             maxLength={6}
+                            required={!editingUser && createAccessMode === 'pin_only'}
                             value={form.posPin}
                             onChange={e => setForm({ ...form, posPin: e.target.value.replace(/\D/g, '').slice(0, 6) })}
                             placeholder={editingUser?.has_pos_pin ? trWeb('web_text.pin_deja_actif_laisser_vide_pour_7b670a', 'PIN déjà actif (laisser vide pour conserver)') : 'Ex. : 1234'}
@@ -590,9 +630,11 @@ export default function Staff() {
                     </div>
 
                     <div className="space-y-2 pt-2 border-t border-white/10">
-                        <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{trWeb('web_text.profil_metier_rapide_restaurant_caisse_cb8aef', 'Profil métier rapide (Restaurant / Caisse)')}</p>
+                        <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                            {isRestaurantAccount ? 'Rôle métier (Restaurant)' : 'Rôle métier (Boutique)'}
+                        </p>
                         <div className="flex flex-wrap gap-2">
-                            {STAFF_ROLE_PRESETS.map((preset) => {
+                            {rolePresets.map((preset) => {
                                 const active = form.staffRolePreset === preset.key;
                                 return (
                                     <button
@@ -611,6 +653,11 @@ export default function Staff() {
                                 );
                             })}
                         </div>
+                        {form.staffRolePreset && (
+                            <p className="text-xs text-slate-400">
+                                {rolePresets.find((p) => p.key === form.staffRolePreset)?.description}
+                            </p>
+                        )}
                     </div>
 
                     <div className="space-y-4 pt-4 border-t border-white/10">
