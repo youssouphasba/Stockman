@@ -1,3 +1,4 @@
+import { getActiveLocale } from '../utils/activeLocale';
 /**
  * Encodeur ESC/POS pur TypeScript (58 mm & 80 mm) + générateur HTML thermique.
  * Sans dépendance externe — fonctionne sur Web (WebUSB, WebSerial, Bridge, CSS) et Mobile.
@@ -278,7 +279,7 @@ export function buildCashDrawerPulse(pin: 0 | 1 = 0): Uint8Array {
 function fmtMoneyPlain(value: number, currency?: string): string {
     const num = Number(value || 0);
     const cur = String(currency || 'F').trim();
-    const formatted = new Intl.NumberFormat('fr-FR', {
+    const formatted = new Intl.NumberFormat(getActiveLocale(), {
         minimumFractionDigits: cur === 'EUR' || cur === 'USD' ? 2 : 0,
         maximumFractionDigits: 2,
     })
@@ -345,9 +346,9 @@ export function buildReceiptEscPos(
 
     b.feed(1);
     const dt = sale?.created_at ? new Date(sale.created_at) : new Date();
-    b.line(`Date : ${dt.toLocaleString('fr-FR')}`);
+    b.line(`Date : ${dt.toLocaleString(getActiveLocale())}`);
     if (sale?.offline_occurred_at) {
-        b.line(`Hors ligne : ${new Date(sale.offline_occurred_at).toLocaleString('fr-FR')}`);
+        b.line(`Hors ligne : ${new Date(sale.offline_occurred_at).toLocaleString(getActiveLocale())}`);
     }
     const ticketId = String(sale?.sale_id || '').slice(0, 8).toUpperCase();
     if (ticketId) b.line(`Ticket : #${ticketId}`);
@@ -437,7 +438,7 @@ export function buildKitchenTicketEscPos(
     if (order.table_name) b.bold(true).size(false, true).line(order.table_name).size(false, false).bold(false);
     if (order.service_type) b.line(order.service_type.toUpperCase());
     if (order.covers) b.line(`Couverts : ${order.covers}`);
-    b.line(new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
+    b.line(new Date().toLocaleTimeString(getActiveLocale(), { hour: '2-digit', minute: '2-digit' }));
     b.separator('=').align('left');
 
     for (const item of order.items || []) {
@@ -470,7 +471,7 @@ export function buildTestTicketEscPos(
     b.pair('Encodage', config.encoding.toUpperCase());
     b.pair('Coupe auto', config.auto_cut ? 'Oui' : 'Non');
     b.pair('Tiroir RJ11', config.cash_drawer_enabled ? `Pin ${config.cash_drawer_pin === 1 ? '5' : '2'}` : 'Desactive');
-    b.pair('Date', new Date().toLocaleString('fr-FR'));
+    b.pair('Date', new Date().toLocaleString(getActiveLocale()));
     b.separator('-').align('center');
     b.line('Test accents : éèêàç €');
     b.line('0123456789 ABCDEFGHIJ');
@@ -564,8 +565,8 @@ export function buildThermalReceiptHtml(
   <h1>${escapeHtml(options.businessName || 'Mon commerce')}</h1>
   <div class="center"><span class="badge">${escapeHtml(copyLabel)}</span></div>
   <div class="center muted">
-    <p>${escapeHtml(new Date(sale?.created_at || Date.now()).toLocaleString('fr-FR'))}</p>
-    ${sale?.offline_occurred_at ? `<p>Hors ligne : ${escapeHtml(new Date(sale.offline_occurred_at).toLocaleString('fr-FR'))}</p>` : ''}
+    <p>${escapeHtml(new Date(sale?.created_at || Date.now()).toLocaleString(getActiveLocale()))}</p>
+    ${sale?.offline_occurred_at ? `<p>Hors ligne : ${escapeHtml(new Date(sale.offline_occurred_at).toLocaleString(getActiveLocale()))}</p>` : ''}
     ${sale?.sale_id ? `<p>Ticket : #${escapeHtml(String(sale.sale_id).slice(0, 8).toUpperCase())}</p>` : ''}
     ${seq ? `<p>N° fiscal : #${escapeHtml(String(seq))}</p>` : ''}
     ${sale?.terminal_id ? `<p>Caisse : ${escapeHtml(String(sale.terminal_id))}</p>` : ''}

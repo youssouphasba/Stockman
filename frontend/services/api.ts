@@ -5117,7 +5117,7 @@ export type DemoSessionResponse = {
 function detectCountryCode(): string | undefined {
   try {
     const locales = getLocales();
-    // e.g. "fr-FR" → "FR", "en-US" → "US"
+    // e.g. a regional locale tag gives its country code
     const region = locales[0]?.regionCode;
     if (region) return region.toUpperCase();
   } catch {}

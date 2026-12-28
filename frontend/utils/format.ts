@@ -1,3 +1,4 @@
+import { getActiveLocale } from '../utils/activeLocale';
 ﻿import { User } from '../services/api';
 import { formatMinorAmount } from './orderPayment';
 
@@ -9,7 +10,7 @@ import { formatMinorAmount } from './orderPayment';
 export function moneyFractionDigits(amount: number, currency: string = 'XOF'): number {
     let minorDigits = 2;
     try {
-        minorDigits = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: (currency || 'XOF').toUpperCase() })
+        minorDigits = new Intl.NumberFormat(getActiveLocale(), { style: 'currency', currency: (currency || 'XOF').toUpperCase() })
             .resolvedOptions().maximumFractionDigits ?? 2;
     } catch {
         minorDigits = 2;
@@ -33,7 +34,7 @@ export function formatCurrency(amount: number | string | null | undefined, curre
     }
 
     const digits = moneyFractionDigits(numericAmount, currency);
-    const formatted = numericAmount.toLocaleString('fr-FR', {
+    const formatted = numericAmount.toLocaleString(getActiveLocale(), {
         minimumFractionDigits: digits,
         maximumFractionDigits: digits,
     });
@@ -62,7 +63,7 @@ export function getCurrencySymbol(currency: string | null | undefined = 'XOF'): 
     }
 
     try {
-        const parts = new Intl.NumberFormat('fr-FR', {
+        const parts = new Intl.NumberFormat(getActiveLocale(), {
             style: 'currency',
             currency: code,
             currencyDisplay: 'narrowSymbol',
@@ -87,7 +88,7 @@ export function formatNumber(amount: number | string | null | undefined): string
     }
 
     const digits = Math.round(Math.abs(numericAmount) * 100) % 100 === 0 ? 0 : 2;
-    return numericAmount.toLocaleString('fr-FR', {
+    return numericAmount.toLocaleString(getActiveLocale(), {
         minimumFractionDigits: digits,
         maximumFractionDigits: digits,
     });
@@ -109,7 +110,7 @@ export function formatCurrencyDecimal(amount: number | string | null | undefined
     if (numericAmount === undefined || numericAmount === null || isNaN(numericAmount)) {
         return `0,00 ${getCurrencySymbol(currency)}`;
     }
-    const formatted = numericAmount.toLocaleString('fr-FR', {
+    const formatted = numericAmount.toLocaleString(getActiveLocale(), {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
     });

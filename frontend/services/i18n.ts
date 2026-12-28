@@ -26,6 +26,9 @@ import { setDenkmaSignupTranslator } from '../utils/denkmaSignup';
 import { setEcommerceAppearanceTranslator } from '../utils/ecommerceAppearance';
 import { setEcommerceDomainTranslator } from '../utils/ecommerceDomain';
 import { setEcommerceSetupTranslator } from '../utils/ecommerceSetup';
+import { setActiveLocale } from '../utils/activeLocale';
+import { I18nManager } from 'react-native';
+import { setSharedRestaurantTranslator } from '../../shared/restaurant';
 
 const resources = {
     fr: { translation: fr },
@@ -112,5 +115,26 @@ setDenkmaSignupTranslator((key, fallback, vars) => i18n.t(key, { defaultValue: f
 setEcommerceAppearanceTranslator((key, fallback, vars) => i18n.t(key, { defaultValue: fallback, ...(vars || {}) }));
 setEcommerceDomainTranslator((key, fallback, vars) => i18n.t(key, { defaultValue: fallback, ...(vars || {}) }));
 setEcommerceSetupTranslator((key, fallback, vars) => i18n.t(key, { defaultValue: fallback, ...(vars || {}) }));
+setSharedRestaurantTranslator((key, fallback, vars) => i18n.t(key, { defaultValue: fallback, ...(vars || {}) }));
+
+// Sens de lecture (arabe) : on autorise le RTL et on aligne le sens natif sur
+// la langue active. React Native n'applique le changement qu'au redémarrage
+// de l'application : on ne force aucun rechargement en pleine session (risque
+// de perdre une vente en cours), le nouveau sens s'applique au prochain lancement.
+export function applyReadingDirection(language?: string | null): boolean {
+    const rtl = String(language || i18n.language || '').toLowerCase().startsWith('ar');
+    I18nManager.allowRTL(true);
+    if (I18nManager.isRTL !== rtl) {
+        I18nManager.forceRTL(rtl);
+    }
+    return rtl;
+}
+i18n.on('languageChanged', (language) => {
+    applyReadingDirection(language);
+});
+
+// Dates, heures et nombres suivent la langue active de l'utilisateur.
+setActiveLocale(i18n.resolvedLanguage || i18n.language);
+i18n.on('languageChanged', (lng) => setActiveLocale(lng));
 
 export default i18n;
