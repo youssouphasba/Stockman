@@ -5,6 +5,8 @@ import { CheckCircle2, ChevronDown, Globe2, Phone, UserRound, BriefcaseBusiness,
 import { auth, type User } from '../services/api';
 import { COUNTRIES } from '../data/countries';
 import { BUSINESS_SECTORS } from '../data/businessSectors';
+import { trWeb } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 type Props = {
   user: User;
@@ -18,10 +20,11 @@ const REFERRAL_OPTIONS = [
   { key: 'social_media', label: 'Reseaux sociaux' },
   { key: 'friend', label: 'Recommandation' },
   { key: 'app_store', label: 'Store / App mobile' },
-  { key: 'other', label: 'Autre' },
+  { key: 'other', get label() { return trWeb('web_text.autre_43dacf', 'Autre'); } },
 ];
 
 export default function CompleteSocialProfilePanel({ user, onCompleted, onLogout }: Props) {
+    useTranslation();
   const initialCountryCode = useMemo(() => {
     const normalized = String(user?.country_code || '').trim().toUpperCase();
     return COUNTRIES.some((country) => country.code === normalized) ? normalized : 'SN';
@@ -43,7 +46,7 @@ export default function CompleteSocialProfilePanel({ user, onCompleted, onLogout
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
-    return cleaned || 'votre-boutique';
+    return cleaned || trWeb('web_text.votre_boutique_cdaa3d', 'votre-boutique');
   }, [name]);
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -63,32 +66,32 @@ export default function CompleteSocialProfilePanel({ user, onCompleted, onLogout
 
   const handleSubmit = async () => {
     if (!name.trim()) {
-      setError('Le nom est obligatoire.');
+      setError(trWeb('web_text.le_nom_est_obligatoire_c4331d', 'Le nom est obligatoire.'));
       return;
     }
     if (!phone.trim()) {
-      setError('Le numero de telephone est obligatoire.');
+      setError(trWeb('web_text.le_numero_de_telephone_est_obligatoire_e7e542', 'Le numero de telephone est obligatoire.'));
       return;
     }
     if (!businessType) {
-      setError("Le secteur d'activite est obligatoire.");
+      setError(trWeb('web_text.le_secteur_d_activite_est_obligatoire_49c24b', 'Le secteur d\'activite est obligatoire.'));
       return;
     }
     if (!isFoodBusiness && hasExistingWebsite === true && !existingWebsiteUrl.trim()) {
-      setError('Saisissez l’adresse de votre site web ou sélectionnez « Non ».');
+      setError(trWeb('web_text.saisissez_l_adresse_de_votre_site_7dd68b', 'Saisissez l’adresse de votre site web ou sélectionnez « Non ».'));
       return;
     }
     if (!user?.password_set && (!newPassword || !confirmPassword)) {
-      setError('Creez un mot de passe Stockman pour proteger les actions sensibles du compte.');
+      setError(trWeb('web_text.creez_un_mot_de_passe_stockman_91c69c', 'Creez un mot de passe Stockman pour proteger les actions sensibles du compte.'));
       return;
     }
     if (newPassword || confirmPassword) {
       if (newPassword.length < 8) {
-        setError('Le mot de passe doit contenir au moins 8 caracteres.');
+        setError(trWeb('web_text.le_mot_de_passe_doit_contenir_a95d5d', 'Le mot de passe doit contenir au moins 8 caracteres.'));
         return;
       }
       if (newPassword !== confirmPassword) {
-        setError('Les mots de passe ne correspondent pas.');
+        setError(trWeb('web_text.les_mots_de_passe_ne_correspondent_bf6e97', 'Les mots de passe ne correspondent pas.'));
         return;
       }
     }
@@ -110,7 +113,7 @@ export default function CompleteSocialProfilePanel({ user, onCompleted, onLogout
       setMessage(response.message);
       onCompleted(response.user);
     } catch (err: any) {
-      setError(err?.message || 'Impossible de terminer la configuration du compte.');
+      setError(err?.message || trWeb('web_text.impossible_de_terminer_la_configuration_du_6d12f4', 'Impossible de terminer la configuration du compte.'));
     } finally {
       setLoading(false);
     }
@@ -123,24 +126,21 @@ export default function CompleteSocialProfilePanel({ user, onCompleted, onLogout
           <div className="w-16 h-16 rounded-2xl bg-primary/15 border border-primary/20 flex items-center justify-center mx-auto">
             <CheckCircle2 className="text-primary" size={28} />
           </div>
-          <h1 className="text-3xl font-black">Terminez la configuration de votre compte</h1>
+          <h1 className="text-3xl font-black">{trWeb('web_text.terminez_la_configuration_de_votre_compte_2bbeff', 'Terminez la configuration de votre compte')}</h1>
           <p className="text-slate-400 text-sm leading-6">
-            Votre connexion Google a bien fonctionne. Avant d'ouvrir l'application web, confirmez votre pays,
-            votre numero de telephone et votre secteur d'activite pour appliquer la bonne devise et le bon contexte metier.
-          </p>
+            {trWeb('web_text.votre_connexion_google_a_bien_fonctionne_c0e9f7', 'Votre connexion Google a bien fonctionne. Avant d\'ouvrir l\'application web, confirmez votre pays, votre numero de telephone et votre secteur d\'activite pour appliquer la bonne devise et le bon contexte metier.')} </p>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
           <label className="block">
             <span className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-slate-400">
               <UserRound size={14} />
-              Nom
-            </span>
+              {trWeb('web_text.nom_7ff203', 'Nom')} </span>
             <input
               type="text"
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder="Votre nom"
+              placeholder={trWeb('web_text.votre_nom_cf893e', 'Votre nom')}
               className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white outline-none transition-colors focus:border-primary/50"
             />
           </label>
@@ -148,8 +148,7 @@ export default function CompleteSocialProfilePanel({ user, onCompleted, onLogout
           <label className="block">
             <span className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-slate-400">
               <Globe2 size={14} />
-              Pays et devise
-            </span>
+              {trWeb('web_text.pays_et_devise_d7bb28', 'Pays et devise')} </span>
             <div className="relative">
               <select
                 value={countryCode}
@@ -211,8 +210,7 @@ export default function CompleteSocialProfilePanel({ user, onCompleted, onLogout
             <div className="md:col-span-2 space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
               <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-slate-300">
                 <Globe2 size={14} className="text-sky-400" />
-                Vous avez déjà un site web ? (optionnel)
-              </span>
+                {trWeb('web_text.vous_avez_deja_un_site_web_0cba27', 'Vous avez déjà un site web ? (optionnel)')} </span>
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
@@ -224,8 +222,7 @@ export default function CompleteSocialProfilePanel({ user, onCompleted, onLogout
                       : 'border-white/10 bg-white/5 text-slate-300 hover:text-white'
                   }`}
                 >
-                  <Globe2 size={16} /> Oui
-                </button>
+                  <Globe2 size={16} /> {trWeb('web_text.oui_eaa02f', 'Oui')} </button>
                 <button
                   type="button"
                   aria-pressed={hasExistingWebsite === false}
@@ -236,8 +233,7 @@ export default function CompleteSocialProfilePanel({ user, onCompleted, onLogout
                       : 'border-white/10 bg-white/5 text-slate-300 hover:text-white'
                   }`}
                 >
-                  <Store size={16} /> Non
-                </button>
+                  <Store size={16} /> {trWeb('web_text.non_a72199', 'Non')} </button>
               </div>
               {hasExistingWebsite === true && (
                 <div className="space-y-1.5">
@@ -253,8 +249,7 @@ export default function CompleteSocialProfilePanel({ user, onCompleted, onLogout
                     className="w-full rounded-xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm text-white outline-none transition-colors focus:border-primary/50"
                   />
                   <p className="text-xs leading-5 text-slate-300">
-                    Stockman commence à préparer automatiquement vos produits, catégories, variantes, photos et collections en arrière-plan dès la fin de votre inscription. Rien ne sera enregistré sans votre validation.
-                  </p>
+                    {trWeb('web_text.stockman_commence_a_preparer_automatiquement_vos_cc21de', 'Stockman commence à préparer automatiquement vos produits, catégories, variantes, photos et collections en arrière-plan dès la fin de votre inscription. Rien ne sera enregistré sans votre validation.')} </p>
                 </div>
               )}
               {hasExistingWebsite === false && (
@@ -262,15 +257,13 @@ export default function CompleteSocialProfilePanel({ user, onCompleted, onLogout
                   <Sparkles size={18} className="mt-0.5 shrink-0 text-emerald-300" />
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <p className="text-sm font-bold text-white">
-                      Stockman vous offre ce site gratuit !
-                    </p>
+                      {trWeb('web_text.stockman_vous_offre_ce_site_gratuit_7e9965', 'Stockman vous offre ce site gratuit !')} </p>
                     <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-200">
                       <Globe2 size={13} className="shrink-0" />
                       <span className="truncate">{freeSiteSlug}.stockman.pro</span>
                     </div>
                     <p className="text-xs leading-5 text-slate-300">
-                      Synchronisé automatiquement avec votre stock et personnalisable en quelques clics dès la création de votre compte.
-                    </p>
+                      {trWeb('web_text.synchronise_automatiquement_avec_votre_stock_et_7d1387', 'Synchronisé automatiquement avec votre stock et personnalisable en quelques clics dès la création de votre compte.')} </p>
                   </div>
                 </div>
               )}
@@ -284,17 +277,15 @@ export default function CompleteSocialProfilePanel({ user, onCompleted, onLogout
                   <LockKeyhole size={18} />
                 </div>
                 <div>
-                  <h2 className="text-sm font-black text-white">Creez votre mot de passe Stockman</h2>
+                  <h2 className="text-sm font-black text-white">{trWeb('web_text.creez_votre_mot_de_passe_stockman_0de56b', 'Creez votre mot de passe Stockman')}</h2>
                   <p className="mt-1 text-xs leading-5 text-slate-300">
-                    Vous pourrez toujours vous connecter avec Google. Ce mot de passe sert aussi pour la connexion par email et les actions sensibles comme la suppression du compte.
-                  </p>
+                    {trWeb('web_text.vous_pourrez_toujours_vous_connecter_avec_694547', 'Vous pourrez toujours vous connecter avec Google. Ce mot de passe sert aussi pour la connexion par email et les actions sensibles comme la suppression du compte.')} </p>
                 </div>
               </div>
               <div className="grid gap-4 md:grid-cols-2">
                 <label className="block">
                   <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-slate-400">
-                    Mot de passe
-                  </span>
+                    {trWeb('web_text.mot_de_passe_94e2f3', 'Mot de passe')} </span>
                   <input
                     type="password"
                     value={newPassword}
@@ -305,13 +296,12 @@ export default function CompleteSocialProfilePanel({ user, onCompleted, onLogout
                 </label>
                 <label className="block">
                   <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-slate-400">
-                    Confirmer le mot de passe
-                  </span>
+                    {trWeb('web_text.confirmer_le_mot_de_passe_88362d', 'Confirmer le mot de passe')} </span>
                   <input
                     type="password"
                     value={confirmPassword}
                     onChange={(event) => setConfirmPassword(event.target.value)}
-                    placeholder="Repetez votre mot de passe"
+                    placeholder={trWeb('web_text.repetez_votre_mot_de_passe_16c7b9', 'Repetez votre mot de passe')}
                     className="w-full rounded-xl border border-white/10 bg-slate-950/60 px-4 py-3 text-white outline-none transition-colors focus:border-primary/50"
                   />
                 </label>
@@ -321,8 +311,7 @@ export default function CompleteSocialProfilePanel({ user, onCompleted, onLogout
 
           <label className="block md:col-span-2">
             <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-slate-400">
-              Comment nous avez-vous connus ?
-            </span>
+              {trWeb('web_text.comment_nous_avez_vous_connus_1a9bab', 'Comment nous avez-vous connus ?')} </span>
             <div className="relative">
               <select
                 value={howDidYouHear}
@@ -358,15 +347,14 @@ export default function CompleteSocialProfilePanel({ user, onCompleted, onLogout
             disabled={loading}
             className="btn-primary flex-1 rounded-xl py-4 disabled:opacity-60"
           >
-            {loading ? 'Configuration en cours...' : 'Continuer'}
+            {loading ? trWeb('web_text.configuration_en_cours_eb96b8', 'Configuration en cours...') : trWeb('web_text.continuer_129fff', 'Continuer')}
           </button>
           <button
             onClick={onLogout}
             disabled={loading}
             className="rounded-xl border border-white/10 px-5 py-4 text-sm font-bold text-slate-300 transition-colors hover:border-white/20 hover:text-white disabled:opacity-60"
           >
-            Utiliser un autre compte
-          </button>
+            {trWeb('web_text.utiliser_un_autre_compte_766ee8', 'Utiliser un autre compte')} </button>
         </div>
       </div>
     </div>

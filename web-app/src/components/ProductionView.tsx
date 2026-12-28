@@ -12,6 +12,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { production, products as productsApi, Recipe, ProductionOrder, ProductionDashboard } from '../services/api';
 import { useDateFormatter } from '../hooks/useDateFormatter';
+import { trWeb } from '../lib/webText';
 
 type SubTab = 'recipes' | 'orders' | 'shop' | 'materials';
 
@@ -334,7 +335,7 @@ export default function ProductionView({ onNavigate }: { onNavigate?: (page: str
                                         )}
                                     </div>
                                     <div className="flex items-center gap-1">
-                                        <button onClick={() => openEditRecipeModal(recipe)} title="Modifier la fiche technique" className="p-1.5 rounded-lg text-slate-400 hover:text-primary hover:bg-primary/10 transition-all">
+                                        <button onClick={() => openEditRecipeModal(recipe)} title={trWeb('web_text.modifier_la_fiche_technique_f9c5b4', 'Modifier la fiche technique')} className="p-1.5 rounded-lg text-slate-400 hover:text-primary hover:bg-primary/10 transition-all">
                                             <Pencil size={15} />
                                         </button>
                                         <button onClick={() => handleDeleteRecipe(recipe)} className="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition-all">
@@ -351,15 +352,15 @@ export default function ProductionView({ onNavigate }: { onNavigate?: (page: str
 
                                 <div className="grid grid-cols-3 gap-2 text-center">
                                     <div>
-                                        <p className="text-xs text-slate-500">Coût</p>
+                                        <p className="text-xs text-slate-500">{trWeb('web_text.cout_4a4aa3', 'Coût')}</p>
                                         <p className="text-sm font-bold text-white">{Math.round(recipe.total_cost).toLocaleString()}</p>
                                     </div>
                                     <div>
-                                        <p className="text-xs text-slate-500">Sortie</p>
+                                        <p className="text-xs text-slate-500">{trWeb('web_text.sortie_fbd00e', 'Sortie')}</p>
                                         <p className="text-sm font-bold text-white">{recipe.output_quantity} {recipe.output_unit}</p>
                                     </div>
                                     <div>
-                                        <p className="text-xs text-slate-500">Marge</p>
+                                        <p className="text-xs text-slate-500">{trWeb('web_text.marge_d9ef1a', 'Marge')}</p>
                                         <p className={`text-sm font-bold ${marginColor(recipe.margin_percent)}`}>{recipe.margin_percent}%</p>
                                     </div>
                                 </div>
@@ -400,16 +401,16 @@ export default function ProductionView({ onNavigate }: { onNavigate?: (page: str
                                             <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black uppercase ${sc.color}`}>{t(sc.labelKey)}</span>
                                         </div>
                                         <p className="text-xs text-slate-400">
-                                            ×{order.batch_multiplier} → {order.planned_output} {order.output_unit} · Coût: {Math.round(order.total_material_cost).toLocaleString()}
+                                            ×{order.batch_multiplier} → {order.planned_output} {order.output_unit} {trWeb('web_text.cout_364cef', '· Coût:')} {Math.round(order.total_material_cost).toLocaleString()}
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-2">
                                         {order.status === 'planned' && (
                                             <>
-                                                <button onClick={() => handleStartOrder(order)} className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 transition-all" title="Démarrer">
+                                                <button onClick={() => handleStartOrder(order)} className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 transition-all" title={trWeb('web_text.demarrer_f40d16', 'Démarrer')}>
                                                     <Play size={16} />
                                                 </button>
-                                                <button onClick={() => handleCancelOrder(order)} className="p-2 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-all" title="Annuler">
+                                                <button onClick={() => handleCancelOrder(order)} className="p-2 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-all" title={trWeb('web_text.annuler_49ba32', 'Annuler')}>
                                                     <XCircle size={16} />
                                                 </button>
                                             </>
@@ -417,10 +418,10 @@ export default function ProductionView({ onNavigate }: { onNavigate?: (page: str
                                         {order.status === 'in_progress' && (
                                             <>
                                                 <button onClick={() => { setSelectedOrder(order); setActualOutput(String(order.planned_output)); setShowCompleteModal(true); }}
-                                                    className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 transition-all" title="Terminer">
+                                                    className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 transition-all" title={trWeb('web_text.terminer_6bf1bd', 'Terminer')}>
                                                     <CheckCircle2 size={16} />
                                                 </button>
-                                                <button onClick={() => handleCancelOrder(order)} className="p-2 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-all" title="Annuler">
+                                                <button onClick={() => handleCancelOrder(order)} className="p-2 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-all" title={trWeb('web_text.annuler_49ba32', 'Annuler')}>
                                                     <XCircle size={16} />
                                                 </button>
                                             </>
@@ -468,7 +469,7 @@ export default function ProductionView({ onNavigate }: { onNavigate?: (page: str
                                     <div className="p-2 rounded-lg bg-emerald-500/10"><Leaf size={14} className="text-emerald-400" /></div>
                                     <div>
                                         <p className="font-semibold text-white text-sm">{p.name}</p>
-                                        <p className="text-xs text-slate-400">{formatCurrency(p.purchase_price)}/{p.unit || 'unité'} · Stock: {p.quantity}</p>
+                                        <p className="text-xs text-slate-400">{formatCurrency(p.purchase_price)}/{p.unit || trWeb('web_text.unite_d48fa2', 'unité')} · Stock: {p.quantity}</p>
                                     </div>
                                 </div>
                                 <span className={`px-2 py-1 rounded-lg text-xs font-bold ${p.quantity <= 0 ? 'bg-red-500/20 text-red-400' : p.quantity <= (p.min_stock || 5) ? 'bg-amber-500/20 text-amber-400' : 'bg-emerald-500/20 text-emerald-400'}`}>
@@ -485,13 +486,13 @@ export default function ProductionView({ onNavigate }: { onNavigate?: (page: str
                 <Modal onClose={() => setShowNewRecipe(false)}>
                     <div className="flex justify-between items-center mb-5">
                         <h2 className="text-lg font-black text-white">
-                            {editingRecipeId ? 'Modifier la fiche technique' : t('production.new_recipe', 'Nouvelle fiche technique')}
+                            {editingRecipeId ? trWeb('web_text.modifier_la_fiche_technique_f9c5b4', 'Modifier la fiche technique') : t('production.new_recipe', 'Nouvelle fiche technique')}
                         </h2>
                         <button onClick={() => setShowNewRecipe(false)} className="text-slate-400 hover:text-white"><XCircle size={22} /></button>
                     </div>
                     {error && <p className="mb-3 text-sm text-red-400 bg-red-500/10 rounded-xl px-3 py-2">{error}</p>}
                     <Field className="mb-4" label={t('production.recipe_name', 'Nom de la fiche technique')}>
-                        <input className={input} value={recipeName} onChange={e => setRecipeName(e.target.value)} placeholder="Ex. : Thiéboudienne, Baguette tradition" />
+                        <input className={input} value={recipeName} onChange={e => setRecipeName(e.target.value)} placeholder={trWeb('web_text.ex_thieboudienne_baguette_tradition_69645e', 'Ex. : Thiéboudienne, Baguette tradition')} />
                     </Field>
                     <Field className="mb-4" label={t('production.category', 'Catégorie')}>
                         <input className={input} value={recipeCategory} onChange={e => setRecipeCategory(e.target.value)} placeholder="Ex. : Plats, Grillades, Pains" />
@@ -512,7 +513,7 @@ export default function ProductionView({ onNavigate }: { onNavigate?: (page: str
                     <div className="mb-4 space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
                         <div className="flex items-center justify-between">
                             <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                                Ingrédients ({recipeIngredients.length})
+                                {trWeb('web_text.ingredients_c1419d', 'Ingrédients (')}{recipeIngredients.length})
                             </span>
                             <button
                                 type="button"
@@ -530,11 +531,10 @@ export default function ProductionView({ onNavigate }: { onNavigate?: (page: str
                                 }}
                                 className="inline-flex items-center gap-1 rounded-lg bg-primary/20 px-2.5 py-1 text-xs font-bold text-primary hover:bg-primary/30"
                             >
-                                <Plus size={13} /> Ajouter un ingrédient
-                            </button>
+                                <Plus size={13} /> {trWeb('web_text.ajouter_un_ingredient_9873d6', 'Ajouter un ingrédient')} </button>
                         </div>
                         {recipeIngredients.length === 0 ? (
-                            <p className="text-xs text-slate-500">Ajoutez les ingrédients pour calculer le coût matière et la marge réelle.</p>
+                            <p className="text-xs text-slate-500">{trWeb('web_text.ajoutez_les_ingredients_pour_calculer_le_eb8b64', 'Ajoutez les ingrédients pour calculer le coût matière et la marge réelle.')}</p>
                         ) : (
                             <div className="space-y-2">
                                 {recipeIngredients.map((ing, idx) => (
@@ -552,10 +552,10 @@ export default function ProductionView({ onNavigate }: { onNavigate?: (page: str
                                             }}
                                             className="col-span-6 rounded-lg border border-white/10 bg-[#1a2030] px-2 py-1.5 text-xs text-white outline-none"
                                         >
-                                            <option value="">Choisir un ingrédient…</option>
+                                            <option value="">{trWeb('web_text.choisir_un_ingredient_af82d5', 'Choisir un ingrédient…')}</option>
                                             {allCatalogProducts.map((p: any) => (
                                                 <option key={p.product_id} value={p.product_id}>
-                                                    {p.name}{p.product_type === 'raw_material' ? ' (Ingrédient)' : ''}
+                                                    {p.name}{p.product_type === 'raw_material' ? trWeb('web_text.ingredient_efafb9', '(Ingrédient)') : ''}
                                                 </option>
                                             ))}
                                         </select>
@@ -566,14 +566,14 @@ export default function ProductionView({ onNavigate }: { onNavigate?: (page: str
                                             value={ing.quantity}
                                             onChange={(e) => setRecipeIngredients((prev) => prev.map((row, i) => i === idx ? { ...row, quantity: Number(e.target.value) || 0 } : row))}
                                             className="col-span-3 rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-xs text-white outline-none"
-                                            placeholder="Qté"
+                                            placeholder={trWeb('web_text.qte_a47721', 'Qté')}
                                         />
                                         <input
                                             type="text"
                                             value={ing.unit}
                                             onChange={(e) => setRecipeIngredients((prev) => prev.map((row, i) => i === idx ? { ...row, unit: e.target.value } : row))}
                                             className="col-span-2 rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-xs text-white outline-none"
-                                            placeholder="Unité"
+                                            placeholder={trWeb('web_text.unite_388fd9', 'Unité')}
                                         />
                                         <button
                                             type="button"
@@ -589,11 +589,11 @@ export default function ProductionView({ onNavigate }: { onNavigate?: (page: str
                     </div>
 
                     <Field className="mb-4" label={t('production.instructions', 'Instructions (optionnel)')}>
-                        <textarea className={`${input} h-20 resize-none`} value={instructions} onChange={e => setInstructions(e.target.value)} placeholder="Étapes de préparation..." />
+                        <textarea className={`${input} h-20 resize-none`} value={instructions} onChange={e => setInstructions(e.target.value)} placeholder={trWeb('web_text.etapes_de_preparation_8463f2', 'Étapes de préparation...')} />
                     </Field>
                     <button onClick={handleSaveRecipe} disabled={submitting || !recipeName.trim()}
                         className="w-full py-3 bg-secondary hover:bg-secondary/80 disabled:opacity-50 text-white font-bold rounded-xl transition-all">
-                        {submitting ? '...' : editingRecipeId ? 'Enregistrer la fiche technique' : 'Créer la fiche technique'}
+                        {submitting ? '...' : editingRecipeId ? trWeb('web_text.enregistrer_la_fiche_technique_be4f16', 'Enregistrer la fiche technique') : trWeb('web_text.creer_la_fiche_technique_10f184', 'Créer la fiche technique')}
                     </button>
                 </Modal>
             )}

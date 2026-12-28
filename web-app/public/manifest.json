@@ -1,6 +1,7 @@
 {
     "name": "Stockman",
     "short_name": "Stockman",
+    "lang": "fr",
     "description": "Système de Gestion de Stock & POS Intelligent",
     "start_url": "/",
     "display": "standalone",

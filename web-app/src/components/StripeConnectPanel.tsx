@@ -11,6 +11,7 @@ import { AlertTriangle, CheckCircle2, CreditCard, ExternalLink, Loader2, Lock, R
 import { ecommerce as ecommerceApi, tapToPay as tapToPayApi, type StripeConnectStatus, type StripePaymentMethod, type TapToPayStatus } from '../services/api';
 import { useFeedback } from './ui/Feedback';
 import Button from './ui/Button';
+import { trWeb } from '../lib/webText';
 
 type BusyAction = 'onboarding' | 'dashboard' | 'enabled' | 'disconnect' | 'refresh' | `method:${string}` | null;
 
@@ -516,13 +517,12 @@ export default function StripeConnectPanel({ onStatusChange, onNotice, onOpenHar
                             <div className="min-w-0 max-w-2xl">
                                 <p className="flex items-center gap-2 text-sm font-black text-white">
                                     <Smartphone className="h-4 w-4 text-indigo-300" aria-hidden="true" />
-                                    Tap to Pay NFC sur mobile
-                                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                    {trWeb('web_text.tap_to_pay_nfc_sur_mobile_865956', 'Tap to Pay NFC sur mobile')} <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                                         ttpStatus.ready
                                             ? 'bg-emerald-500/20 text-emerald-200'
                                             : 'bg-amber-500/20 text-amber-200'
                                     }`}>
-                                        {ttpStatus.ready ? 'Prêt' : ttpStatus.merchant_enabled === false ? 'Désactivé' : 'À configurer'}
+                                        {ttpStatus.ready ? trWeb('web_text.pret_c5e3c2', 'Prêt') : ttpStatus.merchant_enabled === false ? trWeb('web_text.desactive_2d32fa', 'Désactivé') : trWeb('web_text.a_configurer_bde822', 'À configurer')}
                                     </span>
                                 </p>
                                 <p className="mt-1 text-xs leading-5 text-slate-300">{ttpStatus.reason_message}</p>
@@ -533,8 +533,7 @@ export default function StripeConnectPanel({ onStatusChange, onNotice, onOpenHar
                                     onClick={onOpenHardwareSettings}
                                     className="shrink-0 rounded-xl border border-indigo-400/40 bg-indigo-500/15 px-3 py-2 text-xs font-bold text-indigo-200 hover:bg-indigo-500/25"
                                 >
-                                    Régler dans Caisse &amp; Matériel
-                                </button>
+                                    {trWeb('web_text.regler_dans_caisse_materiel_57e088', 'Régler dans Caisse & Matériel')} </button>
                             )}
                         </div>
                     )}
@@ -547,9 +546,9 @@ export default function StripeConnectPanel({ onStatusChange, onNotice, onOpenHar
                             {stripeFees ? stripeFees.lines.map((line) => (
                                 <li key={line.label}>{line.label} : <strong>{line.fee}</strong>.</li>
                             )) : (
-                                <li>Les frais exacts dépendent de votre pays et des moyens activés : ils sont affichés dans votre espace Stripe avant l'activation.</li>
+                                <li>{trWeb('web_text.les_frais_exacts_dependent_de_votre_43c288', 'Les frais exacts dépendent de votre pays et des moyens activés : ils sont affichés dans votre espace Stripe avant l\'activation.')}</li>
                             )}
-                            {stripeFees && <li>{stripeFees.note} <a className="underline" href={stripeFees.source_url} target="_blank" rel="noreferrer">Tarifs Stripe</a> (relevés le {stripeFees.checked_at}).</li>}
+                            {stripeFees && <li>{stripeFees.note} <a className="underline" href={stripeFees.source_url} target="_blank" rel="noreferrer">Tarifs Stripe</a> {trWeb('web_text.releves_le_91ba9a', '(relevés le')} {stripeFees.checked_at}).</li>}
                             <li>{t('stripe_connect.money_responsibility', 'Vous restez le vendeur : remboursements, litiges clients, TVA et obligations légales de vos ventes vous incombent. Les remboursements se font depuis la commande, dans Stockman.')}</li>
                         </ul>
                     </div>

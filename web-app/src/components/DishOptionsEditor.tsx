@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
 import type { ProductComboComponent, ProductModifierGroup } from '../services/api';
+import { trWeb } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 interface Props {
     modifierGroups: ProductModifierGroup[];
@@ -19,6 +21,7 @@ export default function DishOptionsEditor({
     onChangeModifiers,
     onChangeCombos,
 }: Props) {
+    useTranslation();
     const [expanded, setExpanded] = useState(modifierGroups.length > 0 || comboComponents.length > 0);
     const [newGroupName, setNewGroupName] = useState('');
     const [optionDrafts, setOptionDrafts] = useState<
@@ -104,9 +107,9 @@ export default function DishOptionsEditor({
             >
                 <div>
                     <h3 className="text-sm font-black uppercase tracking-widest text-slate-300">
-                        Options, suppléments & formule ({modifierGroups.length + comboComponents.length})
+                        {trWeb('web_text.options_supplements_formule_2597e0', 'Options, suppléments & formule (')}{modifierGroups.length + comboComponents.length})
                     </h3>
-                    <p className="text-xs text-slate-500">Sauces, cuissons, suppléments payants ou boisson de formule (fast-food / restaurant)</p>
+                    <p className="text-xs text-slate-500">{trWeb('web_text.sauces_cuissons_supplements_payants_ou_boisson_1b65b6', 'Sauces, cuissons, suppléments payants ou boisson de formule (fast-food / restaurant)')}</p>
                 </div>
                 {expanded ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
             </button>
@@ -114,7 +117,7 @@ export default function DishOptionsEditor({
             {expanded && (
                 <div className="space-y-4 bg-white/[0.02] border border-white/10 rounded-2xl p-4">
                     <div className="space-y-3">
-                        <p className="text-xs font-bold uppercase text-slate-400">Options & Suppléments</p>
+                        <p className="text-xs font-bold uppercase text-slate-400">{trWeb('web_text.options_supplements_ab3670', 'Options & Suppléments')}</p>
                         {modifierGroups.map((group) => {
                             const draft = optionDrafts[group.id] || { name: '', price: '' };
                             return (
@@ -176,7 +179,7 @@ export default function DishOptionsEditor({
                                             type="text"
                                             value={draft.name}
                                             onChange={(e) => setOptionDrafts((prev) => ({ ...prev, [group.id]: { ...draft, name: e.target.value } }))}
-                                            placeholder="Ex. : Fromage, Sauce algérienne..."
+                                            placeholder={trWeb('web_text.ex_fromage_sauce_algerienne_41f8d6', 'Ex. : Fromage, Sauce algérienne...')}
                                             className="flex-1 min-w-[140px] bg-black/20 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white outline-none"
                                         />
                                         <input
@@ -196,7 +199,7 @@ export default function DishOptionsEditor({
                                             }
                                             className="max-w-[180px] bg-black/20 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white outline-none"
                                         >
-                                            <option value="">Aucun stock lié</option>
+                                            <option value="">{trWeb('web_text.aucun_stock_lie_fc6311', 'Aucun stock lié')}</option>
                                             {catalogProducts.slice(0, 60).map((prod) => (
                                                 <option key={prod.product_id} value={prod.product_id}>
                                                     {prod.name}
@@ -212,8 +215,8 @@ export default function DishOptionsEditor({
                                                 onChange={(e) =>
                                                     setOptionDrafts((prev) => ({ ...prev, [group.id]: { ...draft, linkedQty: e.target.value } }))
                                                 }
-                                                placeholder="Qté"
-                                                title="Quantité déstockée"
+                                                placeholder={trWeb('web_text.qte_a47721', 'Qté')}
+                                                title={trWeb('web_text.quantite_destockee_4861bf', 'Quantité déstockée')}
                                                 className="w-20 bg-black/20 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white outline-none"
                                             />
                                         )}
@@ -229,7 +232,7 @@ export default function DishOptionsEditor({
                                 type="text"
                                 value={newGroupName}
                                 onChange={(e) => setNewGroupName(e.target.value)}
-                                placeholder="Nouveau groupe (ex. : Sauces, Suppléments)"
+                                placeholder={trWeb('web_text.nouveau_groupe_ex_sauces_supplements_20b509', 'Nouveau groupe (ex. : Sauces, Suppléments)')}
                                 className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white outline-none"
                             />
                             <button type="button" onClick={addGroup} className="px-3 py-2 rounded-lg border border-primary/40 bg-primary/15 text-primary text-xs font-bold">
@@ -239,7 +242,7 @@ export default function DishOptionsEditor({
                     </div>
 
                     <div className="space-y-3 pt-2 border-t border-white/10">
-                        <p className="text-xs font-bold uppercase text-slate-400">Formule / Menu (déstocke la boisson ou accompagnement)</p>
+                        <p className="text-xs font-bold uppercase text-slate-400">{trWeb('web_text.formule_menu_destocke_la_boisson_ou_8cd8d0', 'Formule / Menu (déstocke la boisson ou accompagnement)')}</p>
                         {comboComponents.map((comp) => (
                             <div key={comp.id} className="rounded-xl border border-white/10 bg-white/5 p-3 space-y-2">
                                 <div className="flex items-center justify-between">
@@ -276,7 +279,7 @@ export default function DishOptionsEditor({
                                 type="text"
                                 value={newComboLabel}
                                 onChange={(e) => setNewComboLabel(e.target.value)}
-                                placeholder="Ex. : Boisson au choix, Accompagnement..."
+                                placeholder={trWeb('web_text.ex_boisson_au_choix_accompagnement_46c0ce', 'Ex. : Boisson au choix, Accompagnement...')}
                                 className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white outline-none"
                             />
                             <button type="button" onClick={addCombo} className="px-3 py-2 rounded-lg border border-sky-400/40 bg-sky-500/15 text-sky-300 text-xs font-bold">

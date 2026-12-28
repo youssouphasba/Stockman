@@ -38,6 +38,7 @@ import {
     MigrationTable,
     WebsiteImportJob,
 } from '../services/api';
+import { trWeb } from '../lib/webText';
 
 type Props = {
     isOpen: boolean;
@@ -81,51 +82,51 @@ const PREVIEW_INITIAL_LIMIT = 10;
 const EXPORT_GUIDES = [
     {
         name: 'Loyverse',
-        steps: [
-            'Ouvrez le Back Office Loyverse > Articles > Liste d’articles.',
-            'Cliquez sur « Exporter » pour récupérer le CSV (variantes, codes-barres et coûts inclus).',
-            'Pour les clients ou tickets : allez dans Clients > Exporter ou Rapports > Reçus > Exporter.',
-        ],
+        get steps() { return [
+            trWeb('web_text.ouvrez_le_back_office_loyverse_articles_693444', 'Ouvrez le Back Office Loyverse > Articles > Liste d’articles.'),
+            trWeb('web_text.cliquez_sur_exporter_pour_recuperer_le_3a027a', 'Cliquez sur « Exporter » pour récupérer le CSV (variantes, codes-barres et coûts inclus).'),
+            trWeb('web_text.pour_les_clients_ou_tickets_allez_1ee6ac', 'Pour les clients ou tickets : allez dans Clients > Exporter ou Rapports > Reçus > Exporter.'),
+        ]; },
     },
     {
         name: 'SumUp',
-        steps: [
-            'Connectez-vous à votre tableau de bord SumUp > Articles.',
-            'Ouvrez le menu « Plus » puis choisissez « Exporter les articles » (.xlsx ou .csv).',
-            'Pour l’historique : Ventes > Exporter le rapport des transactions.',
-        ],
+        get steps() { return [
+            trWeb('web_text.connectez_vous_a_votre_tableau_de_cb5e08', 'Connectez-vous à votre tableau de bord SumUp > Articles.'),
+            trWeb('web_text.ouvrez_le_menu_plus_puis_choisissez_1b7904', 'Ouvrez le menu « Plus » puis choisissez « Exporter les articles » (.xlsx ou .csv).'),
+            trWeb('web_text.pour_l_historique_ventes_exporter_le_66d1a1', 'Pour l’historique : Ventes > Exporter le rapport des transactions.'),
+        ]; },
     },
     {
         name: 'Zettle',
-        steps: [
-            'Allez sur my.zettle.com > Produits.',
-            'Cliquez sur « Exporter » pour télécharger votre catalogue avec variantes et TVA.',
-            'Pour les ventes : Rapports > Exporter les transactions au format Excel.',
-        ],
+        get steps() { return [
+            trWeb('web_text.allez_sur_my_zettle_com_produits_5b9c3e', 'Allez sur my.zettle.com > Produits.'),
+            trWeb('web_text.cliquez_sur_exporter_pour_telecharger_votre_7e2b2d', 'Cliquez sur « Exporter » pour télécharger votre catalogue avec variantes et TVA.'),
+            trWeb('web_text.pour_les_ventes_rapports_exporter_les_7fc1a0', 'Pour les ventes : Rapports > Exporter les transactions au format Excel.'),
+        ]; },
     },
     {
         name: 'Square',
-        steps: [
-            'Ouvrez le Tableau de bord Square > Articles > Catalogue.',
-            'Cliquez sur « Actions » puis « Exporter le catalogue » (.csv ou .xlsx).',
-            'Déposez directement le fichier : les variations et codes GTIN sont reconnus automatiquement.',
-        ],
+        get steps() { return [
+            trWeb('web_text.ouvrez_le_tableau_de_bord_square_b89a1b', 'Ouvrez le Tableau de bord Square > Articles > Catalogue.'),
+            trWeb('web_text.cliquez_sur_actions_puis_exporter_le_1aa81f', 'Cliquez sur « Actions » puis « Exporter le catalogue » (.csv ou .xlsx).'),
+            trWeb('web_text.deposez_directement_le_fichier_les_variations_6e1b19', 'Déposez directement le fichier : les variations et codes GTIN sont reconnus automatiquement.'),
+        ]; },
     },
     {
         name: 'Shopify / WooCommerce',
-        steps: [
-            'Shopify : Produits > Exporter > Tous les produits (CSV).',
-            'WooCommerce : Produits > Tous les produits > Exporter.',
-            'Les images HTTPS, variantes, prix et quantités sont repris automatiquement.',
-        ],
+        get steps() { return [
+            trWeb('web_text.shopify_produits_exporter_tous_les_produits_b187ba', 'Shopify : Produits > Exporter > Tous les produits (CSV).'),
+            trWeb('web_text.woocommerce_produits_tous_les_produits_exporter_ef46ed', 'WooCommerce : Produits > Tous les produits > Exporter.'),
+            trWeb('web_text.les_images_https_variantes_prix_et_42a92a', 'Les images HTTPS, variantes, prix et quantités sont repris automatiquement.'),
+        ]; },
     },
     {
         name: 'Cahier / WhatsApp',
-        steps: [
-            'Prenez une photo nette et bien éclairée de votre cahier ou copiez vos messages WhatsApp.',
-            'Vous pouvez envoyer jusqu’à 10 photos d’un coup, ou utiliser la dictée vocale.',
-            'Vérifiez toujours les montants lus avant de cliquer sur « Importer ».',
-        ],
+        get steps() { return [
+            trWeb('web_text.prenez_une_photo_nette_et_bien_79753d', 'Prenez une photo nette et bien éclairée de votre cahier ou copiez vos messages WhatsApp.'),
+            trWeb('web_text.vous_pouvez_envoyer_jusqu_a_10_12530b', 'Vous pouvez envoyer jusqu’à 10 photos d’un coup, ou utiliser la dictée vocale.'),
+            trWeb('web_text.verifiez_toujours_les_montants_lus_avant_96670f', 'Vérifiez toujours les montants lus avant de cliquer sur « Importer ».'),
+        ]; },
     },
 ];
 
@@ -332,7 +333,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
 
     const startRecording = async () => {
         if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-            notify("La dictée vocale n'est pas prise en charge par ce navigateur.", 'error');
+            notify(trWeb('web_text.la_dictee_vocale_n_est_pas_16ece3', 'La dictée vocale n\'est pas prise en charge par ce navigateur.'), 'error');
             return;
         }
         try {
@@ -360,7 +361,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                         setShowTextPanel(true);
                     }
                 } catch (err: any) {
-                    notify(err?.message || 'Transcription vocale impossible pour le moment.', 'error');
+                    notify(err?.message || trWeb('web_text.transcription_vocale_impossible_pour_le_moment_439bdb', 'Transcription vocale impossible pour le moment.'), 'error');
                 } finally {
                     setIsTranscribing(false);
                 }
@@ -369,7 +370,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
             recorder.start();
             setIsRecording(true);
         } catch {
-            notify("Autorisez l'accès au micro dans votre navigateur pour utiliser la dictée vocale.", 'error');
+            notify(trWeb('web_text.autorisez_l_acces_au_micro_dans_64e9c6', 'Autorisez l\'accès au micro dans votre navigateur pour utiliser la dictée vocale.'), 'error');
         }
     };
 
@@ -393,7 +394,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
             a.remove();
             URL.revokeObjectURL(url);
         } catch (err: any) {
-            notify(err?.message || 'Téléchargement du modèle impossible.', 'error');
+            notify(err?.message || trWeb('web_text.telechargement_du_modele_impossible_e4837d', 'Téléchargement du modèle impossible.'), 'error');
         } finally {
             setDownloadingTemplate(false);
         }
@@ -501,7 +502,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                     setStep('review');
                 } else if (job.status === 'failed') {
                     stopWebsitePolling();
-                    setWebsiteError(job.error || "L'analyse de ce site n'a pas abouti.");
+                    setWebsiteError(job.error || trWeb('web_text.l_analyse_de_ce_site_n_2fc1ca', 'L\'analyse de ce site n\'a pas abouti.'));
                     setWebsiteBlocked(Boolean(job.blocked));
                     setWebsiteJob(null);
                     setShowWebsitePanel(true);
@@ -509,7 +510,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                 }
             } catch (err: any) {
                 stopWebsitePolling();
-                setWebsiteError(err?.message || "Impossible de suivre l'analyse du site.");
+                setWebsiteError(err?.message || trWeb('web_text.impossible_de_suivre_l_analyse_du_3d62ee', 'Impossible de suivre l\'analyse du site.'));
                 setWebsiteBlocked(false);
                 setWebsiteJob(null);
                 setShowWebsitePanel(true);
@@ -523,12 +524,12 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
     const startWebsiteImport = async () => {
         const trimmedUrl = websiteUrl.trim();
         if (!trimmedUrl) {
-            setWebsiteError('Saisissez l’adresse de votre site web (exemple : https://maboutique.com).');
+            setWebsiteError(trWeb('web_text.saisissez_l_adresse_de_votre_site_544df4', 'Saisissez l’adresse de votre site web (exemple : https://maboutique.com).'));
             setWebsiteBlocked(false);
             return;
         }
         if (!websiteOwnerConfirmed) {
-            setWebsiteError('Confirmez que vous êtes propriétaire ou autorisé à importer les produits de ce site.');
+            setWebsiteError(trWeb('web_text.confirmez_que_vous_etes_proprietaire_ou_44f6c6', 'Confirmez que vous êtes propriétaire ou autorisé à importer les produits de ce site.'));
             setWebsiteBlocked(false);
             return;
         }
@@ -557,7 +558,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
             setStep('analyzing');
             pollWebsiteJob(started.job_id);
         } catch (err: any) {
-            setWebsiteError(err?.message || "Impossible de lancer l'analyse de ce site.");
+            setWebsiteError(err?.message || trWeb('web_text.impossible_de_lancer_l_analyse_de_03040a', 'Impossible de lancer l\'analyse de ce site.'));
             setWebsiteBlocked(false);
         } finally {
             setWebsiteStarting(false);
@@ -588,12 +589,12 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
             const count = updated.enriched_count || 0;
             notify(
                 count > 0
-                    ? `${count} fiche(s) produit enrichie(s) à partir du code-barres.`
-                    : 'Aucune nouvelle fiche trouvée pour ces codes-barres.',
+                    ? trWeb('web_text.fiche_s_produit_enrichie_s_a_233052', '{{v0}} fiche(s) produit enrichie(s) à partir du code-barres.', { v0: (count) })
+                    : trWeb('web_text.aucune_nouvelle_fiche_trouvee_pour_ces_7b87a6', 'Aucune nouvelle fiche trouvée pour ces codes-barres.'),
                 count > 0 ? 'success' : 'info',
             );
         } catch (err: any) {
-            notify(err?.message || 'Enrichissement par code-barres indisponible.', 'error');
+            notify(err?.message || trWeb('web_text.enrichissement_par_code_barres_indisponible_d99303', 'Enrichissement par code-barres indisponible.'), 'error');
         } finally {
             setEnrichingTable(null);
         }
@@ -741,7 +742,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
     const renderTextPanel = () => (
         <div className="space-y-2.5 rounded-2xl border border-white/10 bg-white/5 p-3.5">
             <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-bold text-white">Coller un texte ou dicter vos données</p>
+                <p className="text-xs font-bold text-white">{trWeb('web_text.coller_un_texte_ou_dicter_vos_8a2182', 'Coller un texte ou dicter vos données')}</p>
                 <button
                     type="button"
                     onClick={isRecording ? stopRecording : () => void startRecording()}
@@ -749,23 +750,21 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                     className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition-colors ${isRecording ? 'bg-rose-500 text-white animate-pulse' : 'bg-white/10 text-slate-200 hover:bg-white/20'}`}
                 >
                     {isTranscribing ? <Loader2 size={13} className="animate-spin" /> : isRecording ? <MicOff size={13} /> : <Mic size={13} />}
-                    {isTranscribing ? 'Transcription…' : isRecording ? 'Arrêter la dictée' : 'Dicter'}
+                    {isTranscribing ? 'Transcription…' : isRecording ? trWeb('web_text.arreter_la_dictee_8026b6', 'Arrêter la dictée') : 'Dicter'}
                 </button>
             </div>
             <textarea
                 rows={4}
                 value={freeText}
                 onChange={(e) => setFreeText(e.target.value)}
-                placeholder="Ex. une ligne par article, client ou dépense (texte copié depuis WhatsApp, Notes ou dicté à la voix)…"
+                placeholder={trWeb('web_text.ex_une_ligne_par_article_client_7500be', 'Ex. une ligne par article, client ou dépense (texte copié depuis WhatsApp, Notes ou dicté à la voix)…')}
                 className="w-full rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-primary focus:outline-none"
             />
             <div className="flex justify-end gap-2">
                 <Button variant="secondary" size="sm" onClick={() => setShowTextPanel(false)}>
-                    Fermer
-                </Button>
+                    {trWeb('web_text.fermer_5ab4ec', 'Fermer')} </Button>
                 <Button size="sm" disabled={!freeText.trim() || appendingFiles} loading={appendingFiles} onClick={() => void analyzeFreeText()}>
-                    <Sparkles size={14} /> Analyser ce texte
-                </Button>
+                    <Sparkles size={14} /> {trWeb('web_text.analyser_ce_texte_9f5e9f', 'Analyser ce texte')} </Button>
             </div>
         </div>
     );
@@ -788,7 +787,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                     type="button"
                     onClick={() => setShowWebsitePanel(false)}
                     className="text-slate-400 hover:text-white"
-                    aria-label="Fermer"
+                    aria-label={trWeb('web_text.fermer_5ab4ec', 'Fermer')}
                 >
                     <X size={16} />
                 </button>
@@ -817,11 +816,10 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                 </label>
             </div>
             <p className="text-[11px] leading-4 text-slate-400">
-                La plupart des sites ne publient pas les quantités exactes. Les articles indiqués « en stock » recevront cette quantité initiale (ajustable avant l’import ou en inventaire).
-            </p>
+                {trWeb('web_text.la_plupart_des_sites_ne_publient_6cf665', 'La plupart des sites ne publient pas les quantités exactes. Les articles indiqués « en stock » recevront cette quantité initiale (ajustable avant l’import ou en inventaire).')} </p>
             <div className="space-y-2 text-xs text-slate-200">
                 <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
-                    <span>Créer aussi les collections e-commerce</span>
+                    <span>{trWeb('web_text.creer_aussi_les_collections_e_commerce_6de832', 'Créer aussi les collections e-commerce')}</span>
                     <input
                         type="checkbox"
                         checked={websiteCreateCollections}
@@ -830,7 +828,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                     />
                 </label>
                 <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
-                    <span>Ne pas écraser les quantités déjà en stock lors d’une mise à jour</span>
+                    <span>{trWeb('web_text.ne_pas_ecraser_les_quantites_deja_cf11cf', 'Ne pas écraser les quantités déjà en stock lors d’une mise à jour')}</span>
                     <input
                         type="checkbox"
                         checked={websitePreserveStock}
@@ -867,8 +865,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                             }}
                             className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-500/20 px-2.5 py-1 font-bold text-amber-100 hover:bg-amber-500/30"
                         >
-                            <FileUp size={13} /> Importer un fichier CSV / Excel à la place
-                        </button>
+                            <FileUp size={13} /> {trWeb('web_text.importer_un_fichier_csv_excel_a_7fcefd', 'Importer un fichier CSV / Excel à la place')} </button>
                     )}
                 </div>
             )}
@@ -935,11 +932,10 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                 <div className="space-y-2 rounded-2xl border border-primary/30 bg-primary/5 p-4">
                     <div className="flex items-center justify-between">
                         <p className="text-sm font-bold text-white">
-                            {queuedFiles.length === 1 ? '1 document prêt à analyser' : `${queuedFiles.length} documents prêts à analyser`}
+                            {queuedFiles.length === 1 ? trWeb('web_text.1_document_pret_a_analyser_bfcb55', '1 document prêt à analyser') : trWeb('web_text.documents_prets_a_analyser_22b74e', '{{v0}} documents prêts à analyser', { v0: (queuedFiles.length) })}
                         </p>
                         <button type="button" onClick={() => setQueuedFiles([])} className="text-xs font-semibold text-rose-300 hover:text-rose-200">
-                            Tout retirer
-                        </button>
+                            {trWeb('web_text.tout_retirer_0dfabe', 'Tout retirer')} </button>
                     </div>
                     <div className="max-h-40 space-y-1.5 overflow-y-auto">
                         {queuedFiles.map((file, idx) => (
@@ -957,24 +953,22 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                     </div>
                     <Button className="w-full" onClick={() => void analyze(queuedFiles)}>
                         <Sparkles size={16} />
-                        {queuedFiles.length === 1 ? 'Analyser ce document' : `Analyser les ${queuedFiles.length} documents`}
+                        {queuedFiles.length === 1 ? trWeb('web_text.analyser_ce_document_5fb72d', 'Analyser ce document') : trWeb('web_text.analyser_les_documents_41b953', 'Analyser les {{v0}} documents', { v0: (queuedFiles.length) })}
                     </Button>
                 </div>
             )}
 
             <Button variant={queuedFiles.length > 0 ? 'secondary' : 'primary'} className="w-full" onClick={() => fileInput.current?.click()}>
                 <FileUp size={18} />
-                {queuedFiles.length > 0 ? 'Ajouter d’autres fichiers ou photos' : 'Choisir un ou plusieurs fichiers / photos'}
+                {queuedFiles.length > 0 ? trWeb('web_text.ajouter_d_autres_fichiers_ou_photos_56b321', 'Ajouter d’autres fichiers ou photos') : trWeb('web_text.choisir_un_ou_plusieurs_fichiers_photos_612df2', 'Choisir un ou plusieurs fichiers / photos')}
             </Button>
 
             <div className="grid gap-2 sm:grid-cols-2">
                 <Button variant="secondary" size="sm" onClick={() => setShowTextPanel((v) => !v)}>
-                    <Mic size={15} /> Texte ou dictée vocale
-                </Button>
+                    <Mic size={15} /> {trWeb('web_text.texte_ou_dictee_vocale_7111cd', 'Texte ou dictée vocale')} </Button>
                 {!adminTarget ? (
                     <Button variant="secondary" size="sm" loading={downloadingTemplate} onClick={() => void handleDownloadTemplate()}>
-                        <Download size={15} /> Télécharger le modèle Excel
-                    </Button>
+                        <Download size={15} /> {trWeb('web_text.telecharger_le_modele_excel_70a5a1', 'Télécharger le modèle Excel')} </Button>
                 ) : (
                     <Button variant="secondary" size="sm" onClick={() => setShowGuides((v) => !v)}>
                         <BookOpen size={15} /> Guides d’export
@@ -990,7 +984,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                     onClick={() => setShowGuides((v) => !v)}
                     className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-xs font-semibold text-slate-300 hover:bg-white/5"
                 >
-                    <span className="flex items-center gap-2"><BookOpen size={14} className="text-primary" /> Comment exporter depuis votre ancien logiciel ?</span>
+                    <span className="flex items-center gap-2"><BookOpen size={14} className="text-primary" /> {trWeb('web_text.comment_exporter_depuis_votre_ancien_logiciel_7dd5dc', 'Comment exporter depuis votre ancien logiciel ?')}</span>
                     {showGuides ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                 </button>
             )}
@@ -1009,7 +1003,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
             )}
 
             <p className="text-center text-xs text-slate-500">
-                Jusqu’à 10 fichiers ou photos par lot. {t('data_migration.formats')}
+                {trWeb('web_text.jusqu_a_10_fichiers_ou_photos_c79231', 'Jusqu’à 10 fichiers ou photos par lot.')} {t('data_migration.formats')}
             </p>
             {error && (
                 <div className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
@@ -1177,7 +1171,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                     <p className="min-w-0 flex-1 truncate font-semibold text-white">{table.name}</p>
                     {table.detected_source?.label && (
                         <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
-                            Export {table.detected_source.label}
+                            {trWeb('web_text.export_f3e4fa', 'Export')} {table.detected_source.label}
                         </span>
                     )}
                     <span className="text-xs text-slate-400">{t('data_migration.rows', { count: table.row_count })}</span>
@@ -1229,7 +1223,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                                             onClick={() => void changeOption(table, { duplicate_mode: mode })}
                                             className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${dupMode === mode ? 'bg-primary text-white' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
                                         >
-                                            {mode === 'skip' ? 'Ignorer les doublons' : 'Mettre à jour les existants'}
+                                            {mode === 'skip' ? trWeb('web_text.ignorer_les_doublons_fb2da5', 'Ignorer les doublons') : trWeb('web_text.mettre_a_jour_les_existants_8b2d23', 'Mettre à jour les existants')}
                                         </button>
                                     ))}
                                     {table.kind === 'products' && (
@@ -1240,13 +1234,12 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                                             className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-bold text-primary hover:bg-primary/20 disabled:opacity-50"
                                         >
                                             {enriching ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
-                                            Enrichir par codes-barres
-                                        </button>
+                                            {trWeb('web_text.enrichir_par_codes_barres_aef305', 'Enrichir par codes-barres')} </button>
                                     )}
                                 </div>
                                 {table.kind === 'products' && dupMode === 'update' && (
                                     <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-sky-400/20 bg-sky-500/5 px-2.5 py-1.5 text-xs text-slate-200">
-                                        <span>Ne pas écraser les quantités en stock</span>
+                                        <span>{trWeb('web_text.ne_pas_ecraser_les_quantites_en_324559', 'Ne pas écraser les quantités en stock')}</span>
                                         <input
                                             type="checkbox"
                                             checked={Boolean(table.preserve_stock_on_update)}
@@ -1261,8 +1254,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                         {table.kind === 'customers' && ((table.negative_debt_count || 0) > 0 || table.import_negative_debt_as_credit) && (
                             <label className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-xs text-slate-200 cursor-pointer">
                                 <span>
-                                    Convertir les soldes négatifs ({table.negative_debt_count || 0}) en avoirs clients
-                                </span>
+                                    {trWeb('web_text.convertir_les_soldes_negatifs_c3a111', 'Convertir les soldes négatifs (')}{table.negative_debt_count || 0}{trWeb('web_text.en_avoirs_clients_21ddd3', ') en avoirs clients')} </span>
                                 <input
                                     type="checkbox"
                                     checked={Boolean(table.import_negative_debt_as_credit)}
@@ -1285,7 +1277,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                                             }}
                                             className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition-colors ${errorsOnly ? 'border-amber-400 bg-amber-500/20 text-amber-200' : 'border-white/10 text-slate-300 hover:bg-white/10'}`}
                                         >
-                                            {errorsOnly ? 'Afficher toutes les lignes' : `Lignes à corriger uniquement (${errorRows.length})`}
+                                            {errorsOnly ? trWeb('web_text.afficher_toutes_les_lignes_7fbe97', 'Afficher toutes les lignes') : trWeb('web_text.lignes_a_corriger_uniquement_a03817', 'Lignes à corriger uniquement ({{v0}})', { v0: (errorRows.length) })}
                                         </button>
                                     )}
                                 </div>
@@ -1326,16 +1318,15 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                             <div className="flex items-center justify-between gap-2">
                                 <p className="text-xs font-bold text-slate-400">
                                     {errorsOnly
-                                        ? `Lignes à corriger (${baseRows.length})`
-                                        : `Aperçu détaillé (${baseRows.length}${table.row_count > baseRows.length ? ` sur ${table.row_count}` : ''})`}
+                                        ? trWeb('web_text.lignes_a_corriger_fa2b98', 'Lignes à corriger ({{v0}})', { v0: (baseRows.length) })
+                                        : trWeb('web_text.apercu_detaille_0112fb', 'Aperçu détaillé ({{v0}}{{v1}})', { v0: (baseRows.length), v1: (table.row_count > baseRows.length ? ` sur ${table.row_count}` : '') })}
                                 </p>
                                 <button
                                     type="button"
                                     onClick={() => startAddRow(table)}
                                     className="flex items-center gap-1 text-xs font-bold text-primary hover:underline"
                                 >
-                                    <Plus size={14} /> Ajouter une ligne
-                                </button>
+                                    <Plus size={14} /> {trWeb('web_text.ajouter_une_ligne_ba241f', 'Ajouter une ligne')} </button>
                             </div>
 
                             {addingRowTable === table.index && renderRowForm(
@@ -1378,7 +1369,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                                                             setEditingValues({ ...values });
                                                         }}
                                                         className="text-slate-400 hover:text-primary"
-                                                        aria-label="Modifier cette ligne"
+                                                        aria-label={trWeb('web_text.modifier_cette_ligne_390d3b', 'Modifier cette ligne')}
                                                     >
                                                         <Edit2 size={14} />
                                                     </button>
@@ -1386,7 +1377,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                                                         type="button"
                                                         onClick={() => void deleteRow(table.index, row_index)}
                                                         className="text-slate-400 hover:text-rose-400"
-                                                        aria-label="Retirer cette ligne"
+                                                        aria-label={trWeb('web_text.retirer_cette_ligne_8206f6', 'Retirer cette ligne')}
                                                     >
                                                         <Trash2 size={14} />
                                                     </button>
@@ -1413,7 +1404,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                                         className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
                                     >
                                         {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                                        {isExpanded ? 'Afficher moins' : `Voir les ${baseRows.length} lignes`}
+                                        {isExpanded ? trWeb('web_text.afficher_moins_efdc8c', 'Afficher moins') : trWeb('web_text.voir_les_lignes_00d4a6', 'Voir les {{v0}} lignes', { v0: (baseRows.length) })}
                                     </button>
                                 )}
                                 {!errorsOnly && table.row_count > baseRows.length && (
@@ -1422,7 +1413,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                                         onClick={() => void loadMoreRows(table)}
                                         className="text-xs font-semibold text-sky-300 hover:underline"
                                     >
-                                        Charger les lignes suivantes ({baseRows.length}/{table.row_count})
+                                        {trWeb('web_text.charger_les_lignes_suivantes_188bea', 'Charger les lignes suivantes (')}{baseRows.length}/{table.row_count})
                                     </button>
                                 )}
                             </div>
@@ -1443,11 +1434,10 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                     <div className="space-y-0.5">
                         <p className="font-bold">
                             Source : {draft.website_source_url}
-                            {draft.website_platform ? ` (${draft.website_platform === 'shopify' ? 'Shopify' : draft.website_platform === 'woocommerce' ? 'WooCommerce' : 'Site structuré'})` : ''}
+                            {draft.website_platform ? ` (${draft.website_platform === 'shopify' ? 'Shopify' : draft.website_platform === 'woocommerce' ? 'WooCommerce' : trWeb('web_text.site_structure_99d486', 'Site structuré')})` : ''}
                         </p>
                         <p className="text-sky-200/90">
-                            Les photos seront copiées durablement dans votre bibliothèque Stockman (WebP) lors de la validation.
-                            {draft.website_collections_count ? ` ${draft.website_collections_count} collection(s) e-commerce détectée(s).` : ''}
+                            {trWeb('web_text.les_photos_seront_copiees_durablement_dans_c1a283', 'Les photos seront copiées durablement dans votre bibliothèque Stockman (WebP) lors de la validation.')} {draft.website_collections_count ? trWeb('web_text.collection_s_e_commerce_detectee_s_2bb0a6', '{{v0}} collection(s) e-commerce détectée(s).', { v0: (draft.website_collections_count) }) : ''}
                         </p>
                     </div>
                 </div>
@@ -1463,11 +1453,9 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
             {(draft?.tables || []).map(renderTable)}
             <div className="grid gap-2 sm:grid-cols-2">
                 <Button variant="secondary" className="w-full" loading={appendingFiles} onClick={() => fileInput.current?.click()}>
-                    <Plus size={16} /> Ajouter des fichiers / photos
-                </Button>
+                    <Plus size={16} /> {trWeb('web_text.ajouter_des_fichiers_photos_7c98cf', 'Ajouter des fichiers / photos')} </Button>
                 <Button variant="secondary" className="w-full" onClick={() => setShowTextPanel((v) => !v)}>
-                    <Mic size={16} /> Ajouter du texte / dictée
-                </Button>
+                    <Mic size={16} /> {trWeb('web_text.ajouter_du_texte_dictee_26f8ef', 'Ajouter du texte / dictée')} </Button>
             </div>
             {showTextPanel && renderTextPanel()}
             <Button className="w-full" disabled={!canImport} onClick={() => void runImport()}>{t('data_migration.import_button')}</Button>
@@ -1526,9 +1514,9 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
         <Modal isOpen={isOpen} onClose={() => void requestClose()} title={modalTitle} maxWidth="2xl">
             {adminTarget && (
                 <div className="mb-4 rounded-xl border border-primary/30 bg-primary/10 px-3.5 py-2.5 text-xs text-slate-200">
-                    Mode concierge admin : les données seront importées dans{' '}
+                    {trWeb('web_text.mode_concierge_admin_les_donnees_seront_ae8b05', 'Mode concierge admin : les données seront importées dans')}{' '}
                     <strong className="text-white">{adminTarget.storeName || adminTarget.storeId}</strong>
-                    {adminTarget.merchantName ? <> pour <strong className="text-white">{adminTarget.merchantName}</strong></> : null}.
+                    {adminTarget.merchantName ? <> {trWeb('web_text.pour_03c988', 'pour')} <strong className="text-white">{adminTarget.merchantName}</strong></> : null}.
                 </div>
             )}
             {step === 'home' && renderHome()}
@@ -1537,16 +1525,15 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                     <div className="flex flex-col items-center gap-3 py-10 text-center">
                         <Loader2 size={32} className="animate-spin text-sky-400" />
                         <p className="font-bold text-white">{t('data_migration.website_analyzing_title', { defaultValue: 'Analyse de votre site en cours…' })}</p>
-                        <p className="text-sm text-sky-200">{websiteJob.stage || 'Connexion au site…'}</p>
+                        <p className="text-sm text-sky-200">{websiteJob.stage || trWeb('web_text.connexion_au_site_61390d', 'Connexion au site…')}</p>
                         {websiteJob.platform && (
                             <span className="rounded-full border border-sky-400/30 bg-sky-500/10 px-3 py-0.5 text-xs font-bold text-sky-300">
-                                {websiteJob.platform === 'shopify' ? 'Shopify' : websiteJob.platform === 'woocommerce' ? 'WooCommerce' : 'Site structuré'}
+                                {websiteJob.platform === 'shopify' ? 'Shopify' : websiteJob.platform === 'woocommerce' ? 'WooCommerce' : trWeb('web_text.site_structure_99d486', 'Site structuré')}
                             </span>
                         )}
                         {(websiteJob.discovered || 0) > 0 && (
                             <p className="text-xs text-slate-400">
-                                {websiteJob.extracted || 0} produit(s) lu(s) · {websiteJob.discovered} détecté(s)
-                            </p>
+                                {websiteJob.extracted || 0} produit(s) lu(s) · {websiteJob.discovered} {trWeb('web_text.detecte_s_82a3f6', 'détecté(s)')} </p>
                         )}
                         <p className="text-xs text-slate-500">{websiteJob.source_url}</p>
                         <Button

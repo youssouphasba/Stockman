@@ -2,11 +2,14 @@
 
 import React from 'react';
 import { studioThumbnail, type ThemeModelSummary } from '../lib/ecommerceAppearance';
+import { trWeb } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 // Miniature = vrai aperçu du haut de la page du modèle : en-tête, hero
 // photo dans sa vraie mise en page, rayons et produits de démonstration
 // du métier, aux couleurs et à la typographie du style.
 export default function StudioModelThumbnail({ model, large = false }: { model: ThemeModelSummary; large?: boolean }) {
+    useTranslation();
     const thumb = studioThumbnail(model);
     const demo = thumb.demo;
     const heading = demo?.heading || thumb.shortName;
@@ -18,7 +21,7 @@ export default function StudioModelThumbnail({ model, large = false }: { model: 
                 color: thumb.buttonStyle === 'outline' ? thumb.brand : '#FFFFFF',
                 border: thumb.buttonStyle === 'outline' ? `1.5px solid ${thumb.brand}` : undefined,
                 opacity: thumb.buttonStyle === 'soft' ? 0.92 : 1,
-            }}>Découvrir</span>
+            }}>{trWeb('web_text.decouvrir_8969b8', 'Découvrir')}</span>
     );
     const headingClass = `line-clamp-2 ${large ? (thumb.headingLarge ? 'text-3xl' : 'text-2xl') : (thumb.headingLarge ? 'text-[12px] sm:text-[14px]' : 'text-[11px] sm:text-[12px]')} font-black leading-[1.08] ${thumb.condensed ? 'uppercase tracking-tight' : ''}`;
     const headingStyle = { fontFamily: thumb.editorial ? 'Georgia, serif' : undefined } as React.CSSProperties;
@@ -37,7 +40,7 @@ export default function StudioModelThumbnail({ model, large = false }: { model: 
                     style={thumb.topBar === 'marquee'
                         ? { backgroundColor: thumb.brand, color: '#FFFFFF' }
                         : { backgroundColor: thumb.dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)', color: thumb.ink }}>
-                    {thumb.topBar === 'marquee' ? 'Commande en ligne · Retrait en boutique · Nouveautés' : 'Paiement sécurisé · Retrait en boutique · Livraison'}
+                    {thumb.topBar === 'marquee' ? trWeb('web_text.commande_en_ligne_retrait_en_boutique_69c6fe', 'Commande en ligne · Retrait en boutique · Nouveautés') : trWeb('web_text.paiement_securise_retrait_en_boutique_livraison_a1f1da', 'Paiement sécurisé · Retrait en boutique · Livraison')}
                 </div>
             )}
             <div className={`flex items-center gap-1.5 ${large ? 'px-5 pt-3' : 'px-2.5 pt-2'} ${thumb.headerCenter ? 'justify-center' : ''}`}>
@@ -46,9 +49,9 @@ export default function StudioModelThumbnail({ model, large = false }: { model: 
                 {!thumb.headerCenter && (
                     <>
                         <span className="flex-1" />
-                        <span className={`${large ? 'hidden text-[11px] sm:inline' : 'hidden text-[7px] sm:inline'} font-semibold opacity-60`}>Accueil</span>
-                        <span className={`${large ? 'hidden text-[11px] sm:inline' : 'hidden text-[7px] sm:inline'} font-semibold opacity-60`}>Catalogue</span>
-                        {thumb.showSearch && <span className={`${large ? 'text-[11px]' : 'hidden text-[7px] lg:inline'} font-semibold opacity-60`}>Rechercher</span>}
+                        <span className={`${large ? 'hidden text-[11px] sm:inline' : 'hidden text-[7px] sm:inline'} font-semibold opacity-60`}>{trWeb('web_text.accueil_a8ff8f', 'Accueil')}</span>
+                        <span className={`${large ? 'hidden text-[11px] sm:inline' : 'hidden text-[7px] sm:inline'} font-semibold opacity-60`}>{trWeb('web_text.catalogue_5a2410', 'Catalogue')}</span>
+                        {thumb.showSearch && <span className={`${large ? 'text-[11px]' : 'hidden text-[7px] lg:inline'} font-semibold opacity-60`}>{trWeb('web_text.rechercher_91f7d3', 'Rechercher')}</span>}
                     </>
                 )}
             </div>
@@ -80,8 +83,7 @@ export default function StudioModelThumbnail({ model, large = false }: { model: 
                     {thumb.showSearch && (
                         <div className={`mt-2 truncate border font-medium opacity-80 ${large ? 'px-4 py-2 text-xs' : 'px-2 py-1 text-[8px]'}`}
                             style={{ borderRadius: thumb.radius, borderColor: thumb.dark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.15)' }}>
-                            Rechercher un produit…
-                        </div>
+                            {trWeb('web_text.rechercher_un_produit_1e4e8d', 'Rechercher un produit…')} </div>
                     )}
                     <span className="mt-2 inline-block">{button}</span>
                 </div>

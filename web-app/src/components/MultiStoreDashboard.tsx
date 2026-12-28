@@ -24,6 +24,7 @@ import { useAnalyticsFilters } from '../contexts/AnalyticsFiltersContext';
 import KpiCard from './analytics/KpiCard';
 import AnalyticsKpiDetailsModal from './analytics/AnalyticsKpiDetailsModal';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
+import { trWeb, getWebLocale } from '../lib/webText';
 
 interface MultiStoreDashboardProps {
     user?: User | null;
@@ -31,9 +32,9 @@ interface MultiStoreDashboardProps {
 
 function formatCurrency(amount: number, currency = 'XOF') {
     try {
-        return new Intl.NumberFormat('fr-FR', { style: 'currency', currency, minimumFractionDigits: moneyFractionDigits(amount, currency), maximumFractionDigits: moneyFractionDigits(amount, currency) }).format(amount);
+        return new Intl.NumberFormat(getWebLocale(), { style: 'currency', currency, minimumFractionDigits: moneyFractionDigits(amount, currency), maximumFractionDigits: moneyFractionDigits(amount, currency) }).format(amount);
     } catch {
-        return `${amount.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
+        return `${amount.toLocaleString(getWebLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
     }
 }
 
@@ -63,8 +64,8 @@ export default function MultiStoreDashboard({ user }: MultiStoreDashboardProps) 
         supplier_id: filters.supplierId || undefined,
     };
     const periodLabel = hasCustomRange
-        ? `du ${new Date(filters.startDate).toLocaleDateString('fr-FR')} au ${new Date(filters.endDate).toLocaleDateString('fr-FR')}`
-        : `sur ${filters.days} jours`;
+        ? trWeb('web_text.du_au_cccdc5', 'du {{v0}} au {{v1}}', { v0: (new Date(filters.startDate).toLocaleDateString(getWebLocale())), v1: (new Date(filters.endDate).toLocaleDateString(getWebLocale())) })
+        : trWeb('web_text.sur_jours_bde187', 'sur {{v0}} jours', { v0: (filters.days) });
 
     const load = useCallback(async () => {
         const request = ++comparisonRequest.current;
@@ -77,7 +78,7 @@ export default function MultiStoreDashboard({ user }: MultiStoreDashboardProps) 
             if (request !== comparisonRequest.current) return;
             console.error(err);
             setStats(null);
-            setError("Impossible de charger la vue multi-boutiques.");
+            setError(trWeb('web_text.impossible_de_charger_la_vue_multi_26dde6', 'Impossible de charger la vue multi-boutiques.'));
         } finally {
             if (request === comparisonRequest.current) setLoading(false);
         }
@@ -159,7 +160,7 @@ export default function MultiStoreDashboard({ user }: MultiStoreDashboardProps) 
         return (
             <div className="mx-auto max-w-6xl p-6">
                 <div className="rounded-3xl border border-rose-500/20 bg-rose-500/10 p-6 text-rose-200">
-                    {error || "Impossible de charger la vue multi-boutiques."}
+                    {error || trWeb('web_text.impossible_de_charger_la_vue_multi_26dde6', 'Impossible de charger la vue multi-boutiques.')}
                 </div>
             </div>
         );
@@ -167,48 +168,48 @@ export default function MultiStoreDashboard({ user }: MultiStoreDashboardProps) 
 
     const multiStoreSteps: GuideStep[] = [
         {
-            title: 'Rôle de la vue multi-boutiques',
-            content: "Cet écran sert à piloter plusieurs boutiques dans une seule vue. Utilisez-le pour comparer les performances, repérer les écarts et décider rapidement où agir en priorité.",
+            title: trWeb('web_text.role_de_la_vue_multi_boutiques_2c9620', 'Rôle de la vue multi-boutiques'),
+            content: trWeb('web_text.cet_ecran_sert_a_piloter_plusieurs_125a5c', 'Cet écran sert à piloter plusieurs boutiques dans une seule vue. Utilisez-le pour comparer les performances, repérer les écarts et décider rapidement où agir en priorité.'),
         },
         {
-            title: 'Tenir compte des filtres globaux',
-            content: "Les chiffres affichés ici dépendent des filtres d'analyse actifs : période, boutique, catégorie ou fournisseur. Vérifiez toujours le contexte avant d'interpréter un écart ou de partager un chiffre consolidé.",
+            title: trWeb('web_text.tenir_compte_des_filtres_globaux_069891', 'Tenir compte des filtres globaux'),
+            content: trWeb('web_text.les_chiffres_affiches_ici_dependent_des_7de542', 'Les chiffres affichés ici dépendent des filtres d\'analyse actifs : période, boutique, catégorie ou fournisseur. Vérifiez toujours le contexte avant d\'interpréter un écart ou de partager un chiffre consolidé.'),
         },
         {
-            title: 'Lire les KPI consolidés',
-            content: "Les cartes du haut donnent une lecture globale du réseau : nombre de boutiques, chiffre d'affaires consolidé, ventes, stock valorisé, rotation, stocks bas, ruptures et stock dormant.",
+            title: trWeb('web_text.lire_les_kpi_consolides_644116', 'Lire les KPI consolidés'),
+            content: trWeb('web_text.les_cartes_du_haut_donnent_une_a131a3', 'Les cartes du haut donnent une lecture globale du réseau : nombre de boutiques, chiffre d\'affaires consolidé, ventes, stock valorisé, rotation, stocks bas, ruptures et stock dormant.'),
             details: [
-                { label: 'Cliquer sur une carte', description: "Ouvre le détail analytique correspondant pour aller au-delà du simple indicateur global.", type: 'button' },
-                { label: 'Hint sous la carte', description: "Précise la période ou le type de donnée affichée afin d'éviter une mauvaise lecture.", type: 'info' },
+                { label: trWeb('web_text.cliquer_sur_une_carte_9f0cb7', 'Cliquer sur une carte'), description: trWeb('web_text.ouvre_le_detail_analytique_correspondant_pour_5819a2', 'Ouvre le détail analytique correspondant pour aller au-delà du simple indicateur global.'), type: 'button' },
+                { label: trWeb('web_text.hint_sous_la_carte_8028e6', 'Hint sous la carte'), description: trWeb('web_text.precise_la_periode_ou_le_type_5660ce', 'Précise la période ou le type de donnée affichée afin d\'éviter une mauvaise lecture.'), type: 'info' },
             ],
         },
         {
-            title: 'Comparer les boutiques ligne par ligne',
-            content: "Le tableau principal affiche chaque boutique avec ses métriques essentielles. Utilisez-le pour identifier rapidement la meilleure performance, les points faibles et les écarts entre magasins.",
+            title: trWeb('web_text.comparer_les_boutiques_ligne_par_ligne_188104', 'Comparer les boutiques ligne par ligne'),
+            content: trWeb('web_text.le_tableau_principal_affiche_chaque_boutique_c901a3', 'Le tableau principal affiche chaque boutique avec ses métriques essentielles. Utilisez-le pour identifier rapidement la meilleure performance, les points faibles et les écarts entre magasins.'),
             details: [
-                { label: 'CA, ventes, panier, stock', description: "Ces indicateurs aident à comparer l'activité commerciale et la pression sur le stock.", type: 'card' },
-                { label: 'Stock bas et ruptures', description: "Permettent de repérer les boutiques qui nécessitent une action opérationnelle prioritaire.", type: 'card' },
+                { label: 'CA, ventes, panier, stock', description: trWeb('web_text.ces_indicateurs_aident_a_comparer_l_9abd55', 'Ces indicateurs aident à comparer l\'activité commerciale et la pression sur le stock.'), type: 'card' },
+                { label: trWeb('web_text.stock_bas_et_ruptures_d3ae67', 'Stock bas et ruptures'), description: trWeb('web_text.permettent_de_reperer_les_boutiques_qui_8541d6', 'Permettent de repérer les boutiques qui nécessitent une action opérationnelle prioritaire.'), type: 'card' },
             ],
         },
         {
-            title: 'Basculer la boutique active',
-            content: "Le bouton « Basculer » sert à faire d'une boutique la boutique active du compte. Utilisez-le quand vous voulez ensuite travailler directement dans ses écrans opérationnels avec le bon contexte.",
+            title: trWeb('web_text.basculer_la_boutique_active_db4bf6', 'Basculer la boutique active'),
+            content: trWeb('web_text.le_bouton_basculer_sert_a_faire_75ba91', 'Le bouton « Basculer » sert à faire d\'une boutique la boutique active du compte. Utilisez-le quand vous voulez ensuite travailler directement dans ses écrans opérationnels avec le bon contexte.'),
         },
         {
-            title: 'Ajouter une nouvelle boutique',
-            content: "Le bouton « Nouvelle boutique » ouvre une fenêtre simple pour créer un nouveau point de vente. Renseignez le nom, ajoutez l'adresse si vous l'avez, puis validez pour l'intégrer à votre organisation.",
+            title: trWeb('web_text.ajouter_une_nouvelle_boutique_552d95', 'Ajouter une nouvelle boutique'),
+            content: trWeb('web_text.le_bouton_nouvelle_boutique_ouvre_une_78e140', 'Le bouton « Nouvelle boutique » ouvre une fenêtre simple pour créer un nouveau point de vente. Renseignez le nom, ajoutez l\'adresse si vous l\'avez, puis validez pour l\'intégrer à votre organisation.'),
         },
         {
-            title: 'Ouvrir les détails analytiques',
-            content: "Quand vous cliquez sur un KPI, une fenêtre détaillée s'ouvre. Servez-vous-en pour obtenir les lignes explicatives et approfondir une variation avant de prendre une décision.",
+            title: trWeb('web_text.ouvrir_les_details_analytiques_6fff17', 'Ouvrir les détails analytiques'),
+            content: trWeb('web_text.quand_vous_cliquez_sur_un_kpi_3863c2', 'Quand vous cliquez sur un KPI, une fenêtre détaillée s\'ouvre. Servez-vous-en pour obtenir les lignes explicatives et approfondir une variation avant de prendre une décision.'),
         },
         {
-            title: "Utilisation de l'IA",
-            content: "L'IA multi-boutiques sert à comparer les magasins et à suggérer des transferts utiles. Elle reste un outil d'aide à la décision.",
+            title: trWeb('web_text.utilisation_de_l_ia_e1b549', 'Utilisation de l\'IA'),
+            content: trWeb('web_text.l_ia_multi_boutiques_sert_a_0c0d7a', 'L\'IA multi-boutiques sert à comparer les magasins et à suggérer des transferts utiles. Elle reste un outil d\'aide à la décision.'),
             details: [
-                { label: 'Benchmark boutiques', description: "Le benchmark apparaît quand au moins deux boutiques comparables sont disponibles dans le périmètre analysé.", type: 'card' },
-                { label: 'Rééquilibrage suggéré', description: "Les suggestions de transfert apparaissent seulement quand un déséquilibre de couverture stock est détecté entre boutiques.", type: 'card' },
-                { label: 'Validation opérationnelle', description: "Avant d'agir, vérifiez toujours la réalité terrain : stock physique, urgence locale et contraintes logistiques.", type: 'tip' },
+                { label: 'Benchmark boutiques', description: trWeb('web_text.le_benchmark_apparait_quand_au_moins_9b9c78', 'Le benchmark apparaît quand au moins deux boutiques comparables sont disponibles dans le périmètre analysé.'), type: 'card' },
+                { label: trWeb('web_text.reequilibrage_suggere_8557cb', 'Rééquilibrage suggéré'), description: trWeb('web_text.les_suggestions_de_transfert_apparaissent_seulem_22d3c2', 'Les suggestions de transfert apparaissent seulement quand un déséquilibre de couverture stock est détecté entre boutiques.'), type: 'card' },
+                { label: trWeb('web_text.validation_operationnelle_de8431', 'Validation opérationnelle'), description: trWeb('web_text.avant_d_agir_verifiez_toujours_la_40343e', 'Avant d\'agir, vérifiez toujours la réalité terrain : stock physique, urgence locale et contraintes logistiques.'), type: 'tip' },
             ],
         },
     ];
@@ -230,16 +231,15 @@ export default function MultiStoreDashboard({ user }: MultiStoreDashboardProps) 
                     onClick={() => setShowNewStore(true)}
                     className="text-sm"
                 >
-                    <Plus size={16} /> Nouvelle boutique
-                </Button>
+                    <Plus size={16} /> {trWeb('web_text.nouvelle_boutique_2a40a4', 'Nouvelle boutique')} </Button>
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
                 <KpiCard
                     icon={Store}
-                    label="Boutiques"
-                    value={(stats?.totals.store_count ?? 0).toLocaleString('fr-FR')}
-                    hint="Magasins inclus dans le benchmark"
+                    label={trWeb('web_text.boutiques_74c4f1', 'Boutiques')}
+                    value={(stats?.totals.store_count ?? 0).toLocaleString(getWebLocale())}
+                    hint={trWeb('web_text.magasins_inclus_dans_le_benchmark_625380', 'Magasins inclus dans le benchmark')}
                     onClick={() => openDetail('store_count')}
                 />
                 <KpiCard
@@ -253,8 +253,8 @@ export default function MultiStoreDashboard({ user }: MultiStoreDashboardProps) 
                 <KpiCard
                     icon={ShoppingCart}
                     label={t('multi_store_text.sales')}
-                    value={(stats?.totals.sales_count ?? 0).toLocaleString('fr-FR')}
-                    hint="Tickets sur la periode"
+                    value={(stats?.totals.sales_count ?? 0).toLocaleString(getWebLocale())}
+                    hint={trWeb('web_text.tickets_sur_la_periode_cf253f', 'Tickets sur la periode')}
                     onClick={() => openDetail('sales_count')}
                 />
                 <KpiCard
@@ -273,23 +273,23 @@ export default function MultiStoreDashboard({ user }: MultiStoreDashboardProps) 
                 />
                 <KpiCard
                     icon={AlertTriangle}
-                    label="Stocks bas"
-                    value={(stats?.totals.low_stock_count ?? 0).toLocaleString('fr-FR')}
+                    label={trWeb('web_text.stocks_bas_7d1459', 'Stocks bas')}
+                    value={(stats?.totals.low_stock_count ?? 0).toLocaleString(getWebLocale())}
                     hint="Produits a traiter"
                     onClick={() => openDetail('low_stock_count')}
                 />
                 <KpiCard
                     icon={Package}
-                    label="Ruptures"
-                    value={(stats?.totals.out_of_stock_count ?? 0).toLocaleString('fr-FR')}
+                    label={trWeb('web_text.ruptures_d11d4f', 'Ruptures')}
+                    value={(stats?.totals.out_of_stock_count ?? 0).toLocaleString(getWebLocale())}
                     hint="Produits a zero stock"
                     onClick={() => openDetail('out_of_stock_count')}
                 />
                 <KpiCard
                     icon={Clock3}
                     label="Stock dormant"
-                    value={(stats?.totals.dormant_products_count ?? 0).toLocaleString('fr-FR')}
-                    hint="Sans vente depuis 30 jours"
+                    value={(stats?.totals.dormant_products_count ?? 0).toLocaleString(getWebLocale())}
+                    hint={trWeb('web_text.sans_vente_depuis_30_jours_c9db16', 'Sans vente depuis 30 jours')}
                     onClick={() => openDetail('dormant_products_count')}
                 />
             </div>
@@ -297,7 +297,7 @@ export default function MultiStoreDashboard({ user }: MultiStoreDashboardProps) 
             <div className="bg-white/5 border border-white/10 rounded-2xl overflow-hidden">
                 <div className="px-6 py-4 border-b border-white/10 flex items-center gap-2">
                     <TrendingUp size={18} className="text-primary" />
-                    <h2 className="font-black text-white text-sm uppercase tracking-wider">Performance par Boutique</h2>
+                    <h2 className="font-black text-white text-sm uppercase tracking-wider">{trWeb('web_text.performance_par_boutique_4b1ab2', 'Performance par Boutique')}</h2>
                 </div>
 
                 <div className="divide-y divide-white/5">
@@ -318,7 +318,7 @@ export default function MultiStoreDashboard({ user }: MultiStoreDashboardProps) 
                                             <div className="flex items-center gap-2 mb-1">
                                                 <span className="font-black text-white">{store.store_name}</span>
                                                 {isActive && (
-                                                    <span className="text-[10px] bg-primary/20 text-primary px-2 py-0.5 rounded font-bold">Active</span>
+                                                    <span className="text-[10px] bg-primary/20 text-primary px-2 py-0.5 rounded font-bold">{trWeb('web_text.active_a733b8', 'Active')}</span>
                                                 )}
                                             </div>
                                             {store.address && (
@@ -331,35 +331,35 @@ export default function MultiStoreDashboard({ user }: MultiStoreDashboardProps) 
                                         <div className="flex flex-wrap items-center gap-6 text-sm">
                                             <div className="text-center">
                                                 <div className="font-black text-emerald-400">{formatCurrency(store.revenue, stats?.currency || user?.currency)}</div>
-                                                <div className="text-[10px] text-slate-500 uppercase">CA</div>
+                                                <div className="text-[10px] text-slate-500 uppercase">{trWeb('web_text.ca_09acbb', 'CA')}</div>
                                             </div>
                                             <div className="text-center">
                                                 <div className="font-black text-white">{store.sales_count}</div>
-                                                <div className="text-[10px] text-slate-500 uppercase">Ventes</div>
+                                                <div className="text-[10px] text-slate-500 uppercase">{trWeb('web_text.ventes_9087fc', 'Ventes')}</div>
                                             </div>
                                             <div className="text-center">
                                                 <div className="font-black text-white">{formatCurrency(store.average_ticket, stats?.currency || user?.currency)}</div>
-                                                <div className="text-[10px] text-slate-500 uppercase">Panier</div>
+                                                <div className="text-[10px] text-slate-500 uppercase">{trWeb('web_text.panier_cb4680', 'Panier')}</div>
                                             </div>
                                             <div className="text-center">
                                                 <div className="font-black text-white">{formatCurrency(store.stock_value, stats?.currency || user?.currency)}</div>
-                                                <div className="text-[10px] text-slate-500 uppercase">Stock</div>
+                                                <div className="text-[10px] text-slate-500 uppercase">{trWeb('web_text.stock_bcecf4', 'Stock')}</div>
                                             </div>
                                             <div className="text-center">
                                                 <div className="font-black text-white">{store.stock_turnover_ratio.toFixed(2)}x</div>
-                                                <div className="text-[10px] text-slate-500 uppercase">Rotation</div>
+                                                <div className="text-[10px] text-slate-500 uppercase">{trWeb('web_text.rotation_906fe5', 'Rotation')}</div>
                                             </div>
                                             <div className="text-center">
                                                 <div className="font-black text-white">{store.total_products}</div>
-                                                <div className="text-[10px] text-slate-500 uppercase">Produits</div>
+                                                <div className="text-[10px] text-slate-500 uppercase">{trWeb('web_text.produits_480004', 'Produits')}</div>
                                             </div>
                                             <div className="text-center">
                                                 <div className={`font-black ${store.low_stock_count > 0 ? 'text-amber-400' : 'text-slate-500'}`}>{store.low_stock_count}</div>
-                                                <div className="text-[10px] text-slate-500 uppercase">Stock bas</div>
+                                                <div className="text-[10px] text-slate-500 uppercase">{trWeb('web_text.stock_bas_d65c28', 'Stock bas')}</div>
                                             </div>
                                             <div className="text-center">
                                                 <div className={`font-black ${store.out_of_stock_count > 0 ? 'text-rose-400' : 'text-slate-500'}`}>{store.out_of_stock_count}</div>
-                                                <div className="text-[10px] text-slate-500 uppercase">Ruptures</div>
+                                                <div className="text-[10px] text-slate-500 uppercase">{trWeb('web_text.ruptures_d11d4f', 'Ruptures')}</div>
                                             </div>
                                         </div>
 
@@ -374,7 +374,7 @@ export default function MultiStoreDashboard({ user }: MultiStoreDashboardProps) 
                                         >
                                             {isActive ? <><Check size={12} /> Actuelle</> :
                                                 switching === store.store_id ? <RefreshCw size={12} className="animate-spin" /> :
-                                                    <><ArrowRight size={12} /> Basculer</>}
+                                                    <><ArrowRight size={12} /> {trWeb('web_text.basculer_ffc929', 'Basculer')}</>}
                                         </button>
                                     </div>
 
@@ -398,13 +398,13 @@ export default function MultiStoreDashboard({ user }: MultiStoreDashboardProps) 
             {showNewStore && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
                     <div className="w-full max-w-md rounded-3xl border border-white/10 bg-surface p-6 shadow-2xl">
-                        <h3 className="text-xl font-black text-white">Ajouter une boutique</h3>
-                        <p className="mt-2 text-sm text-slate-400">Creer un nouveau point de vente pour votre organisation.</p>
+                        <h3 className="text-xl font-black text-white">{trWeb('web_text.ajouter_une_boutique_d94745', 'Ajouter une boutique')}</h3>
+                        <p className="mt-2 text-sm text-slate-400">{trWeb('web_text.creer_un_nouveau_point_de_vente_3d4ec7', 'Creer un nouveau point de vente pour votre organisation.')}</p>
                         <div className="mt-5 space-y-3">
                             <input
                                 value={newStoreName}
                                 onChange={(event) => setNewStoreName(event.target.value)}
-                                placeholder="Nom de la boutique"
+                                placeholder={trWeb('web_text.nom_de_la_boutique_17b960', 'Nom de la boutique')}
                                 className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-white outline-none transition focus:border-primary/40"
                             />
                             <input
@@ -419,14 +419,13 @@ export default function MultiStoreDashboard({ user }: MultiStoreDashboardProps) 
                                 onClick={() => setShowNewStore(false)}
                                 className="rounded-2xl border border-white/10 px-4 py-2 text-sm font-bold text-slate-300 transition hover:bg-white/5"
                             >
-                                Annuler
-                            </button>
+                                {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                             <Button variant="primary" size="sm"
                                 onClick={handleCreateStore}
                                 disabled={creating || !newStoreName.trim()}
                                 className="text-sm"
                             >
-                                {creating ? 'Creation...' : 'Creer la boutique'}
+                                {creating ? 'Creation...' : trWeb('web_text.creer_la_boutique_d1d70d', 'Creer la boutique')}
                             </Button>
                         </div>
                     </div>
@@ -444,10 +443,10 @@ export default function MultiStoreDashboard({ user }: MultiStoreDashboardProps) 
                         <table className="w-full text-left text-sm">
                             <thead>
                                 <tr className="border-b border-white/10">
-                                    <th className="pb-3 text-[10px] font-black text-slate-500 uppercase tracking-widest">Boutique</th>
+                                    <th className="pb-3 text-[10px] font-black text-slate-500 uppercase tracking-widest">{trWeb('web_text.boutique_05236d', 'Boutique')}</th>
                                     <th className="pb-3 text-[10px] font-black text-slate-500 uppercase tracking-widest">CA 30j</th>
-                                    <th className="pb-3 text-[10px] font-black text-slate-500 uppercase tracking-widest">Marge brute</th>
-                                    <th className="pb-3 text-[10px] font-black text-slate-500 uppercase tracking-widest">Rotation</th>
+                                    <th className="pb-3 text-[10px] font-black text-slate-500 uppercase tracking-widest">{trWeb('web_text.marge_brute_72223e', 'Marge brute')}</th>
+                                    <th className="pb-3 text-[10px] font-black text-slate-500 uppercase tracking-widest">{trWeb('web_text.rotation_906fe5', 'Rotation')}</th>
                                     <th className="pb-3 text-[10px] font-black text-slate-500 uppercase tracking-widest">Score</th>
                                 </tr>
                             </thead>
@@ -457,7 +456,7 @@ export default function MultiStoreDashboard({ user }: MultiStoreDashboardProps) 
                                         <td className="py-3 pr-4">
                                             <span className="text-white font-bold">{s.store_name}</span>
                                             {s.rank_label === 'top' && <span className="ml-2 text-[9px] bg-emerald-500/10 text-emerald-400 px-1.5 py-0.5 rounded-full font-black">TOP</span>}
-                                            {s.rank_label === 'bottom' && <span className="ml-2 text-[9px] bg-rose-500/10 text-rose-400 px-1.5 py-0.5 rounded-full font-black">À améliorer</span>}
+                                            {s.rank_label === 'bottom' && <span className="ml-2 text-[9px] bg-rose-500/10 text-rose-400 px-1.5 py-0.5 rounded-full font-black">{trWeb('web_text.a_ameliorer_3b6042', 'À améliorer')}</span>}
                                         </td>
                                         <td className="py-3 pr-4 text-white font-semibold">{formatCurrency(s.revenue_30d)}</td>
                                         <td className="py-3 pr-4">
@@ -488,8 +487,8 @@ export default function MultiStoreDashboard({ user }: MultiStoreDashboardProps) 
                     <div className="flex items-center gap-3 mb-6">
                         <Repeat size={20} className="text-amber-400" />
                         <div>
-                            <h2 className="text-lg font-black text-white">Rééquilibrage suggéré</h2>
-                            <p className="text-xs text-slate-500">{rebalance.total_found} transfert(s) pour optimiser la couverture stock</p>
+                            <h2 className="text-lg font-black text-white">{trWeb('web_text.reequilibrage_suggere_8557cb', 'Rééquilibrage suggéré')}</h2>
+                            <p className="text-xs text-slate-500">{rebalance.total_found} {trWeb('web_text.transfert_s_pour_optimiser_la_couverture_6186a8', 'transfert(s) pour optimiser la couverture stock')}</p>
                         </div>
                     </div>
                     <div className="space-y-3">

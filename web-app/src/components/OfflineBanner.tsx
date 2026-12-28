@@ -2,8 +2,11 @@
 
 import React, { useState, useEffect } from 'react';
 import { WifiOff, Wifi, RefreshCw } from 'lucide-react';
+import { trWeb } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 export default function OfflineBanner() {
+    useTranslation();
     const [isOnline, setIsOnline] = useState(true);
     const [isVisible, setIsVisible] = useState(false);
 
@@ -44,10 +47,10 @@ export default function OfflineBanner() {
                     </div>
                     <div>
                         <p className="font-bold text-sm">
-                            {isOnline ? 'Connexion rétablie' : 'Vous êtes hors-ligne'}
+                            {isOnline ? trWeb('web_text.connexion_retablie_d0a6ca', 'Connexion rétablie') : trWeb('web_text.vous_etes_hors_ligne_df1fb8', 'Vous êtes hors-ligne')}
                         </p>
                         <p className="text-[10px] opacity-80 uppercase font-black tracking-widest">
-                            {isOnline ? 'Vos données vont être synchronisées' : 'Certaines fonctionnalités sont limitées'}
+                            {isOnline ? trWeb('web_text.vos_donnees_vont_etre_synchronisees_69842e', 'Vos données vont être synchronisées') : trWeb('web_text.certaines_fonctionnalites_sont_limitees_c8c8f3', 'Certaines fonctionnalités sont limitées')}
                         </p>
                     </div>
                 </div>

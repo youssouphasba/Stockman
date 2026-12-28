@@ -8,16 +8,19 @@ import { ai as aiApi, analytics as analyticsApi, AnalyticsStockAbc, AnalyticsSto
 import { useAnalyticsFilters } from '../contexts/AnalyticsFiltersContext';
 import KpiCard from './analytics/KpiCard';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
+import { trWeb, getWebLocale } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 function formatCurrency(amount: number, currency = 'XOF') {
     try {
-        return new Intl.NumberFormat('fr-FR', { style: 'currency', currency, minimumFractionDigits: moneyFractionDigits(amount || 0, currency), maximumFractionDigits: moneyFractionDigits(amount || 0, currency) }).format(amount || 0);
+        return new Intl.NumberFormat(getWebLocale(), { style: 'currency', currency, minimumFractionDigits: moneyFractionDigits(amount || 0, currency), maximumFractionDigits: moneyFractionDigits(amount || 0, currency) }).format(amount || 0);
     } catch {
-        return `${(amount || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
+        return `${(amount || 0).toLocaleString(getWebLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
     }
 }
 
 export default function AbcAnalysis() {
+    useTranslation();
     const [abcData, setAbcData] = useState<AnalyticsStockAbc | null>(null);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
@@ -32,8 +35,8 @@ export default function AbcAnalysis() {
         supplier_id: filters.supplierId || undefined,
     }), [filters.categoryId, filters.days, filters.endDate, filters.startDate, filters.storeId, filters.supplierId, hasCustomRange]);
     const periodLabel = hasCustomRange
-        ? `du ${new Date(filters.startDate).toLocaleDateString('fr-FR')} au ${new Date(filters.endDate).toLocaleDateString('fr-FR')}`
-        : `sur ${filters.days} jours`;
+        ? trWeb('web_text.du_au_cccdc5', 'du {{v0}} au {{v1}}', { v0: (new Date(filters.startDate).toLocaleDateString(getWebLocale())), v1: (new Date(filters.endDate).toLocaleDateString(getWebLocale())) })
+        : trWeb('web_text.sur_jours_bde187', 'sur {{v0}} jours', { v0: (filters.days) });
 
     const allProducts = abcData ? [
         ...(abcData.classes.A || []),
@@ -77,29 +80,29 @@ export default function AbcAnalysis() {
 
     const abcSteps: GuideStep[] = [
         {
-            title: 'Role de l analyse ABC',
-            content: 'L analyse ABC classe vos produits selon leur contribution au chiffre d affaires. Classe A : produits prioritaires, classe B : produits intermediaires, classe C : produits a faible contribution.',
+            title: trWeb('web_text.role_de_l_analyse_abc_9c7f3d', 'Role de l analyse ABC'),
+            content: trWeb('web_text.l_analyse_abc_classe_vos_produits_d820f4', 'L analyse ABC classe vos produits selon leur contribution au chiffre d affaires. Classe A : produits prioritaires, classe B : produits intermediaires, classe C : produits a faible contribution.'),
         },
         {
-            title: 'Cartes KPI et filtres rapides',
-            content: 'Les cartes en haut de l ecran servent aussi de filtres. Cliquez sur une carte pour limiter le tableau et les graphiques a la classe choisie.',
+            title: trWeb('web_text.cartes_kpi_et_filtres_rapides_7bef81', 'Cartes KPI et filtres rapides'),
+            content: trWeb('web_text.les_cartes_en_haut_de_l_f77f74', 'Les cartes en haut de l ecran servent aussi de filtres. Cliquez sur une carte pour limiter le tableau et les graphiques a la classe choisie.'),
             details: [
-                { label: 'CA analyse', description: 'Revient a la vue complete sur toute la selection.', type: 'card' as const },
-                { label: 'Produits classes', description: 'Affiche l ensemble des produits analyses.', type: 'card' as const },
-                { label: 'Classe A', description: 'Filtre les produits strategiques a securiser en priorite.', type: 'card' as const },
-                { label: 'Classe B', description: 'Filtre les produits intermediaires a optimiser.', type: 'card' as const },
-                { label: 'Classe C', description: 'Filtre les produits a faible rotation a reevaluer.', type: 'card' as const },
+                { label: 'CA analyse', description: trWeb('web_text.revient_a_la_vue_complete_sur_1eb9d5', 'Revient a la vue complete sur toute la selection.'), type: 'card' as const },
+                { label: 'Produits classes', description: trWeb('web_text.affiche_l_ensemble_des_produits_analyses_aa3512', 'Affiche l ensemble des produits analyses.'), type: 'card' as const },
+                { label: trWeb('web_text.classe_a_a13ed5', 'Classe A'), description: trWeb('web_text.filtre_les_produits_strategiques_a_securiser_31cdc4', 'Filtre les produits strategiques a securiser en priorite.'), type: 'card' as const },
+                { label: trWeb('web_text.classe_b_e9ccf9', 'Classe B'), description: trWeb('web_text.filtre_les_produits_intermediaires_a_optimiser_5c4937', 'Filtre les produits intermediaires a optimiser.'), type: 'card' as const },
+                { label: trWeb('web_text.classe_c_8accc8', 'Classe C'), description: trWeb('web_text.filtre_les_produits_a_faible_rotation_4390e1', 'Filtre les produits a faible rotation a reevaluer.'), type: 'card' as const },
             ],
         },
         {
-            title: 'Graphiques et tableau',
-            content: 'Les graphiques resument la structure de vos ventes, puis le tableau detaille chaque produit selon le filtre actif.',
+            title: trWeb('web_text.graphiques_et_tableau_0345de', 'Graphiques et tableau'),
+            content: trWeb('web_text.les_graphiques_resument_la_structure_de_f841ff', 'Les graphiques resument la structure de vos ventes, puis le tableau detaille chaque produit selon le filtre actif.'),
             details: [
-                { label: 'Graphique repartition des produits', description: 'Compare le nombre de references dans les classes A, B et C.', type: 'card' as const },
-                { label: 'Graphique poids du chiffre d affaires', description: 'Compare la contribution au chiffre d affaires de chaque classe.', type: 'card' as const },
-                { label: 'Barre de recherche', description: 'Filtre le tableau par nom de produit.', type: 'filter' as const },
-                { label: 'Filtres de classe', description: 'Conservent uniquement les classes A, B ou C dans la liste.', type: 'filter' as const },
-                { label: 'Colonne conseil', description: 'Affiche la recommandation de gestion du stock pour le produit.', type: 'tip' as const },
+                { label: trWeb('web_text.graphique_repartition_des_produits_713841', 'Graphique repartition des produits'), description: trWeb('web_text.compare_le_nombre_de_references_dans_d87adc', 'Compare le nombre de references dans les classes A, B et C.'), type: 'card' as const },
+                { label: trWeb('web_text.graphique_poids_du_chiffre_d_affaires_e2c4c2', 'Graphique poids du chiffre d affaires'), description: trWeb('web_text.compare_la_contribution_au_chiffre_d_e5bf63', 'Compare la contribution au chiffre d affaires de chaque classe.'), type: 'card' as const },
+                { label: trWeb('web_text.barre_de_recherche_351b8d', 'Barre de recherche'), description: trWeb('web_text.filtre_le_tableau_par_nom_de_20953a', 'Filtre le tableau par nom de produit.'), type: 'filter' as const },
+                { label: trWeb('web_text.filtres_de_classe_f1cd6b', 'Filtres de classe'), description: trWeb('web_text.conservent_uniquement_les_classes_a_b_8d7eca', 'Conservent uniquement les classes A, B ou C dans la liste.'), type: 'filter' as const },
+                { label: 'Colonne conseil', description: trWeb('web_text.affiche_la_recommandation_de_gestion_du_7a7514', 'Affiche la recommandation de gestion du stock pour le produit.'), type: 'tip' as const },
             ],
         },
     ];
@@ -118,26 +121,25 @@ export default function AbcAnalysis() {
             <header className="mb-10">
                 <h1 className="text-3xl font-bold text-white mb-2 flex items-center gap-3">
                     <BarChart3 className="text-primary" size={32} />
-                    Analyse ABC stock et rotation
-                </h1>
+                    {trWeb('web_text.analyse_abc_stock_et_rotation_0f6847', 'Analyse ABC stock et rotation')} </h1>
                 <p className="text-slate-400 max-w-2xl text-sm leading-relaxed">
-                    {`Classement dynamique ${periodLabel}, filtrable par magasin, categorie et fournisseur pour piloter les priorites de stock.`}
+                    {trWeb('web_text.classement_dynamique_filtrable_par_magasin_categ_402851', 'Classement dynamique {{v0}}, filtrable par magasin, categorie et fournisseur pour piloter les priorites de stock.', { v0: (periodLabel) })}
                 </p>
             </header>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5 mb-8">
-                <KpiCard icon={TrendingUp} label="CA analyse" value={formatCurrency(abcData?.totals.revenue || 0, abcData?.currency)} hint={selectedClass === 'all' ? 'Vue complete active' : 'Cliquer pour tout afficher'} onClick={() => setSelectedClass('all')} />
-                <KpiCard icon={Boxes} label="Produits classes" value={(abcData?.totals.product_count || 0).toLocaleString('fr-FR')} hint={selectedClass === 'all' ? 'Vue complete active' : 'Cliquer pour tout afficher'} onClick={() => setSelectedClass('all')} />
-                <KpiCard icon={BarChart3} label="Classe A" value={(abcData?.totals.class_a_count || 0).toLocaleString('fr-FR')} hint={selectedClass === 'A' ? 'Filtre actif' : 'Produits strategiques'} onClick={() => setSelectedClass('A')} />
-                <KpiCard icon={BarChart3} label="Classe B" value={(abcData?.totals.class_b_count || 0).toLocaleString('fr-FR')} hint={selectedClass === 'B' ? 'Filtre actif' : 'Produits a optimiser'} onClick={() => setSelectedClass('B')} />
-                <KpiCard icon={BarChart3} label="Classe C" value={(abcData?.totals.class_c_count || 0).toLocaleString('fr-FR')} hint={selectedClass === 'C' ? 'Filtre actif' : 'Faible rotation'} onClick={() => setSelectedClass('C')} />
+                <KpiCard icon={TrendingUp} label="CA analyse" value={formatCurrency(abcData?.totals.revenue || 0, abcData?.currency)} hint={selectedClass === 'all' ? 'Vue complete active' : trWeb('web_text.cliquer_pour_tout_afficher_68f8b1', 'Cliquer pour tout afficher')} onClick={() => setSelectedClass('all')} />
+                <KpiCard icon={Boxes} label="Produits classes" value={(abcData?.totals.product_count || 0).toLocaleString(getWebLocale())} hint={selectedClass === 'all' ? 'Vue complete active' : trWeb('web_text.cliquer_pour_tout_afficher_68f8b1', 'Cliquer pour tout afficher')} onClick={() => setSelectedClass('all')} />
+                <KpiCard icon={BarChart3} label={trWeb('web_text.classe_a_a13ed5', 'Classe A')} value={(abcData?.totals.class_a_count || 0).toLocaleString(getWebLocale())} hint={selectedClass === 'A' ? 'Filtre actif' : 'Produits strategiques'} onClick={() => setSelectedClass('A')} />
+                <KpiCard icon={BarChart3} label={trWeb('web_text.classe_b_e9ccf9', 'Classe B')} value={(abcData?.totals.class_b_count || 0).toLocaleString(getWebLocale())} hint={selectedClass === 'B' ? 'Filtre actif' : 'Produits a optimiser'} onClick={() => setSelectedClass('B')} />
+                <KpiCard icon={BarChart3} label={trWeb('web_text.classe_c_8accc8', 'Classe C')} value={(abcData?.totals.class_c_count || 0).toLocaleString(getWebLocale())} hint={selectedClass === 'C' ? 'Filtre actif' : 'Faible rotation'} onClick={() => setSelectedClass('C')} />
             </div>
 
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-10">
                 <div className="glass-card p-6">
                     <div className="mb-6">
-                        <h2 className="text-lg font-black text-white">Repartition des produits</h2>
-                        <p className="text-xs text-slate-400">Nombre de references par classe sur la periode filtree.</p>
+                        <h2 className="text-lg font-black text-white">{trWeb('web_text.repartition_des_produits_bf2d9b', 'Repartition des produits')}</h2>
+                        <p className="text-xs text-slate-400">{trWeb('web_text.nombre_de_references_par_classe_sur_da2aff', 'Nombre de references par classe sur la periode filtree.')}</p>
                     </div>
                     <div className="h-72">
                         <ResponsiveContainer width="100%" height="100%">
@@ -154,8 +156,8 @@ export default function AbcAnalysis() {
 
                 <div className="glass-card p-6">
                     <div className="mb-6">
-                        <h2 className="text-lg font-black text-white">Poids du chiffre d affaires</h2>
-                        <p className="text-xs text-slate-400">Contribution de chaque classe au chiffre d affaires total.</p>
+                        <h2 className="text-lg font-black text-white">{trWeb('web_text.poids_du_chiffre_d_affaires_90ebc2', 'Poids du chiffre d affaires')}</h2>
+                        <p className="text-xs text-slate-400">{trWeb('web_text.contribution_de_chaque_classe_au_chiffre_a546e7', 'Contribution de chaque classe au chiffre d affaires total.')}</p>
                     </div>
                     <div className="h-72">
                         <ResponsiveContainer width="100%" height="100%">
@@ -178,7 +180,7 @@ export default function AbcAnalysis() {
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={16} />
                             <input
                                 type="text"
-                                placeholder="Rechercher un produit..."
+                                placeholder={trWeb('web_text.rechercher_un_produit_0da008', 'Rechercher un produit...')}
                                 className="w-full bg-white/5 border border-white/10 rounded-xl pl-10 pr-4 py-2 text-white text-sm outline-none focus:border-primary/50"
                                 value={search}
                                 onChange={(event) => setSearch(event.target.value)}
@@ -186,10 +188,10 @@ export default function AbcAnalysis() {
                         </div>
                         <div className="flex flex-wrap gap-2">
                             {[
-                                { key: 'all', label: 'Toutes les classes' },
-                                { key: 'A', label: 'Classe A' },
-                                { key: 'B', label: 'Classe B' },
-                                { key: 'C', label: 'Classe C' },
+                                { key: 'all', label: trWeb('web_text.toutes_les_classes_ac8e54', 'Toutes les classes') },
+                                { key: 'A', label: trWeb('web_text.classe_a_a13ed5', 'Classe A') },
+                                { key: 'B', label: trWeb('web_text.classe_b_e9ccf9', 'Classe B') },
+                                { key: 'C', label: trWeb('web_text.classe_c_8accc8', 'Classe C') },
                             ].map((option) => (
                                 <button
                                     key={option.key}
@@ -215,31 +217,31 @@ export default function AbcAnalysis() {
                     <table className="w-full text-left">
                         <thead>
                             <tr className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500 border-b border-white/5">
-                                <th className="px-6 py-4">Produit</th>
+                                <th className="px-6 py-4">{trWeb('web_text.produit_ff673d', 'Produit')}</th>
                                 <th className="px-6 py-4">Classe</th>
-                                <th className="px-6 py-4">Ventes</th>
+                                <th className="px-6 py-4">{trWeb('web_text.ventes_9087fc', 'Ventes')}</th>
                                 <th className="px-6 py-4">CA genere</th>
-                                <th className="px-6 py-4">Stock actuel</th>
+                                <th className="px-6 py-4">{trWeb('web_text.stock_actuel_294a89', 'Stock actuel')}</th>
                                 <th className="px-6 py-4 text-right">Conseil</th>
                             </tr>
                         </thead>
                         <tbody className="text-sm">
                             {products.length === 0 ? (
                                 <tr>
-                                    <td colSpan={6} className="px-6 py-20 text-center text-slate-500 italic">Aucun produit classe sur cette selection.</td>
+                                    <td colSpan={6} className="px-6 py-20 text-center text-slate-500 italic">{trWeb('web_text.aucun_produit_classe_sur_cette_selection_5382c2', 'Aucun produit classe sur cette selection.')}</td>
                                 </tr>
                             ) : products.map((product: AnalyticsStockAbcItem) => (
                                 <tr key={product.product_id} className="border-b border-white/5 hover:bg-white/5 transition-colors group">
                                     <td className="px-6 py-4">
                                         <span className="text-white font-bold tracking-tight">{product.name}</span>
-                                        <div className="text-[10px] text-slate-500 mt-1">{(product.share_of_revenue * 100).toFixed(1)}% du CA</div>
+                                        <div className="text-[10px] text-slate-500 mt-1">{(product.share_of_revenue * 100).toFixed(1)}{trWeb('web_text.du_ca_df13a8', '% du CA')}</div>
                                     </td>
                                     <td className="px-6 py-4">
                                         <span className={`px-2 py-1 rounded text-[10px] font-black ${product.class === 'A' ? 'bg-emerald-500/10 text-emerald-400' : product.class === 'B' ? 'bg-primary/10 text-primary' : 'bg-white/5 text-slate-400'}`}>
                                             CLASSE {product.class}
                                         </span>
                                     </td>
-                                    <td className="px-6 py-4 text-white font-medium">{product.sales_count.toLocaleString('fr-FR')}</td>
+                                    <td className="px-6 py-4 text-white font-medium">{product.sales_count.toLocaleString(getWebLocale())}</td>
                                     <td className="px-6 py-4">
                                         <div className="font-black text-primary">{formatCurrency(product.revenue, abcData?.currency)}</div>
                                         <div className="text-[10px] text-slate-500">{formatCurrency(product.gross_profit, abcData?.currency)} de marge</div>
@@ -263,7 +265,7 @@ export default function AbcAnalysis() {
                         <Link2 size={20} className="text-primary" />
                         <div>
                             <h2 className="text-lg font-black text-white">Produits souvent achetes ensemble</h2>
-                            <p className="text-xs text-slate-500">{correlations.total_baskets} paniers analyses sur 90 jours · Lift ≥ 1.5×</p>
+                            <p className="text-xs text-slate-500">{correlations.total_baskets} {trWeb('web_text.paniers_analyses_sur_90_jours_lift_e18b3d', 'paniers analyses sur 90 jours · Lift ≥ 1.5×')}</p>
                         </div>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">

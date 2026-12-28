@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { X, Send, Megaphone, Users, Shield, MessageSquare, ExternalLink, Filter } from 'lucide-react';
 import Modal from './Modal';
 import { customers as customersApi } from '../services/api';
+import { trWeb } from '../lib/webText';
 
 interface CampaignModalProps {
     isOpen: boolean;
@@ -20,10 +21,10 @@ export default function CampaignModal({ isOpen, onClose }: CampaignModalProps) {
     const [sending, setSending] = useState(false);
 
     const Tiers = [
-        { id: 'all', label: 'Tous les clients', icon: Users, color: 'text-slate-400' },
-        { id: 'bronze', label: 'Bronze', icon: Shield, color: 'text-amber-700' },
-        { id: 'silver', label: 'Argent', icon: Shield, color: 'text-slate-300' },
-        { id: 'gold', label: 'Or', icon: Shield, color: 'text-amber-400' },
+        { id: 'all', label: trWeb('web_text.tous_les_clients_56f509', 'Tous les clients'), icon: Users, color: 'text-slate-400' },
+        { id: 'bronze', label: trWeb('web_text.bronze_af3102', 'Bronze'), icon: Shield, color: 'text-amber-700' },
+        { id: 'silver', label: trWeb('web_text.argent_9423f6', 'Argent'), icon: Shield, color: 'text-slate-300' },
+        { id: 'gold', label: trWeb('web_text.or_e72184', 'Or'), icon: Shield, color: 'text-amber-400' },
     ];
 
     useEffect(() => {
@@ -76,12 +77,11 @@ export default function CampaignModal({ isOpen, onClose }: CampaignModalProps) {
                 <div className="flex items-center gap-4 p-4 bg-primary/10 rounded-2xl border border-primary/20">
                     <Megaphone className="text-primary" size={24} />
                     <p className="text-xs text-slate-400">
-                        Envoyez un message WhatsApp personnalisé à vos segments de clientèle. Augmentez votre chiffre d'affaires en ciblant vos meilleurs clients.
-                    </p>
+                        {trWeb('web_text.envoyez_un_message_whatsapp_personnalise_a_4e1930', 'Envoyez un message WhatsApp personnalisé à vos segments de clientèle. Augmentez votre chiffre d\'affaires en ciblant vos meilleurs clients.')} </p>
                 </div>
 
                 <div className="space-y-3">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-4">1. Choisir la Cible</label>
+                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-4">{trWeb('web_text.1_choisir_la_cible_dd79f5', '1. Choisir la Cible')}</label>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                         {Tiers.map((t) => (
                             <button
@@ -101,20 +101,20 @@ export default function CampaignModal({ isOpen, onClose }: CampaignModalProps) {
 
                 <div className="space-y-3">
                     <div className="flex justify-between items-center px-4">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-500">2. Rédiger le Message</label>
-                        <span className="text-[10px] text-primary font-bold">{targetCustomers.length} clients ciblés</span>
+                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-500">{trWeb('web_text.2_rediger_le_message_c7f42a', '2. Rédiger le Message')}</label>
+                        <span className="text-[10px] text-primary font-bold">{targetCustomers.length} {trWeb('web_text.clients_cibles_d257f3', 'clients ciblés')}</span>
                     </div>
                     <textarea
                         rows={5}
                         className="w-full bg-white/5 border border-white/10 rounded-3xl p-6 text-white text-sm outline-none focus:border-primary/50 transition-all placeholder:text-slate-600 shadow-inner"
-                        placeholder="Ex: Bonjour {nom}, profitez de -10% sur toute la boutique ce weekend !"
+                        placeholder={trWeb('web_text.ex_bonjour_nom_profitez_de_10_b9d75a', 'Ex: Bonjour {nom}, profitez de -10% sur toute la boutique ce weekend !')}
                         value={message}
                         onChange={(e) => setMessage(e.target.value)}
                     />
                 </div>
 
                 <div className="space-y-3">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-4">Aperçu de la Cible</label>
+                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-4">{trWeb('web_text.apercu_de_la_cible_69d90c', 'Aperçu de la Cible')}</label>
                     <div className="max-h-48 md:max-h-56 overflow-y-auto custom-scrollbar pr-2 space-y-2">
                         {loading ? (
                             <div className="flex justify-center py-4">
@@ -123,7 +123,7 @@ export default function CampaignModal({ isOpen, onClose }: CampaignModalProps) {
                         ) : targetCustomers.length === 0 ? (
                             <div className="text-center py-8 bg-white/5 rounded-2xl border border-dashed border-white/10">
                                 <Filter size={24} className="mx-auto text-slate-700 mb-2" />
-                                <p className="text-xs text-slate-500 font-bold">Aucun client dans ce segment.</p>
+                                <p className="text-xs text-slate-500 font-bold">{trWeb('web_text.aucun_client_dans_ce_segment_97ca8b', 'Aucun client dans ce segment.')}</p>
                             </div>
                         ) : (
                             targetCustomers.slice(0, 10).map((c, idx) => (
@@ -134,7 +134,7 @@ export default function CampaignModal({ isOpen, onClose }: CampaignModalProps) {
                                         </div>
                                         <div>
                                             <p className="text-xs font-bold text-slate-300">{c.name}</p>
-                                            <p className="text-[10px] text-slate-500">{c.phone || 'Sans numéro'}</p>
+                                            <p className="text-[10px] text-slate-500">{c.phone || trWeb('web_text.sans_numero_385b85', 'Sans numéro')}</p>
                                         </div>
                                     </div>
                                     {c.phone && <MessageSquare size={14} className="text-emerald-500 opacity-50 group-hover:opacity-100 transition-opacity" />}
@@ -142,7 +142,7 @@ export default function CampaignModal({ isOpen, onClose }: CampaignModalProps) {
                             ))
                         )}
                         {targetCustomers.length > 10 && (
-                            <p className="text-[9px] text-center text-slate-600 font-bold uppercase py-2">Et {targetCustomers.length - 10} autres clients...</p>
+                            <p className="text-[9px] text-center text-slate-600 font-bold uppercase py-2">{trWeb('web_text.et_20fc51', 'Et')} {targetCustomers.length - 10} autres clients...</p>
                         )}
                     </div>
                 </div>
@@ -152,8 +152,7 @@ export default function CampaignModal({ isOpen, onClose }: CampaignModalProps) {
                         onClick={onClose}
                         className="flex-1 px-4 py-4 rounded-2xl border border-white/10 text-slate-400 font-bold hover:bg-white/5 transition-all text-sm"
                     >
-                        Annuler
-                    </button>
+                        {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                     <button
                         onClick={handleSend}
                         disabled={sending || !message || targetCustomers.length === 0}
@@ -164,8 +163,7 @@ export default function CampaignModal({ isOpen, onClose }: CampaignModalProps) {
                         ) : (
                             <>
                                 <Send size={18} />
-                                Lancer la Campagne
-                            </>
+                                {trWeb('web_text.lancer_la_campagne_feb40a', 'Lancer la Campagne')} </>
                         )}
                     </button>
                 </div>

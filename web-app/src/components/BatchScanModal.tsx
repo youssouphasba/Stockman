@@ -5,6 +5,7 @@ import { X, Scan, Trash2, Package, RefreshCw, Layers, CheckCircle2 } from 'lucid
 import { products as productsApi, replenishment as replenishmentApi } from '../services/api';
 import { Html5Qrcode, Html5QrcodeScannerState } from 'html5-qrcode';
 import { useTranslation } from 'react-i18next';
+import { trWeb } from '../lib/webText';
 
 interface Props {
     onClose: () => void;
@@ -111,7 +112,7 @@ export default function BatchScanModal({ onClose }: Props) {
                 setResult(res.message || `Commandes générées avec succès.`);
             }
         } catch (err: any) {
-            setError(err.message || 'Erreur lors du traitement.');
+            setError(err.message || trWeb('web_text.erreur_lors_du_traitement_633455', 'Erreur lors du traitement.'));
         } finally {
             setLoading(false);
         }
@@ -126,8 +127,7 @@ export default function BatchScanModal({ onClose }: Props) {
                 <div className="flex justify-between items-center p-6 border-b border-white/10">
                     <h3 className="text-lg font-black text-white uppercase tracking-tighter flex items-center gap-2">
                         <Layers size={20} className="text-primary" />
-                        Scan par Lot
-                    </h3>
+                        {trWeb('web_text.scan_par_lot_f35477', 'Scan par Lot')} </h3>
                     <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-lg text-slate-400 transition-colors">
                         <X size={20} />
                     </button>
@@ -141,8 +141,7 @@ export default function BatchScanModal({ onClose }: Props) {
                         </div>
                         <p className="text-white font-bold text-base">{result}</p>
                         <button onClick={onClose} className="btn-primary px-8 py-3 rounded-xl font-black uppercase tracking-widest">
-                            Fermer
-                        </button>
+                            {trWeb('web_text.fermer_5ab4ec', 'Fermer')} </button>
                     </div>
 
                 ) : phase === 'scan' ? (
@@ -152,8 +151,7 @@ export default function BatchScanModal({ onClose }: Props) {
                         {/* Keyboard wedge input */}
                         <div>
                             <label className="text-[10px] text-slate-500 font-black uppercase tracking-widest mb-2 block">
-                                Scanner ou saisir un code-barres (+ Entrée)
-                            </label>
+                                {trWeb('web_text.scanner_ou_saisir_un_code_barres_d5091d', 'Scanner ou saisir un code-barres (+ Entrée)')} </label>
                             <div className="flex gap-2">
                                 <input
                                     ref={inputRef}
@@ -161,7 +159,7 @@ export default function BatchScanModal({ onClose }: Props) {
                                     value={inputValue}
                                     onChange={e => setInputValue(e.target.value)}
                                     onKeyDown={handleInputKeyDown}
-                                    placeholder="Code SKU ou EAN..."
+                                    placeholder={trWeb('web_text.code_sku_ou_ean_f9162b', 'Code SKU ou EAN...')}
                                     className="flex-1 bg-white/5 border border-white/10 rounded-xl p-3 text-white focus:border-primary/50 outline-none font-mono text-sm"
                                     autoFocus
                                 />
@@ -184,7 +182,7 @@ export default function BatchScanModal({ onClose }: Props) {
                                 }`}
                         >
                             <Scan size={16} />
-                            {cameraActive ? 'Arrêter la caméra' : 'Activer la caméra'}
+                            {cameraActive ? trWeb('web_text.arreter_la_camera_6872a3', 'Arrêter la caméra') : trWeb('web_text.activer_la_camera_65105d', 'Activer la caméra')}
                         </button>
 
                         {error && (
@@ -205,22 +203,19 @@ export default function BatchScanModal({ onClose }: Props) {
                         <div>
                             <div className="flex justify-between items-center mb-3">
                                 <span className="text-sm font-black text-white uppercase tracking-widest">
-                                    {scannedCodes.length} article(s) scanné(s)
-                                </span>
+                                    {scannedCodes.length} {trWeb('web_text.article_s_scanne_s_7ec4b5', 'article(s) scanné(s)')} </span>
                                 {scannedCodes.length > 0 && (
                                     <button
                                         onClick={() => setScannedCodes([])}
                                         className="text-xs text-rose-400 hover:text-rose-300 font-bold"
                                     >
-                                        Tout effacer
-                                    </button>
+                                        {trWeb('web_text.tout_effacer_e3b182', 'Tout effacer')} </button>
                                 )}
                             </div>
                             <div className="space-y-2 max-h-52 overflow-y-auto custom-scrollbar">
                                 {scannedCodes.length === 0 ? (
                                     <p className="text-center text-slate-500 text-sm italic py-6">
-                                        Aucun article. Connectez un lecteur USB ou activez la caméra.
-                                    </p>
+                                        {trWeb('web_text.aucun_article_connectez_un_lecteur_usb_65d6e4', 'Aucun article. Connectez un lecteur USB ou activez la caméra.')} </p>
                                 ) : (
                                     scannedCodes.map(code => (
                                         <div key={code} className="flex items-center justify-between p-3 bg-white/5 rounded-lg border border-white/5">
@@ -256,12 +251,12 @@ export default function BatchScanModal({ onClose }: Props) {
                         <div className="text-center py-2">
                             <span className="text-5xl font-black text-primary">{scannedCodes.length}</span>
                             <p className="text-slate-400 text-sm mt-1">
-                                article{scannedCodes.length > 1 ? 's' : ''} identifié{scannedCodes.length > 1 ? 's' : ''}
+                                article{scannedCodes.length > 1 ? 's' : ''} {trWeb('web_text.identifie_c7ac53', 'identifié')}{scannedCodes.length > 1 ? 's' : ''}
                             </p>
                         </div>
 
                         <div className="space-y-3">
-                            <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Choisir une action</p>
+                            <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{trWeb('web_text.choisir_une_action_c17f13', 'Choisir une action')}</p>
 
                             <button
                                 onClick={() => setAction('inventory')}
@@ -271,8 +266,8 @@ export default function BatchScanModal({ onClose }: Props) {
                                     <Package size={22} className="text-emerald-400" />
                                 </div>
                                 <div className="flex-1">
-                                    <p className="font-black text-white text-sm">Inventaire rapide</p>
-                                    <p className="text-xs text-slate-400 mt-0.5">Confirmer l'existence de ces articles en stock (+1 unité chacun)</p>
+                                    <p className="font-black text-white text-sm">{trWeb('web_text.inventaire_rapide_25cdce', 'Inventaire rapide')}</p>
+                                    <p className="text-xs text-slate-400 mt-0.5">{trWeb('web_text.confirmer_l_existence_de_ces_articles_aa56e7', 'Confirmer l\'existence de ces articles en stock (+1 unité chacun)')}</p>
                                 </div>
                                 {action === 'inventory' && (
                                     <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center shrink-0">
@@ -289,8 +284,8 @@ export default function BatchScanModal({ onClose }: Props) {
                                     <RefreshCw size={22} className="text-amber-400" />
                                 </div>
                                 <div className="flex-1">
-                                    <p className="font-black text-white text-sm">Réapprovisionnement auto</p>
-                                    <p className="text-xs text-slate-400 mt-0.5">Générer des commandes fournisseurs pour les produits en rupture</p>
+                                    <p className="font-black text-white text-sm">{trWeb('web_text.reapprovisionnement_auto_e3f614', 'Réapprovisionnement auto')}</p>
+                                    <p className="text-xs text-slate-400 mt-0.5">{trWeb('web_text.generer_des_commandes_fournisseurs_pour_les_e5e5d0', 'Générer des commandes fournisseurs pour les produits en rupture')}</p>
                                 </div>
                                 {action === 'replenish' && (
                                     <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center shrink-0">
@@ -311,8 +306,7 @@ export default function BatchScanModal({ onClose }: Props) {
                                 onClick={() => setPhase('scan')}
                                 className="flex-1 py-3 rounded-xl border border-white/10 text-slate-300 font-bold hover:bg-white/5 transition-all"
                             >
-                                Retour
-                            </button>
+                                {trWeb('web_text.retour_e5befb', 'Retour')} </button>
                             <button
                                 onClick={processBatch}
                                 disabled={!action || loading}
@@ -323,7 +317,7 @@ export default function BatchScanModal({ onClose }: Props) {
                                         <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                                         Traitement...
                                     </span>
-                                ) : 'Appliquer'}
+                                ) : trWeb('web_text.appliquer_a4d661', 'Appliquer')}
                             </button>
                         </div>
                     </div>

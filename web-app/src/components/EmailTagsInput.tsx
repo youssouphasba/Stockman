@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react';
 import { Plus, X } from 'lucide-react';
+import { trWeb } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
 
@@ -20,6 +22,7 @@ export default function EmailTagsInput({
     ariaLabel = 'Adresses e-mail destinataires',
     disabled = false,
 }: EmailTagsInputProps) {
+    useTranslation();
     const [draft, setDraft] = useState('');
     const [error, setError] = useState<string | null>(null);
 
@@ -127,7 +130,7 @@ export default function EmailTagsInput({
                         onBlur={() => {
                             if (draft.trim()) commitTokens(draft);
                         }}
-                        placeholder={emails.length === 0 ? placeholder : 'Ajouter une autre adresse…'}
+                        placeholder={emails.length === 0 ? placeholder : trWeb('web_text.ajouter_une_autre_adresse_1d2b12', 'Ajouter une autre adresse…')}
                         aria-label={ariaLabel}
                         aria-invalid={Boolean(error)}
                         className="min-w-0 flex-1 bg-transparent py-0.5 text-sm text-white outline-none placeholder:text-slate-500"
@@ -141,14 +144,12 @@ export default function EmailTagsInput({
                             className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-primary/20 px-2 py-1 text-xs font-bold text-primary transition-colors hover:bg-primary/30"
                         >
                             <Plus size={13} />
-                            Ajouter
-                        </button>
+                            {trWeb('web_text.ajouter_87c57e', 'Ajouter')} </button>
                     ) : null}
                 </div>
             </div>
             <p className="text-[11px] text-slate-500">
-                Appuyez sur Entrée, virgule ou espace pour ajouter une adresse.
-            </p>
+                {trWeb('web_text.appuyez_sur_entree_virgule_ou_espace_d08759', 'Appuyez sur Entrée, virgule ou espace pour ajouter une adresse.')} </p>
             {error ? (
                 <p role="alert" className="text-xs font-semibold text-rose-400">
                     {error}

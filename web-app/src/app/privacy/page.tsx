@@ -4,21 +4,25 @@ import { useState, useEffect } from 'react';
 import { legal } from '@/services/api';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
+import { useTranslation } from 'react-i18next';
+import { trWeb } from '../../lib/webText';
 
 export default function PrivacyPage() {
   const [content, setContent] = useState('');
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const { i18n } = useTranslation();
+  const lang = (i18n.resolvedLanguage || i18n.language || 'fr').split('-')[0];
 
   useEffect(() => {
-    legal.getPrivacy('fr')
+    legal.getPrivacy(lang)
       .then((res) => {
         setContent(res.content || '');
         setUpdatedAt(res.updated_at || null);
       })
       .catch(() => setContent('Impossible de charger la politique de confidentialité.'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [lang]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -28,16 +32,14 @@ export default function PrivacyPage() {
           className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors mb-8"
         >
           <ArrowLeft size={16} />
-          Retour
-        </Link>
+          {trWeb('web_text.retour_e5befb', 'Retour')} </Link>
 
         <div className="glass-card p-8 md:p-10">
           <h1 className="text-2xl font-black text-white mb-2">
-            Politique de Confidentialité
-          </h1>
+            {trWeb('web_text.politique_de_confidentialite_a8ebb0', 'Politique de Confidentialité')} </h1>
           {updatedAt && (
             <p className="text-xs text-slate-500 mb-6">
-              Dernière mise à jour : {new Date(updatedAt).toLocaleDateString('fr-FR', { year: 'numeric', month: 'long', day: 'numeric' })}
+              {trWeb('web_text.derniere_mise_a_jour_adb8af', 'Dernière mise à jour :')} {new Date(updatedAt).toLocaleDateString(lang, { year: 'numeric', month: 'long', day: 'numeric' })}
             </p>
           )}
 
@@ -54,8 +56,7 @@ export default function PrivacyPage() {
 
         <div className="text-center mt-8">
           <Link href="/terms" className="text-sm text-primary hover:underline">
-            ← Voir les Conditions Générales d&apos;Utilisation
-          </Link>
+            {trWeb('web_text.voir_les_conditions_generales_d_utilisation_e5c6b8', '← Voir les Conditions Générales d\'Utilisation')} </Link>
         </div>
       </div>
     </div>

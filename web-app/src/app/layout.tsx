@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     default: "Stockman - Back-Office Enterprise",
     template: "%s | Stockman",
   },
-  description: "Le back-office web pour business : stock, caisse, comptabilite, CRM. Plan Enterprise - essai gratuit 1 mois.",
+  description: "Le back-office web pour business : stock, caisse, comptabilité, CRM. Plan Enterprise - essai gratuit 1 mois.",
   manifest: "/manifest.json",
   icons: {
     apple: "/apple-touch-icon.png",
@@ -40,7 +40,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){var t='light';try{var s=localStorage.getItem('stockman_theme');if(s==='dark'||s==='light')t=s}catch(e){}document.documentElement.setAttribute('data-theme',t)})()`,
+            __html: `(function(){var t='light';try{var s=localStorage.getItem('stockman_theme');if(s==='dark'||s==='light')t=s;var l=localStorage.getItem('stockman_language');if(l){document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr'}}catch(e){}document.documentElement.setAttribute('data-theme',t)})()`,
           }}
         />
       </head>

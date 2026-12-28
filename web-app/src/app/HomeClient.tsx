@@ -12,6 +12,7 @@ import ExecutiveDashboard from "../components/ExecutiveDashboard";
 import TrialBanner from "../components/TrialBanner";
 import EcommerceSetupInvitation, { canOfferEcommerceSetupOnWeb } from "../components/EcommerceSetupInvitation";
 import WebsiteImportBanner from "../components/WebsiteImportBanner";
+import { trWeb, getWebLocale } from '../lib/webText';
 
 // Lazy-loaded tabs: only fetched when the user opens that section.
 // Keeps the initial JS bundle small — first paint no longer ships
@@ -384,7 +385,7 @@ export default function Home() {
       const session = await subscription.stripeCheckout(plan);
       window.location.href = session.checkout_url;
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Impossible d'ouvrir le paiement Stripe. Vérifiez votre compte de facturation.");
+      setError(err instanceof ApiError ? err.message : trWeb('web_text.impossible_d_ouvrir_le_paiement_stripe_20ee8c', 'Impossible d\'ouvrir le paiement Stripe. Vérifiez votre compte de facturation.'));
       setCheckoutLoadingPlan(null);
     }
   }, []);
@@ -418,7 +419,7 @@ export default function Home() {
         cancelled = true;
         clearQueryParam('demo');
         setDemoBootLoading(false);
-        setError("La préparation de la démo a pris trop de temps. Veuillez actualiser la page.");
+        setError(trWeb('web_text.la_preparation_de_la_demo_a_a09ef2', 'La préparation de la démo a pris trop de temps. Veuillez actualiser la page.'));
       }
     }, 15000);
 
@@ -436,7 +437,7 @@ export default function Home() {
       .catch((err) => {
         if (cancelled) return;
         clearQueryParam('demo');
-        setError(err instanceof ApiError ? err.message : "Impossible de lancer la démo Enterprise.");
+        setError(err instanceof ApiError ? err.message : trWeb('web_text.impossible_de_lancer_la_demo_enterprise_39a0e9', 'Impossible de lancer la démo Enterprise.'));
       })
       .finally(() => {
         if (cancelled) return;
@@ -586,17 +587,17 @@ export default function Home() {
 
 
   const handlePasswordResetRequest = async () => {
-    if (!email.trim()) { setError('Saisissez votre adresse e-mail.'); return; }
+    if (!email.trim()) { setError(trWeb('web_text.saisissez_votre_adresse_e_mail_e6a398', 'Saisissez votre adresse e-mail.')); return; }
     setError(null); setResetLoading(true);
     try {
       const result = await auth.requestPasswordReset(email.trim());
       setResetNotice(result.message);
     } catch (err: any) {
-      setError(err instanceof ApiError ? err.message : 'Envoi impossible. Réessayez.');
+      setError(err instanceof ApiError ? err.message : trWeb('web_text.envoi_impossible_reessayez_705631', 'Envoi impossible. Réessayez.'));
     } finally { setResetLoading(false); }
   };
   const handlePasswordResetConfirm = async () => {
-    if (newPassword.length < 6) { setError('Choisissez un mot de passe de 6 caractères minimum.'); return; }
+    if (newPassword.length < 6) { setError(trWeb('web_text.choisissez_un_mot_de_passe_de_947403', 'Choisissez un mot de passe de 6 caractères minimum.')); return; }
     setError(null); setResetLoading(true);
     try {
       const result = await auth.confirmPasswordReset(resetToken, newPassword);
@@ -604,7 +605,7 @@ export default function Home() {
       setResetMode(false); setResetToken(''); setNewPassword('');
       window.history.replaceState({}, '', window.location.pathname);
     } catch (err: any) {
-      setError(err instanceof ApiError ? err.message : 'Réinitialisation impossible. Demandez un nouveau lien.');
+      setError(err instanceof ApiError ? err.message : trWeb('web_text.reinitialisation_impossible_demandez_un_nouveau__7b740d', 'Réinitialisation impossible. Demandez un nouveau lien.'));
     } finally { setResetLoading(false); }
   };
 
@@ -771,7 +772,7 @@ export default function Home() {
       <div className="min-h-screen bg-background flex items-center justify-center px-6">
         <div className="glass-card p-8 text-center max-w-md w-full">
           <div className="w-10 h-10 mx-auto mb-4 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
-          <h1 className="text-xl font-black text-white mb-2">Stockman</h1>
+          <h1 className="text-xl font-black text-white mb-2">{trWeb('web_text.stockman_e14846', 'Stockman')}</h1>
           <p className="text-slate-400 text-sm">Chargement&hellip;</p>
         </div>
       </div>
@@ -783,10 +784,9 @@ export default function Home() {
       <div className="min-h-screen bg-background flex items-center justify-center px-6">
         <div className="glass-card p-8 text-center max-w-md w-full">
           <div className="w-10 h-10 mx-auto mb-4 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
-          <h1 className="text-xl font-black text-white mb-2">Préparation de la démo Enterprise</h1>
+          <h1 className="text-xl font-black text-white mb-2">{trWeb('web_text.preparation_de_la_demo_enterprise_2f61ec', 'Préparation de la démo Enterprise')}</h1>
           <p className="text-slate-400 text-sm">
-            Nous ouvrons votre session de démonstration sur l&apos;app web.
-          </p>
+            {trWeb('web_text.nous_ouvrons_votre_session_de_demonstration_901882', 'Nous ouvrons votre session de démonstration sur l\'app web.')} </p>
         </div>
       </div>
     );
@@ -819,7 +819,7 @@ export default function Home() {
   }
 
   if (isSubscriptionRecoveryMode && !(isBillingAdmin && activeTab === 'subscription')) {
-    const planLabel = subscriptionPlan === 'enterprise' ? 'Enterprise' : subscriptionPlan === 'pro' ? 'Pro' : 'Starter';
+    const planLabel = subscriptionPlan === 'enterprise' ? trWeb('web_text.enterprise_b4afff', 'Enterprise') : subscriptionPlan === 'pro' ? trWeb('web_text.pro_66d0c5', 'Pro') : trWeb('web_text.starter_438226', 'Starter');
     return (
       <div className="min-h-screen bg-background flex items-center justify-center px-6 py-12">
         <div className="w-full max-w-3xl glass-card p-8 md:p-10 border border-amber-500/20">
@@ -844,11 +844,11 @@ export default function Home() {
             </div>
             <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
               <p className="text-xs uppercase tracking-widest text-slate-500 font-black mb-2">{t('home.recovery.grace_end')}</p>
-              <p className="text-white font-bold">{user?.grace_until ? new Date(user.grace_until).toLocaleDateString('fr-FR') : '—'}</p>
+              <p className="text-white font-bold">{user?.grace_until ? new Date(user.grace_until).toLocaleDateString(getWebLocale()) : '—'}</p>
             </div>
             <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
               <p className="text-xs uppercase tracking-widest text-slate-500 font-black mb-2">{t('home.recovery.read_only')}</p>
-              <p className="text-white font-bold">{user?.read_only_after ? new Date(user.read_only_after).toLocaleDateString('fr-FR') : '—'}</p>
+              <p className="text-white font-bold">{user?.read_only_after ? new Date(user.read_only_after).toLocaleDateString(getWebLocale()) : '—'}</p>
             </div>
           </div>
           <div className="rounded-2xl border border-white/10 bg-white/5 p-5 mb-8">
@@ -1018,17 +1018,17 @@ export default function Home() {
                   {user?.plan === 'starter' && (
                     <span className="inline-block bg-amber-500/20 text-amber-400 text-[10px] font-black px-2 py-0.5 rounded-full mb-1">{t('home.compare.current_plan')}</span>
                   )}
-                  <p className="text-sm font-black text-slate-400">Starter</p>
+                  <p className="text-sm font-black text-slate-400">{trWeb('web_text.starter_438226', 'Starter')}</p>
                 </div>
                 <div className="p-4 text-center">
                   {user?.plan === 'pro' && (
                     <span className="inline-block bg-amber-500/20 text-amber-400 text-[10px] font-black px-2 py-0.5 rounded-full mb-1">{t('home.compare.current_plan')}</span>
                   )}
-                  <p className="text-sm font-black text-blue-400">Pro</p>
+                  <p className="text-sm font-black text-blue-400">{trWeb('web_text.pro_66d0c5', 'Pro')}</p>
                 </div>
                 <div className="p-4 text-center relative">
                   <span className="inline-block bg-primary/20 text-primary text-[10px] font-black px-2 py-0.5 rounded-full mb-1">{t('home.compare.recommended')}</span>
-                  <p className="text-sm font-black text-primary">Enterprise</p>
+                  <p className="text-sm font-black text-primary">{trWeb('web_text.enterprise_b4afff', 'Enterprise')}</p>
                 </div>
               </div>
               {PLAN_COMPARISON_ROWS.map((row, i) => (
@@ -1172,7 +1172,7 @@ export default function Home() {
                   <Menu size={20} />
                 </button>
                 <img src="/icon.png" alt="" className="size-7 shrink-0 rounded-lg" />
-                <span className="min-w-0 flex-1 truncate font-bold text-gradient">Stockman</span>
+                <span className="min-w-0 flex-1 truncate font-bold text-gradient">{trWeb('web_text.stockman_e14846', 'Stockman')}</span>
                 {academyAvailable && (
                   <a
                     href="/academy"
@@ -1197,10 +1197,10 @@ export default function Home() {
               <div ref={pageScrollRef} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto overscroll-y-contain">
                 <div className="shrink-0">
                   {typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('om_status') === 'success' && (
-                    <p role="status" className="border-b border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-200">Retour Orange Money : nous confirmons votre paiement, ne payez pas une deuxième fois.</p>
+                    <p role="status" className="border-b border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-200">{trWeb('web_text.retour_orange_money_nous_confirmons_votre_228be3', 'Retour Orange Money : nous confirmons votre paiement, ne payez pas une deuxième fois.')}</p>
                   )}
                   {typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('om_status') === 'cancelled' && (
-                    <p role="status" className="border-b border-amber-500/20 bg-amber-500/10 px-4 py-2 text-sm text-amber-200">Paiement Orange Money annulé : rien n’a été débité.</p>
+                    <p role="status" className="border-b border-amber-500/20 bg-amber-500/10 px-4 py-2 text-sm text-amber-200">{trWeb('web_text.paiement_orange_money_annule_rien_n_4bc70c', 'Paiement Orange Money annulé : rien n’a été débité.')}</p>
                   )}
                   <TrialBanner onNavigateToSubscription={() => setActiveTab('subscription')} userRole={user?.role} />
                   <p className="flex items-start gap-2 border-b border-white/10 px-4 py-2 text-sm text-slate-200 lg:hidden">
@@ -1253,8 +1253,7 @@ export default function Home() {
                 {user?.can_write_data === false && (
                   <div className="mx-4 mt-3 mb-1 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-100">
                     <span>
-                      <strong>Mode consultation web (plan {String(effectivePlan || 'Starter').toUpperCase()})</strong> — L’encaissement et les modifications se font sur l’application mobile. Passez à Enterprise pour piloter le service depuis le navigateur.
-                    </span>
+                      <strong>Mode consultation web (plan {String(effectivePlan || 'Starter').toUpperCase()})</strong> {trWeb('web_text.l_encaissement_et_les_modifications_se_71c6a8', '— L’encaissement et les modifications se font sur l’application mobile. Passez à Enterprise pour piloter le service depuis le navigateur.')} </span>
                     <button
                       type="button"
                       onClick={() => setActiveTab('subscription')}
@@ -1293,8 +1292,8 @@ export default function Home() {
                 {activeTab === 'settings' && <Settings user={user} onOpenSupport={() => setIsSupportOpen(true)} />}
                 {!RENDERABLE_TABS.has(activeTab) && (
                   <div className="p-8 text-center text-slate-300">
-                    <p className="font-bold text-white mb-2">Écran indisponible</p>
-                    <button type="button" onClick={() => setActiveTab('dashboard')} className="underline">Retour au tableau de bord</button>
+                    <p className="font-bold text-white mb-2">{trWeb('web_text.ecran_indisponible_71dfbc', 'Écran indisponible')}</p>
+                    <button type="button" onClick={() => setActiveTab('dashboard')} className="underline">{trWeb('web_text.retour_au_tableau_de_bord_72006d', 'Retour au tableau de bord')}</button>
                   </div>
                 )}
                 </div>
@@ -1363,9 +1362,9 @@ export default function Home() {
         <div className="fixed inset-0 z-[80] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-[28px] border border-white/10 bg-surface shadow-2xl shadow-black/40 flex flex-col max-h-[85vh]">
             <div className="px-6 py-5 border-b border-white/10 bg-white/5 shrink-0">
-              <p className="text-[11px] uppercase tracking-[0.28em] text-primary font-black mb-1">Démo {pendingDemoType}</p>
-              <h2 className="text-xl font-black text-white tracking-tight">Choisissez votre pays</h2>
-              <p className="text-sm text-slate-400 mt-1">La démo utilisera votre devise locale.</p>
+              <p className="text-[11px] uppercase tracking-[0.28em] text-primary font-black mb-1">{trWeb('web_text.demo_c3fe0c', 'Démo')} {pendingDemoType}</p>
+              <h2 className="text-xl font-black text-white tracking-tight">{trWeb('web_text.choisissez_votre_pays_6710ed', 'Choisissez votre pays')}</h2>
+              <p className="text-sm text-slate-400 mt-1">{trWeb('web_text.la_demo_utilisera_votre_devise_locale_e011fb', 'La démo utilisera votre devise locale.')}</p>
             </div>
             <div className="px-4 pt-4 shrink-0">
               <input
@@ -1373,13 +1372,13 @@ export default function Home() {
                 autoFocus
                 value={demoCountrySearch}
                 onChange={e => setDemoCountrySearch(e.target.value)}
-                placeholder="Rechercher un pays ou une devise…"
+                placeholder={trWeb('web_text.rechercher_un_pays_ou_une_devise_520b45', 'Rechercher un pays ou une devise…')}
                 className="w-full rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-primary/40"
               />
             </div>
             <div className="overflow-y-auto px-4 py-3 space-y-1 flex-1 min-h-0">
               {filteredDemoCountries.length === 0 && (
-                <p className="text-sm text-slate-500 text-center py-6">Aucun résultat</p>
+                <p className="text-sm text-slate-500 text-center py-6">{trWeb('web_text.aucun_resultat_9e524f', 'Aucun résultat')}</p>
               )}
               {filteredDemoCountries.map(country => (
                 <button
@@ -1400,8 +1399,7 @@ export default function Home() {
                 onClick={() => { setShowDemoCurrencyPicker(false); setPendingDemoType(null); setDemoCountrySearch(''); }}
                 className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-slate-300 font-semibold hover:bg-white/10 transition-colors"
               >
-                Annuler
-              </button>
+                {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
             </div>
           </div>
         </div>
@@ -1410,7 +1408,7 @@ export default function Home() {
         <div className="mx-auto grid w-full max-w-md grid-cols-1 items-start gap-4 lg:max-w-5xl lg:grid-cols-2 lg:gap-x-12 lg:gap-y-6">
           <div className="flex items-center gap-3 lg:col-span-2">
             <img src="/icon.png" alt="" className="h-9 w-9 rounded-lg" />
-            <h1 className="text-2xl font-bold text-gradient">Stockman</h1>
+            <h1 className="text-2xl font-bold text-gradient">{trWeb('web_text.stockman_e14846', 'Stockman')}</h1>
             {academyAvailable && (
               <a
                 href="/academy"
@@ -1480,12 +1478,11 @@ export default function Home() {
               <div className="flex flex-col gap-3 relative z-10">
                 <div className="rounded-xl border border-primary/30 bg-primary/10 px-3.5 py-2.5 text-xs text-slate-200">
                   <span className="font-semibold text-primary">
-                    {pendingDomainIntent.kind === 'connect' ? 'Domaine à connecter : ' : 'Domaine choisi : '}
+                    {pendingDomainIntent.kind === 'connect' ? trWeb('web_text.domaine_a_connecter_6cd7e3', 'Domaine à connecter :') : 'Domaine choisi : '}
                   </span>
                   <span className="font-bold text-white">{pendingDomainIntent.domain}</span>
                   <span className="block mt-0.5 text-slate-300">
-                    Connectez-vous à votre compte Starter, Pro ou Enterprise, ou créez votre boutique pour finaliser.
-                  </span>
+                    {trWeb('web_text.connectez_vous_a_votre_compte_starter_737954', 'Connectez-vous à votre compte Starter, Pro ou Enterprise, ou créez votre boutique pour finaliser.')} </span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-white/5 p-1 border border-white/10">
                   <button
@@ -1493,16 +1490,14 @@ export default function Home() {
                     aria-pressed="true"
                     className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-white shadow cursor-default"
                   >
-                    J&apos;ai déjà un compte
-                  </button>
+                    {trWeb('web_text.j_ai_deja_un_compte_c683d2', 'J\'ai déjà un compte')} </button>
                   <button
                     type="button"
                     aria-pressed="false"
                     onClick={() => setShowSignup(true)}
                     className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/5 transition-colors cursor-pointer bg-transparent border-none"
                   >
-                    Créer ma boutique
-                  </button>
+                    {trWeb('web_text.creer_ma_boutique_6febdb', 'Créer ma boutique')} </button>
                 </div>
               </div>
             )}
@@ -1513,8 +1508,7 @@ export default function Home() {
 
             {validRequestedPaymentPlan && (
               <div className="bg-primary/10 border border-primary/20 rounded-xl p-4 text-primary text-sm font-semibold relative z-10">
-                Connectez-vous pour payer le plan {validRequestedPaymentPlan === 'enterprise' ? 'Enterprise' : validRequestedPaymentPlan === 'pro' ? 'Pro' : 'Starter'} avec le compte à facturer.
-              </div>
+                {trWeb('web_text.connectez_vous_pour_payer_le_plan_2ba896', 'Connectez-vous pour payer le plan')} {validRequestedPaymentPlan === 'enterprise' ? trWeb('web_text.enterprise_b4afff', 'Enterprise') : validRequestedPaymentPlan === 'pro' ? trWeb('web_text.pro_66d0c5', 'Pro') : trWeb('web_text.starter_438226', 'Starter')} {trWeb('web_text.avec_le_compte_a_facturer_ff0b44', 'avec le compte à facturer.')} </div>
             )}
 
             {error && (
@@ -1562,15 +1556,15 @@ export default function Home() {
             )}
             {resetMode && (
               <div className="flex flex-col gap-3 rounded-xl border border-white/10 bg-white/5 p-4 relative z-10">
-                <p className="text-sm font-semibold text-white">{resetToken ? 'Choisissez un nouveau mot de passe' : 'Mot de passe oublié ?'}</p>
-                <p className="text-sm text-slate-400">{resetToken ? 'Après validation, connectez-vous avec ce nouveau mot de passe.' : 'Nous envoyons un lien valable une heure à votre adresse e-mail.'}</p>
+                <p className="text-sm font-semibold text-white">{resetToken ? trWeb('web_text.choisissez_un_nouveau_mot_de_passe_c7eb2c', 'Choisissez un nouveau mot de passe') : trWeb('web_text.mot_de_passe_oublie_d95cb5', 'Mot de passe oublié ?')}</p>
+                <p className="text-sm text-slate-400">{resetToken ? trWeb('web_text.apres_validation_connectez_vous_avec_ce_9c9b53', 'Après validation, connectez-vous avec ce nouveau mot de passe.') : trWeb('web_text.nous_envoyons_un_lien_valable_une_f08bbb', 'Nous envoyons un lien valable une heure à votre adresse e-mail.')}</p>
                 {resetToken && (
-                  <input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Nouveau mot de passe" className="bg-white/5 border border-white/10 rounded-xl p-3.5 text-white focus:outline-none focus:border-primary/50" />
+                  <input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder={trWeb('web_text.nouveau_mot_de_passe_3a7138', 'Nouveau mot de passe')} className="bg-white/5 border border-white/10 rounded-xl p-3.5 text-white focus:outline-none focus:border-primary/50" />
                 )}
                 <button type="button" disabled={resetLoading} onClick={resetToken ? handlePasswordResetConfirm : handlePasswordResetRequest} className="btn-primary w-full min-h-11 rounded-xl px-3 py-2.5 font-bold disabled:opacity-60">
-                  {resetLoading ? 'En cours…' : resetToken ? 'Valider le nouveau mot de passe' : 'Recevoir le lien'}
+                  {resetLoading ? trWeb('web_text.en_cours_f8bf36', 'En cours…') : resetToken ? trWeb('web_text.valider_le_nouveau_mot_de_passe_b612c0', 'Valider le nouveau mot de passe') : trWeb('web_text.recevoir_le_lien_c74ded', 'Recevoir le lien')}
                 </button>
-                <button type="button" onClick={() => setResetMode(false)} className="text-sm text-slate-400 hover:text-white bg-transparent border-none cursor-pointer">Retour à la connexion</button>
+                <button type="button" onClick={() => setResetMode(false)} className="text-sm text-slate-400 hover:text-white bg-transparent border-none cursor-pointer">{trWeb('web_text.retour_a_la_connexion_dfad59', 'Retour à la connexion')}</button>
               </div>
             )}
             <div className="flex flex-col gap-4 relative z-10">
@@ -1582,8 +1576,7 @@ export default function Home() {
                 {checkoutLoadingPlan ? (
                   <>
                     <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    Ouverture du paiement...
-                  </>
+                    {trWeb('web_text.ouverture_du_paiement_e586cb', 'Ouverture du paiement...')} </>
                 ) : loading ? (
                   <>
                     <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -1659,15 +1652,14 @@ export default function Home() {
                     <>
                       <span className="text-white/10">|</span>
                       <button onClick={() => setShowSignup(true)} className="text-slate-400 hover:text-white transition-colors bg-transparent border-none cursor-pointer p-0">
-                        Créer un compte
-                      </button>
+                        {trWeb('web_text.creer_un_compte_dd9f91', 'Créer un compte')} </button>
                     </>
                   )}
                 </div>
                 <div className="mt-2 flex items-center justify-center gap-3 text-xs">
-                  <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-slate-500 hover:text-slate-300 transition-colors">CGU</a>
+                  <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-slate-500 hover:text-slate-300 transition-colors">{trWeb('web_text.cgu_6dff01', 'CGU')}</a>
                   <span className="text-white/10">|</span>
-                  <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-slate-500 hover:text-slate-300 transition-colors">Confidentialité</a>
+                  <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-slate-500 hover:text-slate-300 transition-colors">{trWeb('web_text.confidentialite_893146', 'Confidentialité')}</a>
                 </div>
               </div>
             </div>

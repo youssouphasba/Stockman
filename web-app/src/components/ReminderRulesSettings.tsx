@@ -1,6 +1,8 @@
 ﻿'use client';
 
 import React, { useState } from 'react';
+import { trWeb } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 export type ReminderRule = { enabled: boolean; threshold?: number };
 
@@ -34,7 +36,7 @@ const SUPPLIER_RULE_KEYS: (keyof ReminderRuleSettings)[] = [
 
 function formatCurrencyUnit(currency?: string): string {
     const code = (currency || 'XOF').toUpperCase();
-    if (code === 'XOF' || code === 'XAF') return 'FCFA';
+    if (code === 'XOF' || code === 'XAF') return trWeb('web_text.fcfa_990674', 'FCFA');
     if (code === 'EUR') return '€';
     if (code === 'USD') return '$';
     if (code === 'GBP') return '£';
@@ -42,16 +44,16 @@ function formatCurrencyUnit(currency?: string): string {
 }
 
 const RULE_CONFIGS: RuleConfig[] = [
-    { key: 'inventory_check', label: 'Vérification d\'inventaire', description: 'Rappel si aucun inventaire effectué depuis N jours', icon: '📋', unit: 'jours', color: '#F59E0B' },
-    { key: 'dormant_products', label: 'Produits dormants', description: 'Alerter pour les produits sans mouvement depuis N jours', icon: '🌙', unit: 'jours', color: '#F59E0B' },
-    { key: 'late_deliveries', label: 'Livraisons en retard', description: 'Signaler les commandes en retard de plus de N jours', icon: '⚠️', unit: 'jours', color: '#EF4444' },
-    { key: 'replenishment', label: 'Réapprovisionnement', description: 'Suggérer automatiquement les produits à réapprovisionner', icon: '🛒', color: '#3B82F6' },
-    { key: 'pending_invitations', label: 'Invitations en attente', description: 'Relancer après N jours sans réponse', icon: '📨', unit: 'jours', color: '#3B82F6' },
-    { key: 'debt_recovery', label: 'Recouvrement de dettes', description: 'Alerter quand les dettes clients dépassent ce montant', icon: '💰', unit: '__CURRENCY__', color: '#8B5CF6' },
-    { key: 'client_reactivation', label: 'Réactivation clients', description: 'Identifier les clients inactifs depuis N jours', icon: '👤', unit: 'jours', color: '#8B5CF6' },
-    { key: 'birthdays', label: 'Anniversaires clients', description: 'Rappel N jours avant l\'anniversaire du client', icon: '🎁', unit: 'jours', color: '#8B5CF6' },
-    { key: 'monthly_report', label: 'Rapport mensuel', description: 'Envoyer le bilan N jours avant la fin du mois', icon: '📄', unit: 'jours', color: '#10B981' },
-    { key: 'expense_spike', label: 'Pic de dépenses', description: 'Alerter si les dépenses augmentent de plus de N %', icon: '📈', unit: '%', color: '#10B981' },
+    { key: 'inventory_check', get label() { return trWeb('web_text.verification_d_inventaire_960164', 'Vérification d\'inventaire'); }, get description() { return trWeb('web_text.rappel_si_aucun_inventaire_effectue_depuis_f45796', 'Rappel si aucun inventaire effectué depuis N jours'); }, icon: '📋', unit: 'jours', color: '#F59E0B' },
+    { key: 'dormant_products', get label() { return trWeb('web_text.produits_dormants_af0274', 'Produits dormants'); }, get description() { return trWeb('web_text.alerter_pour_les_produits_sans_mouvement_1c2354', 'Alerter pour les produits sans mouvement depuis N jours'); }, icon: '🌙', unit: 'jours', color: '#F59E0B' },
+    { key: 'late_deliveries', get label() { return trWeb('web_text.livraisons_en_retard_7fa027', 'Livraisons en retard'); }, get description() { return trWeb('web_text.signaler_les_commandes_en_retard_de_9f12cc', 'Signaler les commandes en retard de plus de N jours'); }, icon: '⚠️', unit: 'jours', color: '#EF4444' },
+    { key: 'replenishment', get label() { return trWeb('web_text.reapprovisionnement_77e72f', 'Réapprovisionnement'); }, get description() { return trWeb('web_text.suggerer_automatiquement_les_produits_a_reapprov_4ed7d6', 'Suggérer automatiquement les produits à réapprovisionner'); }, icon: '🛒', color: '#3B82F6' },
+    { key: 'pending_invitations', get label() { return trWeb('web_text.invitations_en_attente_901d74', 'Invitations en attente'); }, get description() { return trWeb('web_text.relancer_apres_n_jours_sans_reponse_991b6e', 'Relancer après N jours sans réponse'); }, icon: '📨', unit: 'jours', color: '#3B82F6' },
+    { key: 'debt_recovery', get label() { return trWeb('web_text.recouvrement_de_dettes_9d6b7f', 'Recouvrement de dettes'); }, get description() { return trWeb('web_text.alerter_quand_les_dettes_clients_depassent_909326', 'Alerter quand les dettes clients dépassent ce montant'); }, icon: '💰', unit: '__CURRENCY__', color: '#8B5CF6' },
+    { key: 'client_reactivation', get label() { return trWeb('web_text.reactivation_clients_057ac4', 'Réactivation clients'); }, get description() { return trWeb('web_text.identifier_les_clients_inactifs_depuis_n_fec5b2', 'Identifier les clients inactifs depuis N jours'); }, icon: '👤', unit: 'jours', color: '#8B5CF6' },
+    { key: 'birthdays', get label() { return trWeb('web_text.anniversaires_clients_fc53e5', 'Anniversaires clients'); }, get description() { return trWeb('web_text.rappel_n_jours_avant_l_anniversaire_063ef4', 'Rappel N jours avant l\'anniversaire du client'); }, icon: '🎁', unit: 'jours', color: '#8B5CF6' },
+    { key: 'monthly_report', label: 'Rapport mensuel', get description() { return trWeb('web_text.envoyer_le_bilan_n_jours_avant_0da50e', 'Envoyer le bilan N jours avant la fin du mois'); }, icon: '📄', unit: 'jours', color: '#10B981' },
+    { key: 'expense_spike', get label() { return trWeb('web_text.pic_de_depenses_6d6fd8', 'Pic de dépenses'); }, get description() { return trWeb('web_text.alerter_si_les_depenses_augmentent_de_fb061e', 'Alerter si les dépenses augmentent de plus de N %'); }, icon: '📈', unit: '%', color: '#10B981' },
 ];
 
 const DEFAULT_RULES: ReminderRuleSettings = {
@@ -80,6 +82,7 @@ export default function ReminderRulesSettings({
     currency,
     suppliersEnabled = true,
 }: Props) {
+    useTranslation();
     const [editingKey, setEditingKey] = useState<string | null>(null);
     const [editValue, setEditValue] = useState('');
     const currencyUnit = formatCurrencyUnit(currency);
@@ -146,7 +149,7 @@ export default function ReminderRulesSettings({
                                     ) : (
                                         <button
                                             type="button"
-                                            aria-label={`Modifier le seuil pour ${config.label}`}
+                                            aria-label={trWeb('web_text.modifier_le_seuil_pour_ef6a7b', 'Modifier le seuil pour {{v0}}', { v0: (config.label) })}
                                             onClick={() => startEditing(config.key, rule.threshold ?? 0)}
                                             className="px-3 py-1 rounded-lg text-sm font-black text-primary hover:bg-primary/15 transition-colors"
                                             style={{ backgroundColor: config.color + '18' }}

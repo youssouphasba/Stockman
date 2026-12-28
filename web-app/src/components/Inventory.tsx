@@ -85,6 +85,7 @@ import {
 } from '../utils/measurement';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
 import { useDateFormatter } from '../hooks/useDateFormatter';
+import { trWeb, getWebLocale } from '../lib/webText';
 
 export default function Inventory() {
     const { confirm: confirmDialog, notify } = useFeedback();
@@ -402,7 +403,7 @@ export default function Inventory() {
         const qty = parseFloat(stockMovQty);
         if (isNaN(qty) || qty <= 0) return;
         if (!stockMovKind) {
-            notify('Choisissez la raison du changement de stock.');
+            notify(trWeb('web_text.choisissez_la_raison_du_changement_de_76e108', 'Choisissez la raison du changement de stock.'));
             return;
         }
         setStockMovLoading(true);
@@ -444,7 +445,7 @@ export default function Inventory() {
             setStockMovPurchasePrice('');
             setStockMovSellingPrice('');
             if (stockMovType === 'in' && typeof movement?.new_selling_price === 'number') {
-                notify(`Prix de vente mis à jour : ${formatCurrency(previousSellingPrice)} → ${formatCurrency(movement.new_selling_price)}`);
+                notify(trWeb('web_text.prix_de_vente_mis_a_jour_9a7d27', 'Prix de vente mis à jour : {{v0}} → {{v1}}', { v0: (formatCurrency(previousSellingPrice)), v1: (formatCurrency(movement.new_selling_price)) }));
             }
             if (stockMovType === 'in' && typeof movement?.new_purchase_price === 'number') {
                 notify(t('inventory.wac_updated_toast', {
@@ -454,7 +455,7 @@ export default function Inventory() {
                 }));
             }
         } catch (err: any) {
-            notify(err.message || 'Erreur lors du mouvement de stock', 'error');
+            notify(err.message || trWeb('web_text.erreur_lors_du_mouvement_de_stock_a2de9a', 'Erreur lors du mouvement de stock'), 'error');
         } finally {
             setStockMovLoading(false);
         }
@@ -480,7 +481,7 @@ export default function Inventory() {
             await aiApi.resolveDuplicate('products', itemAId, itemBId, status);
             removeDuplicateFromState(pairKey);
         } catch (err: any) {
-            notify(err.message || "Impossible d'enregistrer cette décision.", 'error');
+            notify(err.message || trWeb('web_text.impossible_d_enregistrer_cette_decision_52c810', 'Impossible d\'enregistrer cette décision.'), 'error');
         } finally {
             setDuplicateActionKey(null);
         }
@@ -489,7 +490,7 @@ export default function Inventory() {
     const handleOpenDuplicateProduct = (productId: string) => {
         const product = safeProducts.find((entry) => entry.product_id === productId);
         if (!product) {
-            notify("Produit introuvable dans la boutique active.");
+            notify(trWeb('web_text.produit_introuvable_dans_la_boutique_active_9fc225', 'Produit introuvable dans la boutique active.'));
             return;
         }
         handleOpenEditModal(product);
@@ -911,7 +912,7 @@ export default function Inventory() {
     const handleImportCatalog = async () => {
         const sector = currentFeatures?.sector;
         if (!sector) {
-            notify("Aucun type d'activité n'est défini pour ce compte.");
+            notify(trWeb('web_text.aucun_type_d_activite_n_est_894461', 'Aucun type d\'activité n\'est défini pour ce compte.'));
             return;
         }
         setShowCreateMenu(false);
@@ -1124,7 +1125,7 @@ export default function Inventory() {
             fetchProducts();
             loadStockHealth();
         } catch (err: any) {
-            notify(err.message || 'Erreur lors du transfert', 'error');
+            notify(err.message || trWeb('web_text.erreur_lors_du_transfert_5daac6', 'Erreur lors du transfert'), 'error');
         } finally {
             setTransferring(false);
         }
@@ -1141,7 +1142,7 @@ export default function Inventory() {
             setIsLocationTransferOpen(false);
             await fetchProducts();
         } catch (err: any) {
-            notify(err.message || "Erreur lors du transfert d'emplacement", 'error');
+            notify(err.message || trWeb('web_text.erreur_lors_du_transfert_d_emplacement_b5bec1', 'Erreur lors du transfert d\'emplacement'), 'error');
         } finally {
             setLocationTransferring(false);
         }
@@ -1194,7 +1195,7 @@ export default function Inventory() {
             await fetchProducts();
             await loadStockHealth();
         } catch (err: any) {
-            notify(err.message || 'Erreur lors de la suppression du produit', 'error');
+            notify(err.message || trWeb('web_text.erreur_lors_de_la_suppression_du_fbd6cf', 'Erreur lors de la suppression du produit'), 'error');
         } finally {
             setDeletingProductId(null);
         }
@@ -1239,7 +1240,7 @@ export default function Inventory() {
                     purchase_price: Number(form.purchase_price) || null,
                 });
                 if (!regenerated) {
-                    notify(`Ces options créent plus de ${MAX_PRODUCT_VARIANTS} variantes : réduisez les valeurs.`, 'error');
+                    notify(trWeb('web_text.ces_options_creent_plus_de_variantes_6cce27', 'Ces options créent plus de {{v0}} variantes : réduisez les valeurs.', { v0: (MAX_PRODUCT_VARIANTS) }), 'error');
                     return;
                 }
                 productVariants = regenerated;
@@ -1339,7 +1340,7 @@ export default function Inventory() {
                 }
 
                 if (supplierSyncErrors.length > 0) {
-                    notify(`Le produit a bien été enregistré, mais certaines liaisons fournisseurs ont échoué.\n\n${supplierSyncErrors[0]}`);
+                    notify(trWeb('web_text.le_produit_a_bien_ete_enregistre_b633e7', 'Le produit a bien été enregistré, mais certaines liaisons fournisseurs ont échoué. {{v0}}', { v0: (supplierSyncErrors[0]) }));
                 }
             }
             setIsProductModalOpen(false);
@@ -1359,7 +1360,7 @@ export default function Inventory() {
                 }
                 return;
             }
-            notify(err.message || "Impossible d'enregistrer ce produit pour le moment.", 'error');
+            notify(err.message || trWeb('web_text.impossible_d_enregistrer_ce_produit_pour_036018', 'Impossible d\'enregistrer ce produit pour le moment.'), 'error');
         } finally {
             setFormLoading(false);
         }
@@ -1474,7 +1475,7 @@ export default function Inventory() {
             return {
                 tone: 'rose',
                 status: 'Aucun fournisseur',
-                subtitle: 'Ajoutez un fournisseur pour préparer le réapprovisionnement.',
+                subtitle: trWeb('web_text.ajoutez_un_fournisseur_pour_preparer_le_045247', 'Ajoutez un fournisseur pour préparer le réapprovisionnement.'),
             };
         }
 
@@ -1482,7 +1483,7 @@ export default function Inventory() {
             return {
                 tone: 'sky',
                 status: 'Principal manquant',
-                subtitle: `${links.length} fournisseur(s) lié(s), aucun principal défini.`,
+                subtitle: trWeb('web_text.fournisseur_s_lie_s_aucun_principal_53a3bd', '{{v0}} fournisseur(s) lié(s), aucun principal défini.', { v0: (links.length) }),
             };
         }
 
@@ -1927,7 +1928,7 @@ export default function Inventory() {
                         onClick={() => void fetchProducts()}
                         className="btn-primary px-6 py-3"
                     >
-                        {t('common.retry', { defaultValue: 'R?essayer' })}
+                        {t('common.retry', { defaultValue: 'Réessayer' })}
                     </button>
                 </div>
             </div>
@@ -2008,13 +2009,13 @@ export default function Inventory() {
             ],
         },
         {
-            title: "Utilisation de l'IA",
-            content: "L'IA sur cette page sert à prioriser les produits à traiter. Elle ne remplace pas vos décisions de stock, elle vous aide à repérer les urgences.",
+            title: trWeb('web_text.utilisation_de_l_ia_e1b549', 'Utilisation de l\'IA'),
+            content: trWeb('web_text.l_ia_sur_cette_page_sert_c5028f', 'L\'IA sur cette page sert à prioriser les produits à traiter. Elle ne remplace pas vos décisions de stock, elle vous aide à repérer les urgences.'),
             details: [
-                { label: 'Prév. 7j', description: "La colonne de prévision apparaît produit par produit si une estimation est disponible. Un tiret signifie simplement qu'aucune prévision exploitable n'est encore calculée.", type: 'info' },
-                { label: 'Produits dormants', description: "La bannière s'affiche seulement si des articles sans vente sont détectés. Ouvrez-la pour voir lesquels immobilisent du stock.", type: 'card' },
-                { label: 'Saisonnalité', description: "Le badge saisonnier n'apparaît que sur les produits avec un pic détecté et jugé urgent.", type: 'info' },
-                { label: 'Doublons détectés', description: "Cette alerte n'apparaît que si des produits très proches ont été trouvés dans votre catalogue.", type: 'card' },
+                { label: trWeb('web_text.prev_7j_3f023e', 'Prév. 7j'), description: trWeb('web_text.la_colonne_de_prevision_apparait_produit_5e249e', 'La colonne de prévision apparaît produit par produit si une estimation est disponible. Un tiret signifie simplement qu\'aucune prévision exploitable n\'est encore calculée.'), type: 'info' },
+                { label: trWeb('web_text.produits_dormants_af0274', 'Produits dormants'), description: trWeb('web_text.la_banniere_s_affiche_seulement_si_cc5ca5', 'La bannière s\'affiche seulement si des articles sans vente sont détectés. Ouvrez-la pour voir lesquels immobilisent du stock.'), type: 'card' },
+                { label: trWeb('web_text.saisonnalite_f710d4', 'Saisonnalité'), description: trWeb('web_text.le_badge_saisonnier_n_apparait_que_60900b', 'Le badge saisonnier n\'apparaît que sur les produits avec un pic détecté et jugé urgent.'), type: 'info' },
+                { label: trWeb('web_text.doublons_detectes_407bce', 'Doublons détectés'), description: trWeb('web_text.cette_alerte_n_apparait_que_si_16b204', 'Cette alerte n\'apparaît que si des produits très proches ont été trouvés dans votre catalogue.'), type: 'card' },
             ],
         },
     ];
@@ -2035,19 +2036,19 @@ export default function Inventory() {
             <header className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-8 md:mb-10">
                 <div>
                     <h1 className="text-2xl md:text-3xl font-bold text-white mb-2">
-                        {currentFeatures?.is_restaurant ? 'La Carte & Ingrédients' : t('common.stock')}
+                        {currentFeatures?.is_restaurant ? trWeb('web_text.la_carte_ingredients_908335', 'La Carte & Ingrédients') : t('common.stock')}
                     </h1>
                     <p className="theme-text-muted">
                         {currentFeatures?.is_restaurant
-                            ? `${filteredProducts.length} élément${filteredProducts.length > 1 ? 's' : ''} affiché${filteredProducts.length > 1 ? 's' : ''} (${productsTotal} au total)`
+                            ? trWeb('web_text.element_affiche_au_total_008e04', '{{v0}} élément{{v1}} affiché{{v2}} ({{v3}} au total)', { v0: (filteredProducts.length), v1: (filteredProducts.length > 1 ? 's' : ''), v2: (filteredProducts.length > 1 ? 's' : ''), v3: (productsTotal) })
                             : t('catalog.product_count', { count: productsTotal })}
                     </p>
                     {currentFeatures?.is_restaurant && (
                         <div className="mt-4 inline-flex flex-wrap gap-1.5 rounded-2xl border border-white/10 bg-white/[0.04] p-1">
                             {[
-                                { key: 'menu' as const, label: 'La Carte (Plats & Boissons)' },
-                                { key: 'ingredients' as const, label: 'Ingrédients & Matières' },
-                                { key: 'all' as const, label: 'Tout voir' },
+                                { key: 'menu' as const, label: trWeb('web_text.la_carte_plats_boissons_7b086b', 'La Carte (Plats & Boissons)') },
+                                { key: 'ingredients' as const, label: trWeb('web_text.ingredients_matieres_bf3595', 'Ingrédients & Matières') },
+                                { key: 'all' as const, label: trWeb('web_text.tout_voir_9f442b', 'Tout voir') },
                             ].map((tab) => (
                                 <button
                                     key={tab.key}
@@ -2077,14 +2078,12 @@ export default function Inventory() {
                         </div>
                     )}
                     <p className="mt-2 text-xs font-bold uppercase tracking-[0.16em] theme-text-muted">
-                        Création disponible : manuel, texte IA, import CSV et catalogue métier
-                    </p>
+                        {trWeb('web_text.creation_disponible_manuel_texte_ia_import_602062', 'Création disponible : manuel, texte IA, import CSV et catalogue métier')} </p>
                     {pendingInventorySummary.pendingTotal > 0 && (
                         <div className="mt-4 inline-flex max-w-2xl flex-wrap items-center gap-2 rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-2 text-xs font-semibold text-amber-200">
                             <AlertCircle size={14} />
                             <span>
-                                {pendingInventorySummary.pendingProducts} produit(s), {pendingInventorySummary.pendingUpdates} mise(s) à jour et {pendingInventorySummary.pendingStockMovements} mouvement(s) de stock attendent encore la synchronisation.
-                            </span>
+                                {pendingInventorySummary.pendingProducts} produit(s), {pendingInventorySummary.pendingUpdates} {trWeb('web_text.mise_s_a_jour_et_37cc2a', 'mise(s) à jour et')} {pendingInventorySummary.pendingStockMovements} {trWeb('web_text.mouvement_s_de_stock_attendent_encore_6cf660', 'mouvement(s) de stock attendent encore la synchronisation.')} </span>
                         </div>
                     )}
                 </div>
@@ -2139,8 +2138,7 @@ export default function Inventory() {
                             className="glass-card theme-text px-4 py-2 text-sm font-semibold hover:bg-white/10 transition-colors flex items-center gap-2"
                         >
                             <Download size={16} />
-                            Exporter
-                            <ChevronDown size={14} className={`transition-transform ${showExportMenu ? 'rotate-180' : ''}`} />
+                            {trWeb('web_text.exporter_0cd84b', 'Exporter')} <ChevronDown size={14} className={`transition-transform ${showExportMenu ? 'rotate-180' : ''}`} />
                         </button>
                         {showExportMenu && (
                             <div className="absolute right-0 top-full mt-1 bg-surface-raised border border-white/10 rounded-xl shadow-2xl z-50 overflow-hidden min-w-[180px]">
@@ -2167,8 +2165,7 @@ export default function Inventory() {
                             className="btn-primary py-2 px-6 flex items-center gap-2"
                         >
                             <Plus size={20} />
-                            Créer / importer
-                            <ChevronDown size={14} className={`transition-transform ${showCreateMenu ? 'rotate-180' : ''}`} />
+                            {trWeb('web_text.creer_importer_cef542', 'Créer / importer')} <ChevronDown size={14} className={`transition-transform ${showCreateMenu ? 'rotate-180' : ''}`} />
                         </button>
                         {showCreateMenu && (
                             <div className="absolute right-0 top-full z-50 mt-1 min-w-[260px] overflow-hidden rounded-2xl border border-white/10 bg-surface-raised shadow-2xl">
@@ -2195,8 +2192,8 @@ export default function Inventory() {
                                 >
                                     <Plus size={16} className="text-primary" />
                                     <div>
-                                        <p className="font-bold">Créer manuellement</p>
-                                        <p className="text-xs theme-text-muted">Formulaire complet avec aide IA dans la fiche produit.</p>
+                                        <p className="font-bold">{trWeb('web_text.creer_manuellement_89b2d4', 'Créer manuellement')}</p>
+                                        <p className="text-xs theme-text-muted">{trWeb('web_text.formulaire_complet_avec_aide_ia_dans_2cc1f0', 'Formulaire complet avec aide IA dans la fiche produit.')}</p>
                                     </div>
                                 </button>
                                 {currentUser && !currentUser.parent_user_id && !currentFeatures?.is_restaurant && (
@@ -2226,8 +2223,8 @@ export default function Inventory() {
                                 >
                                     <Sparkles size={16} className="text-violet-400" />
                                     <div>
-                                        <p className="font-bold">Importer depuis un texte</p>
-                                        <p className="text-xs theme-text-muted">Colle une liste libre, l'IA structure et crée les produits.</p>
+                                        <p className="font-bold">{trWeb('web_text.importer_depuis_un_texte_a85cf7', 'Importer depuis un texte')}</p>
+                                        <p className="text-xs theme-text-muted">{trWeb('web_text.colle_une_liste_libre_l_ia_a9f795', 'Colle une liste libre, l\'IA structure et crée les produits.')}</p>
                                     </div>
                                 </button>
                                 <button
@@ -2239,8 +2236,8 @@ export default function Inventory() {
                                 >
                                     <Upload size={16} className="text-emerald-400" />
                                     <div>
-                                        <p className="font-bold">Importer un CSV</p>
-                                        <p className="text-xs theme-text-muted">Import en masse avec mapping intelligent des colonnes.</p>
+                                        <p className="font-bold">{trWeb('web_text.importer_un_csv_b3a257', 'Importer un CSV')}</p>
+                                        <p className="text-xs theme-text-muted">{trWeb('web_text.import_en_masse_avec_mapping_intelligent_98835e', 'Import en masse avec mapping intelligent des colonnes.')}</p>
                                     </div>
                                 </button>
                                 <button
@@ -2266,15 +2263,14 @@ export default function Inventory() {
                         className="glass-card theme-text px-4 py-2 text-sm font-semibold hover:bg-white/10 transition-colors flex items-center gap-2"
                     >
                         <Layers size={16} />
-                        Scan par lot
-                    </button>
+                        {trWeb('web_text.scan_par_lot_e135b6', 'Scan par lot')} </button>
                     <button
                         onClick={handleReplenishAdvice}
                         disabled={replenishLoading}
                         className="glass-card px-4 py-2 text-sm font-medium text-violet-400 border border-violet-500/30 hover:bg-violet-500/10 transition-colors flex items-center gap-2 disabled:opacity-50"
                     >
                         <Sparkles size={16} />
-                        {replenishLoading ? 'Analyse...' : 'IA Réappro'}
+                        {replenishLoading ? 'Analyse...' : trWeb('web_text.ia_reappro_225dfa', 'IA Réappro')}
                     </button>
                 </div>
             </header>
@@ -2357,14 +2353,12 @@ export default function Inventory() {
                             <Sparkles size={20} className="text-violet-400 shrink-0 mt-0.5" />
                             <div className="flex-1">
                                 <p className="text-violet-300 font-bold text-sm mb-1">
-                                    IA • Conseils de réapprovisionnement
-                                    {replenishAdvice && ` (${replenishAdvice.priority_count} produits prioritaires)`}
+                                    {trWeb('web_text.ia_conseils_de_reapprovisionnement_06c34a', 'IA • Conseils de réapprovisionnement')} {replenishAdvice && ` (${replenishAdvice.priority_count} produits prioritaires)`}
                                 </p>
                                 {replenishLoading ? (
                         <div className="flex items-center gap-2 theme-text-muted text-sm">
                                         <div className="w-4 h-4 border-2 border-violet-400/30 border-t-violet-400 rounded-full animate-spin" />
-                                        Analyse en cours...
-                                    </div>
+                                        {trWeb('web_text.analyse_en_cours_39b1a3', 'Analyse en cours...')} </div>
                                 ) : (
                                     <p className="theme-text-secondary text-sm leading-relaxed whitespace-pre-line">{replenishAdvice?.advice || ''}</p>
                                 )}
@@ -2396,7 +2390,7 @@ export default function Inventory() {
                                     {t('inventory.deadstock_immobilized', { value: formatCurrency(deadstockData.total_value_blocked || 0), defaultValue: 'Valeur immobilisée : {{value}}' })}
                                 </p>
                                 <div className="flex gap-3 mt-2 text-xs text-slate-400">
-                                    <span className="text-amber-300">{deadstockData.by_severity.warning || 0} modéré</span>
+                                    <span className="text-amber-300">{deadstockData.by_severity.warning || 0} {trWeb('web_text.modere_6b46f7', 'modéré')}</span>
                                     <span className="text-rose-400">{deadstockData.by_severity.critical || 0} critique</span>
                                 </div>
                                 <button
@@ -2412,7 +2406,7 @@ export default function Inventory() {
                                             <div key={d.product_id} className="flex items-center justify-between p-2 rounded-lg bg-white/5 border border-white/5">
                                                 <div className="min-w-0 flex-1">
                                                     <span className="text-white text-sm font-semibold truncate block">{d.name}</span>
-                                                    <span className="text-[10px] text-slate-500">{d.category || t('common.uncategorized', 'Non catégorisé')} · {d.current_stock} unités</span>
+                                                    <span className="text-[10px] text-slate-500">{d.category || t('common.uncategorized', 'Non catégorisé')} · {d.current_stock} {trWeb('web_text.unites_b2ec0b', 'unités')}</span>
                                                 </div>
                                                 <div className="flex flex-col items-end shrink-0 ml-3">
                                                     <span className={`text-xs font-bold ${d.severity === 'critical' ? 'text-rose-400' : 'text-amber-300'}`}>
@@ -2434,8 +2428,7 @@ export default function Inventory() {
             {duplicatesBlockedUntil > Date.now() && (
                 <div className="mb-6 p-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl">
                     <p className="text-amber-200 text-xs">
-                        La vérification des doublons est temporairement suspendue car le quota mensuel IA est atteint.
-                    </p>
+                        {trWeb('web_text.la_verification_des_doublons_est_temporairement_f7de20', 'La vérification des doublons est temporairement suspendue car le quota mensuel IA est atteint.')} </p>
                 </div>
             )}
             {duplicatesData && duplicatesData.total_found > 0 && (
@@ -2468,7 +2461,7 @@ export default function Inventory() {
                                             <div key={i} className="flex items-center gap-3 p-2 rounded-lg bg-white/5 border border-white/5">
                                                 <div className="flex-1 min-w-0">
                                                     <span className="text-white text-sm font-semibold truncate block">{d.item_a.name}</span>
-                                                    <span className="text-[10px] text-slate-500">{d.item_a.sku || 'Sans REF'} · {d.item_a.quantity} unités · {formatCurrency(d.item_a.price)}</span>
+                                                    <span className="text-[10px] text-slate-500">{d.item_a.sku || trWeb('web_text.sans_ref_5ca52a', 'Sans REF')} · {d.item_a.quantity} {trWeb('web_text.unites_0de512', 'unités ·')} {formatCurrency(d.item_a.price)}</span>
                                                 </div>
                                                 <div className="shrink-0 text-center">
                                                     <ArrowLeftRight size={14} className="text-violet-400 mx-auto" />
@@ -2476,7 +2469,7 @@ export default function Inventory() {
                                                 </div>
                                                 <div className="flex-1 min-w-0 text-right">
                                                     <span className="text-white text-sm font-semibold truncate block">{d.item_b.name}</span>
-                                                    <span className="text-[10px] text-slate-500">{d.item_b.sku || 'Sans REF'} · {d.item_b.quantity} unités · {formatCurrency(d.item_b.price)}</span>
+                                                    <span className="text-[10px] text-slate-500">{d.item_b.sku || trWeb('web_text.sans_ref_5ca52a', 'Sans REF')} · {d.item_b.quantity} {trWeb('web_text.unites_0de512', 'unités ·')} {formatCurrency(d.item_b.price)}</span>
                                                 </div>
                                                 <div className="shrink-0 flex flex-col gap-1 min-w-[150px]">
                                                     <button
@@ -2496,15 +2489,13 @@ export default function Inventory() {
                                                         disabled={duplicateActionKey === d.pair_key}
                                                         className="rounded-lg border border-white/10 bg-amber-500/10 px-2 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/20 disabled:opacity-50"
                                                     >
-                                                        Ignorer
-                                                    </button>
+                                                        {trWeb('web_text.ignorer_b0d64e', 'Ignorer')} </button>
                                                     <button
                                                         onClick={() => void handleResolveDuplicate(d.item_a.id, d.item_b.id, 'different')}
                                                         disabled={duplicateActionKey === d.pair_key}
                                                         className="rounded-lg border border-emerald-700 bg-emerald-600 px-2 py-1 text-[11px] font-black text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
                                                     >
-                                                        Marquer différent
-                                                    </button>
+                                                        {trWeb('web_text.marquer_different_062e5c', 'Marquer différent')} </button>
                                                 </div>
                                             </div>
                                         ))}
@@ -2548,8 +2539,7 @@ export default function Inventory() {
                         onClick={() => { setSelectedLocation(''); fetchProducts(''); }}
                         className={`flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full border transition-all ${selectedLocation === '' ? 'bg-primary text-white border-primary' : 'bg-white/5 text-slate-400 border-white/10 hover:border-primary/40 hover:text-white'}`}
                     >
-                        <MapPin size={12} /> Tous
-                    </button>
+                        <MapPin size={12} /> {trWeb('web_text.tous_b97ae3', 'Tous')} </button>
                     {locationFilterOptions.map(loc => (
                         <button
                             key={loc.location_id}
@@ -2569,9 +2559,9 @@ export default function Inventory() {
                     onClick={() => setSupplierCoverageFilter('no_supplier')}
                     className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-left transition-colors hover:bg-rose-500/15"
                 >
-                    <p className="text-[11px] font-black uppercase tracking-[0.18em] text-rose-300">À traiter</p>
+                    <p className="text-[11px] font-black uppercase tracking-[0.18em] text-rose-300">{trWeb('web_text.a_traiter_db4de4', 'À traiter')}</p>
                     <p className="mt-2 text-2xl font-black text-white">{supplierCoverageStats.noSupplier}</p>
-                    <p className="mt-1 text-sm text-slate-300">Produits sans fournisseur</p>
+                    <p className="mt-1 text-sm text-slate-300">{trWeb('web_text.produits_sans_fournisseur_f4e9af', 'Produits sans fournisseur')}</p>
                 </button>
                 <button
                     type="button"
@@ -2580,16 +2570,16 @@ export default function Inventory() {
                 >
                     <p className="text-[11px] font-black uppercase tracking-[0.18em] text-amber-300">Couverture</p>
                     <p className="mt-2 text-2xl font-black text-white">{supplierCoverageStats.multiSupplier}</p>
-                    <p className="mt-1 text-sm text-slate-300">Produits avec alternatives</p>
+                    <p className="mt-1 text-sm text-slate-300">{trWeb('web_text.produits_avec_alternatives_e8d1cd', 'Produits avec alternatives')}</p>
                 </button>
                 <button
                     type="button"
                     onClick={() => setSupplierCoverageFilter('missing_primary')}
                     className="rounded-2xl border border-sky-500/30 bg-sky-500/10 p-4 text-left transition-colors hover:bg-sky-500/15"
                 >
-                    <p className="text-[11px] font-black uppercase tracking-[0.18em] text-sky-300">À compléter</p>
+                    <p className="text-[11px] font-black uppercase tracking-[0.18em] text-sky-300">{trWeb('web_text.a_completer_b06198', 'À compléter')}</p>
                     <p className="mt-2 text-2xl font-black text-white">{supplierCoverageStats.missingPrimary}</p>
-                    <p className="mt-1 text-sm text-slate-300">Produits sans principal</p>
+                    <p className="mt-1 text-sm text-slate-300">{trWeb('web_text.produits_sans_principal_5db091', 'Produits sans principal')}</p>
                 </button>
             </div>
 
@@ -2598,26 +2588,22 @@ export default function Inventory() {
                     onClick={() => setSupplierCoverageFilter('all')}
                     className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-all ${supplierCoverageFilter === 'all' ? 'border-primary bg-primary text-white' : 'border-white/10 bg-white/5 text-slate-400 hover:text-white'}`}
                 >
-                    Tous
-                </button>
+                    {trWeb('web_text.tous_b97ae3', 'Tous')} </button>
                 <button
                     onClick={() => setSupplierCoverageFilter('no_supplier')}
                     className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-all ${supplierCoverageFilter === 'no_supplier' ? 'border-rose-500 bg-rose-500 text-white' : 'border-rose-500/40 bg-rose-500/10 text-rose-300 hover:text-white'}`}
                 >
-                    Sans fournisseur
-                </button>
+                    {trWeb('web_text.sans_fournisseur_b2a178', 'Sans fournisseur')} </button>
                 <button
                     onClick={() => setSupplierCoverageFilter('multi_supplier')}
                     className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-all ${supplierCoverageFilter === 'multi_supplier' ? 'border-amber-500 bg-amber-500 text-white' : 'border-amber-500/40 bg-amber-500/10 text-amber-300 hover:text-white'}`}
                 >
-                    Plusieurs fournisseurs
-                </button>
+                    {trWeb('web_text.plusieurs_fournisseurs_a35904', 'Plusieurs fournisseurs')} </button>
                 <button
                     onClick={() => setSupplierCoverageFilter('missing_primary')}
                     className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-all ${supplierCoverageFilter === 'missing_primary' ? 'border-sky-500 bg-sky-500 text-white' : 'border-sky-500/40 bg-sky-500/10 text-sky-300 hover:text-white'}`}
                 >
-                    Principal manquant
-                </button>
+                    {trWeb('web_text.principal_manquant_551781', 'Principal manquant')} </button>
             </div>
             </>)}
 
@@ -2637,13 +2623,13 @@ export default function Inventory() {
                                     />
                                 </th>
                             )}
-                            <th className="py-4 px-6 font-semibold">Produit</th>
-                            <th className="py-4 px-6 font-semibold">Catégorie</th>
-                            {suppliersModuleOn && <th className="py-4 px-6 font-semibold">Fournisseurs</th>}
-                            <th className="py-4 px-6 font-semibold text-center">Stock</th>
+                            <th className="py-4 px-6 font-semibold">{trWeb('web_text.produit_ff673d', 'Produit')}</th>
+                            <th className="py-4 px-6 font-semibold">{trWeb('web_text.categorie_6b3830', 'Catégorie')}</th>
+                            {suppliersModuleOn && <th className="py-4 px-6 font-semibold">{trWeb('web_text.fournisseurs_06b6d8', 'Fournisseurs')}</th>}
+                            <th className="py-4 px-6 font-semibold text-center">{trWeb('web_text.stock_bcecf4', 'Stock')}</th>
                             <th className="py-4 px-6 font-semibold text-center">{t('inventory.forecast_7d', 'Prév. 7j')}</th>
-                            <th className="py-4 px-6 font-semibold">Prix</th>
-                            <th className="py-4 px-6 font-semibold text-right">Actions</th>
+                            <th className="py-4 px-6 font-semibold">{trWeb('web_text.prix_2d5edd', 'Prix')}</th>
+                            <th className="py-4 px-6 font-semibold text-right">{trWeb('web_text.actions_c3cd63', 'Actions')}</th>
                         </tr>
                     </thead>
                     <tbody className="text-white">
@@ -2681,16 +2667,15 @@ export default function Inventory() {
                                                     {p.name}
                                                     {p.offline_pending && (
                                                         <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.18em] text-amber-300">
-                                                            Hors ligne
-                                                        </span>
+                                                            {trWeb('web_text.hors_ligne_2b3e7d', 'Hors ligne')} </span>
                                                     )}
                                                 </span>
                                                 {currentFeatures?.is_restaurant ? (
                                                     <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                                                         <span className="text-xs text-slate-400">
                                                             {p.is_menu_item === false
-                                                                ? 'Ingrédient / Matière première'
-                                                                : `Station : ${p.kitchen_station || 'Plats'} · ${p.production_mode === 'prepped' ? 'Préparé (stock)' : 'À la commande'}`}
+                                                                ? trWeb('web_text.ingredient_matiere_premiere_59c6e9', 'Ingrédient / Matière première')
+                                                                : `Station : ${p.kitchen_station || trWeb('web_text.plats_558a5c', 'Plats')} · ${p.production_mode === 'prepped' ? trWeb('web_text.prepare_stock_ead0fb', 'Préparé (stock)') : trWeb('web_text.a_la_commande_32dd57', 'À la commande')}`}
                                                         </span>
                                                         {p.is_menu_item !== false && (
                                                             <button
@@ -2705,14 +2690,14 @@ export default function Inventory() {
                                                                         ? 'bg-rose-500/20 text-rose-300 border-rose-500/40 hover:bg-rose-500/30'
                                                                         : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/25'
                                                                 }`}
-                                                                title="Cliquer pour basculer disponible / épuisé (86)"
+                                                                title={trWeb('web_text.cliquer_pour_basculer_disponible_epuise_86_6e4d7b', 'Cliquer pour basculer disponible / épuisé (86)')}
                                                             >
-                                                                {p.is_sold_out ? 'Épuisé (86)' : 'Disponible'}
+                                                                {p.is_sold_out ? trWeb('web_text.epuise_86_46a472', 'Épuisé (86)') : trWeb('web_text.disponible_264396', 'Disponible')}
                                                             </button>
                                                         )}
                                                     </div>
                                                 ) : (
-                                                    <span className="text-xs text-slate-400 font-mono uppercase">{p.sku || 'SANS-REF'}</span>
+                                                    <span className="text-xs text-slate-400 font-mono uppercase">{p.sku || trWeb('web_text.sans_ref_748f30', 'SANS-REF')}</span>
                                                 )}
                                                 {suppliersModuleOn && (
                                                 <span className={`mt-1 text-[11px] font-semibold ${supplyMeta.tone === 'rose' ? 'text-rose-300' : supplyMeta.tone === 'sky' ? 'text-sky-300' : 'text-emerald-300'}`}>
@@ -2736,24 +2721,23 @@ export default function Inventory() {
                                     <td className="py-4 px-6">
                                         {productLinks.length === 0 ? (
                                             <div className="inventory-supplier-card inventory-supplier-card--warning rounded-xl px-3 py-3">
-                                                <p className="inventory-supplier-card__title text-xs font-bold">Aucun fournisseur</p>
+                                                <p className="inventory-supplier-card__title text-xs font-bold">{trWeb('web_text.aucun_fournisseur_44a1e3', 'Aucun fournisseur')}</p>
                                                 <button
                                                     type="button"
                                                     onClick={() => handleOpenSupplierMarketplace(p)}
                                                     className="inventory-supplier-card__button mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-[11px] font-black shadow-sm transition-colors"
                                                 >
                                                     <Plus size={12} />
-                                                    Associer un fournisseur
-                                                </button>
-                                                <p className="inventory-supplier-card__hint mt-2 text-[11px]">Produit non préparé pour le réapprovisionnement.</p>
+                                                    {trWeb('web_text.associer_un_fournisseur_d412bb', 'Associer un fournisseur')} </button>
+                                                <p className="inventory-supplier-card__hint mt-2 text-[11px]">{trWeb('web_text.produit_non_prepare_pour_le_reapprovisionnement_8560c8', 'Produit non préparé pour le réapprovisionnement.')}</p>
                                             </div>
                                         ) : (
                                             <div className="inventory-supplier-card rounded-xl px-3 py-3">
                                                 <span className="inventory-supplier-card__title text-xs font-bold">
-                                                    {hasPrimary ? `${productLinks.length} fournisseur(s) - principal défini` : `${productLinks.length} fournisseur(s) - principal manquant`}
+                                                    {hasPrimary ? trWeb('web_text.fournisseur_s_principal_defini_cc8f5f', '{{v0}} fournisseur(s) - principal défini', { v0: (productLinks.length) }) : `${productLinks.length} fournisseur(s) - principal manquant`}
                                                 </span>
                                                 {!hasPrimary && (
-                                                    <span className="inventory-supplier-card__hint inventory-supplier-card__hint--info mt-1 block text-[11px]">Choisissez un fournisseur principal dans la fiche produit.</span>
+                                                    <span className="inventory-supplier-card__hint inventory-supplier-card__hint--info mt-1 block text-[11px]">{trWeb('web_text.choisissez_un_fournisseur_principal_dans_la_38c6b5', 'Choisissez un fournisseur principal dans la fiche produit.')}</span>
                                                 )}
                                                 <button
                                                     type="button"
@@ -2761,8 +2745,7 @@ export default function Inventory() {
                                                     className="inventory-supplier-card__secondary-button mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-[11px] font-bold transition-colors"
                                                 >
                                                     <Edit size={12} />
-                                                    Gérer les fournisseurs
-                                                </button>
+                                                    {trWeb('web_text.gerer_les_fournisseurs_071706', 'Gérer les fournisseurs')} </button>
                                             </div>
                                         )}
                                     </td>
@@ -2797,7 +2780,7 @@ export default function Inventory() {
                                                         </>
                                                     ) : <span className="theme-text-muted text-xs">—</span>}
                                                     {hasSeasonPeak && (
-                                                        <span className="text-[9px] text-amber-400 font-bold uppercase mt-0.5" title={`Pic saisonnier ${season.upcoming_peak_name} — prévoir ${season.expected_demand} unités`}>
+                                                        <span className="text-[9px] text-amber-400 font-bold uppercase mt-0.5" title={trWeb('web_text.pic_saisonnier_prevoir_unites_9dd0f4', 'Pic saisonnier {{v0}} — prévoir {{v1}} unités', { v0: (season.upcoming_peak_name), v1: (season.expected_demand) })}>
                                                             🔥 {t('inventory.season_peak', 'Pic')} {season.upcoming_peak_name}
                                                         </span>
                                                     )}
@@ -2817,7 +2800,7 @@ export default function Inventory() {
                                             <button
                                                 onClick={() => openStockMovementModal(p, 'in')}
                                                 className="p-1.5 bg-emerald-500/15 hover:bg-emerald-500/30 rounded-lg text-emerald-400 transition-colors"
-                                                title="Entrée stock"
+                                                title={trWeb('web_text.entree_stock_cb6106', 'Entrée stock')}
                                             >
                                                 <Plus size={16} />
                                             </button>
@@ -2833,7 +2816,7 @@ export default function Inventory() {
                                                 <button
                                                     onClick={() => handleOpenHistory(p)}
                                                     className="p-2 hover:bg-white/10 rounded-lg theme-text-muted hover:text-primary transition-colors"
-                                                    title="Historique"
+                                                    title={trWeb('web_text.historique_34f3a0', 'Historique')}
                                                 >
                                                     <History size={18} />
                                                 </button>
@@ -2841,7 +2824,7 @@ export default function Inventory() {
                                                     <button
                                                         onClick={() => handleOpenLocationTransfer(p)}
                                                     className="p-2 hover:bg-emerald-500/10 rounded-lg text-slate-300 hover:text-emerald-300 transition-colors"
-                                                    title="Transférer d'emplacement"
+                                                    title={trWeb('web_text.transferer_d_emplacement_88e3dd', 'Transférer d\'emplacement')}
                                                 >
                                                     <MapPin size={18} />
                                                 </button>
@@ -2850,7 +2833,7 @@ export default function Inventory() {
                                                     <button
                                                         onClick={() => handleOpenTransfer(p)}
                                                         className="p-2 hover:bg-blue-500/10 rounded-lg text-slate-300 hover:text-blue-300 transition-colors"
-                                                        title="Transférer vers une autre boutique"
+                                                        title={trWeb('web_text.transferer_vers_une_autre_boutique_f965d9', 'Transférer vers une autre boutique')}
                                                     >
                                                         <ArrowLeftRight size={18} />
                                                     </button>
@@ -2866,7 +2849,7 @@ export default function Inventory() {
                                                     onClick={() => void handleDeleteProduct(p)}
                                                     disabled={deletingProductId === p.product_id}
                                                     className="p-2 hover:bg-red-500/10 rounded-lg theme-text-muted hover:text-red-500 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-                                                    title="Supprimer"
+                                                    title={trWeb('web_text.supprimer_1acfc1', 'Supprimer')}
                                                 >
                                                     <Trash2 size={18} />
                                                 </button>
@@ -2984,7 +2967,7 @@ export default function Inventory() {
                                                 </div>
                                             </td>
                                             <td className="px-4 py-3 text-xs font-mono uppercase text-slate-400">
-                                                {product.sku || 'SANS-REF'}
+                                                {product.sku || trWeb('web_text.sans_ref_748f30', 'SANS-REF')}
                                             </td>
                                             <td className="px-4 py-3">
                                                 <input
@@ -3090,11 +3073,11 @@ export default function Inventory() {
                                             <td className="px-4 py-3">
                                                 <div className="flex flex-col">
                                                     <span className="font-semibold text-white">{product.name}</span>
-                                                    <span className="text-xs text-slate-500">{product.unit || product.display_unit || 'unité'}</span>
+                                                    <span className="text-xs text-slate-500">{product.unit || product.display_unit || trWeb('web_text.unite_d48fa2', 'unité')}</span>
                                                 </div>
                                             </td>
                                             <td className="px-4 py-3 text-xs font-mono uppercase text-slate-400">
-                                                {product.sku || 'SANS-REF'}
+                                                {product.sku || trWeb('web_text.sans_ref_748f30', 'SANS-REF')}
                                             </td>
                                             <td className="px-4 py-3 text-right font-bold text-slate-200">
                                                 {formatMeasurementQuantity(currentQuantity, product.display_unit || product.unit)}
@@ -3130,7 +3113,7 @@ export default function Inventory() {
                     setStockMovPurchasePrice('');
                     setStockMovSellingPrice('');
                 }}
-                title={stockMovType === 'in' ? ' Entrée de stock' : ' Sortie de stock'}
+                title={stockMovType === 'in' ? trWeb('web_text.entree_de_stock_8c8e1d', 'Entrée de stock') : trWeb('web_text.sortie_de_stock_81497e', 'Sortie de stock')}
                 maxWidth="sm"
             >
                 {stockModalProduct && (
@@ -3148,20 +3131,20 @@ export default function Inventory() {
 
                         {/* Quantity */}
                         <div>
-                            <label className="block text-sm font-medium text-slate-300 mb-2">Quantité *</label>
+                            <label className="block text-sm font-medium text-slate-300 mb-2">{trWeb('web_text.quantite_d8a4d5', 'Quantité *')}</label>
                             <input
                                 type="number"
                                 min={String(getQuantityInputMin(stockModalProduct))}
                                 step={String(getInputStep(stockModalProduct))}
                                 value={stockMovQty}
                                 onChange={e => setStockMovQty(e.target.value)}
-                                placeholder={isDiscreteUnitProduct(stockModalProduct) ? 'Ex: 3' : 'Ex: 0.25'}
+                                placeholder={isDiscreteUnitProduct(stockModalProduct) ? trWeb('web_text.ex_3_351b34', 'Ex: 3') : 'Ex: 0.25'}
                                 autoFocus
                                 className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-lg font-bold focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50"
                             />
                             {stockMovQty && !isNaN(parseFloat(stockMovQty)) && (
                                 <p className="text-xs mt-1.5 text-slate-400">
-                                    Nouveau stock :{' '}
+                                    {trWeb('web_text.nouveau_stock_9a0564', 'Nouveau stock :')}{' '}
                                     <span className={`font-bold ${stockMovType === 'in' ? 'text-emerald-400' : 'text-orange-400'}`}>
                                         {formatMeasurementQuantity(
                                             stockMovType === 'in'
@@ -3176,7 +3159,7 @@ export default function Inventory() {
 
                         {/* Raison : une vente devient une vraie vente, une perte compte dans les pertes */}
                         <div>
-                            <label className="block text-sm font-medium text-slate-300 mb-2">Raison</label>
+                            <label className="block text-sm font-medium text-slate-300 mb-2">{trWeb('web_text.raison_c14900', 'Raison')}</label>
                             <StockChangeReasonChips direction={stockMovType} value={stockMovKind} onChange={setStockMovKind} />
                         </div>
 
@@ -3205,26 +3188,24 @@ export default function Inventory() {
                                 {stockInPreview && (
                                     <div className={`rounded-xl border p-3.5 space-y-2 ${stockInPreview.isLoss ? 'border-rose-500/40 bg-rose-500/10' : stockInPreview.isLowMargin ? 'border-amber-500/40 bg-amber-500/10' : 'border-white/10 bg-white/5'}`}>
                                         <div className="flex items-center justify-between text-xs">
-                                            <span className="text-slate-400">Nouveau CMP estimé</span>
+                                            <span className="text-slate-400">{trWeb('web_text.nouveau_cmp_estime_a8c908', 'Nouveau CMP estimé')}</span>
                                             <span className="font-bold text-white">
-                                                {new Intl.NumberFormat(i18n.language || 'fr-FR', { maximumFractionDigits: 2 }).format(stockInPreview.previewWac)} F
+                                                {new Intl.NumberFormat(i18n.language || getWebLocale(), { maximumFractionDigits: 2 }).format(stockInPreview.previewWac)} F
                                             </span>
                                         </div>
                                         <div className="flex items-center justify-between text-xs">
-                                            <span className="text-slate-400">Marge unitaire estimée</span>
+                                            <span className="text-slate-400">{trWeb('web_text.marge_unitaire_estimee_4a6808', 'Marge unitaire estimée')}</span>
                                             <span className={`font-bold ${stockInPreview.marginAmount < 0 ? 'text-rose-400' : stockInPreview.isLowMargin ? 'text-amber-300' : 'text-emerald-400'}`}>
-                                                {new Intl.NumberFormat(i18n.language || 'fr-FR', { maximumFractionDigits: 2 }).format(stockInPreview.marginAmount)} F ({stockInPreview.marginPct.toFixed(1)} %)
+                                                {new Intl.NumberFormat(i18n.language || getWebLocale(), { maximumFractionDigits: 2 }).format(stockInPreview.marginAmount)} F ({stockInPreview.marginPct.toFixed(1)} %)
                                             </span>
                                         </div>
                                         {stockInPreview.isLoss && (
                                             <p className="text-xs font-semibold text-rose-300">
-                                                Attention : le prix d&apos;achat dépasse votre prix de vente actuel. Vous vendrez à perte si vous ne l&apos;ajustez pas.
-                                            </p>
+                                                {trWeb('web_text.attention_le_prix_d_achat_depasse_52c0a8', 'Attention : le prix d\'achat dépasse votre prix de vente actuel. Vous vendrez à perte si vous ne l\'ajustez pas.')} </p>
                                         )}
                                         {stockInPreview.isLowMargin && (
                                             <p className="text-xs font-semibold text-amber-200">
-                                                Marge faible (&lt; 10 %) : pensez à vérifier votre prix de vente ci-dessous.
-                                            </p>
+                                                {trWeb('web_text.marge_faible_10_pensez_a_verifier_70498f', 'Marge faible (< 10 %) : pensez à vérifier votre prix de vente ci-dessous.')} </p>
                                         )}
                                     </div>
                                 )}
@@ -3232,15 +3213,14 @@ export default function Inventory() {
                                 <div>
                                     <div className="flex items-center justify-between gap-2 mb-2">
                                         <label className="block text-sm font-medium text-slate-300">
-                                            Prix de vente unitaire (optionnel)
-                                        </label>
+                                            {trWeb('web_text.prix_de_vente_unitaire_optionnel_98bb2a', 'Prix de vente unitaire (optionnel)')} </label>
                                         {stockInPreview?.suggestedSell && stockInPreview.suggestedSell > stockInPreview.currentSell && stockInPreview.suggestedSell !== Math.round(stockInPreview.effectiveSell) && (
                                             <button
                                                 type="button"
                                                 onClick={() => setStockMovSellingPrice(String(stockInPreview.suggestedSell))}
                                                 className="text-xs font-bold text-primary hover:underline"
                                             >
-                                                Garder ma marge ({stockInPreview.currentMarginPct.toFixed(0)} %) → {new Intl.NumberFormat(i18n.language || 'fr-FR').format(stockInPreview.suggestedSell)} F
+                                                Garder ma marge ({stockInPreview.currentMarginPct.toFixed(0)} %) → {new Intl.NumberFormat(i18n.language || getWebLocale()).format(stockInPreview.suggestedSell)} F
                                             </button>
                                         )}
                                     </div>
@@ -3254,8 +3234,7 @@ export default function Inventory() {
                                         className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50"
                                     />
                                     <p className="mt-1.5 text-xs text-slate-400">
-                                        Laissez tel quel pour conserver le prix actuel, ou ajustez-le directement ici.
-                                    </p>
+                                        {trWeb('web_text.laissez_tel_quel_pour_conserver_le_6b8638', 'Laissez tel quel pour conserver le prix actuel, ou ajustez-le directement ici.')} </p>
                                 </div>
                             </div>
                         )}
@@ -3268,7 +3247,7 @@ export default function Inventory() {
                         >
                             {stockMovLoading
                                 ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                                : stockMovType === 'in' ? <><Plus size={18} /> Valider l'entrée</> : <><Minus size={18} /> Valider la sortie</>
+                                : stockMovType === 'in' ? <><Plus size={18} /> {trWeb('web_text.valider_l_entree_910e14', 'Valider l\'entrée')}</> : <><Minus size={18} /> {trWeb('web_text.valider_la_sortie_83438b', 'Valider la sortie')}</>
                             }
                         </button>
                     </div>
@@ -3283,13 +3262,12 @@ export default function Inventory() {
                     setIsSupplierPickerOpen(false);
                     setSupplierPickerProduct(null);
                 }}
-                title={supplierPickerProduct ? `Fournisseurs pour ${supplierPickerProduct.name}` : 'Associer un fournisseur'}
+                title={supplierPickerProduct ? trWeb('web_text.fournisseurs_pour_a4bc11', 'Fournisseurs pour {{v0}}', { v0: (supplierPickerProduct.name) }) : trWeb('web_text.associer_un_fournisseur_d412bb', 'Associer un fournisseur')}
                 maxWidth="lg"
             >
                 <div className="space-y-4">
                     <p className="text-sm text-slate-300">
-                        Choisis ici les fournisseurs qui vendent ce produit, puis définis le fournisseur principal.
-                    </p>
+                        {trWeb('web_text.choisis_ici_les_fournisseurs_qui_vendent_896cb7', 'Choisis ici les fournisseurs qui vendent ce produit, puis définis le fournisseur principal.')} </p>
                     {rankedSuppliersForPicker.length > 0 ? (
                         <div className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
                             {rankedSuppliersForPicker.map(({ supplier, score }) => {
@@ -3312,7 +3290,7 @@ export default function Inventory() {
                                             )}
                                         </div>
                                         <div className="mt-2 text-xs text-slate-400">
-                                            {supplier.city || 'Ville non renseignee'}{supplier.products_supplied ? ` - ${supplier.products_supplied}` : ''}
+                                            {supplier.city || trWeb('web_text.ville_non_renseignee_12cb2a', 'Ville non renseignee')}{supplier.products_supplied ? ` - ${supplier.products_supplied}` : ''}
                                         </div>
                                         {selected && (
                                             <label className="mt-3 flex items-center gap-2 text-xs text-slate-300">
@@ -3331,8 +3309,7 @@ export default function Inventory() {
                         </div>
                     ) : (
                         <div className="rounded-xl border border-white/10 bg-white/5 px-4 py-6 text-center text-sm text-slate-300">
-                            Aucun fournisseur pertinent n'a été trouvé pour ce produit.
-                        </div>
+                            {trWeb('web_text.aucun_fournisseur_pertinent_n_a_ete_d9429a', 'Aucun fournisseur pertinent n\'a été trouvé pour ce produit.')} </div>
                     )}
                     <div className="flex justify-end gap-3">
                         <button
@@ -3343,14 +3320,13 @@ export default function Inventory() {
                             }}
                             className="rounded-lg px-4 py-2 text-slate-400 hover:text-white transition-colors"
                         >
-                            Annuler
-                        </button>
+                            {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                         <Button variant="primary" size="sm"
                             type="button"
                             onClick={() => void handleSaveProductSuppliers()}
                             disabled={supplierPickerSaving}
                         >
-                            {supplierPickerSaving ? 'Enregistrement...' : 'Enregistrer les liaisons'}
+                            {supplierPickerSaving ? trWeb('web_text.enregistrement_9bf105', 'Enregistrement...') : trWeb('web_text.enregistrer_les_liaisons_1e6bea', 'Enregistrer les liaisons')}
                         </Button>
                     </div>
                 </div>
@@ -3436,7 +3412,7 @@ export default function Inventory() {
                                 </div>
                                 ) : (
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-300">Station cuisine</label>
+                                    <label className="block text-sm font-medium text-slate-300">{trWeb('web_text.station_cuisine_60f021', 'Station cuisine')}</label>
                                     <select
                                         value={form.kitchen_station}
                                         onChange={(e) => setForm({ ...form, kitchen_station: e.target.value })}
@@ -3444,7 +3420,7 @@ export default function Inventory() {
                                     >
                                         {(currentFeatures?.restaurant_settings?.kitchen_stations?.length
                                             ? currentFeatures.restaurant_settings.kitchen_stations
-                                            : ['Plats', 'Entrées', 'Grillade', 'Desserts', 'Boissons']
+                                            : [trWeb('web_text.plats_558a5c', 'Plats'), trWeb('web_text.entrees_f41ca4', 'Entrées'), 'Grillade', trWeb('web_text.desserts_3cf2b9', 'Desserts'), trWeb('web_text.boissons_26b5d2', 'Boissons')]
                                         ).map((st) => (
                                             <option key={st} value={st} className="bg-slate-900">{st}</option>
                                         ))}
@@ -3462,17 +3438,16 @@ export default function Inventory() {
                                             onChange={(e) => setForm({ ...form, is_menu_item: e.target.checked })}
                                             className="h-4 w-4 accent-emerald-500"
                                         />
-                                        Afficher sur la carte (Caisse)
-                                    </label>
+                                        {trWeb('web_text.afficher_sur_la_carte_caisse_f2fd69', 'Afficher sur la carte (Caisse)')} </label>
                                     <div>
-                                        <label className="block text-xs font-medium text-slate-400 mb-1">Mode de préparation</label>
+                                        <label className="block text-xs font-medium text-slate-400 mb-1">{trWeb('web_text.mode_de_preparation_f89bc7', 'Mode de préparation')}</label>
                                         <select
                                             value={form.production_mode}
                                             onChange={(e) => setForm({ ...form, production_mode: e.target.value as 'on_demand' | 'prepped' | 'hybrid' })}
                                             className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-white outline-none text-xs"
                                         >
-                                            <option value="on_demand" className="bg-slate-900">À la demande (minute)</option>
-                                            <option value="prepped" className="bg-slate-900">Préparé d’avance (stock)</option>
+                                            <option value="on_demand" className="bg-slate-900">{trWeb('web_text.a_la_demande_minute_2e0e31', 'À la demande (minute)')}</option>
+                                            <option value="prepped" className="bg-slate-900">{trWeb('web_text.prepare_d_avance_stock_5e6abb', 'Préparé d’avance (stock)')}</option>
                                             <option value="hybrid" className="bg-slate-900">Mixte (stock + minute)</option>
                                         </select>
                                     </div>
@@ -3480,29 +3455,29 @@ export default function Inventory() {
                             )}
 
                             <div>
-                                <label className="block text-sm font-medium text-slate-300">Type de produit</label>
+                                <label className="block text-sm font-medium text-slate-300">{trWeb('web_text.type_de_produit_1c0049', 'Type de produit')}</label>
                                 <select
                                     value={form.product_type}
                                     onChange={(e) => setForm({ ...form, product_type: e.target.value })}
                                     className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2.5 text-white outline-none focus:border-primary/50 text-sm"
                                 >
                                     <option value="standard">Produit fini / Plat</option>
-                                    <option value="raw_material">Ingrédient / matière première</option>
+                                    <option value="raw_material">{trWeb('web_text.ingredient_matiere_premiere_98e73f', 'Ingrédient / matière première')}</option>
                                 </select>
                             </div>
 
                             {formLocationOptions.length > 0 && (
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-300 flex items-center gap-1"><MapPin size={14} className="text-primary" /> Emplacement</label>
+                                    <label className="block text-sm font-medium text-slate-300 flex items-center gap-1"><MapPin size={14} className="text-primary" /> {trWeb('web_text.emplacement_fecbe0', 'Emplacement')}</label>
                                     <select
                                         value={form.location_id}
                                         onChange={(e) => setForm({ ...form, location_id: e.target.value })}
                                         className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2.5 text-white outline-none focus:border-primary/50 text-sm"
                                     >
-                                        <option value="">Aucun emplacement</option>
+                                        <option value="">{trWeb('web_text.aucun_emplacement_dbe8f2', 'Aucun emplacement')}</option>
                                         {formLocationOptions.map(loc => (
                                             <option key={loc.location_id} value={loc.location_id}>
-                                                {getLocationLabel(loc.location_id)}{loc.is_active === false ? ' (archivé)' : ''}
+                                                {getLocationLabel(loc.location_id)}{loc.is_active === false ? trWeb('web_text.archive_fd1b95', '(archivé)') : ''}
                                             </option>
                                         ))}
                                     </select>
@@ -3512,8 +3487,8 @@ export default function Inventory() {
                             {rankedSuppliersForForm.length > 0 && (
                                 <div className="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
                                     <div>
-                                        <label className="block text-sm font-medium text-slate-300">Approvisionnement</label>
-                                        <p className="mt-1 text-xs text-slate-400">Associez ici un ou plusieurs fournisseurs à ce produit. Définissez d'abord le fournisseur principal, puis ajoutez si besoin des alternatives.</p>
+                                        <label className="block text-sm font-medium text-slate-300">{trWeb('web_text.approvisionnement_213d08', 'Approvisionnement')}</label>
+                                        <p className="mt-1 text-xs text-slate-400">{trWeb('web_text.associez_ici_un_ou_plusieurs_fournisseurs_128523', 'Associez ici un ou plusieurs fournisseurs à ce produit. Définissez d\'abord le fournisseur principal, puis ajoutez si besoin des alternatives.')}</p>
                                         <div className={`mt-3 inline-flex rounded-full border px-3 py-1 text-[11px] font-bold ${
                                             formSupplierIds.length === 0
                                                 ? 'border-rose-500/40 bg-rose-500/10 text-rose-300'
@@ -3522,15 +3497,14 @@ export default function Inventory() {
                                                     : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
                                         }`}>
                                             {formSupplierIds.length === 0
-                                                ? 'Aucun fournisseur'
+                                                ? trWeb('web_text.aucun_fournisseur_44a1e3', 'Aucun fournisseur')
                                                 : !formPrimarySupplierId
-                                                    ? 'Principal à définir'
+                                                    ? trWeb('web_text.principal_a_definir_9bf103', 'Principal à définir')
                                                     : `Principal : ${getSupplierName(formPrimarySupplierId)}`}
                                         </div>
                                     </div>
                                     <div className="rounded-xl border border-primary/20 bg-primary/10 px-4 py-3 text-xs text-slate-200">
-                                        Cochez les fournisseurs à associer à ce produit, puis marquez-en un comme fournisseur principal. Cette liaison servira aux suggestions de réapprovisionnement et aux commandes.
-                                    </div>
+                                        {trWeb('web_text.cochez_les_fournisseurs_a_associer_a_6e8c69', 'Cochez les fournisseurs à associer à ce produit, puis marquez-en un comme fournisseur principal. Cette liaison servira aux suggestions de réapprovisionnement et aux commandes.')} </div>
                                     <div className="max-h-48 space-y-2 overflow-y-auto pr-1">
                                         {rankedSuppliersForForm.map(({ supplier, score }) => {
                                             const selected = formSupplierIds.includes(supplier.supplier_id);
@@ -3547,8 +3521,7 @@ export default function Inventory() {
                                                         </label>
                                                         {score > 0 && (
                                                             <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-300">
-                                                                Match
-                                                            </span>
+                                                                {trWeb('web_text.match_033520', 'Match')} </span>
                                                         )}
                                                     </div>
                                                     {selected && (
@@ -3571,7 +3544,7 @@ export default function Inventory() {
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-300">{editingProduct ? 'Stock' : 'Stock initial'}</label>
+                                    <label className="block text-sm font-medium text-slate-300">{editingProduct ? trWeb('web_text.stock_bcecf4', 'Stock') : 'Stock initial'}</label>
                                     <input
                                         type="number"
                                         step={String(isDiscreteUnitProduct(form) ? 1 : getInputStep(form))}
@@ -3585,7 +3558,7 @@ export default function Inventory() {
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-300">Unité de prix / stock</label>
+                                    <label className="block text-sm font-medium text-slate-300">{trWeb('web_text.unite_de_prix_stock_194247', 'Unité de prix / stock')}</label>
                                     <select
                                         value={form.unit}
                                         onChange={(e) => {
@@ -3603,7 +3576,7 @@ export default function Inventory() {
                                         }}
                                         className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2.5 text-white outline-none focus:border-primary/50 text-sm"
                                     >
-                                        {['piece', 'kg', 'g', 'L', 'cL', 'mL', 'Paquet', 'Boite', 'Bouteille', 'Sac', 'Carton', 'Lot'].map(unit => (
+                                        {['piece', 'kg', 'g', 'L', trWeb('web_text.cl_adb5f8', 'cL'), trWeb('web_text.ml_dec9ce', 'mL'), trWeb('web_text.paquet_049fbf', 'Paquet'), 'Boite', trWeb('web_text.bouteille_2cf1be', 'Bouteille'), trWeb('web_text.sac_188c02', 'Sac'), trWeb('web_text.carton_d05f69', 'Carton'), trWeb('web_text.lot_4a2119', 'Lot')].map(unit => (
                                             <option key={unit} value={unit}>{unit}</option>
                                         ))}
                                     </select>
@@ -3621,8 +3594,8 @@ export default function Inventory() {
                                             onClick={() => setShowStockReasonDialog(true)}
                                             className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-sm ${chosen ? 'border-white/10 bg-white/5 text-white' : 'border-amber-500/40 bg-amber-500/10 text-amber-200'}`}
                                         >
-                                            <span className="font-semibold">{chosen ? chosen.label : 'Raison du changement à choisir'}</span>
-                                            <span className="text-xs font-bold text-primary">{chosen ? 'Modifier' : 'Choisir'}</span>
+                                            <span className="font-semibold">{chosen ? chosen.label : trWeb('web_text.raison_du_changement_a_choisir_495241', 'Raison du changement à choisir')}</span>
+                                            <span className="text-xs font-bold text-primary">{chosen ? trWeb('web_text.modifier_f260e7', 'Modifier') : trWeb('web_text.choisir_b030d5', 'Choisir')}</span>
                                         </button>
                                         <StockChangeReasonDialog
                                             open={showStockReasonDialog}
@@ -3646,7 +3619,7 @@ export default function Inventory() {
                             {form.measurement_type !== 'unit' && (
                                 <div className="grid grid-cols-3 gap-4">
                                     <div>
-                                        <label className="block text-sm font-medium text-slate-300">Pas de vente</label>
+                                        <label className="block text-sm font-medium text-slate-300">{trWeb('web_text.pas_de_vente_bffee5', 'Pas de vente')}</label>
                                         <input
                                             type="number"
                                             step="0.001"
@@ -3657,14 +3630,13 @@ export default function Inventory() {
                                         />
                                     </div>
                                     <div className="md:col-span-2 rounded-xl border border-primary/20 bg-primary/10 p-3 text-xs text-slate-200">
-                                        Vente fractionnee active. Le stock et le prix restent geres au {form.unit}, mais la caisse pourra vendre en sous-unites compatibles.
-                                    </div>
+                                        {trWeb('web_text.vente_fractionnee_active_le_stock_et_690b9a', 'Vente fractionnee active. Le stock et le prix restent geres au')} {form.unit}{trWeb('web_text.mais_la_caisse_pourra_vendre_en_f38a8d', ', mais la caisse pourra vendre en sous-unites compatibles.')} </div>
                                 </div>
                             )}
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-300">Stock minimum</label>
+                                    <label className="block text-sm font-medium text-slate-300">{trWeb('web_text.stock_minimum_8a0c24', 'Stock minimum')}</label>
                                     <input
                                         type="number"
                                         step={String(isDiscreteUnitProduct(form) ? 1 : getInputStep(form))}
@@ -3674,7 +3646,7 @@ export default function Inventory() {
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-300">Stock maximum</label>
+                                    <label className="block text-sm font-medium text-slate-300">{trWeb('web_text.stock_maximum_9d1832', 'Stock maximum')}</label>
                                     <input
                                         type="number"
                                         step={String(isDiscreteUnitProduct(form) ? 1 : getInputStep(form))}
@@ -3689,7 +3661,7 @@ export default function Inventory() {
                                 <div>
                                     <label className="block text-sm font-medium text-slate-300">
                                         {editingProduct && formStockDirection === 'in' && !isFormZeroStock
-                                            ? "Prix d'achat de ce lot"
+                                            ? trWeb('web_text.prix_d_achat_de_ce_lot_5b39b8', 'Prix d\'achat de ce lot')
                                             : editingProduct && !canEditFormPurchasePrice
                                                 ? t('inventory.wac_label', { defaultValue: 'Coût Moyen Pondéré (CMP)' })
                                                 : t('common.purchase_price', { defaultValue: "Prix d'achat" })}
@@ -3705,14 +3677,14 @@ export default function Inventory() {
                                         <div className={`mt-2 rounded-xl border p-3 text-xs space-y-1 ${editFormWacPreview.isLoss ? 'border-rose-500/40 bg-rose-500/10 text-rose-200' : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-100'}`}>
                                             <p className="font-semibold">
                                                 {editFormWacPreview.currentQty > 0 && editFormWacPreview.currentAvg > 0
-                                                    ? `Nouveau CMP : ${new Intl.NumberFormat(i18n.language || 'fr-FR', { maximumFractionDigits: 2 }).format(editFormWacPreview.currentAvg)} → ${new Intl.NumberFormat(i18n.language || 'fr-FR', { maximumFractionDigits: 2 }).format(editFormWacPreview.previewWac)}`
-                                                    : `CMP initial : ${new Intl.NumberFormat(i18n.language || 'fr-FR', { maximumFractionDigits: 2 }).format(editFormWacPreview.previewWac)}`}
+                                                    ? trWeb('web_text.nouveau_cmp_fd311b', 'Nouveau CMP : {{v0}} → {{v1}}', { v0: (new Intl.NumberFormat(i18n.language || getWebLocale(), { maximumFractionDigits: 2 }).format(editFormWacPreview.currentAvg)), v1: (new Intl.NumberFormat(i18n.language || getWebLocale(), { maximumFractionDigits: 2 }).format(editFormWacPreview.previewWac)) })
+                                                    : `CMP initial : ${new Intl.NumberFormat(i18n.language || getWebLocale(), { maximumFractionDigits: 2 }).format(editFormWacPreview.previewWac)}`}
                                             </p>
                                             {editFormWacPreview.effectiveSell > 0 && (
                                                 <p className={editFormWacPreview.isLoss ? 'text-rose-300 font-semibold' : 'text-slate-300'}>
                                                     {editFormWacPreview.isLoss
-                                                        ? `Attention : vente à perte (${new Intl.NumberFormat(i18n.language || 'fr-FR', { maximumFractionDigits: 2 }).format(editFormWacPreview.marginAmount)} / unité)`
-                                                        : `Marge estimée : ${new Intl.NumberFormat(i18n.language || 'fr-FR', { maximumFractionDigits: 2 }).format(editFormWacPreview.marginAmount)} (${editFormWacPreview.marginPct.toFixed(1)} %)`}
+                                                        ? trWeb('web_text.attention_vente_a_perte_unite_072640', 'Attention : vente à perte ({{v0}} / unité)', { v0: (new Intl.NumberFormat(i18n.language || getWebLocale(), { maximumFractionDigits: 2 }).format(editFormWacPreview.marginAmount)) })
+                                                        : trWeb('web_text.marge_estimee_f16e5f', 'Marge estimée : {{v0}} ({{v1}} %)', { v0: (new Intl.NumberFormat(i18n.language || getWebLocale(), { maximumFractionDigits: 2 }).format(editFormWacPreview.marginAmount)), v1: (editFormWacPreview.marginPct.toFixed(1)) })}
                                                 </p>
                                             )}
                                         </div>
@@ -3750,8 +3722,7 @@ export default function Inventory() {
                                     <label className="block text-sm font-medium text-slate-300 flex justify-between">
                                         {t('common.selling_price', { defaultValue: 'Prix de vente' })}
                                         <button type="button" onClick={handleAiSuggestPrice} disabled={aiLoading.price} className="text-primary hover:underline text-[10px] flex items-center gap-1 font-bold italic">
-                                            <Sparkles size={10} className={aiLoading.price ? 'animate-pulse' : ''} /> Suggestion IA
-                                        </button>
+                                            <Sparkles size={10} className={aiLoading.price ? 'animate-pulse' : ''} /> {trWeb('web_text.suggestion_ia_73a5b5', 'Suggestion IA')} </button>
                                     </label>
                                     <input
                                         type="number"
@@ -3761,7 +3732,7 @@ export default function Inventory() {
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-300">Prix barré (optionnel, affiché sur la boutique)</label>
+                                    <label className="block text-sm font-medium text-slate-300">{trWeb('web_text.prix_barre_optionnel_affiche_sur_la_29ccdb', 'Prix barré (optionnel, affiché sur la boutique)')}</label>
                                     <input
                                         type="number"
                                         min="0"
@@ -3771,7 +3742,7 @@ export default function Inventory() {
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-300">Poids (kg, pour les tarifs au poids)</label>
+                                    <label className="block text-sm font-medium text-slate-300">{trWeb('web_text.poids_kg_pour_les_tarifs_au_1a892b', 'Poids (kg, pour les tarifs au poids)')}</label>
                                     <input
                                         type="number"
                                         min="0"
@@ -3794,16 +3765,16 @@ export default function Inventory() {
                                     <p className="mt-1 text-xs leading-5 text-slate-500">{t('collections_policies.product_template_help')}</p>
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-300">Boutique en ligne</label>
+                                    <label className="block text-sm font-medium text-slate-300">{trWeb('web_text.boutique_en_ligne_9e4adc', 'Boutique en ligne')}</label>
                                     <select
                                         value={form.online_status || 'online'}
                                         onChange={(e) => setForm({ ...form, online_status: e.target.value as 'online' | 'draft' })}
                                         className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-white outline-none focus:border-primary/50"
                                     >
-                                        <option value="online">En ligne : visible et commandable</option>
-                                        <option value="draft">Brouillon : invisible en ligne, vendable en caisse</option>
+                                        <option value="online">{trWeb('web_text.en_ligne_visible_et_commandable_a72747', 'En ligne : visible et commandable')}</option>
+                                        <option value="draft">{trWeb('web_text.brouillon_invisible_en_ligne_vendable_en_777b54', 'Brouillon : invisible en ligne, vendable en caisse')}</option>
                                     </select>
-                                    <p className="mt-1 text-xs leading-5 text-slate-500">Le brouillon ne change rien en caisse : seuls vos clients en ligne ne voient pas ce produit.</p>
+                                    <p className="mt-1 text-xs leading-5 text-slate-500">{trWeb('web_text.le_brouillon_ne_change_rien_en_4d6238', 'Le brouillon ne change rien en caisse : seuls vos clients en ligne ne voient pas ce produit.')}</p>
                                 </div>
                             </div>
                         </div>
@@ -3843,8 +3814,7 @@ export default function Inventory() {
                                 className="text-xs text-primary flex items-center gap-1 hover:underline disabled:opacity-50"
                             >
                                 <Sparkles size={14} className={aiLoading.description ? 'animate-pulse' : ''} />
-                                Générer par IA
-                            </button>
+                                {trWeb('web_text.generer_par_ia_3e3fad', 'Générer par IA')} </button>
                         </div>
                         <textarea
                             rows={3}
@@ -3931,14 +3901,14 @@ export default function Inventory() {
                                 <MapPin size={20} />
                             </div>
                             <div>
-                                <h3 className="text-lg font-black text-white">Transfert d'emplacement</h3>
+                                <h3 className="text-lg font-black text-white">{trWeb('web_text.transfert_d_emplacement_c687e1', 'Transfert d\'emplacement')}</h3>
                                 <p className="text-xs text-slate-400">{locationTransferProduct.name}</p>
                             </div>
                         </div>
 
                         <div className="space-y-4">
                             <div className="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-xs text-slate-300">
-                                Emplacement actuel : <span className="font-bold text-white">{getLocationLabel(locationTransferProduct.location_id) || 'Aucun'}</span>
+                                Emplacement actuel : <span className="font-bold text-white">{getLocationLabel(locationTransferProduct.location_id) || trWeb('web_text.aucun_b2ed82', 'Aucun')}</span>
                             </div>
 
                             <div>
@@ -3948,7 +3918,7 @@ export default function Inventory() {
                                     onChange={(e) => setLocationTransferDest(e.target.value)}
                                     className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2.5 text-white outline-none focus:border-primary/50"
                                 >
-                                    <option value="">Aucun emplacement</option>
+                                    <option value="">{trWeb('web_text.aucun_emplacement_dbe8f2', 'Aucun emplacement')}</option>
                                     {activeLocationsList
                                         .filter((loc) => loc.location_id !== locationTransferProduct.location_id)
                                         .map((loc) => (
@@ -3975,15 +3945,14 @@ export default function Inventory() {
                                 onClick={() => setIsLocationTransferOpen(false)}
                                 className="px-4 py-2 rounded-lg text-slate-400 hover:text-white"
                             >
-                                Annuler
-                            </button>
+                                {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                             <button
                                 onClick={handleLocationTransfer}
                                 disabled={locationTransferring}
                                 className="btn-primary px-6 py-2 rounded-lg flex items-center gap-2 disabled:opacity-50"
                             >
                                 {locationTransferring && <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>}
-                                {locationTransferring ? 'Transfert...' : 'Confirmer'}
+                                {locationTransferring ? 'Transfert...' : trWeb('web_text.confirmer_80a664', 'Confirmer')}
                             </button>
                         </div>
                     </div>
@@ -3999,7 +3968,7 @@ export default function Inventory() {
                                 <ArrowLeftRight size={20} />
                             </div>
                             <div>
-                                <h3 className="text-lg font-black text-white">Transfert de Stock</h3>
+                                <h3 className="text-lg font-black text-white">{trWeb('web_text.transfert_de_stock_807607', 'Transfert de Stock')}</h3>
                                 <p className="text-xs text-slate-400">{transferProduct.name}</p>
                             </div>
                         </div>
@@ -4023,7 +3992,7 @@ export default function Inventory() {
                             </div>
                             <div>
                                 <label className="text-xs text-slate-400 font-bold uppercase tracking-wider mb-1 block">
-                                    Quantité (stock dispo : {transferProduct.quantity})
+                                    {trWeb('web_text.quantite_stock_dispo_a025e9', 'Quantité (stock dispo :')} {transferProduct.quantity})
                                 </label>
                                 <input
                                     type="number"
@@ -4042,14 +4011,13 @@ export default function Inventory() {
                                 onClick={() => setIsTransferOpen(false)}
                                 className="flex-1 py-2 text-slate-400 hover:text-white font-bold transition-colors"
                             >
-                                Annuler
-                            </button>
+                                {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                             <button
                                 onClick={handleTransfer}
                                 disabled={!transferDest || transferQty <= 0 || transferring}
                                 className="flex-1 py-2 bg-blue-500 hover:bg-blue-400 text-white font-bold rounded-xl transition-all disabled:opacity-50"
                             >
-                                {transferring ? 'Transfert...' : 'Confirmer'}
+                                {transferring ? 'Transfert...' : trWeb('web_text.confirmer_80a664', 'Confirmer')}
                             </button>
                         </div>
                         <button
@@ -4165,7 +4133,7 @@ export default function Inventory() {
                                                 {item.deleted_at
                                                     ? t('inventory.trash_deleted_at', {
                                                         defaultValue: 'Supprimé le {{date}}',
-                                                        date: new Date(item.deleted_at).toLocaleString(i18n.language || 'fr-FR'),
+                                                        date: new Date(item.deleted_at).toLocaleString(i18n.language || getWebLocale()),
                                                     })
                                                     : t('inventory.trash_deleted_unknown', { defaultValue: 'Date de suppression indisponible' })}
                                             </p>

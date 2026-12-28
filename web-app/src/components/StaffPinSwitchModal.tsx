@@ -4,6 +4,8 @@ import React, { useEffect, useState } from 'react';
 import { KeyRound, X, Delete, UserCheck } from 'lucide-react';
 import { staffPin, type PinOperator, type User } from '../services/api';
 import { STAFF_ROLE_PRESETS } from '../../../shared/restaurant';
+import { trWeb } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 interface Props {
     isOpen: boolean;
@@ -17,6 +19,7 @@ const ROLE_LABELS: Record<string, string> = Object.fromEntries(
 );
 
 export default function StaffPinSwitchModal({ isOpen, currentUser, onClose, onSwitched }: Props) {
+    useTranslation();
     const [operators, setOperators] = useState<PinOperator[]>([]);
     const [selectedUserId, setSelectedUserId] = useState<string>('');
     const [pin, setPin] = useState('');
@@ -48,7 +51,7 @@ export default function StaffPinSwitchModal({ isOpen, currentUser, onClose, onSw
 
     const handleSubmit = async () => {
         if (pin.length < 4) {
-            setError('Saisissez un code PIN de 4 à 6 chiffres.');
+            setError(trWeb('web_text.saisissez_un_code_pin_de_4_bc7a53', 'Saisissez un code PIN de 4 à 6 chiffres.'));
             return;
         }
         setLoading(true);
@@ -56,7 +59,7 @@ export default function StaffPinSwitchModal({ isOpen, currentUser, onClose, onSw
         try {
             if (mode === 'set_my_pin') {
                 await staffPin.setMyPin(pin);
-                setInfo('Votre code PIN rapide est enregistré.');
+                setInfo(trWeb('web_text.votre_code_pin_rapide_est_enregistre_655f8a', 'Votre code PIN rapide est enregistré.'));
                 const updated = await staffPin.operators().catch(() => operators);
                 setOperators(Array.isArray(updated) ? updated : operators);
                 setPin('');
@@ -86,10 +89,10 @@ export default function StaffPinSwitchModal({ isOpen, currentUser, onClose, onSw
                     <div>
                         <h3 className="text-base font-black text-white flex items-center gap-2">
                             <KeyRound size={18} className="text-primary" />
-                            {mode === 'set_my_pin' ? 'Mon code PIN rapide' : 'Changer d’opérateur'}
+                            {mode === 'set_my_pin' ? 'Mon code PIN rapide' : trWeb('web_text.changer_d_operateur_815176', 'Changer d’opérateur')}
                         </h3>
                         <p className="text-xs text-slate-400 mt-0.5">
-                            Actif : {currentUser?.name || 'Opérateur'}
+                            Actif : {currentUser?.name || trWeb('web_text.operateur_4577d0', 'Opérateur')}
                             {currentUser?.staff_role_preset && ROLE_LABELS[currentUser.staff_role_preset]
                                 ? ` · ${ROLE_LABELS[currentUser.staff_role_preset]}`
                                 : ''}
@@ -109,11 +112,10 @@ export default function StaffPinSwitchModal({ isOpen, currentUser, onClose, onSw
                                 !selectedUserId ? 'border-primary bg-primary/20 text-primary' : 'border-white/10 text-slate-400 hover:text-white'
                             }`}
                         >
-                            Auto (par PIN)
-                        </button>
+                            {trWeb('web_text.auto_par_pin_db0883', 'Auto (par PIN)')} </button>
                         {operators.map((op) => {
                             const active = selectedUserId === op.user_id;
-                            const roleLabel = op.staff_role_preset ? ROLE_LABELS[op.staff_role_preset] : op.role === 'shopkeeper' ? 'Gérant' : 'Équipe';
+                            const roleLabel = op.staff_role_preset ? ROLE_LABELS[op.staff_role_preset] : op.role === 'shopkeeper' ? trWeb('web_text.gerant_c5d649', 'Gérant') : trWeb('web_text.equipe_1a7daf', 'Équipe');
                             return (
                                 <button
                                     key={op.user_id}
@@ -168,7 +170,7 @@ export default function StaffPinSwitchModal({ isOpen, currentUser, onClose, onSw
                     className="w-full py-3 rounded-xl bg-primary hover:bg-primary/90 disabled:opacity-40 text-white font-bold text-sm flex items-center justify-center gap-2 transition"
                 >
                     <UserCheck size={16} />
-                    {loading ? 'Validation...' : mode === 'set_my_pin' ? 'Enregistrer mon PIN' : 'Valider le changement'}
+                    {loading ? 'Validation...' : mode === 'set_my_pin' ? 'Enregistrer mon PIN' : trWeb('web_text.valider_le_changement_ee534b', 'Valider le changement')}
                 </button>
 
                 <button
@@ -181,7 +183,7 @@ export default function StaffPinSwitchModal({ isOpen, currentUser, onClose, onSw
                     }}
                     className="w-full text-center text-xs font-semibold text-primary hover:underline"
                 >
-                    {mode === 'switch' ? 'Définir ou modifier mon propre code PIN' : 'Retour au changement d’opérateur'}
+                    {mode === 'switch' ? trWeb('web_text.definir_ou_modifier_mon_propre_code_54f6ed', 'Définir ou modifier mon propre code PIN') : trWeb('web_text.retour_au_changement_d_operateur_c3e14b', 'Retour au changement d’opérateur')}
                 </button>
             </div>
         </div>

@@ -36,6 +36,7 @@ import {
 } from '../services/api';
 import { exportToExcel, exportToPDF, type ExcelConfig, type PDFConfig } from '../utils/ExportService';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
+import { trWeb } from '../lib/webText';
 
 type ReportsLibraryProps = {
     user?: any;
@@ -116,7 +117,7 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
     const scopeLabel = executiveOverview?.scope_label
         || accountingStats?.scope_label
         || procurementOverview?.scope_label
-        || (filters.storeId ? 'Boutique active' : 'Perimetre autorise');
+        || (filters.storeId ? trWeb('web_text.boutique_active_e513a5', 'Boutique active') : 'Perimetre autorise');
 
     useEffect(() => {
         let cancelled = false;
@@ -231,9 +232,9 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                 }
 
                 if (allRejected) {
-                    setError("Impossible de charger la bibliotheque de rapports.");
+                    setError(trWeb('web_text.impossible_de_charger_la_bibliotheque_de_cde9e4', 'Impossible de charger la bibliotheque de rapports.'));
                 } else if (hasRejectedSection) {
-                    setError("Certaines sections n'ont pas pu etre chargees.");
+                    setError(trWeb('web_text.certaines_sections_n_ont_pas_pu_61077f', 'Certaines sections n\'ont pas pu etre chargees.'));
                 }
             } finally {
                 if (!cancelled) setLoading(false);
@@ -268,7 +269,7 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                     name: 'Synthese',
                     columns: [
                         { key: 'kpi', label: 'Indicateur', width: 30 },
-                        { key: 'value', label: 'Valeur', width: 18 },
+                        { key: 'value', label: trWeb('web_text.valeur_68f92b', 'Valeur'), width: 18 },
                     ],
                     data: [
                         { kpi: 'Chiffre d affaires', value: executiveOverview.kpis.revenue },
@@ -283,10 +284,10 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                 {
                     name: 'Top produits',
                     columns: [
-                        { key: 'name', label: 'Produit', width: 28 },
+                        { key: 'name', label: trWeb('web_text.produit_ff673d', 'Produit'), width: 28 },
                         { key: 'quantity', label: t('stock_history_text.quantity'), width: 12 },
-                        { key: 'revenue', label: 'CA', width: 16 },
-                        { key: 'gross_profit', label: 'Marge brute', width: 16 },
+                        { key: 'revenue', label: trWeb('web_text.ca_09acbb', 'CA'), width: 16 },
+                        { key: 'gross_profit', label: trWeb('web_text.marge_brute_72223e', 'Marge brute'), width: 16 },
                     ],
                     data: executiveOverview.top_products || [],
                 },
@@ -295,8 +296,8 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                     columns: [
                         { key: 'name', label: 'Categorie', width: 24 },
                         { key: 'quantity', label: t('stock_history_text.quantity'), width: 12 },
-                        { key: 'revenue', label: 'CA', width: 16 },
-                        { key: 'gross_profit', label: 'Marge brute', width: 16 },
+                        { key: 'revenue', label: trWeb('web_text.ca_09acbb', 'CA'), width: 16 },
+                        { key: 'gross_profit', label: trWeb('web_text.marge_brute_72223e', 'Marge brute'), width: 16 },
                     ],
                     data: executiveOverview.top_categories || [],
                 },
@@ -316,10 +317,10 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                 {
                     title: 'KPIs cles',
                     kpiCards: [
-                        { label: 'CA', value: formatCurrency(executiveOverview.kpis.revenue) },
-                        { label: 'Marge brute', value: formatCurrency(executiveOverview.kpis.gross_profit) },
-                        { label: 'Tickets', value: String(executiveOverview.kpis.sales_count) },
-                        { label: 'Panier moyen', value: formatCurrency(executiveOverview.kpis.average_ticket) },
+                        { label: trWeb('web_text.ca_09acbb', 'CA'), value: formatCurrency(executiveOverview.kpis.revenue) },
+                        { label: trWeb('web_text.marge_brute_72223e', 'Marge brute'), value: formatCurrency(executiveOverview.kpis.gross_profit) },
+                        { label: trWeb('web_text.tickets_5c622a', 'Tickets'), value: String(executiveOverview.kpis.sales_count) },
+                        { label: trWeb('web_text.panier_moyen_e9ce57', 'Panier moyen'), value: formatCurrency(executiveOverview.kpis.average_ticket) },
                     ],
                     columns: [],
                     data: [],
@@ -327,10 +328,10 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                 {
                     title: 'Top produits',
                     columns: [
-                        { key: 'name', label: 'Produit' },
+                        { key: 'name', label: trWeb('web_text.produit_ff673d', 'Produit') },
                         { key: 'quantity', label: t('stock_history_text.quantity') },
-                        { key: 'revenue', label: 'CA' },
-                        { key: 'gross_profit', label: 'Marge brute' },
+                        { key: 'revenue', label: trWeb('web_text.ca_09acbb', 'CA') },
+                        { key: 'gross_profit', label: trWeb('web_text.marge_brute_72223e', 'Marge brute') },
                     ],
                     data: executiveOverview.top_products.slice(0, 12),
                 },
@@ -339,8 +340,8 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                     columns: [
                         { key: 'name', label: 'Categorie' },
                         { key: 'quantity', label: t('stock_history_text.quantity') },
-                        { key: 'revenue', label: 'CA' },
-                        { key: 'gross_profit', label: 'Marge brute' },
+                        { key: 'revenue', label: trWeb('web_text.ca_09acbb', 'CA') },
+                        { key: 'gross_profit', label: trWeb('web_text.marge_brute_72223e', 'Marge brute') },
                     ],
                     data: executiveOverview.top_categories.slice(0, 12),
                 },
@@ -360,7 +361,7 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                     name: 'Synthese',
                     columns: [
                         { key: 'kpi', label: 'Indicateur', width: 28 },
-                        { key: 'value', label: 'Valeur', width: 18 },
+                        { key: 'value', label: trWeb('web_text.valeur_68f92b', 'Valeur'), width: 18 },
                     ],
                     data: [
                         { kpi: 'Valeur du stock', value: stockHealth.kpis.stock_value },
@@ -375,21 +376,21 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                 {
                     name: 'Critiques',
                     columns: [
-                        { key: 'name', label: 'Produit', width: 28 },
-                        { key: 'quantity', label: 'Stock', width: 12 },
-                        { key: 'min_stock', label: 'Min', width: 10 },
+                        { key: 'name', label: trWeb('web_text.produit_ff673d', 'Produit'), width: 28 },
+                        { key: 'quantity', label: trWeb('web_text.stock_bcecf4', 'Stock'), width: 12 },
+                        { key: 'min_stock', label: trWeb('web_text.min_7eb0ce', 'Min'), width: 10 },
                         { key: 'shortage', label: 'Manque', width: 12 },
-                        { key: 'stock_value', label: 'Valeur', width: 14 },
+                        { key: 'stock_value', label: trWeb('web_text.valeur_68f92b', 'Valeur'), width: 14 },
                     ],
                     data: stockHealth.critical_products || [],
                 },
                 {
                     name: 'Reappro',
                     columns: [
-                        { key: 'name', label: 'Produit', width: 28 },
-                        { key: 'quantity', label: 'Stock', width: 12 },
+                        { key: 'name', label: trWeb('web_text.produit_ff673d', 'Produit'), width: 28 },
+                        { key: 'quantity', label: trWeb('web_text.stock_bcecf4', 'Stock'), width: 12 },
                         { key: 'suggested_order', label: 'Suggestion', width: 14 },
-                        { key: 'stock_value', label: 'Valeur', width: 14 },
+                        { key: 'stock_value', label: trWeb('web_text.valeur_68f92b', 'Valeur'), width: 14 },
                     ],
                     data: stockHealth.replenishment_candidates || [],
                 },
@@ -409,7 +410,7 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                     name: 'Synthese',
                     columns: [
                         { key: 'kpi', label: 'Indicateur', width: 28 },
-                        { key: 'value', label: 'Valeur', width: 18 },
+                        { key: 'value', label: trWeb('web_text.valeur_68f92b', 'Valeur'), width: 18 },
                     ],
                     data: [
                         { kpi: 'Revenus', value: accountingStats.revenue },
@@ -422,24 +423,24 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                     ],
                 },
                 {
-                    name: 'Ventes',
+                    name: trWeb('web_text.ventes_9087fc', 'Ventes'),
                     columns: [
-                        { key: 'created_at', label: 'Date', width: 16 },
-                        { key: 'customer_name', label: 'Client', width: 24 },
-                        { key: 'payment_method', label: 'Paiement', width: 14 },
-                        { key: 'item_count', label: 'Articles', width: 10 },
-                        { key: 'total_amount', label: 'Montant', width: 14 },
+                        { key: 'created_at', label: trWeb('web_text.date_eb9a4b', 'Date'), width: 16 },
+                        { key: 'customer_name', label: trWeb('web_text.client_1bdd79', 'Client'), width: 24 },
+                        { key: 'payment_method', label: trWeb('web_text.paiement_0564e9', 'Paiement'), width: 14 },
+                        { key: 'item_count', label: trWeb('web_text.articles_7c4228', 'Articles'), width: 10 },
+                        { key: 'total_amount', label: trWeb('web_text.montant_4adcd9', 'Montant'), width: 14 },
                     ],
                     data: salesHistory,
                 },
                 {
-                    name: 'Factures',
+                    name: trWeb('web_text.factures_da35e4', 'Factures'),
                     columns: [
-                        { key: 'invoice_number', label: 'Facture', width: 18 },
-                        { key: 'customer_name', label: 'Client', width: 24 },
-                        { key: 'status', label: 'Statut', width: 12 },
-                        { key: 'issued_at', label: 'Date', width: 16 },
-                        { key: 'total_amount', label: 'Montant', width: 14 },
+                        { key: 'invoice_number', label: trWeb('web_text.facture_3953b9', 'Facture'), width: 18 },
+                        { key: 'customer_name', label: trWeb('web_text.client_1bdd79', 'Client'), width: 24 },
+                        { key: 'status', label: trWeb('web_text.statut_659499', 'Statut'), width: 12 },
+                        { key: 'issued_at', label: trWeb('web_text.date_eb9a4b', 'Date'), width: 16 },
+                        { key: 'total_amount', label: trWeb('web_text.montant_4adcd9', 'Montant'), width: 14 },
                     ],
                     data: invoiceHistory,
                 },
@@ -459,10 +460,10 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                 {
                     title: 'KPIs financiers',
                     kpiCards: [
-                        { label: 'Revenus', value: formatCurrency(accountingStats.revenue) },
-                        { label: 'Marge brute', value: formatCurrency(accountingStats.gross_profit) },
-                        { label: 'Net', value: formatCurrency(accountingStats.net_profit) },
-                        { label: 'TVA', value: formatCurrency(accountingStats.tax_collected) },
+                        { label: trWeb('web_text.revenus_a08a09', 'Revenus'), value: formatCurrency(accountingStats.revenue) },
+                        { label: trWeb('web_text.marge_brute_72223e', 'Marge brute'), value: formatCurrency(accountingStats.gross_profit) },
+                        { label: trWeb('web_text.net_9bb81c', 'Net'), value: formatCurrency(accountingStats.net_profit) },
+                        { label: trWeb('web_text.tva_fb62cb', 'TVA'), value: formatCurrency(accountingStats.tax_collected) },
                     ],
                     columns: [],
                     data: [],
@@ -470,20 +471,20 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                 {
                     title: 'Dernieres ventes',
                     columns: [
-                        { key: 'created_at', label: 'Date', type: 'date' },
-                        { key: 'customer_name', label: 'Client' },
-                        { key: 'payment_method', label: 'Paiement' },
-                        { key: 'total_amount', label: 'Montant' },
+                        { key: 'created_at', label: trWeb('web_text.date_eb9a4b', 'Date'), type: 'date' },
+                        { key: 'customer_name', label: trWeb('web_text.client_1bdd79', 'Client') },
+                        { key: 'payment_method', label: trWeb('web_text.paiement_0564e9', 'Paiement') },
+                        { key: 'total_amount', label: trWeb('web_text.montant_4adcd9', 'Montant') },
                     ],
                     data: salesHistory.slice(0, 12),
                 },
                 {
                     title: 'Dernieres factures',
                     columns: [
-                        { key: 'invoice_number', label: 'Facture' },
-                        { key: 'customer_name', label: 'Client' },
-                        { key: 'status', label: 'Statut' },
-                        { key: 'total_amount', label: 'Montant' },
+                        { key: 'invoice_number', label: trWeb('web_text.facture_3953b9', 'Facture') },
+                        { key: 'customer_name', label: trWeb('web_text.client_1bdd79', 'Client') },
+                        { key: 'status', label: trWeb('web_text.statut_659499', 'Statut') },
+                        { key: 'total_amount', label: trWeb('web_text.montant_4adcd9', 'Montant') },
                     ],
                     data: invoiceHistory.slice(0, 12),
                 },
@@ -503,7 +504,7 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                     name: 'Synthese',
                     columns: [
                         { key: 'kpi', label: 'Indicateur', width: 28 },
-                        { key: 'value', label: 'Valeur', width: 18 },
+                        { key: 'value', label: trWeb('web_text.valeur_68f92b', 'Valeur'), width: 18 },
                     ],
                     data: [
                         { kpi: 'Clients total', value: crmOverview.kpis.total_customers },
@@ -519,8 +520,8 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                     name: 'Segments',
                     columns: [
                         { key: 'label', label: 'Segment', width: 24 },
-                        { key: 'description', label: 'Description', width: 38 },
-                        { key: 'count', label: 'Clients', width: 12 },
+                        { key: 'description', label: trWeb('web_text.description_55f8eb', 'Description'), width: 38 },
+                        { key: 'count', label: trWeb('web_text.clients_28e22f', 'Clients'), width: 12 },
                         { key: 'examples', label: 'Exemples', width: 40, format: (_value, row) => (row.examples || []).join(', ') },
                     ],
                     data: crmOverview.segments,
@@ -541,7 +542,7 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                     name: 'Synthese',
                     columns: [
                         { key: 'kpi', label: 'Indicateur', width: 28 },
-                        { key: 'value', label: 'Valeur', width: 18 },
+                        { key: 'value', label: trWeb('web_text.valeur_68f92b', 'Valeur'), width: 18 },
                     ],
                     data: [
                         { kpi: 'Depense livree', value: procurementOverview.kpis.total_spend },
@@ -555,12 +556,12 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                 {
                     name: 'Classement',
                     columns: [
-                        { key: 'supplier_name', label: 'Fournisseur', width: 26 },
-                        { key: 'kind', label: 'Type', width: 12 },
+                        { key: 'supplier_name', label: trWeb('web_text.fournisseur_97d91d', 'Fournisseur'), width: 26 },
+                        { key: 'kind', label: trWeb('web_text.type_3deb74', 'Type'), width: 12 },
                         { key: 'score', label: 'Score', width: 10 },
-                        { key: 'score_label', label: 'Statut', width: 14 },
+                        { key: 'score_label', label: trWeb('web_text.statut_659499', 'Statut'), width: 14 },
                         { key: 'total_spend', label: 'Depense', width: 14 },
-                        { key: 'orders_count', label: 'Commandes', width: 12 },
+                        { key: 'orders_count', label: trWeb('web_text.commandes_172759', 'Commandes'), width: 12 },
                         { key: 'avg_lead_time_days', label: t('reports_text.lead_time'), width: 10 },
                     ],
                     data: procurementOverview.supplier_ranking,
@@ -568,9 +569,9 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                 {
                     name: 'Suggestions locales',
                     columns: [
-                        { key: 'store_name', label: 'Boutique', width: 20 },
-                        { key: 'product_name', label: 'Produit', width: 28 },
-                        { key: 'supplier_name', label: 'Fournisseur', width: 24 },
+                        { key: 'store_name', label: trWeb('web_text.boutique_05236d', 'Boutique'), width: 20 },
+                        { key: 'product_name', label: trWeb('web_text.produit_ff673d', 'Produit'), width: 28 },
+                        { key: 'supplier_name', label: trWeb('web_text.fournisseur_97d91d', 'Fournisseur'), width: 24 },
                         { key: 'suggested_quantity', label: 'Suggestion', width: 12 },
                         { key: 'estimated_total', label: 'Budget estime', width: 16 },
                     ],
@@ -589,15 +590,15 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
             filename: 'rapport_multi_boutiques_stockman',
             sheets: [
                 {
-                    name: 'Boutiques',
+                    name: trWeb('web_text.boutiques_74c4f1', 'Boutiques'),
                     columns: [
-                        { key: 'store_name', label: 'Boutique', width: 24 },
-                        { key: 'revenue', label: 'CA', width: 14 },
-                        { key: 'gross_profit', label: 'Marge brute', width: 14 },
-                        { key: 'sales_count', label: 'Tickets', width: 10 },
-                        { key: 'average_ticket', label: 'Panier moyen', width: 14 },
-                        { key: 'stock_turnover_ratio', label: 'Rotation', width: 10 },
-                        { key: 'out_of_stock_count', label: 'Ruptures', width: 10 },
+                        { key: 'store_name', label: trWeb('web_text.boutique_05236d', 'Boutique'), width: 24 },
+                        { key: 'revenue', label: trWeb('web_text.ca_09acbb', 'CA'), width: 14 },
+                        { key: 'gross_profit', label: trWeb('web_text.marge_brute_72223e', 'Marge brute'), width: 14 },
+                        { key: 'sales_count', label: trWeb('web_text.tickets_5c622a', 'Tickets'), width: 10 },
+                        { key: 'average_ticket', label: trWeb('web_text.panier_moyen_e9ce57', 'Panier moyen'), width: 14 },
+                        { key: 'stock_turnover_ratio', label: trWeb('web_text.rotation_906fe5', 'Rotation'), width: 10 },
+                        { key: 'out_of_stock_count', label: trWeb('web_text.ruptures_d11d4f', 'Ruptures'), width: 10 },
                     ],
                     data: storeComparison.stores,
                 },
@@ -651,16 +652,16 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
     const reportCards: ReportCard[] = [
         {
             id: 'executive',
-            title: isRestaurantBusiness ? 'Synthèse établissement' : t('reports_text.dashboard'),
+            title: isRestaurantBusiness ? trWeb('web_text.synthese_etablissement_993968', 'Synthèse établissement') : t('reports_text.dashboard'),
             description: isRestaurantBusiness
-                ? 'Synthèse direction : CA, marge brute, additions, top plats et performance globale.'
-                : 'Synthèse direction : CA, marge, tickets, rotation et top produits.',
+                ? trWeb('web_text.synthese_direction_ca_marge_brute_additions_591dd6', 'Synthèse direction : CA, marge brute, additions, top plats et performance globale.')
+                : trWeb('web_text.synthese_direction_ca_marge_tickets_rotation_9712f6', 'Synthèse direction : CA, marge, tickets, rotation et top produits.'),
             icon: TrendingUp,
             accent: 'from-sky-500/15 to-sky-500/5 border-sky-500/20',
             available: Boolean(executiveOverview),
             highlights: executiveOverview ? [
-                `${formatCurrency(executiveOverview.kpis.revenue)} de CA`,
-                `${formatCurrency(executiveOverview.kpis.gross_profit)} de marge brute`,
+                trWeb('web_text.de_ca_5fe187', '{{v0}} de CA', { v0: (formatCurrency(executiveOverview.kpis.revenue)) }),
+                trWeb('web_text.de_marge_brute_726939', '{{v0}} de marge brute', { v0: (formatCurrency(executiveOverview.kpis.gross_profit)) }),
                 `${executiveOverview.kpis.sales_count} ticket(s)`,
             ] : [],
             excelLabel: 'Excel',
@@ -668,10 +669,10 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
         },
         {
             id: 'stock',
-            title: isRestaurantBusiness ? 'Ingrédients & ruptures' : 'Stock & santé',
+            title: isRestaurantBusiness ? trWeb('web_text.ingredients_ruptures_3c2275', 'Ingrédients & ruptures') : trWeb('web_text.stock_sante_0303cb', 'Stock & santé'),
             description: isRestaurantBusiness
-                ? 'Ruptures d’ingrédients, seuils bas, péremption DLC et besoins de réapprovisionnement.'
-                : 'Ruptures, surstocks, dormants, péremption et réapprovisionnement.',
+                ? trWeb('web_text.ruptures_d_ingredients_seuils_bas_peremption_eb63a7', 'Ruptures d’ingrédients, seuils bas, péremption DLC et besoins de réapprovisionnement.')
+                : trWeb('web_text.ruptures_surstocks_dormants_peremption_et_reappr_f8db24', 'Ruptures, surstocks, dormants, péremption et réapprovisionnement.'),
             icon: Package,
             accent: 'from-emerald-500/15 to-emerald-500/5 border-emerald-500/20',
             available: Boolean(stockHealth),
@@ -685,13 +686,13 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
         {
             id: 'finance',
             title: 'Finance & ventes',
-            description: 'Resultats, ventes, TVA, factures et performance financiere.',
+            description: trWeb('web_text.resultats_ventes_tva_factures_et_performance_79a0fc', 'Resultats, ventes, TVA, factures et performance financiere.'),
             icon: Receipt,
             accent: 'from-violet-500/15 to-violet-500/5 border-violet-500/20',
             available: Boolean(accountingStats),
             highlights: accountingStats ? [
-                `${formatCurrency(accountingStats.revenue)} de revenus`,
-                `${formatCurrency(accountingStats.net_profit)} de resultat net`,
+                trWeb('web_text.de_revenus_df290d', '{{v0}} de revenus', { v0: (formatCurrency(accountingStats.revenue)) }),
+                trWeb('web_text.de_resultat_net_618a1a', '{{v0}} de resultat net', { v0: (formatCurrency(accountingStats.net_profit)) }),
                 t('reports_text.invoice_count', { count: invoiceHistory.length }),
             ] : [],
             excelLabel: 'Excel',
@@ -699,39 +700,39 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
         },
         {
             id: 'crm',
-            title: isRestaurantBusiness ? 'Clients & ardoises' : 'CRM & fidélisation',
+            title: isRestaurantBusiness ? 'Clients & ardoises' : trWeb('web_text.crm_fidelisation_1f87ba', 'CRM & fidélisation'),
             description: isRestaurantBusiness
-                ? 'Habitués, ardoises en cours, fidélité et clients à relancer sur WhatsApp.'
-                : 'Segments clients, rétention, dette, VIP et priorités de relance.',
+                ? trWeb('web_text.habitues_ardoises_en_cours_fidelite_et_fba585', 'Habitués, ardoises en cours, fidélité et clients à relancer sur WhatsApp.')
+                : trWeb('web_text.segments_clients_retention_dette_vip_et_5c270c', 'Segments clients, rétention, dette, VIP et priorités de relance.'),
             icon: Users,
             accent: 'from-rose-500/15 to-rose-500/5 border-rose-500/20',
             available: Boolean(crmOverview),
             highlights: crmOverview ? [
                 `${crmOverview.kpis.active_customers} client(s) actif(s)`,
                 `${crmOverview.kpis.at_risk_customers} a risque`,
-                `${formatCurrency(crmOverview.kpis.debt_balance)} de dette`,
+                trWeb('web_text.de_dette_ed2ae7', '{{v0}} de dette', { v0: (formatCurrency(crmOverview.kpis.debt_balance)) }),
             ] : [],
             excelLabel: 'Excel',
         },
         {
             id: 'procurement',
-            title: isRestaurantBusiness ? 'Achats & fournisseurs' : 'Approvisionnement',
+            title: isRestaurantBusiness ? 'Achats & fournisseurs' : trWeb('web_text.approvisionnement_213d08', 'Approvisionnement'),
             description: isRestaurantBusiness
-                ? 'Suivi des fournisseurs d’ingrédients, achats marché et besoins à commander.'
-                : 'Classement fournisseurs, besoins locaux et opportunités groupées.',
+                ? trWeb('web_text.suivi_des_fournisseurs_d_ingredients_achats_031a49', 'Suivi des fournisseurs d’ingrédients, achats marché et besoins à commander.')
+                : trWeb('web_text.classement_fournisseurs_besoins_locaux_et_opport_6233e2', 'Classement fournisseurs, besoins locaux et opportunités groupées.'),
             icon: Truck,
             accent: 'from-amber-500/15 to-amber-500/5 border-amber-500/20',
             available: Boolean(procurementOverview),
             highlights: procurementOverview ? [
                 `${procurementOverview.kpis.suppliers_count} fournisseur(s)`,
                 `${procurementOverview.kpis.group_opportunities} opportunite(s) groupee(s)`,
-                `${procurementOverview.kpis.local_replenishment_items} besoin(s) local(aux)`,
+                trWeb('web_text.besoin_s_local_aux_b689bd', '{{v0}} besoin(s) local(aux)', { v0: (procurementOverview.kpis.local_replenishment_items) }),
             ] : [],
             excelLabel: 'Excel',
         },
         {
             id: 'multi_store',
-            title: isRestaurantBusiness ? 'Benchmark multi-établissements' : 'Benchmark multi-boutiques',
+            title: isRestaurantBusiness ? trWeb('web_text.benchmark_multi_etablissements_a565bf', 'Benchmark multi-établissements') : 'Benchmark multi-boutiques',
             description: t('reports_text.multi_store_description'),
             icon: Store,
             accent: 'from-primary/15 to-primary/5 border-primary/20',
@@ -747,58 +748,58 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
 
     const reportsSteps: GuideStep[] = [
         {
-            title: "Rôle de la bibliothèque de rapports",
-            content: "La bibliothèque de rapports centralise tous les exports métier de votre activité. Chaque rapport est exportable en Excel ou PDF. Utilisez-les pour le pilotage mensuel, les réunions d'équipe ou les déclarations fiscales.",
+            title: trWeb('web_text.role_de_la_bibliotheque_de_rapports_f0953a', 'Rôle de la bibliothèque de rapports'),
+            content: trWeb('web_text.la_bibliotheque_de_rapports_centralise_tous_6d4884', 'La bibliothèque de rapports centralise tous les exports métier de votre activité. Chaque rapport est exportable en Excel ou PDF. Utilisez-les pour le pilotage mensuel, les réunions d\'équipe ou les déclarations fiscales.'),
         },
         {
             title: "Filtres globaux",
-            content: "Tous les rapports s'adaptent aux filtres sélectionnés en haut de l'écran.",
+            content: trWeb('web_text.tous_les_rapports_s_adaptent_aux_755eff', 'Tous les rapports s\'adaptent aux filtres sélectionnés en haut de l\'écran.'),
             details: [
-                { label: "Période", description: "Boutons rapides (7j, 30j, 90j, 1an) ou plage de dates personnalisée.", type: 'filter' as const },
-                { label: "Boutique", description: "Filtrez les données par boutique active ou toutes boutiques confondues.", type: 'filter' as const },
-                { label: "Catégorie / Fournisseur", description: "Affinez certains rapports par catégorie de produits ou fournisseur.", type: 'filter' as const },
+                { label: trWeb('web_text.periode_de2110', 'Période'), description: trWeb('web_text.boutons_rapides_7j_30j_90j_1an_2a6f37', 'Boutons rapides (7j, 30j, 90j, 1an) ou plage de dates personnalisée.'), type: 'filter' as const },
+                { label: trWeb('web_text.boutique_05236d', 'Boutique'), description: trWeb('web_text.filtrez_les_donnees_par_boutique_active_79e75e', 'Filtrez les données par boutique active ou toutes boutiques confondues.'), type: 'filter' as const },
+                { label: trWeb('web_text.categorie_fournisseur_5ad1e2', 'Catégorie / Fournisseur'), description: trWeb('web_text.affinez_certains_rapports_par_categorie_de_97cdc8', 'Affinez certains rapports par catégorie de produits ou fournisseur.'), type: 'filter' as const },
             ],
         },
         {
-            title: "Rapports de direction",
-            content: "Vue d'ensemble pour le pilotage stratégique de votre activité.",
+            title: trWeb('web_text.rapports_de_direction_78b8fa', 'Rapports de direction'),
+            content: trWeb('web_text.vue_d_ensemble_pour_le_pilotage_349fe0', 'Vue d\'ensemble pour le pilotage stratégique de votre activité.'),
             details: [
-                { label: "Rapport exécutif", description: "Synthèse : CA, marge, dépenses, résultat net, tendance. Idéal pour la réunion mensuelle.", type: 'card' as const },
-                { label: "Analyse de rentabilité", description: "Détail des marges par produit, catégorie et période.", type: 'card' as const },
+                { label: trWeb('web_text.rapport_executif_4efba1', 'Rapport exécutif'), description: trWeb('web_text.synthese_ca_marge_depenses_resultat_net_17d132', 'Synthèse : CA, marge, dépenses, résultat net, tendance. Idéal pour la réunion mensuelle.'), type: 'card' as const },
+                { label: trWeb('web_text.analyse_de_rentabilite_eceeea', 'Analyse de rentabilité'), description: trWeb('web_text.detail_des_marges_par_produit_categorie_25a892', 'Détail des marges par produit, catégorie et période.'), type: 'card' as const },
             ],
         },
         {
-            title: "Rapports de stock",
-            content: "Analyse complète de votre inventaire et de ses mouvements.",
+            title: trWeb('web_text.rapports_de_stock_780636', 'Rapports de stock'),
+            content: trWeb('web_text.analyse_complete_de_votre_inventaire_et_6c734f', 'Analyse complète de votre inventaire et de ses mouvements.'),
             details: [
-                { label: "État du stock", description: "Valorisation de l'inventaire actuel par produit et catégorie.", type: 'card' as const },
-                { label: "Mouvements de stock", description: "Historique des entrées, sorties et ajustements sur la période.", type: 'card' as const },
-                { label: "Analyse ABC", description: "Classement des produits par contribution au CA (A/B/C).", type: 'card' as const },
+                { label: trWeb('web_text.etat_du_stock_62ac65', 'État du stock'), description: trWeb('web_text.valorisation_de_l_inventaire_actuel_par_161658', 'Valorisation de l\'inventaire actuel par produit et catégorie.'), type: 'card' as const },
+                { label: trWeb('web_text.mouvements_de_stock_b5ee40', 'Mouvements de stock'), description: trWeb('web_text.historique_des_entrees_sorties_et_ajustements_1ca0dd', 'Historique des entrées, sorties et ajustements sur la période.'), type: 'card' as const },
+                { label: trWeb('web_text.analyse_abc_c9d424', 'Analyse ABC'), description: trWeb('web_text.classement_des_produits_par_contribution_au_f2a833', 'Classement des produits par contribution au CA (A/B/C).'), type: 'card' as const },
             ],
         },
         {
             title: "Rapports financiers",
-            content: "Documents comptables et analyses financières.",
+            content: trWeb('web_text.documents_comptables_et_analyses_financieres_0877ca', 'Documents comptables et analyses financières.'),
             details: [
-                { label: "Compte de résultat", description: "CA, coût des ventes, marge brute, dépenses, résultat net.", type: 'card' as const },
-                { label: "Rapport de caisse", description: "Détail des encaissements par mode de paiement.", type: 'card' as const },
-                { label: "Rapport de TVA", description: "Récapitulatif de la TVA collectée sur la période.", type: 'card' as const },
+                { label: trWeb('web_text.compte_de_resultat_a29252', 'Compte de résultat'), description: trWeb('web_text.ca_cout_des_ventes_marge_brute_e31322', 'CA, coût des ventes, marge brute, dépenses, résultat net.'), type: 'card' as const },
+                { label: trWeb('web_text.rapport_de_caisse_c5abd3', 'Rapport de caisse'), description: trWeb('web_text.detail_des_encaissements_par_mode_de_b46090', 'Détail des encaissements par mode de paiement.'), type: 'card' as const },
+                { label: trWeb('web_text.rapport_de_tva_48d3c8', 'Rapport de TVA'), description: trWeb('web_text.recapitulatif_de_la_tva_collectee_sur_09a0e5', 'Récapitulatif de la TVA collectée sur la période.'), type: 'card' as const },
             ],
         },
         {
-            title: "Rapports CRM et achats",
-            content: "Analyse de la clientèle et des approvisionnements.",
+            title: trWeb('web_text.rapports_crm_et_achats_97c4c1', 'Rapports CRM et achats'),
+            content: trWeb('web_text.analyse_de_la_clientele_et_des_35c137', 'Analyse de la clientèle et des approvisionnements.'),
             details: [
-                { label: "Rapport clients", description: "Top clients, fidélité, dettes en cours, nouveaux clients.", type: 'card' as const },
-                { label: "Rapport fournisseurs", description: "Dépenses par fournisseur, délais moyens, performance.", type: 'card' as const },
+                { label: "Rapport clients", description: trWeb('web_text.top_clients_fidelite_dettes_en_cours_2d3db3', 'Top clients, fidélité, dettes en cours, nouveaux clients.'), type: 'card' as const },
+                { label: "Rapport fournisseurs", description: trWeb('web_text.depenses_par_fournisseur_delais_moyens_performan_615234', 'Dépenses par fournisseur, délais moyens, performance.'), type: 'card' as const },
             ],
         },
         {
-            title: "Exporter un rapport",
-            content: "Chaque carte de rapport dispose de boutons d'export.",
+            title: trWeb('web_text.exporter_un_rapport_39bb10', 'Exporter un rapport'),
+            content: trWeb('web_text.chaque_carte_de_rapport_dispose_de_490826', 'Chaque carte de rapport dispose de boutons d\'export.'),
             details: [
-                { label: "Bouton Excel", description: "Télécharge les données brutes en tableur (.xlsx). Idéal pour retravailler les données ou les importer dans votre logiciel comptable.", type: 'button' as const },
-                { label: "Bouton PDF", description: "Génère un rapport mis en page, prêt à imprimer ou partager.", type: 'button' as const },
+                { label: "Bouton Excel", description: trWeb('web_text.telecharge_les_donnees_brutes_en_tableur_c25110', 'Télécharge les données brutes en tableur (.xlsx). Idéal pour retravailler les données ou les importer dans votre logiciel comptable.'), type: 'button' as const },
+                { label: trWeb('web_text.bouton_pdf_3b3f17', 'Bouton PDF'), description: trWeb('web_text.genere_un_rapport_mis_en_page_da652d', 'Génère un rapport mis en page, prêt à imprimer ou partager.'), type: 'button' as const },
             ],
         },
     ];
@@ -811,10 +812,9 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                     <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
                         <div>
                             <p className="text-xs font-black uppercase tracking-[0.28em] text-slate-500">Reports center</p>
-                            <h1 className="text-3xl font-black text-white mt-2">Bibliotheque de rapports</h1>
+                            <h1 className="text-3xl font-black text-white mt-2">{trWeb('web_text.bibliotheque_de_rapports_1c91df', 'Bibliotheque de rapports')}</h1>
                             <p className="text-slate-400 mt-3 max-w-3xl">
-                                Retrouvez vos exports metier au meme endroit: direction, stock, finance, CRM, achats et multi-boutiques.
-                            </p>
+                                {trWeb('web_text.retrouvez_vos_exports_metier_au_meme_dbe0d4', 'Retrouvez vos exports metier au meme endroit: direction, stock, finance, CRM, achats et multi-boutiques.')} </p>
                         </div>
                         <div className="flex flex-wrap gap-3 text-xs">
                             <span className="px-3 py-2 rounded-2xl bg-white/5 border border-white/10 text-slate-300">
@@ -844,12 +844,12 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                     <div className="glass-card p-5">
                         <p className="text-[10px] font-black uppercase text-slate-500">Rapports disponibles</p>
                         <p className="text-2xl font-black text-white mt-2">{reportCards.filter((card) => card.available).length}</p>
-                        <p className="text-xs text-slate-400 mt-2">Prets a exporter sur votre perimetre.</p>
+                        <p className="text-xs text-slate-400 mt-2">{trWeb('web_text.prets_a_exporter_sur_votre_perimetre_07f5b7', 'Prets a exporter sur votre perimetre.')}</p>
                     </div>
                     <div className="glass-card p-5">
                         <p className="text-[10px] font-black uppercase text-slate-500">Ventes chargees</p>
                         <p className="text-2xl font-black text-white mt-2">{salesHistory.length}</p>
-                        <p className="text-xs text-slate-400 mt-2">Historique comptable utilise pour les exports finance.</p>
+                        <p className="text-xs text-slate-400 mt-2">{trWeb('web_text.historique_comptable_utilise_pour_les_exports_ae2093', 'Historique comptable utilise pour les exports finance.')}</p>
                     </div>
                     <div className="glass-card p-5">
                         <p className="text-[10px] font-black uppercase text-slate-500">Factures chargees</p>
@@ -859,7 +859,7 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                     <div className="glass-card p-5">
                         <p className="text-[10px] font-black uppercase text-slate-500">Mode d export</p>
                         <p className="text-2xl font-black text-white mt-2">Excel + PDF</p>
-                        <p className="text-xs text-slate-400 mt-2">Selon le type de rapport et les donnees disponibles.</p>
+                        <p className="text-xs text-slate-400 mt-2">{trWeb('web_text.selon_le_type_de_rapport_et_2ecf3b', 'Selon le type de rapport et les donnees disponibles.')}</p>
                     </div>
                 </div>
 
@@ -929,7 +929,7 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                 {!loading && !reportCards.some((card) => card.available) && (
                     <div className="glass-card p-16 text-center text-slate-500">
                         <Download size={56} className="mx-auto mb-4 opacity-10" />
-                        <p className="text-xl">Aucun rapport n'est disponible sur ce perimetre pour le moment.</p>
+                        <p className="text-xl">{trWeb('web_text.aucun_rapport_n_est_disponible_sur_baddef', 'Aucun rapport n\'est disponible sur ce perimetre pour le moment.')}</p>
                     </div>
                 )}
             </div>

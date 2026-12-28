@@ -20,6 +20,8 @@ import {
     Target,
 } from 'lucide-react';
 import { academy, getToken } from '@/services/api';
+import { useTranslation } from 'react-i18next';
+import { ac, isRtlLanguage } from '@/lib/i18nText';
 import AcademyLessonPlayer from './AcademyLessonPlayer';
 
 type ViewMode =
@@ -38,6 +40,8 @@ function formatTimer(seconds: number): string {
 }
 
 export default function AcademyPortal() {
+    const { i18n } = useTranslation();
+    const language = i18n.language;
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -77,7 +81,7 @@ export default function AcademyPortal() {
                 return;
             } catch (err: any) {
                 if (err?.status === 403) {
-                    setDisabledReason(err?.message || 'Stockman Academy n’est pas encore activée pour votre compte.');
+                    setDisabledReason(err?.message || ac('portal.not_activated'));
                     setIsAuthenticated(false);
                     setDashboard(null);
                     setLoading(false);
@@ -90,13 +94,13 @@ export default function AcademyPortal() {
         try {
             const pub = await academy.publicOverview();
             if (!pub?.enabled) {
-                setDisabledReason('Stockman Academy ouvrira prochainement. Restez attentif aux annonces dans votre application Stockman.');
+                setDisabledReason(ac('portal.coming_soon_note'));
                 setPublicData(null);
             } else {
                 setPublicData(pub);
             }
         } catch (err: any) {
-            setError(err?.message || 'Impossible de charger Stockman Academy.');
+            setError(err?.message || ac('portal.cannot_load'));
         } finally {
             setLoading(false);
         }
@@ -156,7 +160,7 @@ export default function AcademyPortal() {
             }
             setView({ type: 'module', moduleId });
         } catch (err: any) {
-            setError(err?.message || 'Impossible de valider cette leçon.');
+            setError(err?.message || ac('portal.cannot_validate_lesson'));
         } finally {
             setSubmitting(false);
         }
@@ -164,7 +168,7 @@ export default function AcademyPortal() {
 
     async function handleSubmitQuiz(moduleId: string, totalQuestions: number) {
         if (Object.keys(quizAnswers).length < totalQuestions) {
-            setError('Répondez à toutes les questions avant de valider le quiz.');
+            setError(ac('portal.answer_all_questions'));
             return;
         }
         setSubmitting(true);
@@ -174,7 +178,7 @@ export default function AcademyPortal() {
             setQuizResult(res);
             await loadData();
         } catch (err: any) {
-            setError(err?.message || 'Impossible de corriger le quiz.');
+            setError(err?.message || ac('portal.cannot_grade_quiz'));
         } finally {
             setSubmitting(false);
         }
@@ -196,7 +200,7 @@ export default function AcademyPortal() {
                 passingScore: session.passing_score_percent,
             });
         } catch (err: any) {
-            setError(err?.message || 'Impossible de lancer l’examen.');
+            setError(err?.message || ac('portal.cannot_start_exam'));
         } finally {
             setSubmitting(false);
         }
@@ -215,7 +219,7 @@ export default function AcademyPortal() {
             await loadData();
             setView({ type: 'exam_result', result });
         } catch (err: any) {
-            setError(err?.message || 'Impossible de soumettre l’examen.');
+            setError(err?.message || ac('portal.cannot_submit_exam'));
         } finally {
             setSubmitting(false);
         }
@@ -232,7 +236,7 @@ export default function AcademyPortal() {
     }
 
     return (
-        <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
+        <div lang={language} dir={isRtlLanguage(language) ? 'rtl' : 'ltr'} className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
             {/* Barre supérieure adaptée aux thèmes clair et sombre */}
             <header className="sticky top-0 z-30 border-b border-[var(--glass-border)] bg-[var(--surface)]/95 backdrop-blur">
                 <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6 sm:py-4">
@@ -245,7 +249,7 @@ export default function AcademyPortal() {
                                 Stockman Academy
                             </h1>
                             <p className="hidden text-xs text-[var(--text-muted)] sm:block">
-                                Formation certifiante en gestion de commerce
+                                {ac('portal.certified_training')}
                             </p>
                         </div>
                     </div>
@@ -259,11 +263,11 @@ export default function AcademyPortal() {
                         {isAuthenticated && (
                             <button
                                 onClick={() => void loadData()}
-                                title="Actualiser"
+                                title={ac('portal.refresh')}
                                 className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--surface-soft)] px-2.5 py-2 text-xs font-semibold text-[var(--foreground)] transition hover:opacity-85 sm:px-3"
                             >
                                 <RefreshCw size={14} />
-                                <span className="hidden sm:inline">Actualiser</span>
+                                <span className="hidden sm:inline">{ac('portal.refresh')}</span>
                             </button>
                         )}
                     </div>
@@ -280,20 +284,20 @@ export default function AcademyPortal() {
                 {loading ? (
                     <div className="flex flex-col items-center justify-center py-24 text-[var(--text-muted)]">
                         <RefreshCw size={28} className="mb-3 animate-spin text-[var(--success)]" />
-                        <p className="text-sm">Chargement de Stockman Academy…</p>
+                        <p className="text-sm">{ac('portal.loading')}</p>
                     </div>
                 ) : disabledReason ? (
                     <div className="glass-card mx-auto max-w-xl p-10 text-center">
                         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/15 text-[var(--success)]">
                             <GraduationCap size={28} />
                         </div>
-                        <h2 className="mt-5 text-2xl font-extrabold text-[var(--foreground)]">Stockman Academy arrive bientôt</h2>
+                        <h2 className="mt-5 text-2xl font-extrabold text-[var(--foreground)]">{ac('portal.coming_soon')}</h2>
                         <p className="mt-2 text-sm text-[var(--text-secondary)]">{disabledReason}</p>
                         <Link
                             href="/"
                             className="mt-6 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-500"
                         >
-                            Retour à Stockman
+                            {ac('portal.back_to_stockman')}
                         </Link>
                     </div>
                 ) : !isAuthenticated && publicData ? (
@@ -315,11 +319,11 @@ export default function AcademyPortal() {
                                         >
                                             <div>
                                                 <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--success)]">
-                                                    Niveau {t.level} · {t.required_plan === 'enterprise' ? 'Plan Enterprise' : 'Starter, Pro & Enterprise'}
+                                                    {ac('portal.level_plan', { level: t.level, plan: t.required_plan === 'enterprise' ? ac('portal.plan_enterprise') : ac('portal.starter_pro_enterprise') })}
                                                 </div>
                                                 <div className="mt-0.5 text-sm font-bold text-[var(--foreground)]">{t.title}</div>
                                                 <div className="mt-1 text-xs text-[var(--text-muted)]">
-                                                    {t.total_modules} modules · {t.total_lessons} leçons · {t.estimated_hours} h
+                                                    {ac('portal.modules_lessons_hours', { modules: t.total_modules, lessons: t.total_lessons, hours: t.estimated_hours })}
                                                 </div>
                                             </div>
                                             <ChevronRight size={16} className="shrink-0 text-[var(--text-muted)]" />
@@ -339,10 +343,10 @@ export default function AcademyPortal() {
                                     <section className="glass-card border-emerald-500/30 p-6 sm:p-10">
                                         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-[var(--success)]">
                                             <Award size={14} />
-                                            NIVEAU {track.level} ·{' '}
+                                            {ac('portal.level_upper_value', { level: track.level })}{' '}
                                             {track.required_plan === 'enterprise'
-                                                ? 'INCLUS AVEC LE PLAN ENTERPRISE'
-                                                : 'ACCESSIBLE DÈS STARTER, PRO ET ENTERPRISE'}
+                                                ? ac('portal.included_enterprise')
+                                                : ac('portal.accessible_starter')}
                                         </span>
                                         <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-[var(--foreground)] sm:text-4xl">
                                             {track.title}
@@ -352,19 +356,19 @@ export default function AcademyPortal() {
                                         <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
                                             <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-4">
                                                 <div className="text-2xl font-extrabold text-[var(--foreground)]">{track.total_modules}</div>
-                                                <div className="text-xs text-[var(--text-muted)]">Modules pratiques</div>
+                                                <div className="text-xs text-[var(--text-muted)]">{ac('portal.practical_modules')}</div>
                                             </div>
                                             <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-4">
                                                 <div className="text-2xl font-extrabold text-[var(--foreground)]">{track.total_lessons}</div>
-                                                <div className="text-xs text-[var(--text-muted)]">Leçons illustrées</div>
+                                                <div className="text-xs text-[var(--text-muted)]">{ac('portal.illustrated_lessons')}</div>
                                             </div>
                                             <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-4">
                                                 <div className="text-2xl font-extrabold text-[var(--foreground)]">{track.estimated_hours} h</div>
-                                                <div className="text-xs text-[var(--text-muted)]">À votre rythme</div>
+                                                <div className="text-xs text-[var(--text-muted)]">{ac('portal.at_your_pace')}</div>
                                             </div>
                                             <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-4">
                                                 <div className="text-2xl font-extrabold text-[var(--success)]">QR + PDF</div>
-                                                <div className="text-xs text-[var(--text-muted)]">Certificat vérifiable</div>
+                                                <div className="text-xs text-[var(--text-muted)]">{ac('portal.verifiable_certificate')}</div>
                                             </div>
                                         </div>
 
@@ -373,7 +377,7 @@ export default function AcademyPortal() {
                                                 href="/"
                                                 className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-emerald-500"
                                             >
-                                                Se connecter pour démarrer
+                                                {ac('portal.sign_in_to_start')}
                                                 <ChevronRight size={16} />
                                             </Link>
                                         </div>
@@ -381,12 +385,12 @@ export default function AcademyPortal() {
 
                                     <section className="space-y-4">
                                         <h3 className="text-lg font-bold text-[var(--foreground)]">
-                                            Programme détaillé ({track.total_modules} modules + {track.total_modules} missions réelles)
+                                            {ac('portal.detailed_program', { modules: track.total_modules, missions: track.total_modules })}
                                         </h3>
                                         <div className="grid gap-4 md:grid-cols-2">
                                             {track.modules.map((mod: any) => (
                                                 <div key={mod.module_id} className="glass-card p-5">
-                                                    <div className="text-xs font-bold text-[var(--success)]">MODULE {mod.order} · {mod.estimated_minutes} MIN</div>
+                                                    <div className="text-xs font-bold text-[var(--success)]">{ac('portal.module_minutes', { order: mod.order, minutes: mod.estimated_minutes })}</div>
                                                     <h4 className="mt-1 text-base font-bold text-[var(--foreground)]">{mod.title}</h4>
                                                     <p className="mt-1 text-sm text-[var(--text-secondary)]">{mod.summary}</p>
                                                     <ul className="mt-3 space-y-1.5 text-xs text-[var(--text-secondary)]">
@@ -398,7 +402,7 @@ export default function AcademyPortal() {
                                                         ))}
                                                     </ul>
                                                     <div className="mt-4 rounded-lg border border-[var(--glass-border)] bg-[var(--surface-soft)] p-3 text-xs text-[var(--foreground)]">
-                                                        <span className="font-bold text-[var(--warning)]">Mission réelle :</span> {mod.mission.title}
+                                                        <span className="font-bold text-[var(--warning)]">{ac('portal.real_mission')}</span> {mod.mission.title}
                                                     </div>
                                                 </div>
                                             ))}
@@ -407,7 +411,7 @@ export default function AcademyPortal() {
 
                                     <section className="glass-card border-amber-500/35 p-6">
                                         <div className="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">
-                                            Évolution · Passerelle directe vers Enterprise
+                                            {ac('portal.evolution_enterprise')}
                                         </div>
                                         <h3 className="mt-1 text-xl font-bold text-[var(--foreground)]">
                                             {publicData.enterprise_gateway?.next_track?.title}
@@ -436,7 +440,7 @@ export default function AcademyPortal() {
                                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] transition hover:text-[var(--foreground)]"
                             >
                                 <ChevronLeft size={16} />
-                                Retour
+                                {ac('portal.back')}
                             </button>
                         )}
 
@@ -444,7 +448,7 @@ export default function AcademyPortal() {
                             <>
                                 {dashboard.admin_preview && (
                                     <div className="rounded-xl border border-amber-500/40 bg-amber-500/15 px-4 py-3 text-xs font-semibold text-[var(--foreground)]">
-                                        Mode aperçu administrateur : Stockman Academy est actuellement désactivée pour les commerçants. Activez-la dans Admin &gt; Academy quand vous êtes prêt.
+                                        {ac('portal.admin_preview_note')}
                                     </div>
                                 )}
 
@@ -466,12 +470,12 @@ export default function AcademyPortal() {
                                                     <div className="min-w-0">
                                                         <div className="flex flex-wrap items-center gap-2">
                                                             <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--success)]">
-                                                                Niveau {t.level} · {t.code}
+                                                                {ac('portal.level_code', { level: t.level, code: t.code })}
                                                             </span>
                                                             {t.certified && (
                                                                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-[var(--success)]">
                                                                     <CheckCircle2 size={11} />
-                                                                    Certifié
+                                                                    {ac('portal.certified')}
                                                                 </span>
                                                             )}
                                                             {!t.unlocked && (
@@ -485,7 +489,7 @@ export default function AcademyPortal() {
                                                             {t.title}
                                                         </div>
                                                         <div className="mt-1 text-xs text-[var(--text-muted)]">
-                                                            {t.lessons_completed}/{t.total_lessons} leçons · {t.total_modules} modules · {t.estimated_hours} h
+                                                            {ac('portal.lessons_modules_hours', { done: t.lessons_completed, total: t.total_lessons, modules: t.total_modules, hours: t.estimated_hours })}
                                                         </div>
                                                     </div>
                                                     <ChevronRight size={16} className="mt-1 shrink-0 text-[var(--text-muted)]" />
@@ -503,7 +507,7 @@ export default function AcademyPortal() {
                                                 <Lock size={18} className="mt-0.5 shrink-0 text-[var(--warning)]" />
                                                 <div>
                                                     <div className="text-sm font-bold text-[var(--foreground)]">
-                                                        Parcours Niveau {dashboard.track.level} inclus avec Stockman Enterprise
+                                                        {ac('portal.level_path_enterprise', { level: dashboard.track.level })}
                                                     </div>
                                                     <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
                                                         {dashboard.track_lock_reason}
@@ -514,7 +518,7 @@ export default function AcademyPortal() {
                                                 href="/pricing"
                                                 className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400"
                                             >
-                                                Passer à Enterprise
+                                                {ac('portal.switch_enterprise')}
                                                 <ChevronRight size={14} />
                                             </Link>
                                         </div>
@@ -523,7 +527,7 @@ export default function AcademyPortal() {
                                                 type="text"
                                                 value={accessCodeInput}
                                                 onChange={(e) => setAccessCodeInput(e.target.value.toUpperCase())}
-                                                placeholder={`Ou saisissez un code cohorte Niveau ${dashboard.track.level}`}
+                                                placeholder={ac('portal.cohort_code_placeholder', { level: dashboard.track.level })}
                                                 className="flex-1 rounded-xl border border-[var(--glass-border)] bg-[var(--input-bg)] px-3 py-2 font-mono text-xs text-[var(--foreground)]"
                                             />
                                             <button
@@ -536,14 +540,14 @@ export default function AcademyPortal() {
                                                         setAccessCodeInput('');
                                                         await loadData(selectedTrackId);
                                                     } catch (err: any) {
-                                                        setError(err?.message || 'Code invalide.');
+                                                        setError(err?.message || ac('portal.invalid_code'));
                                                     } finally {
                                                         setSubmitting(false);
                                                     }
                                                 }}
                                                 className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
                                             >
-                                                Débloquer avec un code
+                                                {ac('portal.unlock_with_code')}
                                             </button>
                                         </div>
                                     </div>
@@ -556,13 +560,13 @@ export default function AcademyPortal() {
                                             <div>
                                                 <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--success)]">
                                                     <ShieldCheck size={16} />
-                                                    Certificat officiel obtenu · {dashboard.certificate.certificate_code}
+                                                    {ac('portal.official_certificate_obtained')} {dashboard.certificate.certificate_code}
                                                 </div>
                                                 <h2 className="mt-2 text-2xl font-extrabold text-[var(--foreground)]">
                                                     {dashboard.certificate.certificate_title}
                                                 </h2>
                                                 <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                                                    Titulaire : <strong className="text-[var(--foreground)]">{dashboard.certificate.recipient_name}</strong> · Score :{' '}
+                                                    {ac('portal.holder')} <strong className="text-[var(--foreground)]">{dashboard.certificate.recipient_name}</strong> · {ac('portal.score')}{' '}
                                                     <strong className="text-[var(--foreground)]">{dashboard.certificate.score_percent}%</strong> ({dashboard.certificate.mention})
                                                 </p>
                                             </div>
@@ -574,21 +578,21 @@ export default function AcademyPortal() {
                                                     className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500"
                                                 >
                                                     <Download size={15} />
-                                                    Télécharger le PDF
+                                                    {ac('portal.download_pdf')}
                                                 </a>
                                                 <Link
                                                     href={`/certificat/${dashboard.certificate.certificate_code}`}
                                                     className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--glass-border)] bg-[var(--surface)] px-4 py-2.5 text-xs font-bold text-[var(--foreground)] hover:opacity-85"
                                                 >
                                                     <ExternalLink size={15} />
-                                                    Page de vérification
+                                                    {ac('portal.verification_page')}
                                                 </Link>
                                                 <button
                                                     onClick={() => void copyVerifyLink(dashboard.certificate)}
                                                     className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--glass-border)] bg-[var(--surface)] px-4 py-2.5 text-xs font-bold text-[var(--foreground)] hover:opacity-85"
                                                 >
                                                     <Share2 size={15} />
-                                                    {copiedCode === dashboard.certificate.certificate_code ? 'Lien copié !' : 'Copier le lien'}
+                                                    {copiedCode === dashboard.certificate.certificate_code ? ac('portal.link_copied') : ac('portal.copy_link')}
                                                 </button>
                                             </div>
                                         </div>
@@ -600,14 +604,14 @@ export default function AcademyPortal() {
                                     <div className="flex flex-wrap items-center justify-between gap-4">
                                         <div>
                                             <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-[var(--success)]">
-                                                NIVEAU {dashboard.track.level} · {dashboard.track.estimated_hours} H · PLAN {String(dashboard.learner.plan || 'starter').toUpperCase()}
+                                                {ac('portal.level_hours_plan', { level: dashboard.track.level, hours: dashboard.track.estimated_hours, plan: String(dashboard.learner.plan || 'starter').toUpperCase() })}
                                             </span>
                                             <h2 className="mt-3 text-2xl font-extrabold text-[var(--foreground)]">{dashboard.track.title}</h2>
                                             <p className="mt-1 text-sm text-[var(--text-secondary)]">{dashboard.track.subtitle}</p>
                                         </div>
                                         <div className="text-right">
                                             <div className="text-3xl font-extrabold text-[var(--success)]">{dashboard.progress.overall_percent}%</div>
-                                            <div className="text-xs text-[var(--text-muted)]">Progression globale</div>
+                                            <div className="text-xs text-[var(--text-muted)]">{ac('portal.global_progress')}</div>
                                         </div>
                                     </div>
                                     <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-soft)]">
@@ -621,19 +625,19 @@ export default function AcademyPortal() {
                                             <div className="text-lg font-bold text-[var(--foreground)]">
                                                 {dashboard.progress.lessons_completed}/{dashboard.progress.lessons_total}
                                             </div>
-                                            <div className="text-xs text-[var(--text-muted)]">Leçons validées</div>
+                                            <div className="text-xs text-[var(--text-muted)]">{ac('portal.lessons_validated')}</div>
                                         </div>
                                         <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-3 text-center">
                                             <div className="text-lg font-bold text-[var(--foreground)]">
                                                 {dashboard.progress.quizzes_passed}/{dashboard.progress.quizzes_total}
                                             </div>
-                                            <div className="text-xs text-[var(--text-muted)]">Quiz réussis</div>
+                                            <div className="text-xs text-[var(--text-muted)]">{ac('portal.quizzes_passed')}</div>
                                         </div>
                                         <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] p-3 text-center">
                                             <div className="text-lg font-bold text-[var(--foreground)]">
                                                 {dashboard.progress.missions_completed}/{dashboard.progress.missions_total}
                                             </div>
-                                            <div className="text-xs text-[var(--text-muted)]">Missions réelles boutique</div>
+                                            <div className="text-xs text-[var(--text-muted)]">{ac('portal.real_shop_missions')}</div>
                                         </div>
                                     </div>
                                 </div>
@@ -647,11 +651,11 @@ export default function AcademyPortal() {
                                         >
                                             <div>
                                                 <div className="flex items-center justify-between gap-2">
-                                                    <span className="text-xs font-bold text-[var(--success)]">MODULE {mod.order}</span>
+                                                    <span className="text-xs font-bold text-[var(--success)]">{ac('portal.module_upper')} {mod.order}</span>
                                                     {mod.module_completed && (
                                                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-[var(--success)]">
                                                             <CheckCircle2 size={13} />
-                                                            Complet
+                                                            {ac('portal.complete')}
                                                         </span>
                                                     )}
                                                 </div>
@@ -659,7 +663,7 @@ export default function AcademyPortal() {
                                                 <p className="mt-1 text-xs text-[var(--text-secondary)]">{mod.summary}</p>
                                                 <div className="mt-4 flex flex-wrap gap-2 text-xs">
                                                     <span className="rounded-full border border-[var(--glass-border)] bg-[var(--surface-soft)] px-2.5 py-1 text-[var(--text-secondary)]">
-                                                        Leçons : {mod.lessons_completed}/{mod.lessons_total}
+                                                        {ac('portal.lessons_progress', { done: mod.lessons_completed, total: mod.lessons_total })}
                                                     </span>
                                                     <span
                                                         className={`rounded-full px-2.5 py-1 font-medium ${
@@ -668,7 +672,7 @@ export default function AcademyPortal() {
                                                                 : 'border border-[var(--glass-border)] bg-[var(--surface-soft)] text-[var(--text-secondary)]'
                                                         }`}
                                                     >
-                                                        {mod.quiz.passed ? `Quiz : ${mod.quiz.best_score_percent}%` : 'Quiz à faire'}
+                                                        {mod.quiz.passed ? ac('portal.quiz_score', { score: mod.quiz.best_score_percent }) : ac('portal.quiz_to_do')}
                                                     </span>
                                                     <span
                                                         className={`rounded-full px-2.5 py-1 font-medium ${
@@ -677,7 +681,7 @@ export default function AcademyPortal() {
                                                                 : 'bg-amber-500/15 text-[var(--warning)]'
                                                         }`}
                                                     >
-                                                        Mission : {Math.min(mod.mission.current, mod.mission.target)}/{mod.mission.target}
+                                                        {ac('portal.mission')} {Math.min(mod.mission.current, mod.mission.target)}/{mod.mission.target}
                                                     </span>
                                                 </div>
                                             </div>
@@ -689,11 +693,11 @@ export default function AcademyPortal() {
                                                 {dashboard.track_locked ? (
                                                     <>
                                                         <Lock size={14} />
-                                                        Réservé au plan Enterprise
+                                                        {ac('portal.enterprise_only')}
                                                     </>
                                                 ) : (
                                                     <>
-                                                        Ouvrir le module
+                                                        {ac('portal.open_module')}
                                                         <ChevronRight size={15} />
                                                     </>
                                                 )}
@@ -706,23 +710,22 @@ export default function AcademyPortal() {
                                 <div className="glass-card border-emerald-500/35 p-6">
                                     <div className="flex items-center gap-2 text-[var(--success)]">
                                         <Award size={20} />
-                                        <h3 className="text-lg font-bold text-[var(--foreground)]">Examen final certifiant</h3>
+                                        <h3 className="text-lg font-bold text-[var(--foreground)]">{ac('portal.final_exam')}</h3>
                                     </div>
                                     <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                                        {dashboard.track.exam_question_count} questions tirées aléatoirement · {dashboard.track.exam_duration_minutes} minutes · Seuil de réussite :{' '}
-                                        <strong className="text-[var(--foreground)]">{dashboard.track.passing_score_percent}%</strong>.
+                                        {ac('portal.exam_details', { questions: dashboard.track.exam_question_count, minutes: dashboard.track.exam_duration_minutes, threshold: dashboard.track.passing_score_percent })}
                                     </p>
 
                                     {dashboard.progress.exam_eligible ? (
                                         <div className="mt-4 grid gap-4 md:grid-cols-2">
                                             <div>
-                                                <label className="block text-xs font-semibold text-[var(--text-muted)]">Nom complet sur le certificat</label>
+                                                <label className="block text-xs font-semibold text-[var(--text-muted)]">{ac('portal.full_name_certificate')}</label>
                                                 <input
                                                     type="text"
                                                     value={recipientName}
                                                     onChange={(e) => setRecipientName(e.target.value)}
                                                     className="mt-1 w-full rounded-xl border border-[var(--glass-border)] bg-[var(--input-bg)] px-3 py-2.5 text-sm text-[var(--foreground)]"
-                                                    placeholder="Votre nom complet"
+                                                    placeholder={ac('portal.your_full_name')}
                                                 />
                                             </div>
                                             <div>
@@ -732,7 +735,7 @@ export default function AcademyPortal() {
                                                         checked={showStoreName}
                                                         onChange={(e) => setShowStoreName(e.target.checked)}
                                                     />
-                                                    Afficher le nom de ma boutique
+                                                    {ac('portal.show_shop_name')}
                                                 </label>
                                                 <input
                                                     type="text"
@@ -740,7 +743,7 @@ export default function AcademyPortal() {
                                                     value={storeName}
                                                     onChange={(e) => setStoreName(e.target.value)}
                                                     className="mt-1 w-full rounded-xl border border-[var(--glass-border)] bg-[var(--input-bg)] px-3 py-2.5 text-sm text-[var(--foreground)] disabled:opacity-40"
-                                                    placeholder="Nom de votre boutique"
+                                                    placeholder={ac('portal.your_shop_name')}
                                                 />
                                             </div>
                                             <div className="md:col-span-2">
@@ -751,10 +754,10 @@ export default function AcademyPortal() {
                                                 >
                                                     <GraduationCap size={18} />
                                                     {submitting
-                                                        ? 'Préparation…'
+                                                        ? ac('portal.preparing')
                                                         : dashboard.certificate
-                                                        ? 'Repasser l’examen pour améliorer ma mention'
-                                                        : 'Lancer l’examen certifiant'}
+                                                        ? ac('portal.retake_exam')
+                                                        : ac('portal.start_exam')}
                                                 </button>
                                             </div>
                                         </div>
@@ -767,7 +770,7 @@ export default function AcademyPortal() {
                                                         ? dashboard.track_lock_reason
                                                         : dashboard.progress.pedagogical_eligible && dashboard.progress.exam_policy_reason
                                                         ? dashboard.progress.exam_policy_reason
-                                                        : `Validez toutes les leçons (${dashboard.progress.lessons_completed}/${dashboard.progress.lessons_total}), les ${dashboard.progress.quizzes_total} quiz (${dashboard.progress.quizzes_passed}/${dashboard.progress.quizzes_total}) et les ${dashboard.progress.missions_total} missions réelles (${dashboard.progress.missions_completed}/${dashboard.progress.missions_total}) pour débloquer l’examen.`}
+                                                        : ac('portal.unlock_exam_requirements', { lessonsDone: dashboard.progress.lessons_completed, lessonsTotal: dashboard.progress.lessons_total, quizTotal: dashboard.progress.quizzes_total, quizDone: dashboard.progress.quizzes_passed, missionsTotal: dashboard.progress.missions_total, missionsDone: dashboard.progress.missions_completed })}
                                                 </span>
                                             </div>
                                             {!dashboard.track_locked &&
@@ -781,7 +784,7 @@ export default function AcademyPortal() {
                                                             type="text"
                                                             value={accessCodeInput}
                                                             onChange={(e) => setAccessCodeInput(e.target.value.toUpperCase())}
-                                                            placeholder="Saisissez un code d’accès Stockman Academy"
+                                                            placeholder={ac('portal.enter_access_code')}
                                                             className="flex-1 rounded-xl border border-[var(--glass-border)] bg-[var(--input-bg)] px-3 py-2.5 font-mono text-xs text-[var(--foreground)]"
                                                         />
                                                         <button
@@ -794,14 +797,14 @@ export default function AcademyPortal() {
                                                                     setAccessCodeInput('');
                                                                     await loadData(selectedTrackId);
                                                                 } catch (err: any) {
-                                                                    setError(err?.message || 'Code invalide.');
+                                                                    setError(err?.message || ac('portal.invalid_code'));
                                                                 } finally {
                                                                     setSubmitting(false);
                                                                 }
                                                             }}
                                                             className="rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
                                                         >
-                                                            Activer le code
+                                                            {ac('portal.activate_code')}
                                                         </button>
                                                     </div>
                                                 )}
@@ -814,7 +817,7 @@ export default function AcademyPortal() {
                                     <div className="glass-card border-amber-500/35 p-6">
                                         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--warning)]">
                                             <Sparkles size={15} />
-                                            Niveau 2 · Disponible · Plan Enterprise
+                                            {ac('portal.level2_available')}
                                         </div>
                                         <h3 className="mt-1 text-lg font-bold text-[var(--foreground)]">
                                             {dashboard.enterprise_gateway.next_track.title}
@@ -833,13 +836,13 @@ export default function AcademyPortal() {
                                                             onClick={() => handleSelectTrack('pilotage_enterprise')}
                                                             className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] px-4 py-2 text-xs font-bold text-[var(--foreground)] hover:opacity-85"
                                                         >
-                                                            Voir le programme N2
+                                                            {ac('portal.see_level2_program')}
                                                         </button>
                                                         <Link
                                                             href="/pricing"
                                                             className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400"
                                                         >
-                                                            Découvrir Enterprise
+                                                            {ac('portal.discover_enterprise')}
                                                             <ChevronRight size={14} />
                                                         </Link>
                                                     </div>
@@ -849,7 +852,7 @@ export default function AcademyPortal() {
                                                     onClick={() => handleSelectTrack('pilotage_enterprise')}
                                                     className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500"
                                                 >
-                                                    Ouvrir le Niveau 2
+                                                    {ac('portal.open_level2')}
                                                     <ChevronRight size={14} />
                                                 </button>
                                             )}
@@ -863,13 +866,13 @@ export default function AcademyPortal() {
                         {view.type === 'module' && currentModule && (
                             <div className="space-y-6">
                                 <div className="glass-card p-6">
-                                    <div className="text-xs font-bold text-[var(--success)]">MODULE {currentModule.order}</div>
+                                    <div className="text-xs font-bold text-[var(--success)]">{ac('portal.module_upper')} {currentModule.order}</div>
                                     <h2 className="mt-1 text-2xl font-extrabold text-[var(--foreground)]">{currentModule.title}</h2>
                                     <p className="mt-1 text-sm text-[var(--text-secondary)]">{currentModule.summary}</p>
                                 </div>
 
                                 <div className="space-y-3">
-                                    <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">Leçons du module</h3>
+                                    <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">{ac('portal.module_lessons')}</h3>
                                     {currentModule.lessons.map((lesson: any) => (
                                         <button
                                             key={lesson.lesson_id}
@@ -881,7 +884,7 @@ export default function AcademyPortal() {
                                                     {lesson.order}. {lesson.title}
                                                 </div>
                                                 <div className="mt-1 text-xs text-[var(--text-secondary)]">
-                                                    {lesson.duration_minutes} min · {lesson.summary}
+                                                    {ac('portal.minutes_label', { minutes: lesson.duration_minutes })} {lesson.summary}
                                                 </div>
                                             </div>
                                             <CheckCircle2
@@ -896,7 +899,7 @@ export default function AcademyPortal() {
                                     <div className="flex items-center justify-between gap-4">
                                         <div className="flex items-center gap-2 text-[var(--warning)]">
                                             <Target size={18} />
-                                            <h3 className="text-sm font-bold">Mission pratique réelle sur votre boutique</h3>
+                                            <h3 className="text-sm font-bold">{ac('portal.real_practical_mission')}</h3>
                                         </div>
                                         <span className="text-sm font-bold text-[var(--foreground)]">
                                             {Math.min(currentModule.mission.current, currentModule.mission.target)} / {currentModule.mission.target}
@@ -904,7 +907,7 @@ export default function AcademyPortal() {
                                     </div>
                                     <p className="mt-2 text-sm font-semibold text-[var(--foreground)]">{currentModule.mission.title}</p>
                                     <p className="mt-1 text-xs text-[var(--text-secondary)]">{currentModule.mission.description}</p>
-                                    <p className="mt-2 text-xs font-semibold text-[var(--success)]">Où le faire : {currentModule.mission.app_hint}</p>
+                                    <p className="mt-2 text-xs font-semibold text-[var(--success)]">{ac('portal.where_to_do')} {currentModule.mission.app_hint}</p>
                                 </div>
 
                                 <button
@@ -916,8 +919,8 @@ export default function AcademyPortal() {
                                     className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-500"
                                 >
                                     {currentModule.quiz.passed
-                                        ? `Refaire le quiz (meilleur score : ${currentModule.quiz.best_score_percent}%)`
-                                        : `Passer le quiz du module (${currentModule.quiz.questions.length} questions)`}
+                                        ? ac('portal.retake_quiz_best', { score: currentModule.quiz.best_score_percent })
+                                        : ac('portal.take_module_quiz', { count: currentModule.quiz.questions.length })}
                                 </button>
                             </div>
                         )}
@@ -936,9 +939,9 @@ export default function AcademyPortal() {
                         {view.type === 'quiz' && currentModule && (
                             <div className="space-y-5">
                                 <div className="glass-card p-5">
-                                    <h2 className="text-xl font-bold text-[var(--foreground)]">Quiz · {currentModule.short_title}</h2>
+                                    <h2 className="text-xl font-bold text-[var(--foreground)]">{ac('portal.quiz_label')} {currentModule.short_title}</h2>
                                     <p className="mt-1 text-xs text-[var(--text-muted)]">
-                                        Score requis : {currentModule.quiz.passing_score_percent}% pour valider ce module.
+                                        {ac('portal.required_score', { score: currentModule.quiz.passing_score_percent })}
                                     </p>
                                 </div>
 
@@ -989,8 +992,8 @@ export default function AcademyPortal() {
                                         }`}
                                     >
                                         <div className="text-base font-bold text-[var(--foreground)]">
-                                            Score : {quizResult.score_percent}% ({quizResult.correct_count}/{quizResult.total_questions}) —{' '}
-                                            {quizResult.passed ? 'Quiz validé !' : 'À retravailler'}
+                                            {ac('portal.score_result', { score: quizResult.score_percent, correct: quizResult.correct_count, total: quizResult.total_questions })}{' '}
+                                            {quizResult.passed ? ac('portal.quiz_validated') : ac('portal.to_improve')}
                                         </div>
                                         <button
                                             onClick={() => {
@@ -999,7 +1002,7 @@ export default function AcademyPortal() {
                                             }}
                                             className="mt-3 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500"
                                         >
-                                            Retour au module
+                                            {ac('portal.back_to_module')}
                                         </button>
                                     </div>
                                 ) : (
@@ -1008,7 +1011,7 @@ export default function AcademyPortal() {
                                         onClick={() => void handleSubmitQuiz(currentModule.module_id, currentModule.quiz.questions.length)}
                                         className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
                                     >
-                                        {submitting ? 'Correction…' : 'Valider mes réponses'}
+                                        {submitting ? ac('portal.correcting') : ac('portal.validate_answers')}
                                     </button>
                                 )}
                             </div>
@@ -1022,7 +1025,7 @@ export default function AcademyPortal() {
                                 <div className="space-y-5">
                                     <div className="glass-card flex flex-wrap items-center justify-between gap-3 p-4">
                                         <div className="text-sm font-bold text-[var(--foreground)]">
-                                            Question {examIdx + 1} / {view.questions.length} · {answered} répondue(s)
+                                            {ac('portal.question_answered', { current: examIdx + 1, total: view.questions.length, answered })}
                                         </div>
                                         <div
                                             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-sm font-bold ${
@@ -1064,14 +1067,14 @@ export default function AcademyPortal() {
                                             onClick={() => setExamIdx((i) => Math.max(0, i - 1))}
                                             className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-semibold text-[var(--foreground)] disabled:opacity-40"
                                         >
-                                            Précédent
+                                            {ac('portal.previous')}
                                         </button>
                                         {examIdx < view.questions.length - 1 ? (
                                             <button
                                                 onClick={() => setExamIdx((i) => Math.min(view.questions.length - 1, i + 1))}
                                                 className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-500"
                                             >
-                                                Suivant
+                                                {ac('portal.next')}
                                             </button>
                                         ) : (
                                             <button
@@ -1079,7 +1082,7 @@ export default function AcademyPortal() {
                                                 onClick={() => void handleSubmitExam(view.attemptId)}
                                                 className="rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
                                             >
-                                                {submitting ? 'Correction…' : `Soumettre l'examen (${answered}/${view.questions.length})`}
+                                                {submitting ? ac('portal.correcting') : ac('portal.submit_exam', { answered, total: view.questions.length })}
                                             </button>
                                         )}
                                     </div>
@@ -1096,11 +1099,10 @@ export default function AcademyPortal() {
                                     }`}
                                 >
                                     <h2 className="text-2xl font-extrabold text-[var(--foreground)]">
-                                        {view.result.passed ? 'Félicitations ! Certification obtenue' : 'Examen non validé cette fois'}
+                                        {view.result.passed ? ac('portal.congratulations_certified') : ac('portal.exam_not_validated')}
                                     </h2>
                                     <p className="mt-2 text-sm text-[var(--text-secondary)]">
-                                        Score : <strong className="text-[var(--foreground)]">{view.result.score_percent}%</strong> ({view.result.correct_count}/{view.result.total_questions}) · Seuil :{' '}
-                                        {view.result.passing_score_percent}%{view.result.mention ? ` · Mention : ${view.result.mention}` : ''}
+                                        {ac('portal.exam_score_threshold', { score: view.result.score_percent, correct: view.result.correct_count, total: view.result.total_questions, threshold: view.result.passing_score_percent })}{view.result.mention ? ac('portal.mention', { mention: view.result.mention }) : ''}
                                     </p>
                                     {view.result.certificate && (
                                         <div className="mt-5 flex flex-wrap gap-3">
@@ -1111,21 +1113,21 @@ export default function AcademyPortal() {
                                                 className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-500"
                                             >
                                                 <Download size={16} />
-                                                Télécharger le certificat PDF
+                                                {ac('portal.download_certificate_pdf')}
                                             </a>
                                             <Link
                                                 href={`/certificat/${view.result.certificate.certificate_code}`}
                                                 className="inline-flex items-center gap-2 rounded-xl border border-[var(--glass-border)] bg-[var(--surface)] px-5 py-2.5 text-xs font-bold text-[var(--foreground)] hover:opacity-85"
                                             >
                                                 <ExternalLink size={16} />
-                                                Ouvrir la page de vérification QR
+                                                {ac('portal.open_qr_verification')}
                                             </Link>
                                         </div>
                                     )}
                                 </div>
 
                                 <div className="glass-card p-6">
-                                    <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--text-muted)]">Détail par module</h3>
+                                    <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--text-muted)]">{ac('portal.detail_by_module')}</h3>
                                     <div className="mt-3 space-y-2">
                                         {(view.result.module_breakdown || []).map((mb: any) => (
                                             <div key={mb.module_id} className="flex items-center justify-between rounded-xl border border-[var(--glass-border)] bg-[var(--surface-soft)] px-4 py-2.5 text-sm">
@@ -1142,7 +1144,7 @@ export default function AcademyPortal() {
                                     onClick={() => setView({ type: 'overview' })}
                                     className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface)] px-5 py-2.5 text-sm font-bold text-[var(--foreground)] hover:opacity-85"
                                 >
-                                    Retour à Stockman Academy
+                                    {ac('portal.back_to_academy')}
                                 </button>
                             </div>
                         )}

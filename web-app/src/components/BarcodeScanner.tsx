@@ -3,6 +3,8 @@
 import React, { useEffect, useRef } from 'react';
 import { Html5QrcodeScanner } from 'html5-qrcode';
 import { X } from 'lucide-react';
+import { trWeb } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 interface BarcodeScannerProps {
     onScan: (decodedText: string) => void;
@@ -10,6 +12,7 @@ interface BarcodeScannerProps {
 }
 
 export default function BarcodeScanner({ onScan, onClose }: BarcodeScannerProps) {
+    useTranslation();
     const scannerRef = useRef<Html5QrcodeScanner | null>(null);
 
     useEffect(() => {
@@ -64,14 +67,13 @@ export default function BarcodeScanner({ onScan, onClose }: BarcodeScannerProps)
 
                 <div id="reader" className="overflow-hidden rounded-xl bg-black border border-white/10"></div>
 
-                <p className="text-center text-xs text-slate-500 font-medium">Placez le code-barres devant la caméra pour le scanner automatiquement.</p>
+                <p className="text-center text-xs text-slate-500 font-medium">{trWeb('web_text.placez_le_code_barres_devant_la_18a262', 'Placez le code-barres devant la caméra pour le scanner automatiquement.')}</p>
 
                 <button
                     onClick={onClose}
                     className="w-full py-3 rounded-xl border border-white/10 text-white font-bold hover:bg-white/5 transition-all mt-2"
                 >
-                    Annuler
-                </button>
+                    {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
             </div>
 
             <style jsx global>{`

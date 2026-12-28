@@ -10,6 +10,7 @@ import type { AlertRule, NotificationChannel, NotificationContactMap, Notificati
 import Modal from './Modal';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
 import { hasPlatformModule } from '../utils/access';
+import { trWeb } from '../lib/webText';
 
 // Les anciennes alertes « produits dormants » ont été enregistrées avec une clé de traduction pour titre.
 const ALERT_TITLE_KEY = /^[a-z_]+(\.[a-z_]+)+$/;
@@ -28,20 +29,20 @@ type RuleTemplate = {
 };
 
 const RULE_TEMPLATES: RuleTemplate[] = [
-    { type: 'low_stock', label: 'Stock bas', description: 'Alerte quand un produit passe sous son stock minimum.', hasThreshold: true, defaultThreshold: 20, defaultRecipients: ['default', 'stock'], defaultChannels: ['in_app', 'push'], defaultSeverity: 'warning' },
-    { type: 'out_of_stock', label: 'Rupture de stock', description: 'Alerte immediate lorsqu un produit tombe a zero.', hasThreshold: false, defaultRecipients: ['default', 'stock'], defaultChannels: ['in_app', 'push', 'email'], defaultSeverity: 'critical' },
-    { type: 'overstock', label: 'Surstock', description: 'Signale les produits surstockes pour mieux piloter les achats.', hasThreshold: true, defaultThreshold: 80, defaultRecipients: ['stock'], defaultChannels: ['in_app'], defaultSeverity: 'info' },
-    { type: 'slow_moving', label: 'Produits dormants', description: 'Alerte sur les references qui ne tournent plus.', hasThreshold: false, defaultRecipients: ['stock'], defaultChannels: ['in_app', 'email'], defaultSeverity: 'info' },
-    { type: 'late_delivery', label: 'Retards fournisseurs', description: 'Previent quand une commande n est pas livree a la date attendue.', hasThreshold: false, defaultRecipients: ['default', 'procurement'], defaultChannels: ['in_app', 'push', 'email'], defaultSeverity: 'warning' },
+    { type: 'low_stock', get label() { return trWeb('web_text.stock_bas_d65c28', 'Stock bas'); }, get description() { return trWeb('web_text.alerte_quand_un_produit_passe_sous_bba483', 'Alerte quand un produit passe sous son stock minimum.'); }, hasThreshold: true, defaultThreshold: 20, defaultRecipients: ['default', 'stock'], defaultChannels: ['in_app', 'push'], defaultSeverity: 'warning' },
+    { type: 'out_of_stock', get label() { return trWeb('web_text.rupture_de_stock_7703fc', 'Rupture de stock'); }, get description() { return trWeb('web_text.alerte_immediate_lorsqu_un_produit_tombe_4a2166', 'Alerte immediate lorsqu un produit tombe a zero.'); }, hasThreshold: false, defaultRecipients: ['default', 'stock'], defaultChannels: ['in_app', 'push', 'email'], defaultSeverity: 'critical' },
+    { type: 'overstock', get label() { return trWeb('web_text.surstock_67168c', 'Surstock'); }, get description() { return trWeb('web_text.signale_les_produits_surstockes_pour_mieux_41839a', 'Signale les produits surstockes pour mieux piloter les achats.'); }, hasThreshold: true, defaultThreshold: 80, defaultRecipients: ['stock'], defaultChannels: ['in_app'], defaultSeverity: 'info' },
+    { type: 'slow_moving', get label() { return trWeb('web_text.produits_dormants_af0274', 'Produits dormants'); }, get description() { return trWeb('web_text.alerte_sur_les_references_qui_ne_fc58bc', 'Alerte sur les references qui ne tournent plus.'); }, hasThreshold: false, defaultRecipients: ['stock'], defaultChannels: ['in_app', 'email'], defaultSeverity: 'info' },
+    { type: 'late_delivery', get label() { return trWeb('web_text.retards_fournisseurs_853185', 'Retards fournisseurs'); }, get description() { return trWeb('web_text.previent_quand_une_commande_n_est_5293ef', 'Previent quand une commande n est pas livree a la date attendue.'); }, hasThreshold: false, defaultRecipients: ['default', 'procurement'], defaultChannels: ['in_app', 'push', 'email'], defaultSeverity: 'warning' },
 ];
 const CONTACT_GROUPS: { key: keyof NotificationContactMap; label: string }[] = [
-    { key: 'default', label: 'Par defaut' }, { key: 'stock', label: 'Stock' }, { key: 'procurement', label: 'Appro' },
-    { key: 'finance', label: 'Finance' }, { key: 'crm', label: 'CRM' }, { key: 'operations', label: 'Operations' }, { key: 'billing', label: 'Facturation' },
+    { key: 'default', get label() { return trWeb('web_text.par_defaut_fd74ae', 'Par defaut'); } }, { key: 'stock', get label() { return trWeb('web_text.stock_bcecf4', 'Stock'); } }, { key: 'procurement', get label() { return trWeb('web_text.appro_0b4943', 'Appro'); } },
+    { key: 'finance', get label() { return trWeb('web_text.finance_1b48d3', 'Finance'); } }, { key: 'crm', get label() { return trWeb('web_text.crm_2a13d0', 'CRM'); } }, { key: 'operations', label: 'Operations' }, { key: 'billing', get label() { return trWeb('web_text.facturation_04716c', 'Facturation'); } },
 ];
 const SEVERITIES: { value: NotificationSeverity; label: string }[] = [
-    { value: 'info', label: 'Info' }, { value: 'warning', label: 'Alerte' }, { value: 'critical', label: 'Critique' },
+    { value: 'info', get label() { return trWeb('web_text.info_4b631f', 'Info'); } }, { value: 'warning', get label() { return trWeb('web_text.alerte_672e2f', 'Alerte'); } }, { value: 'critical', get label() { return trWeb('web_text.critique_6256de', 'Critique'); } },
 ];
-const CHANNELS: { value: NotificationChannel; label: string }[] = [{ value: 'push', label: 'Push' }, { value: 'email', label: 'Email' }];
+const CHANNELS: { value: NotificationChannel; label: string }[] = [{ value: 'push', get label() { return trWeb('web_text.push_8f7f57', 'Push'); } }, { value: 'email', get label() { return trWeb('web_text.email_84add5', 'Email'); } }];
 
 function ruleKey(type: string, scope: RuleScope, storeId?: string | null) {
     return `${scope}:${storeId || 'global'}:${type}`;
@@ -183,7 +184,7 @@ export default function Alerts() {
                 minimum_severity: rule.minimum_severity || undefined,
             };
             if (rule.scope === 'store' && !payload.store_id) {
-                throw new Error('Aucune boutique active selectionnee pour cette regle.');
+                throw new Error(trWeb('web_text.aucune_boutique_active_selectionnee_pour_cette_bdd671', 'Aucune boutique active selectionnee pour cette regle.'));
             }
             const saved = rule.rule_id.startsWith('draft:')
                 ? await alertRulesApi.create(payload)
@@ -195,7 +196,7 @@ export default function Alerts() {
             resetDraft(rule);
         } catch (err) {
             console.error('Rule save error', err);
-            notify(err instanceof Error ? err.message : 'Impossible de sauvegarder cette regle.', 'error');
+            notify(err instanceof Error ? err.message : trWeb('web_text.impossible_de_sauvegarder_cette_regle_afa17e', 'Impossible de sauvegarder cette regle.'), 'error');
         } finally {
             setSavingRuleKey(null);
         }
@@ -277,13 +278,13 @@ export default function Alerts() {
             <ScreenGuide steps={alertsSteps} guideKey="alerts_tour" />
             <header className="flex justify-between items-center mb-10">
                 <div>
-                    <h1 className="text-3xl font-bold text-white mb-2">{t('alerts.title') || 'Centre de notifications'}</h1>
+                    <h1 className="text-3xl font-bold text-white mb-2">{t('alerts.title') || trWeb('web_text.centre_de_notifications_4f4854', 'Centre de notifications')}</h1>
                     <p className="text-slate-400">
-                        {unreadCount > 0 ? `${unreadCount} alerte${unreadCount > 1 ? 's' : ''} a traiter.` : (t('alerts.subtitle_empty') || 'Restez informe sur l etat de votre activite.')}
+                        {unreadCount > 0 ? `${unreadCount} alerte${unreadCount > 1 ? 's' : ''} a traiter.` : (t('alerts.subtitle_empty') || trWeb('web_text.restez_informe_sur_l_etat_de_03a792', 'Restez informe sur l etat de votre activite.'))}
                     </p>
                 </div>
                 <div className="flex items-center gap-3">
-                    <button onClick={loadRules} className="p-3 rounded-xl bg-white/5 border border-white/10 text-slate-400 hover:text-white transition-all" title="Configurer les regles">
+                    <button onClick={loadRules} className="p-3 rounded-xl bg-white/5 border border-white/10 text-slate-400 hover:text-white transition-all" title={trWeb('web_text.configurer_les_regles_38006a', 'Configurer les regles')}>
                         <Settings size={20} />
                     </button>
                     <button
@@ -302,8 +303,8 @@ export default function Alerts() {
                     {anomalyLoading ? <RefreshCw className="animate-spin" size={24} /> : <Sparkles size={24} />}
                 </div>
                 <div className="flex-1">
-                    <h3 className="text-white font-bold text-lg">{t('alerts.detect_anomalies') || 'Detecter des anomalies IA'}</h3>
-                    <p className="text-slate-400 text-sm">{anomalyLoading ? 'Analyse de vos donnees en cours...' : 'Stockman synthese les signaux faibles et les ecarts inhabituels.'}</p>
+                    <h3 className="text-white font-bold text-lg">{t('alerts.detect_anomalies') || trWeb('web_text.detecter_des_anomalies_ia_b976a3', 'Detecter des anomalies IA')}</h3>
+                    <p className="text-slate-400 text-sm">{anomalyLoading ? trWeb('web_text.analyse_de_vos_donnees_en_cours_2ee90a', 'Analyse de vos donnees en cours...') : trWeb('web_text.stockman_synthese_les_signaux_faibles_et_ba59f3', 'Stockman synthese les signaux faibles et les ecarts inhabituels.')}</p>
                 </div>
                 <ArrowUpRight className="text-slate-600 group-hover:text-primary transition-colors" size={24} />
             </button>
@@ -328,7 +329,7 @@ export default function Alerts() {
                 {alerts.length === 0 ? (
                     <div className="glass-card p-20 text-center text-slate-500 flex flex-col items-center gap-4">
                         <CheckCircle size={48} className="text-emerald-500/20" />
-                        <p className="text-xl">Tout est a jour</p>
+                        <p className="text-xl">{trWeb('web_text.tout_est_a_jour_a89753', 'Tout est a jour')}</p>
                     </div>
                 ) : alerts.map((alert) => {
                     const styles = getTypeStyles(alert.severity);
@@ -347,11 +348,11 @@ export default function Alerts() {
                             </div>
                             <div className="flex flex-col gap-2">
                                 {!alert.is_read && (
-                                    <button onClick={() => handleMarkRead(alert.alert_id)} className="p-2 rounded-lg bg-white/5 text-slate-400 hover:text-emerald-400 hover:bg-emerald-400/10 transition-all border border-white/5" title="Marquer comme lu">
+                                    <button onClick={() => handleMarkRead(alert.alert_id)} className="p-2 rounded-lg bg-white/5 text-slate-400 hover:text-emerald-400 hover:bg-emerald-400/10 transition-all border border-white/5" title={trWeb('web_text.marquer_comme_lu_5922e4', 'Marquer comme lu')}>
                                         <Check size={18} />
                                     </button>
                                 )}
-                                <button onClick={() => handleDismiss(alert.alert_id)} className="p-2 rounded-lg bg-white/5 text-slate-400 hover:text-rose-400 hover:bg-rose-400/10 transition-all border border-white/5" title="Ignorer">
+                                <button onClick={() => handleDismiss(alert.alert_id)} className="p-2 rounded-lg bg-white/5 text-slate-400 hover:text-rose-400 hover:bg-rose-400/10 transition-all border border-white/5" title={trWeb('web_text.ignorer_b0d64e', 'Ignorer')}>
                                     <Trash2 size={18} />
                                 </button>
                             </div>
@@ -367,12 +368,11 @@ export default function Alerts() {
                             Niveau compte
                         </button>
                         <button onClick={() => setActiveRuleScope('store')} className={`rounded-xl px-4 py-2 text-sm font-semibold transition-all ${activeRuleScope === 'store' ? 'bg-primary text-slate-950' : 'bg-white/5 text-slate-300 border border-white/10'}`}>
-                            Boutique active
-                        </button>
+                            {trWeb('web_text.boutique_active_e513a5', 'Boutique active')} </button>
                         <div className="text-xs text-slate-500">
                             {activeRuleScope === 'account'
-                                ? 'Les regles compte s appliquent a toute l entreprise.'
-                                : `Les regles boutique s appliquent a ${currentUser?.store_name || 'la boutique active'}.`}
+                                ? trWeb('web_text.les_regles_compte_s_appliquent_a_d65378', 'Les regles compte s appliquent a toute l entreprise.')
+                                : trWeb('web_text.les_regles_boutique_s_appliquent_a_7af402', 'Les regles boutique s appliquent a {{v0}}.', { v0: (currentUser?.store_name || 'la boutique active') })}
                         </div>
                     </div>
 
@@ -380,8 +380,7 @@ export default function Alerts() {
                         <div className="py-10 flex justify-center"><RefreshCw className="animate-spin text-primary" /></div>
                     ) : activeRuleScope === 'store' && !currentUser?.active_store_id ? (
                         <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-5 text-sm text-amber-100">
-                            Selectionnez d abord une boutique active pour creer des regles locales.
-                        </div>
+                            {trWeb('web_text.selectionnez_d_abord_une_boutique_active_b6760c', 'Selectionnez d abord une boutique active pour creer des regles locales.')} </div>
                     ) : visibleRules.map((rule) => {
                         const template = RULE_TEMPLATES.find((item) => item.type === rule.type)!;
                         const key = ruleKey(rule.type, rule.scope, rule.store_id);
@@ -416,9 +415,9 @@ export default function Alerts() {
                                 )}
 
                                 <div className="space-y-2">
-                                    <label className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Canaux</label>
+                                    <label className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">{trWeb('web_text.canaux_27cb44', 'Canaux')}</label>
                                     <div className="flex flex-wrap gap-2">
-                                        <span className="inline-flex items-center rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">In-app</span>
+                                        <span className="inline-flex items-center rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">{trWeb('web_text.in_app_db5a68', 'In-app')}</span>
                                         {CHANNELS.map((channel) => {
                                             const enabled = rule.notification_channels.includes(channel.value);
                                             return (
@@ -440,7 +439,7 @@ export default function Alerts() {
                                 </div>
 
                                 <div className="space-y-2">
-                                    <label className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Destinataires</label>
+                                    <label className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">{trWeb('web_text.destinataires_51610a', 'Destinataires')}</label>
                                     <div className="flex flex-wrap gap-2">
                                         {CONTACT_GROUPS.map((group) => {
                                             const enabled = rule.recipient_keys.includes(group.key);
@@ -471,7 +470,7 @@ export default function Alerts() {
                                             ...current,
                                             recipient_emails: event.target.value.split(',').map((value) => value.trim()).filter(Boolean),
                                         }))}
-                                        placeholder="stock@entreprise.com, direction@entreprise.com"
+                                        placeholder={trWeb('web_text.stock_entreprise_com_direction_entreprise_com_b3eca7', 'stock@entreprise.com, direction@entreprise.com')}
                                         className="w-full rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-primary/40"
                                     />
                                 </div>
@@ -499,15 +498,14 @@ export default function Alerts() {
                                     <div className="flex items-center gap-2">
                                         {hasUnsavedChanges && (
                                             <button onClick={() => resetDraft(rule)} className="rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/5 transition-all">
-                                                Annuler
-                                            </button>
+                                                {trWeb('web_text.annuler_49ba32', 'Annuler')} </button>
                                         )}
                                         <Button variant="primary" size="sm"
                                             onClick={() => persistRule(rule)}
                                             disabled={savingRuleKey === key}
                                             className="text-xs"
                                         >
-                                            {savingRuleKey === key ? 'Enregistrement...' : (rule.rule_id.startsWith('draft:') ? 'Creer la regle' : 'Enregistrer')}
+                                            {savingRuleKey === key ? trWeb('web_text.enregistrement_9bf105', 'Enregistrement...') : (rule.rule_id.startsWith('draft:') ? trWeb('web_text.creer_la_regle_94e6f9', 'Creer la regle') : trWeb('web_text.enregistrer_f7c8bc', 'Enregistrer'))}
                                         </Button>
                                     </div>
                                 </div>
