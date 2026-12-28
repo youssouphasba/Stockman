@@ -18,7 +18,7 @@ Le module **Tap to Pay NFC** permet aux commerçants éligibles d'encaisser par 
 ## Configuration préalable
 
 1. **Activer Stripe Connect** dans *Réglages → Boutique en ligne → Paiement en ligne* (vérification d'identité et IBAN sur Stripe).
-2. **Configurer Tap to Pay dans *Réglages → Boutique → Matériel de caisse & sans contact*** (web et mobile) :
+2. **Configurer Tap to Pay dans *Réglages → Ma boutique → Matériel de caisse & sans contact*** (web et mobile). Tap to Pay n'apparaît pas dans *Boutique en ligne*, même en statut ou en raccourci : c'est un encaissement de caisse physique, pas un moyen de paiement du panier en ligne.
    - **Interrupteur dédié par boutique** : activez ou coupez Tap to Pay NFC indépendamment du paiement en ligne e-commerce Stripe Connect.
    - **Adresse réelle de la boutique** (nom affiché, rue, code postal, ville), requise par Stripe pour créer la *Location* Terminal. Stockman n'invente jamais d'adresse fictive.
    - **Bouton « Tester le lecteur NFC »** (mobile) : vérifie la permission localisation et la compatibilité matérielle NFC avant le premier client, sans lancer de paiement.

@@ -58,6 +58,8 @@ function createHarness(overrides = {}) {
     ecommerce: { getSite: record('ecommerce.getSite', values.ecommerceSite || null), updateSite: record('ecommerce.updateSite', values.ecommerceSite), verifyDomain: record('ecommerce.verifyDomain', values.ecommerceSite) },
     subscription: { getDetails: record('subscription.getDetails', null) },
     userFeatures: { get: record('features.get', {}) },
+    orangeMoney: { status: record('orangeMoney.status', {}) },
+    academy: { status: record('academy.status', { available: false }) },
     notifications: { sendTestPush: record('testPush', {}) },
     profile: { exportData: record('exportData', {}) }, disputes: { create: record('dispute', {}) },
     ...overrides.services,
@@ -102,7 +104,7 @@ function createHarness(overrides = {}) {
       if (specifier.endsWith('/services/api')) return services;
       if (specifier.endsWith('/constants/theme')) return { Spacing: { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 40 }, BorderRadius: { md: 8 }, FontSize: { xs: 12, sm: 14, md: 16, lg: 18, xl: 22 } };
       if (specifier.endsWith('/constants/guides')) return { GUIDES: {} };
-      if (specifier.endsWith('/utils/starterSettings') || specifier.endsWith('/utils/accountRouting') || specifier.endsWith('/utils/access') || specifier === './access') {
+      if (specifier.includes('/utils/') || specifier === './access') {
         return load(path.relative(root, path.resolve(root, path.dirname(relativePath), `${specifier}.ts`)));
       }
       if (specifier.endsWith('/components/StarterSettingsLayout')) return load('components/StarterSettingsLayout.tsx');
