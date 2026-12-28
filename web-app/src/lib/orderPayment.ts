@@ -1,3 +1,5 @@
+import { trWeb } from './webText';
+
 // Paiement d'une commande en ligne, côté commerçant : le client paie le commerçant directement
 // (en ligne via Stripe Connect, Wave, Orange Money ou à la livraison) et Stockman suit seulement l'état.
 // Ce fichier dit aussi quelle est la prochaine étape d'une commande, pour que l'écran ne mette en
@@ -40,13 +42,13 @@ const tr = (key: string, fallback: string, vars?: Record<string, string>) => tra
 export type NextStep = { action: 'payment' | 'confirm' | 'prepare' | 'ready' | 'deliver' | null; label: string; hint: string };
 
 const STATUS_LABELS: Record<string, string> = {
-  pending: 'Nouvelle',
-  confirmed: 'Confirmée',
-  preparing: 'En préparation',
-  ready: 'Prête',
-  delivered: 'Livrée',
-  cancelled: 'Annulée',
-  rejected: 'Refusée',
+  get pending() { return trWeb('web_text.nouvelle_3278b0', 'Nouvelle'); },
+  get confirmed() { return trWeb('web_text.confirmee_baf9ac', 'Confirmée'); },
+  get preparing() { return trWeb('web_text.en_preparation_d904d0', 'En préparation'); },
+  get ready() { return trWeb('web_text.prete_f09e98', 'Prête'); },
+  get delivered() { return trWeb('web_text.livree_26aa0a', 'Livrée'); },
+  get cancelled() { return trWeb('web_text.annulee_277657', 'Annulée'); },
+  get rejected() { return trWeb('web_text.refusee_ce45da', 'Refusée'); },
 };
 
 

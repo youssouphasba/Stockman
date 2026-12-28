@@ -4,11 +4,14 @@ import { inputClass } from './ui/Field';
 import React, { useState } from 'react';
 import { ArrowDown, ArrowUp, Check, ImageIcon, Images, Minus, Plus, Search, X } from 'lucide-react';
 import { THEME_COLOR_SWATCHES, normalizeHexColor, type ThemeField, type ThemeMediaItem, type ThemeProductItem } from '../lib/ecommerceAppearance';
+import { trWeb } from '../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 const secondaryButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 text-sm font-bold text-white transition-colors hover:bg-white/10 disabled:opacity-50';
 
 // Couleur libre : sélecteur du navigateur et code hexadécimal, appliqués dès qu'ils sont valides.
 function CustomColor({ label, value, disabled, onChange }: { label: string; value: string; disabled: boolean; onChange: (value: string) => void }) {
+    useTranslation();
     const [draft, setDraft] = useState<string | null>(null);
     const current = normalizeHexColor(value) || '#000000';
     return (
@@ -18,7 +21,7 @@ function CustomColor({ label, value, disabled, onChange }: { label: string; valu
                 value={current.toLowerCase()}
                 disabled={disabled}
                 onChange={(event) => onChange(event.target.value.toUpperCase())}
-                aria-label={`${label} : choisir une couleur personnalisée`}
+                aria-label={trWeb('web_text.choisir_une_couleur_personnalisee_6634f9', '{{v0}} : choisir une couleur personnalisée', { v0: (label) })}
                 className="h-11 w-14 shrink-0 cursor-pointer rounded-xl border border-white/10 bg-white/5 p-1 disabled:opacity-60"
             />
             <input
@@ -27,7 +30,7 @@ function CustomColor({ label, value, disabled, onChange }: { label: string; valu
                 maxLength={7}
                 spellCheck={false}
                 placeholder="#RRGGBB"
-                aria-label={`${label} : code de la couleur personnalisée`}
+                aria-label={trWeb('web_text.code_de_la_couleur_personnalisee_502956', '{{v0}} : code de la couleur personnalisée', { v0: (label) })}
                 onChange={(event) => {
                     setDraft(event.target.value);
                     const color = normalizeHexColor(event.target.value);
@@ -36,7 +39,7 @@ function CustomColor({ label, value, disabled, onChange }: { label: string; valu
                 onBlur={() => setDraft(null)}
                 className={`${inputClass} max-w-40 font-mono uppercase`}
             />
-            <span className="text-xs text-slate-500">Couleur personnalisée</span>
+            <span className="text-xs text-slate-500">{trWeb('web_text.couleur_personnalisee_a2881b', 'Couleur personnalisée')}</span>
         </div>
     );
 }
@@ -53,6 +56,7 @@ function ProductMultiPicker({ field, value, disabled, products, onChange }: {
     products: ThemeProductItem[];
     onChange: (value: string) => void;
 }) {
+    useTranslation();
     const [query, setQuery] = useState('');
     const selected = value.split(',').map((token) => token.trim()).filter(Boolean);
     const maxLen = field.max_length || 500;
@@ -89,13 +93,13 @@ function ProductMultiPicker({ field, value, disabled, products, onChange }: {
     });
 
     if (!products.length && !selected.length) {
-        return <p className="text-sm leading-6 text-slate-400">Aucun produit actif dans votre catalogue pour le moment.</p>;
+        return <p className="text-sm leading-6 text-slate-400">{trWeb('web_text.aucun_produit_actif_dans_votre_catalogue_8d6fa1', 'Aucun produit actif dans votre catalogue pour le moment.')}</p>;
     }
 
     return (
         <div className="space-y-2.5">
             {selected.length > 0 && (
-                <ol className="space-y-1.5" aria-label="Produits sélectionnés dans l'ordre d'affichage">
+                <ol className="space-y-1.5" aria-label={trWeb('web_text.produits_selectionnes_dans_l_ordre_d_1e1c97', 'Produits sélectionnés dans l\'ordre d\'affichage')}>
                     {selected.map((token, index) => {
                         const match = known.get(token.toLowerCase());
                         return (
@@ -105,9 +109,9 @@ function ProductMultiPicker({ field, value, disabled, products, onChange }: {
                                 {!match && <span className="shrink-0 rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] text-slate-300">introuvable</span>}
                                 {!disabled && (
                                     <div className="flex shrink-0 items-center gap-0.5">
-                                        <button type="button" disabled={index === 0} onClick={() => move(index, -1)} aria-label={`Monter ${token}`} title="Monter" className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-200 hover:bg-white/10 disabled:opacity-30"><ArrowUp size={13} /></button>
-                                        <button type="button" disabled={index === selected.length - 1} onClick={() => move(index, 1)} aria-label={`Descendre ${token}`} title="Descendre" className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-200 hover:bg-white/10 disabled:opacity-30"><ArrowDown size={13} /></button>
-                                        <button type="button" onClick={() => commit(selected.filter((_, i) => i !== index))} aria-label={`Retirer ${token}`} title="Retirer" className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-200 hover:bg-rose-500/20 hover:text-rose-200"><X size={13} /></button>
+                                        <button type="button" disabled={index === 0} onClick={() => move(index, -1)} aria-label={`Monter ${token}`} title={trWeb('web_text.monter_dd1b79', 'Monter')} className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-200 hover:bg-white/10 disabled:opacity-30"><ArrowUp size={13} /></button>
+                                        <button type="button" disabled={index === selected.length - 1} onClick={() => move(index, 1)} aria-label={`Descendre ${token}`} title={trWeb('web_text.descendre_383f2e', 'Descendre')} className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-200 hover:bg-white/10 disabled:opacity-30"><ArrowDown size={13} /></button>
+                                        <button type="button" onClick={() => commit(selected.filter((_, i) => i !== index))} aria-label={`Retirer ${token}`} title={trWeb('web_text.retirer_54ec24', 'Retirer')} className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-200 hover:bg-rose-500/20 hover:text-rose-200"><X size={13} /></button>
                                     </div>
                                 )}
                             </li>
@@ -123,15 +127,15 @@ function ProductMultiPicker({ field, value, disabled, products, onChange }: {
                             type="search"
                             value={query}
                             onChange={(event) => setQuery(event.target.value)}
-                            placeholder="Rechercher un produit à ajouter..."
-                            aria-label={`${field.label} : rechercher un produit`}
+                            placeholder={trWeb('web_text.rechercher_un_produit_a_ajouter_dd3b2c', 'Rechercher un produit à ajouter...')}
+                            aria-label={trWeb('web_text.rechercher_un_produit_b46072', '{{v0}} : rechercher un produit', { v0: (field.label) })}
                             className={`${inputClass} py-2 pl-8 text-xs`}
                         />
                     </div>
                     <div className="max-h-48 space-y-1 overflow-y-auto pr-0.5">
                         {candidates.length === 0 ? (
                             <p className="px-2 py-2 text-xs text-slate-400">
-                                {normalizedQuery ? 'Aucun produit ne correspond à cette recherche.' : 'Tous les produits disponibles sont déjà sélectionnés.'}
+                                {normalizedQuery ? trWeb('web_text.aucun_produit_ne_correspond_a_cette_6a7f87', 'Aucun produit ne correspond à cette recherche.') : trWeb('web_text.tous_les_produits_disponibles_sont_deja_88b323', 'Tous les produits disponibles sont déjà sélectionnés.')}
                             </p>
                         ) : candidates.map((product) => {
                             const token = normalizeToken(product.name);
@@ -143,13 +147,13 @@ function ProductMultiPicker({ field, value, disabled, products, onChange }: {
                                     type="button"
                                     disabled={tooLong}
                                     onClick={() => commit([...selected, token])}
-                                    title={tooLong ? 'Limite maximale de sélection atteinte' : `Ajouter ${product.name}`}
+                                    title={tooLong ? trWeb('web_text.limite_maximale_de_selection_atteinte_8b2bbf', 'Limite maximale de sélection atteinte') : `Ajouter ${product.name}`}
                                     className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-200 transition hover:bg-white/10 disabled:opacity-40"
                                 >
                                     <span className="min-w-0 flex-1 truncate font-medium">{product.name}</span>
                                     <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-slate-400">
                                         {product.category && <span className="max-w-[90px] truncate rounded bg-white/5 px-1.5 py-0.5">{product.category}</span>}
-                                        {product.available === false && <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-300">Épuisé</span>}
+                                        {product.available === false && <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-300">{trWeb('web_text.epuise_c9df52', 'Épuisé')}</span>}
                                         <Plus size={14} className="text-primary" aria-hidden="true" />
                                     </span>
                                 </button>
@@ -170,6 +174,7 @@ function ProductSinglePicker({ field, value, disabled, products, onChange }: {
     products: ThemeProductItem[];
     onChange: (value: string) => void;
 }) {
+    useTranslation();
     const [query, setQuery] = useState('');
     const maxLen = field.max_length || 120;
     const normalizedQuery = query.trim().toLowerCase();
@@ -181,7 +186,7 @@ function ProductSinglePicker({ field, value, disabled, products, onChange }: {
     });
 
     if (!products.length && !value) {
-        return <p className="text-sm leading-6 text-slate-400">Aucun produit actif dans votre catalogue pour le moment.</p>;
+        return <p className="text-sm leading-6 text-slate-400">{trWeb('web_text.aucun_produit_actif_dans_votre_catalogue_8d6fa1', 'Aucun produit actif dans votre catalogue pour le moment.')}</p>;
     }
 
     return (
@@ -190,7 +195,7 @@ function ProductSinglePicker({ field, value, disabled, products, onChange }: {
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/40 bg-primary/10 px-3 py-2 text-sm text-white">
                     <span className="min-w-0 flex-1 truncate font-semibold" title={value}>{value}</span>
                     {!disabled && (
-                        <button type="button" onClick={() => onChange('')} aria-label="Revenir au choix automatique" className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-slate-200 hover:bg-white/10">
+                        <button type="button" onClick={() => onChange('')} aria-label={trWeb('web_text.revenir_au_choix_automatique_fe666a', 'Revenir au choix automatique')} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-slate-200 hover:bg-white/10">
                             <X size={13} />Automatique
                         </button>
                     )}
@@ -204,14 +209,14 @@ function ProductSinglePicker({ field, value, disabled, products, onChange }: {
                             type="search"
                             value={query}
                             onChange={(event) => setQuery(event.target.value)}
-                            placeholder="Rechercher un produit..."
-                            aria-label={`${field.label} : rechercher un produit`}
+                            placeholder={trWeb('web_text.rechercher_un_produit_0da008', 'Rechercher un produit...')}
+                            aria-label={trWeb('web_text.rechercher_un_produit_b46072', '{{v0}} : rechercher un produit', { v0: (field.label) })}
                             className={`${inputClass} py-2 pl-8 text-xs`}
                         />
                     </div>
                     <div className="max-h-44 space-y-1 overflow-y-auto pr-0.5">
                         {candidates.length === 0 ? (
-                            <p className="px-2 py-2 text-xs text-slate-400">Aucun produit ne correspond à cette recherche.</p>
+                            <p className="px-2 py-2 text-xs text-slate-400">{trWeb('web_text.aucun_produit_ne_correspond_a_cette_6a7f87', 'Aucun produit ne correspond à cette recherche.')}</p>
                         ) : candidates.map((product) => {
                             const token = product.name.trim().slice(0, maxLen);
                             const active = currentLower === token.toLowerCase();
@@ -226,7 +231,7 @@ function ProductSinglePicker({ field, value, disabled, products, onChange }: {
                                     <span className="min-w-0 flex-1 truncate font-medium">{product.name}</span>
                                     <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-slate-400">
                                         {product.category && <span className="max-w-[90px] truncate rounded bg-white/5 px-1.5 py-0.5">{product.category}</span>}
-                                        {product.available === false && <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-300">Épuisé</span>}
+                                        {product.available === false && <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-300">{trWeb('web_text.epuise_c9df52', 'Épuisé')}</span>}
                                         {active && <Check size={14} className="text-primary" aria-hidden="true" />}
                                     </span>
                                 </button>
@@ -251,6 +256,7 @@ export default function ThemeFieldInput({ field, value, disabled, media, categor
     onChange: (value: string) => void;
     onPick?: () => void;
 }) {
+    useTranslation();
     if (field.type === 'media_id') {
         return (
             <div className="flex flex-wrap items-center gap-3">
@@ -260,15 +266,15 @@ export default function ThemeFieldInput({ field, value, disabled, media, categor
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={media.thumbnail_url} alt={media.alt || field.label} width={64} height={64} className="h-16 w-16 object-cover" />
                     ) : (
-                        <ImageIcon size={22} className="text-slate-500" aria-label={value ? 'Image indisponible' : 'Aucune image'} />
+                        <ImageIcon size={22} className="text-slate-500" aria-label={value ? 'Image indisponible' : trWeb('web_text.aucune_image_768c8a', 'Aucune image')} />
                     )}
                 </div>
                 {!disabled && onPick && (
                     <button type="button" className={secondaryButton} onClick={onPick}>
-                        <Images size={16} />{value ? "Changer l'image" : 'Choisir une image'}
+                        <Images size={16} />{value ? "Changer l'image" : trWeb('web_text.choisir_une_image_7f4f6a', 'Choisir une image')}
                     </button>
                 )}
-                {!disabled && value && <button type="button" className={secondaryButton} onClick={() => onChange('')}>Retirer</button>}
+                {!disabled && value && <button type="button" className={secondaryButton} onClick={() => onChange('')}>{trWeb('web_text.retirer_54ec24', 'Retirer')}</button>}
             </div>
         );
     }
@@ -298,7 +304,7 @@ export default function ThemeFieldInput({ field, value, disabled, media, categor
                 {custom && (
                     <span className="flex min-h-11 items-center gap-2 rounded-2xl border border-primary bg-primary/10 px-3 text-sm font-bold text-white">
                         <span className="h-5 w-5 shrink-0 rounded-full border border-white/20" style={{ backgroundColor: current }} />
-                        Couleur actuelle {current}
+                        {trWeb('web_text.couleur_actuelle_8186d4', 'Couleur actuelle')} {current}
                     </span>
                 )}
                 {field.type === 'color' && <CustomColor label={field.label} value={value} disabled={disabled} onChange={onChange} />}
@@ -309,12 +315,12 @@ export default function ThemeFieldInput({ field, value, disabled, media, categor
         const list = categories || [];
         const missing = !!value && !list.includes(value);
         if (!list.length && !value) {
-            return <p className="text-sm leading-6 text-slate-400">Aucune catégorie dans votre catalogue pour le moment : classez vos produits pour utiliser cette section.</p>;
+            return <p className="text-sm leading-6 text-slate-400">{trWeb('web_text.aucune_categorie_dans_votre_catalogue_pour_2681ff', 'Aucune catégorie dans votre catalogue pour le moment : classez vos produits pour utiliser cette section.')}</p>;
         }
         return (
             <select value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} aria-label={field.label} className={`${inputClass} bg-background`}>
-                <option value="">Choisir une catégorie</option>
-                {missing && <option value={value}>{value} (introuvable dans le catalogue)</option>}
+                <option value="">{trWeb('web_text.choisir_une_categorie_b17558', 'Choisir une catégorie')}</option>
+                {missing && <option value={value}>{value} {trWeb('web_text.introuvable_dans_le_catalogue_768cd4', '(introuvable dans le catalogue)')}</option>}
                 {list.map((category) => <option key={category} value={category}>{category}</option>)}
             </select>
         );
@@ -330,7 +336,7 @@ export default function ThemeFieldInput({ field, value, disabled, media, categor
         return (
             <label className="inline-flex min-h-11 cursor-pointer items-center gap-3 text-sm font-bold text-white">
                 <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked ? 'true' : 'false')} className="h-5 w-5 accent-[#10B981]" />
-                {checked ? 'Activé' : 'Désactivé'}
+                {checked ? trWeb('web_text.active_42ce0b', 'Activé') : trWeb('web_text.desactive_2d32fa', 'Désactivé')}
             </label>
         );
     }
@@ -344,7 +350,7 @@ export default function ThemeFieldInput({ field, value, disabled, media, categor
                 <button type="button" aria-label={`Diminuer : ${field.label}`} className={secondaryButton} disabled={disabled || number <= min} onClick={() => step(-1)}><Minus size={16} /></button>
                 <span className="min-w-10 text-center text-base font-black text-white" aria-live="polite">{number}</span>
                 <button type="button" aria-label={`Augmenter : ${field.label}`} className={secondaryButton} disabled={disabled || number >= max} onClick={() => step(1)}><Plus size={16} /></button>
-                <span className="text-xs text-slate-500">de {min} à {max}</span>
+                <span className="text-xs text-slate-500">{trWeb('web_text.de_600ccd', 'de')} {min} {trWeb('web_text.a_c34f17', 'à')} {max}</span>
             </div>
         );
     }

@@ -7,12 +7,14 @@ import { analytics, AnalyticsKpiDetail, AnalyticsStockHealth } from '../../servi
 import KpiCard from './KpiCard';
 import { useAnalyticsFilters } from '../../contexts/AnalyticsFiltersContext';
 import AnalyticsKpiDetailsModal from './AnalyticsKpiDetailsModal';
+import { trWeb, getWebLocale } from '../../lib/webText';
+import { useTranslation } from 'react-i18next';
 
 function formatCurrency(amount: number, currency = 'XOF') {
     try {
-        return new Intl.NumberFormat('fr-FR', { style: 'currency', currency, minimumFractionDigits: moneyFractionDigits(amount || 0, currency), maximumFractionDigits: moneyFractionDigits(amount || 0, currency) }).format(amount || 0);
+        return new Intl.NumberFormat(getWebLocale(), { style: 'currency', currency, minimumFractionDigits: moneyFractionDigits(amount || 0, currency), maximumFractionDigits: moneyFractionDigits(amount || 0, currency) }).format(amount || 0);
     } catch {
-        return `${(amount || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
+        return `${(amount || 0).toLocaleString(getWebLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
     }
 }
 
@@ -56,6 +58,7 @@ export default function StockHealthPanel({
     data: AnalyticsStockHealth | null;
     loading?: boolean;
 }) {
+    useTranslation();
     const { filters } = useAnalyticsFilters();
     const [detailLoading, setDetailLoading] = useState(false);
     const [detail, setDetail] = useState<AnalyticsKpiDetail | null>(null);
@@ -92,7 +95,7 @@ export default function StockHealthPanel({
             console.error(error);
             setDetail({
                 title: 'Detail indisponible',
-                description: "Impossible de charger le detail du KPI stock.",
+                description: trWeb('web_text.impossible_de_charger_le_detail_du_1b3d9f', 'Impossible de charger le detail du KPI stock.'),
                 export_name: 'detail_indisponible',
                 columns: [],
                 rows: [],
@@ -124,28 +127,28 @@ export default function StockHealthPanel({
                 <KpiCard
                     icon={ShieldAlert}
                     label="Reappro prioritaires"
-                    value={kpis.replenishment_candidates_count.toLocaleString('fr-FR')}
+                    value={kpis.replenishment_candidates_count.toLocaleString(getWebLocale())}
                     hint="Produits sous minimum"
                     onClick={() => openDetail('replenishment_candidates_count')}
                 />
                 <KpiCard
                     icon={AlertTriangle}
                     label="Surstocks"
-                    value={kpis.overstock_count.toLocaleString('fr-FR')}
+                    value={kpis.overstock_count.toLocaleString(getWebLocale())}
                     hint="Capital immobilise"
                     onClick={() => openDetail('overstock_count')}
                 />
                 <KpiCard
                     icon={Clock3}
-                    label="Dormants"
-                    value={kpis.dormant_products_count.toLocaleString('fr-FR')}
-                    hint="Sans sortie depuis 30 jours"
+                    label={trWeb('web_text.dormants_555f61', 'Dormants')}
+                    value={kpis.dormant_products_count.toLocaleString(getWebLocale())}
+                    hint={trWeb('web_text.sans_sortie_depuis_30_jours_74e6a4', 'Sans sortie depuis 30 jours')}
                     onClick={() => openDetail('dormant_products_count')}
                 />
                 <KpiCard
                     icon={PackageCheck}
                     label="Peremption proche"
-                    value={kpis.expiring_soon_count.toLocaleString('fr-FR')}
+                    value={kpis.expiring_soon_count.toLocaleString(getWebLocale())}
                     hint="Sous 30 jours"
                     onClick={() => openDetail('expiring_soon_count')}
                 />
@@ -160,7 +163,7 @@ export default function StockHealthPanel({
                     renderMeta={(item) => `Manque ${item.shortage || 0} unites, commande suggeree ${item.suggested_order || 0}.`}
                 />
                 <RiskColumn
-                    title="Surstock"
+                    title={trWeb('web_text.surstock_67168c', 'Surstock')}
                     accent="text-amber-400"
                     items={data.overstock_products}
                     emptyLabel="Aucun surstock bloquant detecte."
@@ -172,7 +175,7 @@ export default function StockHealthPanel({
                     items={(data.expiring_products.length ? data.expiring_products : data.dormant_products).slice(0, 6)}
                     emptyLabel="Aucun produit dormant ou a risque imminent."
                     renderMeta={(item) => item.expiry_date
-                        ? `Expire le ${new Date(item.expiry_date).toLocaleDateString('fr-FR')}.`
+                        ? `Expire le ${new Date(item.expiry_date).toLocaleDateString(getWebLocale())}.`
                         : `Valeur immobilisee ${formatCurrency(item.stock_value || 0, data.currency)}.`}
                 />
             </div>

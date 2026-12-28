@@ -1,3 +1,5 @@
+import { trWeb } from './webText';
+
 // Livraison Denkma d'une commande en ligne, côté commerçant : destination choisie par le client,
 // frais, état de l'expédition et suivi du colis. Copie identique dans web-app/src/lib/denkmaShipping.ts.
 
@@ -93,7 +95,7 @@ export function denkmaCustomerWhatsappUrl(order: OrderLike | null | undefined): 
   if (digits.length < 10 || digits.length > 15) return null;
   const lines = [
     `Bonjour ${order.customer_name || ''},`.replace(' ,', ','),
-    `Votre commande ${order.order_number || ''} : ${denkmaState(delivery).label}.`,
+    trWeb('web_text.votre_commande_1c59b6', 'Votre commande {{v0}} : {{v1}}.', { v0: (order.order_number || ''), v1: (denkmaState(delivery).label) }),
   ];
   if (delivery.tracking_code) lines.push(`Code de suivi Denkma : ${delivery.tracking_code}`);
   if (delivery.tracking_url) lines.push(`Suivre votre colis sans application : ${delivery.tracking_url}`);

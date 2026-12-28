@@ -6,6 +6,7 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, Send, Plus, MessageCircle, ChevronLeft, CheckCircle, ExternalLink, Mail, AlertTriangle, ShieldAlert, BadgeInfo, MonitorCog } from 'lucide-react';
 import { support, disputes } from '../services/api';
+import { trWeb } from '../lib/webText';
 
 const WHATSAPP_SUPPORT_NUMBER = "+33661600490";
 
@@ -321,23 +322,22 @@ export default function SupportPanel({ isOpen, onClose, user }: SupportPanelProp
                                 <div className="bg-rose-500/5 border border-rose-500/10 p-4 rounded-2xl mb-4">
                                     <div className="flex items-center gap-3 mb-2 text-rose-400">
                                         <ShieldAlert size={20} />
-                                        <h4 className="font-black text-xs uppercase tracking-widest">Ouverture d'un Litige Officiel</h4>
+                                        <h4 className="font-black text-xs uppercase tracking-widest">{trWeb('web_text.ouverture_d_un_litige_officiel_e53175', 'Ouverture d\'un Litige Officiel')}</h4>
                                     </div>
                                     <p className="text-[10px] text-slate-400 leading-relaxed">
-                                        Cette procédure est réservée aux réclamations sérieuses (paiements, livraisons, erreurs catalogue). Votre demande sera traitée par l'administration dans les plus brefs délais.
-                                    </p>
+                                        {trWeb('web_text.cette_procedure_est_reservee_aux_reclamations_758344', 'Cette procédure est réservée aux réclamations sérieuses (paiements, livraisons, erreurs catalogue). Votre demande sera traitée par l\'administration dans les plus brefs délais.')} </p>
                                     
                                     <div className="mt-4">
-                                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-1 block">Nature du problème</label>
+                                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-1 block">{trWeb('web_text.nature_du_probleme_2f9540', 'Nature du problème')}</label>
                                         <select 
                                             value={disputeType}
                                             onChange={(e) => setDisputeType(e.target.value)}
                                             className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-rose-500/50"
                                         >
-                                            <option value="other">Autre</option>
+                                            <option value="other">{trWeb('web_text.autre_43dacf', 'Autre')}</option>
                                             <option value="payment">Paiement / Facturation</option>
-                                            <option value="delivery">Livraison / Expédition</option>
-                                            <option value="product">Problème Produit / Qualité</option>
+                                            <option value="delivery">{trWeb('web_text.livraison_expedition_75c4b0', 'Livraison / Expédition')}</option>
+                                            <option value="product">{trWeb('web_text.probleme_produit_qualite_7f9c95', 'Problème Produit / Qualité')}</option>
                                             <option value="service">Service Client / Abus</option>
                                         </select>
                                     </div>
@@ -349,7 +349,7 @@ export default function SupportPanel({ isOpen, onClose, user }: SupportPanelProp
                                 <input
                                     value={subject}
                                     onChange={(e) => setSubject(e.target.value)}
-                                    placeholder={creationMode === 'dispute' ? "Sujet du litige..." : t('support.subjectPlaceholder')}
+                                    placeholder={creationMode === 'dispute' ? trWeb('web_text.sujet_du_litige_fd03e8', 'Sujet du litige...') : t('support.subjectPlaceholder')}
                                     className={`w-full bg-white/5 border rounded-xl px-4 py-3 text-sm text-white focus:outline-none transition-all ${creationMode === 'dispute' ? 'border-rose-500/20 focus:border-rose-500/50' : 'border-white/10 focus:border-primary/50'}`}
                                 />
                             </div>
@@ -359,7 +359,7 @@ export default function SupportPanel({ isOpen, onClose, user }: SupportPanelProp
                                 <textarea
                                     value={message}
                                     onChange={(e) => setMessage(e.target.value)}
-                                    placeholder={creationMode === 'dispute' ? "Veuillez décrire le problème de manière précise..." : t('support.messagePlaceholder')}
+                                    placeholder={creationMode === 'dispute' ? trWeb('web_text.veuillez_decrire_le_probleme_de_maniere_739536', 'Veuillez décrire le problème de manière précise...') : t('support.messagePlaceholder')}
                                     rows={6}
                                     className={`w-full bg-white/5 border rounded-xl px-4 py-3 text-sm text-white focus:outline-none transition-all resize-none ${creationMode === 'dispute' ? 'border-rose-500/20 focus:border-rose-500/50' : 'border-white/10 focus:border-primary/50'}`}
                                 />
@@ -373,7 +373,7 @@ export default function SupportPanel({ isOpen, onClose, user }: SupportPanelProp
                                 {sending ? '...' : (
                                     <>
                                         <Send size={14} />
-                                        {creationMode === 'dispute' ? 'Lancer la procédure' : t('support.send')}
+                                        {creationMode === 'dispute' ? trWeb('web_text.lancer_la_procedure_714cdb', 'Lancer la procédure') : t('support.send')}
                                     </>
                                 )}
                             </button>
@@ -397,11 +397,11 @@ export default function SupportPanel({ isOpen, onClose, user }: SupportPanelProp
                                 </p>
                                 {selectedItem._ui_type === 'dispute' && (
                                     <div className="mt-3 p-3 bg-rose-500/5 border border-rose-500/10 rounded-xl text-[11px] text-rose-300">
-                                        <span className="font-black text-[9px] uppercase opacity-60 block mb-1">Catégorie</span>
+                                        <span className="font-black text-[9px] uppercase opacity-60 block mb-1">{trWeb('web_text.categorie_6b3830', 'Catégorie')}</span>
                                         {selectedItem.type === 'payment' ? 'Paiement / Facturation' : 
-                                         selectedItem.type === 'delivery' ? 'Livraison / Expédition' :
-                                         selectedItem.type === 'product' ? 'Problème Produit' :
-                                         selectedItem.type === 'service' ? 'Abus / Service' : 'Autre'}
+                                         selectedItem.type === 'delivery' ? trWeb('web_text.livraison_expedition_75c4b0', 'Livraison / Expédition') :
+                                         selectedItem.type === 'product' ? trWeb('web_text.probleme_produit_718210', 'Problème Produit') :
+                                         selectedItem.type === 'service' ? 'Abus / Service' : trWeb('web_text.autre_43dacf', 'Autre')}
                                     </div>
                                 )}
                             </div>
@@ -419,17 +419,17 @@ export default function SupportPanel({ isOpen, onClose, user }: SupportPanelProp
                                     <div className="bg-white/5 border border-white/10 p-6 rounded-3xl">
                                         <div className="flex items-center gap-2 mb-4 text-slate-500">
                                             <BadgeInfo size={14} />
-                                            <span className="text-[10px] font-black uppercase tracking-widest">Description initiale du litige</span>
+                                            <span className="text-[10px] font-black uppercase tracking-widest">{trWeb('web_text.description_initiale_du_litige_1aa385', 'Description initiale du litige')}</span>
                                         </div>
                                         <p className="text-white text-sm leading-relaxed whitespace-pre-wrap">{selectedItem.description}</p>
                                         <div className="mt-6 pt-6 border-t border-white/5 space-y-3">
                                             <div className="flex gap-3 text-[11px]">
                                                 <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1 shrink-0" />
-                                                <p className="text-slate-400">Ce litige a été transmis à l'administration de Stockman.</p>
+                                                <p className="text-slate-400">{trWeb('web_text.ce_litige_a_ete_transmis_a_fce035', 'Ce litige a été transmis à l\'administration de Stockman.')}</p>
                                             </div>
                                             <div className="flex gap-3 text-[11px]">
                                                 <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1 shrink-0" />
-                                                <p className="text-slate-400">Pour toute information complémentaire, veuillez attendre la résolution ou utiliser le chat direct si disponible.</p>
+                                                <p className="text-slate-400">{trWeb('web_text.pour_toute_information_complementaire_veuillez_a_61b716', 'Pour toute information complémentaire, veuillez attendre la résolution ou utiliser le chat direct si disponible.')}</p>
                                             </div>
                                         </div>
                                     </div>
