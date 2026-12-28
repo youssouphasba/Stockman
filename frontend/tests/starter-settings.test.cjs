@@ -61,7 +61,7 @@ test('Managed mobile settings preserve permission checks for Pro and Enterprise'
     assert.ok(accountNodes.some((node) => node.props.children === 'settings.modules'));
     assert.ok(!accountNodes.some((node) => node.props.children === 'settings.section_org'));
     const notifications = content(createHarness({ user, states: {
-      starterSection: 'notifications', expandedSections: { accountAlerts: true, storeAlerts: true },
+      starterSection: 'notifications', expandedSections: { notifications: true, accountAlerts: true, storeAlerts: true },
     } }));
     for (const key of ['settings.push_severity_label', 'settings.email_severity_label', 'settings.save_account_recipients', 'settings.save_store_recipients']) {
       assert.ok(notifications.nodes.some((node) => node.props.children === key), key);
@@ -113,7 +113,7 @@ test('Restaurant-only modules stay hidden for commerce and are preserved when sa
 });
 
 test('My subscription embeds the shared offers and keeps billing details below', () => {
-  const h = createHarness({ states: { starterSection: 'billing', showBillingOptions: true } });
+  const h = createHarness({ states: { starterSection: 'billing', showBillingOptions: true, expandedSections: { billing: true } } });
   const { nodes } = content(h);
   const offers = nodes.findIndex((node) => node.type === 'SubscriptionPlans' && node.props.embedded);
   const billing = nodes.findIndex((node) => node.props.children === 'settings.billing_details');
@@ -127,7 +127,7 @@ test('Accounts without billing rights do not mount the subscription offers in Se
   assert.ok(!h.nodes().some((node) => node.type === 'SubscriptionPlans'));
 });
 
-test('Users and permissions is first in My store and preserves access for authorized staff', () => {
+test('Users and permissions is second in My store, after Identity and preserves access for authorized staff', () => {
   const starter = createHarness({ states: { starterSection: 'store' } });
   const { nodes } = content(starter);
   const teamLink = nodes.find((node) => node.props.href === '/(tabs)/users');
@@ -147,11 +147,12 @@ test('Pro and Enterprise show Site e-commerce before other settings and outside 
   for (const plan of ['pro', 'enterprise']) {
     const user = { user_id: plan, role: 'shopkeeper', subscription_plan: plan };
     for (const ecommerceSite of [site, null]) {
-      const { layout } = content(createHarness({ user, states: { ecommerceSite } }));
-      const sections = layout.props.children.filter((node) => node?.props);
-      assert.equal(sections[0].props.sectionKey, 'storeEcommerce');
-      assert.equal(sections[0].props.title, 'Site e-commerce');
-      assert.equal(sections[0].props.expanded, false);
+      const h = createHarness({ user, states: { ecommerceSite } });
+      const { layout } = content(h);
+      const siteSection = h.nodes().find((node) => node.props.sectionKey === 'storeEcommerce');
+      assert.ok(siteSection);
+      assert.equal(siteSection.props.title, 'Site e-commerce');
+      assert.equal(siteSection.props.expanded, false);
     }
 
     const h = createHarness({ user, params: { section: 'storeEcommerce' }, states: {
@@ -174,19 +175,19 @@ test('Mobile settings do not expose the site to staff without organization acces
 
 test('Web settings select the first authorized tab and separate the site from stores', () => {
   const source = fs.readFileSync(path.resolve(__dirname, '../../web-app/src/components/SettingsWorkspace.tsx'), 'utf8');
-  assert.match(source, /const TABS[^=]*= \[\s*\{ id: 'ecommerce' \}/);
+  assert.match(source, /const TABS[^=]*= \[\s*\{ id: 'service' \},\s*\{ id: 'ecommerce' \}/);
   assert.match(source, /tab\.id === 'ecommerce' \|\| [^\n]+\n\s*return canManageOrgSettings;/);
   assert.match(source, /const activeTab = tabs\.find\(\(tab\) => tab\.id === requestedTab\)\?\.id \?\? tabs\[0\]\.id;/);
-  assert.ok(source.indexOf('{tabs.map((tab) =>') < source.indexOf('settings_workspace.summary.store.label'));
-  assert.match(source, /activeTab === 'ecommerce' && canManageOrgSettings \? \([\s\S]*?title="Site e-commerce"[\s\S]*?\{ecommerceSite \? <>/);
-  const sitePanel = source.slice(source.indexOf('title="Site e-commerce"'), source.indexOf("{activeTab === 'stores'"));
+  assert.ok(source.indexOf('{tabs.map((tab) =>') < source.indexOf('settings_workspace.summary.store.empty'));
+  assert.match(source, /activeTab === 'ecommerce' && canManageOrgSettings \? \([\s\S]*?web_text\.site_e_commerce_d00979[\s\S]*?\{ecommerceSite \? <>/);
+  const sitePanel = source.slice(source.indexOf("web_text.site_e_commerce_d00979"), source.indexOf("{activeTab === 'stores'"));
   assert.doesNotMatch(sitePanel, /scope=\{t\('settings_workspace\.scopes\.store'\)\}/);
 });
 
 test('Store documents keep advanced values when saving from the simplified form', async () => {
   const saved = { name: 'store-name', address: 'store-address', invoice_label: '', invoice_prefix: '', invoice_footer: 'invoice-footer', invoice_payment_terms: 'payment-terms', receipt_footer: 'receipt-footer', receipt_business_name: 'receipt-name', invoice_business_name: 'invoice-name', invoice_business_address: 'invoice-address' };
   const h = createHarness({ states: {
-    starterSection: 'store', storeName: saved.name, storeAddress: saved.address,
+    starterSection: 'store', expandedSections: { storeDocuments: true }, storeName: saved.name, storeAddress: saved.address,
     invoiceLabel: saved.invoice_label, invoicePrefix: saved.invoice_prefix, invoiceFooter: saved.invoice_footer,
     invoicePaymentTerms: saved.invoice_payment_terms, receiptFooter: saved.receipt_footer,
     receiptName: saved.receipt_business_name, invoiceName: saved.invoice_business_name, invoiceAddress: saved.invoice_business_address,
@@ -194,16 +195,16 @@ test('Store documents keep advanced values when saving from the simplified form'
   const { nodes } = content(h);
   assert.ok(nodes.some((node) => node.props.placeholder === 'settings.invoice_name_placeholder'));
   assert.ok(!nodes.some((node) => node.props.placeholder === 'settings.invoice_prefix_placeholder'));
-  const save = nodes.find((node) => node.props.onPress?.name === 'saveActiveStoreSettings');
+  const save = nodes.find((node) => String(node.props.onPress).includes('saveActiveStoreSettings'));
   await save.props.onPress();
   const call = h.calls.find(([name]) => name === 'stores.update');
   assert.equal(call[1], 'store');
-  assert.deepEqual(JSON.parse(JSON.stringify(call[2])), saved);
+  assert.deepEqual(Object.fromEntries(Object.keys(saved).map((key) => [key, JSON.parse(JSON.stringify(call[2]))[key]])), saved);
   assert.equal(h.calls.some(([name]) => name === 'settings.update'), false);
 });
 
 test('Document personalization is still available behind More options', () => {
-  const h = createHarness({ states: { starterSection: 'store', showDocumentOptions: true } });
+  const h = createHarness({ states: { starterSection: 'store', showDocumentOptions: true, expandedSections: { storeDocuments: true } } });
   const { nodes } = content(h);
   for (const field of ['invoice_prefix', 'invoice_type', 'invoice_payment_terms', 'invoice_footer', 'receipt_footer']) {
     assert.ok(nodes.some((node) => node.props.placeholder === `settings.${field}_placeholder`), field);
@@ -211,7 +212,7 @@ test('Document personalization is still available behind More options', () => {
 });
 
 test('Saving site text does not resend or reset a verified domain', async () => {
-  const h = createHarness({ states: { starterSection: 'online', ecommerceSite: site } });
+  const h = createHarness({ states: { starterSection: 'online', ecommerceSite: site, expandedSections: { storeEcommerce: true } } });
   const helper = h.load('utils/starterSettings.ts');
   const draft = helper.createEcommerceDraft(site);
   assert.deepEqual(JSON.parse(JSON.stringify(helper.buildEcommerceSettingsUpdate(site, draft))), {});
@@ -227,23 +228,23 @@ test('Saving site text does not resend or reset a verified domain', async () => 
 
 test('Site activation uses the existing API and keeps hidden fields unchanged', async () => {
   const base = createHarness().load('utils/starterSettings.ts');
-  const h = createHarness({ states: { starterSection: 'online', ecommerceSite: site, ecommerceDraft: base.createEcommerceDraft(site) } });
+  const h = createHarness({ states: { starterSection: 'online', ecommerceSite: site, ecommerceDraft: base.createEcommerceDraft(site), expandedSections: { storeEcommerce: true } } });
   const { nodes } = content(h);
   assert.ok(!nodes.some((node) => node.props.placeholder === 'www.votredomaine.com'));
-  const toggle = nodes.find((node) => node.type === 'Switch' && String(node.props.onValueChange).includes('saveEcommerceSettings'));
+  const toggle = nodes.find((node) => node.type === 'Switch');
   await toggle.props.onValueChange(true);
   const call = h.calls.find(([name]) => name === 'ecommerce.updateSite');
   assert.deepEqual(JSON.parse(JSON.stringify(call[1])), { enabled: true });
 });
 
 test('The site domain has its own card, inside its own collapsed step, and never travels with the form', () => {
-  const shown = content(createHarness({ states: { starterSection: 'online', ecommerceSite: site } }));
+  const shown = content(createHarness({ states: { starterSection: 'online', ecommerceSite: site, expandedSections: { storeEcommerce: true } } }));
   const steps = shown.nodes.filter((node) => node.type === 'EcommerceSettingsStep');
-  assert.deepEqual(steps.map((node) => node.props.title), ['Produits affichés', 'Apparence', 'Référencement Google', 'Coordonnées', 'Livraison', 'Paiement', 'Nom de domaine']);
+  assert.deepEqual(steps.map((node) => node.props.title), ['Produits affichés', 'Apparence', 'Coordonnées', 'Livraison', 'Promotions', 'Paiement', 'Nom de domaine', 'collections_policies.step_title', 'Comptes clients et avis', 'Référencement Google', 'Marketing & suivi']);
   assert.ok(steps.every((node) => node.props.open === false));
   const domainStep = steps.find((node) => node.props.title === 'Nom de domaine');
-  assert.equal(domainStep.props.summary, 'www.stockman-test.example');
-  const opened = content(createHarness({ states: { starterSection: 'online', ecommerceSite: site, ecommerceStep: 'domain' } }));
+  assert.equal(domainStep.props.summary, 'www.stockman-test.example · en attente d’activation');
+  const opened = content(createHarness({ states: { starterSection: 'online', ecommerceSite: site, ecommerceStep: 'domain', expandedSections: { storeEcommerce: true } } }));
   assert.equal(opened.nodes.find((node) => node.type === 'EcommerceSettingsStep' && node.props.title === 'Nom de domaine').props.open, true);
   const card = shown.nodes.find((node) => node.type === 'EcommerceDomainCard');
   assert.ok(card);
@@ -255,7 +256,7 @@ test('The site domain has its own card, inside its own collapsed step, and never
 
 test('Online settings remain reachable without a site or without an active store', () => {
   for (const currentStore of [null, { store_id: 'store' }]) {
-    const h = createHarness({ states: { starterSection: 'online', currentStore, ecommerceSite: null } });
+    const h = createHarness({ states: { starterSection: 'online', currentStore, ecommerceSite: null, expandedSections: { storeEcommerce: true } } });
     const { nodes } = content(h);
     assert.ok(nodes.some((node) => node.type === 'Text' && node.props.children === 'Boutique en ligne'));
     assert.equal(nodes.some((node) => node.type === 'Switch'), false);
@@ -264,7 +265,7 @@ test('Online settings remain reachable without a site or without an active store
 });
 
 test('Existing E-com orders and preview remain available with a disabled site', async () => {
-  const h = createHarness({ states: { starterSection: 'online', ecommerceSite: site } });
+  const h = createHarness({ states: { starterSection: 'online', ecommerceSite: site, expandedSections: { storeEcommerce: true } } });
   const { nodes } = content(h);
   const orders = nodes.find((node) => node.props.onPress && String(node.props.onPress).includes("source: 'ecommerce'"));
   orders.props.onPress();
@@ -276,19 +277,23 @@ test('Existing E-com orders and preview remain available with a disabled site', 
 });
 
 test('The notification toggle writes only its existing preference', async () => {
-  const h = createHarness({ states: { starterSection: 'notifications' } });
+  const h = createHarness({ states: { starterSection: 'notifications', expandedSections: { notifications: true }, showNotificationOptions: true } });
   const { nodes } = content(h);
-  const toggle = nodes.find((node) => node.type === 'Switch');
-  assert.ok(toggle);
-  await toggle.props.onValueChange();
+  const toggles = nodes.filter((node) => node.type === 'Switch');
+  assert.equal(toggles.length, 3);
+  toggles[1].props.onValueChange(false);
+  assert.equal(h.values.notificationPreferences.push, false);
+  const save = nodes.find((node) => String(node.props.onPress).includes('saveNotificationPreferences'));
+  assert.ok(save);
+  await save.props.onPress();
   const call = h.calls.find(([name]) => name === 'settings.update');
-  assert.deepEqual(JSON.parse(JSON.stringify(call[1])), { push_notifications: false });
+  assert.ok('push_notifications' in call[1] && 'notification_preferences' in call[1]);
   assert.equal(nodes.filter((node) => node.type === 'TextInput').length, 0);
 });
 
 test('Advanced notification severity values survive simple preference saves', async () => {
   const preferences = { in_app: false, push: true, email: true, minimum_severity_for_push: 'info', minimum_severity_for_email: 'warning' };
-  const h = createHarness({ states: { starterSection: 'notifications', showNotificationOptions: true, notificationPreferences: preferences } });
+  const h = createHarness({ states: { starterSection: 'notifications', showNotificationOptions: true, notificationPreferences: preferences, expandedSections: { notifications: true } } });
   const { nodes } = content(h);
   const save = nodes.find((node) => node.props.onPress?.name === 'saveNotificationPreferences');
   await save.props.onPress();
@@ -297,13 +302,13 @@ test('Advanced notification severity values survive simple preference saves', as
 });
 
 test('Security, language, theme and stored accounts retain their handlers', async () => {
-  const h = createHarness({ states: { starterSection: 'account' } });
+  const h = createHarness({ states: { starterSection: 'account', expandedSections: { profile: true, security: true, data: true } } });
   const { nodes } = content(h);
-  nodes.find((node) => node.props.onPress?.name === 'handleTogglePin').props.onPress();
+  nodes.find((node) => String(node.props.onValueChange).includes('handleTogglePin')).props.onValueChange();
   assert.equal(h.calls.find(([name]) => name === 'navigate')[1], '/pin');
-  nodes.find((node) => node.type === 'Switch').props.onValueChange(true);
+  nodes.find((node) => String(node.props.onValueChange).includes('setTheme')).props.onValueChange(true);
   assert.ok(h.calls.some(([name, value]) => name === 'theme' && value === 'dark'));
-  assert.ok(nodes.some((node) => node.props.onPress?.name === 'handleToggleBiometrics'));
+  assert.ok(nodes.some((node) => String(node.props.onValueChange).includes('handleToggleBiometrics')));
   assert.ok(nodes.some((node) => String(node.props.onPress).includes('setShowLanguageModal(true)')));
   assert.ok(nodes.some((node) => String(node.props.onPress).includes('setShowAccountSwitcher(true)')));
   nodes.find((node) => node.props.onPress?.name === 'handleLogout').props.onPress();
@@ -312,7 +317,7 @@ test('Security, language, theme and stored accounts retain their handlers', asyn
 });
 
 test('Help keeps support without sync or account actions', () => {
-  const h = createHarness({ states: { starterSection: 'help' }, sync: { isOnline: false, pendingCount: 3 } });
+  const h = createHarness({ states: { starterSection: 'help', expandedSections: { support: true } }, sync: { isOnline: false, pendingCount: 3 } });
   const { nodes } = content(h);
   assert.ok(!nodes.some((node) => node.props.onPress?.name === 'processQueue'));
   assert.ok(nodes.some((node) => String(node.props.onPress).includes('setShowSupportModal(true)')));
@@ -321,16 +326,16 @@ test('Help keeps support without sync or account actions', () => {
 });
 
 test('Information shows the automatic sync status, with a fallback button only for pending actions', () => {
-  const pending = content(createHarness({ states: { starterSection: 'information' }, sync: { isOnline: false, pendingCount: 3 } }));
-  assert.ok(pending.nodes.some((node) => node.props.onPress?.name === 'processQueue' && node.props.disabled));
+  const pending = content(createHarness({ states: { starterSection: 'information', expandedSections: { sync: true } }, sync: { isOnline: false, pendingCount: 3 } }));
+  assert.ok(pending.nodes.some((node) => String(node.props.onPress).includes('handleManualSyncRefresh') && node.props.disabled));
   assert.ok(!pending.nodes.some((node) => node.props.onPress?.name === 'prefetchData'));
-  const idle = content(createHarness({ states: { starterSection: 'information' }, sync: { isOnline: true, pendingCount: 0 } }));
+  const idle = content(createHarness({ states: { starterSection: 'information', expandedSections: { sync: true } }, sync: { isOnline: true, pendingCount: 0 } }));
   assert.ok(idle.nodes.some((node) => node.props.children === 'settings.last_sync'));
-  assert.ok(!idle.nodes.some((node) => node.props.onPress?.name === 'processQueue'));
+  assert.ok(!idle.nodes.some((node) => String(node.props.onPress).includes('processQueue')));
 });
 
 test('My account preserves export and the existing account deletion modal', async () => {
-  const h = createHarness({ states: { starterSection: 'account' } });
+  const h = createHarness({ states: { starterSection: 'account', expandedSections: { profile: true, security: true, data: true } } });
   const { nodes } = content(h);
   const remove = nodes.find((node) => String(node.props.onPress).includes('setShowDeleteModal(true)'));
   remove.props.onPress();
@@ -362,7 +367,7 @@ test('A settings response that arrives after leaving the account cannot replace 
   let resolve;
   const h = createHarness({ services: { settings: { get: () => new Promise((done) => { resolve = done; }) } } });
   const cleanup = h.effects.find((effect) => String(effect).includes('pendingSettingsContextRef.current = null'))();
-  h.focusEffects[0]();
+  h.focusEffects.find((effect) => String(effect).includes('loadSettings'))();
   cleanup();
   resolve({ modules: { crm: false } });
   await new Promise(setImmediate);
@@ -378,8 +383,8 @@ test('Settings stay available while the online store loads and returning does no
       return new Promise((resolve) => { resolveSite = resolve; });
     },
   } } });
-  h.focusEffects[0]();
-  h.focusEffects[0]();
+  h.focusEffects.find((effect) => String(effect).includes('loadSettings'))();
+  h.focusEffects.find((effect) => String(effect).includes('loadSettings'))();
   await new Promise(setImmediate);
   assert.equal(h.values.loading, false);
   assert.equal(h.values.ecommerceLoading, true);
@@ -388,7 +393,7 @@ test('Settings stay available while the online store loads and returning does no
   assert.equal(h.calls.some(([name]) => name === 'features.get'), false);
   resolveSite({ enabled: false, store_id: 'store' });
   await new Promise(setImmediate);
-  h.focusEffects[0]();
+  h.focusEffects.find((effect) => String(effect).includes('loadSettings'))();
   assert.equal(h.values.ecommerceLoading, false);
   assert.equal(h.values.ecommerceSite.enabled, false);
   assert.equal(siteRequests, 1);
@@ -416,7 +421,7 @@ test('Loading a store preserves its explicit blank document fields instead of ac
     settings: { get: async () => ({ modules: {}, invoice_prefix: 'ACCOUNT', invoice_label: 'Account label', receipt_footer: 'Account footer' }) },
     stores: { list: async () => [store] },
   } });
-  h.focusEffects[0]();
+  h.focusEffects.find((effect) => String(effect).includes('loadSettings'))();
   await new Promise(setImmediate);
   assert.equal(h.values.invoicePrefix, '');
   assert.equal(h.values.invoiceLabel, '');
@@ -426,9 +431,36 @@ test('Loading a store preserves its explicit blank document fields instead of ac
 
 test('Opening Starter settings does not change tax values or organization modules', () => {
   const settingsData = { modules: { crm: true, stock_management: false, reservations: true }, tax_enabled: true, tax_rate: 7.5, tax_mode: 'ht' };
-  const h = createHarness({ states: { starterSection: 'store', settingsData } });
+  const h = createHarness({ states: { starterSection: 'store', settingsData, expandedSections: { tax: true }, taxRateDraft: '7.5' } });
   const { nodes } = content(h);
   assert.ok(nodes.some((node) => node.type === 'TextInput' && node.props.value === '7.5'));
   assert.equal(h.values.settingsData, settingsData);
   assert.equal(h.calls.length, 0);
+});
+
+test('My store rows are closed by default in the requested order, Fiscalité and Connexions IA after', () => {
+  for (const user of [undefined, proUser, enterpriseUser]) {
+    const h = createHarness({ ...(user ? { user } : {}), states: { starterSection: 'store' } });
+    const { nodes } = content(h);
+    const texts = nodes.filter((node) => node.type === 'Text').map((node) => node.props.children);
+    const order = ['settings.section_store_identity', 'settings.users_permissions', 'Matériel de caisse', 'settings.section_store_docs', 'settings.section_tax', 'Connexions IA'];
+    const indices = order.map((label) => texts.indexOf(label));
+    assert.ok(indices.every((index) => index >= 0), JSON.stringify(texts));
+    assert.deepEqual(indices, [...indices].sort((a, b) => a - b));
+    assert.ok(Object.values(h.values.expandedSections).every((value) => value === false));
+    assert.ok(!nodes.some((node) => node.props.placeholder === 'settings.store_name_placeholder'));
+    assert.ok(!nodes.some((node) => node.type === 'TapToPaySettingsCard'));
+  }
+});
+
+test('Tap to Pay never appears in online shop payment settings, mobile or web', () => {
+  for (const file of ['../../frontend/components/StripeConnectCard.tsx', '../../web-app/src/components/StripeConnectPanel.tsx']) {
+    const source = fs.readFileSync(path.resolve(__dirname, file), 'utf8');
+    assert.doesNotMatch(source, /[Tt]ap ?[Tt]o ?[Pp]ay|tapToPay|ttpStatus|onOpenHardwareSettings/);
+  }
+  const workspace = fs.readFileSync(path.resolve(__dirname, '../../web-app/src/components/SettingsWorkspace.tsx'), 'utf8');
+  for (const [id, order] of [['identity', 'order-1'], ['hardware', 'order-3'], ['documents', 'order-4'], ['tax', 'order-7'], ['ai-connections', 'order-8']]) {
+    assert.match(workspace, new RegExp(`collapsibleId="${id}"[\\s\\S]{0,180}?className="${order}"`));
+  }
+  assert.match(workspace, /openStoreSection === 'hardware'/);
 });

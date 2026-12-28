@@ -244,6 +244,10 @@ function SectionCard({
     scope,
     description,
     actionHint,
+    collapsibleId,
+    open = false,
+    onToggle,
+    className = '',
     children,
 }: {
     icon: React.ReactNode;
@@ -251,10 +255,32 @@ function SectionCard({
     scope?: string;
     description: string;
     actionHint?: string;
+    collapsibleId?: string;
+    open?: boolean;
+    onToggle?: () => void;
+    className?: string;
     children: React.ReactNode;
 }) {
+    const [mounted, setMounted] = useState(open);
+    if (open && !mounted) setMounted(true);
+    if (collapsibleId) {
+        return (
+            <section className={`glass-card overflow-hidden ${className}`}>
+                <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-4 px-6 py-5 text-left transition-colors hover:bg-white/[0.04]">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/15">{icon}</span>
+                    <span className="min-w-0 flex-1">
+                        <span className="block text-base font-black text-white">{title}</span>
+                        <span className="mt-0.5 block truncate text-sm text-slate-400">{description}</span>
+                    </span>
+                    {scope && <ScopeBadge label={scope} />}
+                    <ChevronDown size={20} className={`shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+                </button>
+                {mounted ? <div className={open ? 'space-y-6 border-t border-white/10 p-6' : 'hidden'}>{children}</div> : null}
+            </section>
+        );
+    }
     return (
-        <section className="glass-card p-8">
+        <section className={`glass-card p-8 ${className}`}>
             <div className="mb-8 flex items-start justify-between gap-4">
                 <div className="max-w-3xl">
                     <h3 className="flex items-center gap-3 text-xl font-black text-white">{icon}{title}</h3>
@@ -404,6 +430,8 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
     const [showMigrationModal, setShowMigrationModal] = useState(false);
     const [deletingAccount, setDeletingAccount] = useState(false);
     const [settingsQuery, setSettingsQuery] = useState('');
+    const [openStoreSection, setOpenStoreSection] = useState<string | null>(null);
+    const toggleStoreSection = (id: string) => setOpenStoreSection((current) => current === id ? null : id);
     const ecommerceSectionRef = useRef<HTMLDivElement | null>(null);
 
     const notificationContactFields = NOTIFICATION_CONTACT_FIELDS.filter((field) => field.key !== 'procurement' || suppliersModuleOn).map((field) => ({
@@ -793,11 +821,12 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                     </nav>
                 </aside>
 
-                <div className="min-w-0 space-y-6">
+                <div className="flex min-w-0 flex-col gap-6">
                 {activeTab === 'stores' && canManageOrgSettings ? (() => {
                     const isEuroZoneHardware = (currency || user?.currency || '').toUpperCase() === 'EUR';
                     return (
                     <SectionCard
+                        collapsibleId="hardware" open={openStoreSection === 'hardware'} onToggle={() => toggleStoreSection('hardware')} className="order-3"
                         icon={<Printer size={24} className="text-primary" />}
                         title={isEuroZoneHardware ? trWeb('web_text.materiel_de_caisse_sans_contact_a5954d', 'Matériel de caisse & sans contact') : trWeb('web_text.materiel_de_caisse_45264a', 'Matériel de caisse')}
                         scope={t('settings_workspace.scopes.store')}
@@ -1081,6 +1110,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
 
                 {activeTab === 'stores' && canManageOrgSettings ? (
                     <SectionCard
+                        collapsibleId="tax" open={openStoreSection === 'tax'} onToggle={() => toggleStoreSection('tax')} className="order-7"
                         icon={<SettingsIcon size={24} className="text-primary" />}
                         title={t('settings_workspace.documents.tax.title')}
                         scope={t('settings_workspace.scopes.store')}
@@ -1423,7 +1453,6 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     <StripeConnectPanel
                                         onStatusChange={setStripeStatus}
                                         onNotice={(tone, message) => setBanner({ tone, message })}
-                                        onOpenHardwareSettings={() => setRequestedTab('stores')}
                                     />
                                 </EcommerceStep>
 
@@ -1556,7 +1585,6 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     <StripeConnectPanel
                                         onStatusChange={setStripeStatus}
                                         onNotice={(tone, message) => setBanner({ tone, message })}
-                                        onOpenHardwareSettings={() => setRequestedTab('stores')}
                                     />
                                 </div>
                             )}
@@ -1568,6 +1596,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                     <>
                         {canManageOrgSettings && currency === 'XOF' && ecommerceSite?.mobile_money_available !== false && ecommerceSite?.orange_money_platform_enabled !== false && (
                             <SectionCard
+                                collapsibleId="orange-money" open={openStoreSection === 'orange-money'} onToggle={() => toggleStoreSection('orange-money')} className="order-5"
                                 icon={<QrCode size={24} className="text-[#FF7900]" />}
                                 title="Encaissement Orange Money (Caisse & Boutique)"
                                 scope={t('settings_workspace.scopes.organization')}
@@ -1635,6 +1664,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                         )}
                         {canManageOrgSettings && storeList.length ? (
                             <SectionCard
+                                collapsibleId="identity" open={openStoreSection === 'identity'} onToggle={() => toggleStoreSection('identity')} className="order-1"
                                 icon={<Store size={24} className="text-primary" />}
                                 title={t('settings_workspace.stores.profile.title')}
                                 scope={t('settings_workspace.scopes.store')}
@@ -1696,6 +1726,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                     canManageOrgSettings ? (
                         <>
                             <SectionCard
+                                collapsibleId="documents" open={openStoreSection === 'documents'} onToggle={() => toggleStoreSection('documents')} className="order-4"
                                 icon={<Printer size={24} className="text-primary" />}
                                 title={t('settings_workspace.documents.receipt.title')}
                                 scope={t('settings_workspace.scopes.store')}
@@ -1730,6 +1761,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                             </SectionCard>
 
                             <SectionCard
+                                collapsibleId="documents-invoice" open={openStoreSection === 'documents-invoice'} onToggle={() => toggleStoreSection('documents-invoice')} className="order-[41]"
                                 icon={<FileText size={24} className="text-primary" />}
                                 title={t('settings_workspace.documents.invoice.title')}
                                 scope={t('settings_workspace.scopes.store')}
@@ -2023,6 +2055,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
 
                 {activeTab === 'stores' && canManageOrgSettings ? (
                     <SectionCard
+                        collapsibleId="ai-connections" open={openStoreSection === 'ai-connections'} onToggle={() => toggleStoreSection('ai-connections')} className="order-8"
                         icon={<Bot size={24} className="text-primary" />}
                         title={t('ai_connections.title', 'Connexions IA')}
                         scope={t('settings_workspace.scopes.store', 'Boutique')}

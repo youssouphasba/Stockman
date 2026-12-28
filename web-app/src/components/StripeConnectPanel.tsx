@@ -7,8 +7,8 @@
 // Proposé à tous les plans, sans lien avec Wave et Orange Money (réservés au Sénégal).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, CheckCircle2, CreditCard, ExternalLink, Loader2, Lock, RefreshCw, Smartphone } from 'lucide-react';
-import { ecommerce as ecommerceApi, tapToPay as tapToPayApi, type StripeConnectStatus, type StripePaymentMethod, type TapToPayStatus } from '../services/api';
+import { AlertTriangle, CheckCircle2, CreditCard, ExternalLink, Loader2, Lock, RefreshCw } from 'lucide-react';
+import { ecommerce as ecommerceApi, type StripeConnectStatus, type StripePaymentMethod } from '../services/api';
 import { useFeedback } from './ui/Feedback';
 import Button from './ui/Button';
 import { trWeb } from '../lib/webText';
@@ -25,10 +25,9 @@ function isStripeUrl(value: string): boolean {
     }
 }
 
-export default function StripeConnectPanel({ onStatusChange, onNotice, onOpenHardwareSettings }: {
+export default function StripeConnectPanel({ onStatusChange, onNotice }: {
     onStatusChange?: (status: StripeConnectStatus | null) => void;
     onNotice?: (tone: 'success' | 'error', message: string) => void;
-    onOpenHardwareSettings?: () => void;
 } = {}) {
     const { t } = useTranslation();
     const { confirm: confirmDialog } = useFeedback();
@@ -40,7 +39,6 @@ export default function StripeConnectPanel({ onStatusChange, onNotice, onOpenHar
     const [methods, setMethods] = useState<StripePaymentMethod[] | null>(null);
     const [methodsError, setMethodsError] = useState<string | null>(null);
     const [stripeFees, setStripeFees] = useState<Awaited<ReturnType<typeof ecommerceApi.getSite>>['stripe_fees']>(null);
-    const [ttpStatus, setTtpStatus] = useState<TapToPayStatus | null>(null);
     const lastSyncRef = useRef(0);
     const mountedRef = useRef(true);
 
@@ -93,18 +91,6 @@ export default function StripeConnectPanel({ onStatusChange, onNotice, onOpenHar
     }, [load]);
 
     const canManageMethods = Boolean(status?.connected && status.charges_enabled && status.payment_methods_available !== false && status.reason_code !== 'closed' && status.reason_code !== 'disconnected');
-    useEffect(() => {
-        if (!status?.eligible) {
-            setTtpStatus(null);
-            return;
-        }
-        let cancelled = false;
-        tapToPayApi.getStatus()
-            .then((next) => { if (!cancelled && mountedRef.current) setTtpStatus(next); })
-            .catch(() => { if (!cancelled && mountedRef.current) setTtpStatus(null); });
-        return () => { cancelled = true; };
-    }, [status?.eligible, status?.connected, status?.charges_enabled]);
-
     useEffect(() => {
         if (!canManageMethods || methods !== null) return;
         let cancelled = false;
@@ -512,31 +498,6 @@ export default function StripeConnectPanel({ onStatusChange, onNotice, onOpenHar
 
                     {actionError && <p role="alert" className="rounded-2xl border border-rose-400/30 bg-rose-500/10 p-4 text-sm font-semibold leading-6 text-rose-100">{actionError}</p>}
 
-                    {ttpStatus?.eligible && ttpStatus.module_enabled !== false && (
-                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-400/20 bg-indigo-500/[0.06] p-4">
-                            <div className="min-w-0 max-w-2xl">
-                                <p className="flex items-center gap-2 text-sm font-black text-white">
-                                    <Smartphone className="h-4 w-4 text-indigo-300" aria-hidden="true" />
-                                    {trWeb('web_text.tap_to_pay_nfc_sur_mobile_865956', 'Tap to Pay NFC sur mobile')} <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                        ttpStatus.ready
-                                            ? 'bg-emerald-500/20 text-emerald-200'
-                                            : 'bg-amber-500/20 text-amber-200'
-                                    }`}>
-                                        {ttpStatus.ready ? trWeb('web_text.pret_c5e3c2', 'Prêt') : ttpStatus.merchant_enabled === false ? trWeb('web_text.desactive_2d32fa', 'Désactivé') : trWeb('web_text.a_configurer_bde822', 'À configurer')}
-                                    </span>
-                                </p>
-                                <p className="mt-1 text-xs leading-5 text-slate-300">{ttpStatus.reason_message}</p>
-                            </div>
-                            {onOpenHardwareSettings && (
-                                <button
-                                    type="button"
-                                    onClick={onOpenHardwareSettings}
-                                    className="shrink-0 rounded-xl border border-indigo-400/40 bg-indigo-500/15 px-3 py-2 text-xs font-bold text-indigo-200 hover:bg-indigo-500/25"
-                                >
-                                    {trWeb('web_text.regler_dans_caisse_materiel_57e088', 'Régler dans Caisse & Matériel')} </button>
-                            )}
-                        </div>
-                    )}
 
                     <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-6 text-slate-400">
                         <p className="font-black text-slate-200">{t('stripe_connect.money_title', 'Où va l’argent, et qui paie quoi')}</p>

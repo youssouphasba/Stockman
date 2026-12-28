@@ -6,22 +6,20 @@ import { useTranslation } from 'react-i18next';
 import { useLocalSearchParams } from 'expo-router';
 import { useTheme } from '../contexts/ThemeContext';
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
-import { ecommerce, tapToPay as tapToPayApi, type StripeConnectStatus, type StripePaymentMethod, type TapToPayStatus } from '../services/api';
-import { isTapToPayNativeAvailable } from '../utils/tapToPay';
+import { ecommerce, type StripeConnectStatus, type StripePaymentMethod } from '../services/api';
 import { stripeConnectView, type StripeConnectTone } from '../utils/stripeConnect';
 
 type Props = {
   canEdit: boolean;
   styles: Record<string, any>;
   onFeedback: (message: string, tone?: 'success' | 'error') => void;
-  onOpenHardwareSettings?: () => void;
 };
 
 // Paiement en ligne Stripe Connect, dans les réglages de la boutique en ligne. Le commerçant a
 // son propre compte Stripe Express : l'argent des clients y arrive directement, Stockman prend
 // 0 % de commission et Stripe prélève ses frais. Aucun SDK Stripe ici : l'inscription et le
 // tableau de bord s'ouvrent dans le navigateur, par un lien généré au moment du clic.
-export default function StripeConnectCard({ canEdit, styles, onFeedback, onOpenHardwareSettings }: Props) {
+export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const [status, setStatus] = useState<StripeConnectStatus | null>(null);
@@ -32,7 +30,6 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback, onOpenH
   const [methodsError, setMethodsError] = useState(false);
   const [openMethodGroups, setOpenMethodGroups] = useState<Record<string, boolean>>({});
   const [stripeFees, setStripeFees] = useState<any | null>(null);
-  const [ttpStatus, setTtpStatus] = useState<TapToPayStatus | null>(null);
   const mountedRef = useRef(true);
   const params = useLocalSearchParams<{ stripe_connect?: string }>();
 
@@ -166,17 +163,6 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback, onOpenH
     return () => { cancelled = true; };
   }, [view.canManagePaymentMethods, methods]);
 
-  useEffect(() => {
-    if (!status?.eligible) {
-      setTtpStatus(null);
-      return;
-    }
-    let cancelled = false;
-    tapToPayApi.getStatus()
-      .then((next) => { if (!cancelled && mountedRef.current) setTtpStatus(next); })
-      .catch(() => { if (!cancelled && mountedRef.current) setTtpStatus(null); });
-    return () => { cancelled = true; };
-  }, [status?.eligible, status?.connected, status?.charges_enabled]);
 
   async function toggleMethod(method: StripePaymentMethod, enabled: boolean) {
     if (busy) return;
@@ -428,46 +414,6 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback, onOpenH
             </TouchableOpacity>
           ) : null}
 
-          {ttpStatus?.eligible && ttpStatus.module_enabled !== false ? (() => {
-            const nativeReady = isTapToPayNativeAvailable();
-            const badgeColor =
-              ttpStatus.ready && nativeReady
-                ? colors.success
-                : ttpStatus.merchant_enabled === false
-                  ? colors.textMuted
-                  : colors.warning;
-            const badgeLabel =
-              ttpStatus.ready && nativeReady
-                ? 'Prêt'
-                : ttpStatus.merchant_enabled === false
-                  ? 'Désactivé'
-                  : 'À configurer';
-            return (
-              <View style={{ marginTop: Spacing.sm, padding: Spacing.md, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.glass, gap: 6 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
-                    <Ionicons name="phone-portrait-outline" size={16} color={colors.primary} />
-                    <Text style={[styles.settingLabel, { fontWeight: '700', flex: 1 }]}>
-                      Tap to Pay NFC sur smartphone
-                    </Text>
-                  </View>
-                  <Text style={{ color: badgeColor, fontSize: 11, fontWeight: '800' }}>{badgeLabel}</Text>
-                </View>
-                <Text style={muted}>{ttpStatus.reason_message}</Text>
-                {onOpenHardwareSettings ? (
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    onPress={onOpenHardwareSettings}
-                    style={{ alignSelf: 'flex-start', paddingVertical: 4 }}
-                  >
-                    <Text style={{ color: colors.primary, fontSize: FontSize.xs, fontWeight: '700' }}>
-                      Régler dans Matériel de caisse &amp; sans contact →
-                    </Text>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-            );
-          })() : null}
         </>
       ) : null}
     </View>

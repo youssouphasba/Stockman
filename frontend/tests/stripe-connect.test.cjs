@@ -125,8 +125,10 @@ test('The API calls the Stripe Connect routes, with the refund idempotency key',
   assert.match(api, /headers: \{ 'Idempotency-Key': idempotencyKey \}/);
   // Argent Stripe : jamais de cache ni de file hors ligne.
   assert.match(api, /endpoint\.startsWith\('\/ecommerce\/stripe-connect'\) \|\| endpoint\.includes\('\/stripe-refund'\)\) return rawRequest/);
-  // Aucun SDK Stripe dans l'application mobile.
-  assert.doesNotMatch(read('frontend/package.json'), /@stripe|stripe-react-native/);
+  // Aucun SDK Stripe de paiement en ligne dans l'application mobile : seul Stripe Terminal
+  // (Tap to Pay à la caisse physique) est embarqué, jamais dans Boutique en ligne.
+  assert.doesNotMatch(read('frontend/package.json'), /@stripe\/stripe-react-native/);
+  assert.match(read('frontend/package.json'), /@stripe\/stripe-terminal-react-native/);
 });
 
 test('The settings card opens Stripe by link, refreshes on return and respects canEdit', () => {
@@ -134,7 +136,7 @@ test('The settings card opens Stripe by link, refreshes on return and respects c
   // Navigateur intégré : l'application Stripe du téléphone ne doit pas
   // intercepter le lien et afficher un autre compte déjà connecté.
   assert.match(card, /WebBrowser\.openBrowserAsync\(link\.url\)/);
-  assert.doesNotMatch(card, /Linking\.openURL/);
+  assert.doesNotMatch(card, /Linking\.openURL\(link\.url\)/);
   assert.match(card, /stripeHost !== 'stripe\.com' && !stripeHost\.endsWith\('\.stripe\.com'\)/);
   assert.match(card, /open_dashboard_shop', \{ shop: status\.shop_name \}/);
   assert.match(card, /dashboard_choose_hint/);

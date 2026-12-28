@@ -100,13 +100,10 @@ export default function StarterSettingsLayout({
     {group.sections.map((key) => {
       const section = sections.get(key);
       if (!section) return null;
-      if (managed && (key === 'organization' || key === 'reminders' || key === 'aiConnections' || key === 'accountAlerts' || key === 'storeAlerts')) {
-        return React.cloneElement(section, { key });
-      }
-      return <View key={key} style={{ marginBottom: 20 }}>
-        {section.props.title && key !== 'notifications' && <Text accessibilityRole="header" style={{ color: colors.text, fontSize: 16, fontWeight: '700', marginBottom: 12 }}>{section.props.title}</Text>}
-        {section.props.children}
-      </View>;
+      // Chaque rubrique reste une ligne fermée (icône, titre, sous-titre, chevron),
+      // comme « Utilisateurs et permissions » : le contenu ne s'affiche qu'à l'ouverture,
+      // une seule rubrique à la fois (toggleSection referme les rubriques sœurs).
+      return React.cloneElement(section, { key });
     })}
   </View>;
 }

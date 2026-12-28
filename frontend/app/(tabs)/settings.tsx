@@ -309,15 +309,15 @@ function SettingsAccordionSection({
   return (
     <View style={variant === 'nested' ? styles.nestedCard : styles.card}>
       <TouchableOpacity style={styles.accordionHeader} onPress={onToggle} activeOpacity={0.85}>
-        <View style={[styles.accordionIconWrap, { backgroundColor: accentColor + '20' }]}>
-          <Ionicons name={icon as any} size={20} color={accentColor} />
+        <View style={[styles.accordionIconWrap, { backgroundColor: variant === 'nested' ? accentColor : accentColor + '20' }]}>
+          <Ionicons name={icon as any} size={20} color={variant === 'nested' ? '#fff' : accentColor} />
         </View>
         <View style={styles.accordionCopy}>
           <Text style={styles.accordionTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>{title}</Text>
           <Text style={styles.accordionDescription} numberOfLines={variant === 'nested' && !expanded ? 1 : undefined}>{description}</Text>
         </View>
         <Ionicons
-          name={expanded ? 'chevron-up-outline' : variant === 'nested' ? 'chevron-forward' : 'chevron-down-outline'}
+          name={expanded ? 'chevron-down' : 'chevron-forward'}
           size={20}
           color={colors.textMuted}
         />
@@ -508,29 +508,29 @@ export default function SettingsScreen() {
   // Hors parcours Starter, toutes les rubriques sont repliées à l'arrivée : seul l'utilisateur les ouvre.
   const [expandedSections, setExpandedSections] = useState<Record<SettingsSectionKey, boolean>>(() => ({
     accountAppGroup: false,
-    storeGroup: isStarterSettings,
+    storeGroup: false,
     organizationGroup: false,
     alertsGroup: false,
-    supportGroup: isStarterSettings,
+    supportGroup: false,
     securityGroup: false,
-    profile: isStarterSettings,
+    profile: false,
     notifications: false,
     team: false,
     enterpriseHub: false,
     organization: false,
-    storeIdentity: isStarterSettings,
+    storeIdentity: false,
     posHardware: false,
     orangeMoneyPos: false,
     storeEcommerce: false,
     storeDocuments: false,
-    storeEmpty: isStarterSettings,
+    storeEmpty: false,
     storeAlerts: false,
-    billing: isStarterSettings,
+    billing: false,
     accountAlerts: false,
     tax: false,
     reminders: false,
     sync: false,
-    support: isStarterSettings,
+    support: false,
     incident: false,
     security: false,
     aiConnections: false,
@@ -1915,13 +1915,6 @@ export default function SettingsScreen() {
               canEdit={canManageStoreSettings}
               styles={styles}
               onFeedback={showFeedback}
-              onOpenHardwareSettings={() => {
-                if (usesGroupedSettings) {
-                  changeStarterSection('store');
-                } else {
-                  setExpandedSections((prev) => ({ ...prev, storeGroup: true, posHardware: true }));
-                }
-              }}
             />
           </EcommerceStep>
 
@@ -2089,7 +2082,7 @@ export default function SettingsScreen() {
         >
         {canManageBillingSettings && (
         <SettingsAccordionSection
-          title={usesGroupedSettings ? undefined : t('settings.section_subscription')}
+          title={t('settings.section_subscription')}
           description={t('settings.section_subscription_desc')}
           icon="card-outline"
           accentColor={colors.warning}
@@ -2444,41 +2437,9 @@ export default function SettingsScreen() {
           styles={styles}
           colors={colors}
         >
-        {isOrgAdmin && (serviceFoodProfile || isRestaurant) && (
-          <TouchableOpacity style={styles.supportRow} onPress={() => setShowServiceSettingsModal(true)}>
-            <View style={[styles.supportIconWrapper, { backgroundColor: colors.primary }]}>
-              <Ionicons name="options" size={20} color="#fff" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Réglages du service</Text>
-              <Text style={styles.settingDesc}>Mode salle/comptoir, encaissement, emballage, délais cuisine et sécurité PIN</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
-          </TouchableOpacity>
-        )}
-
-        {canViewTeam && (
-          <SettingsSlot sectionKey="team">
-          <Link href="/(tabs)/users" asChild>
-            <TouchableOpacity style={styles.supportRow}>
-              <View style={[styles.supportIconWrapper, { backgroundColor: colors.info }]}>
-                <Ionicons name="people" size={20} color="#fff" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.settingLabel}>{t('settings.users_permissions')}</Text>
-                <Text style={styles.settingDesc}>{getCommercialPlan(user) === 'starter'
-                  ? t('users.starter_staff_locked')
-                  : t('settings.users_permissions_desc')}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
-            </TouchableOpacity>
-          </Link>
-          </SettingsSlot>
-        )}
-
         {isOrgAdmin && currentStore && (
         <SettingsAccordionSection
-          title={t('settings.section_store_identity')}
+          title={t('settings.section_store_identity').replace(/^.* · /, '')}
           description={t('settings.section_store_identity_desc')}
           icon="storefront-outline"
           accentColor={colors.info}
@@ -2530,6 +2491,25 @@ export default function SettingsScreen() {
             </Text>
           </TouchableOpacity>
         </SettingsAccordionSection>
+        )}
+
+        {canViewTeam && (
+          <SettingsSlot sectionKey="team">
+          <Link href="/(tabs)/users" asChild>
+            <TouchableOpacity style={styles.supportRow}>
+              <View style={[styles.supportIconWrapper, { backgroundColor: colors.info }]}>
+                <Ionicons name="people" size={20} color="#fff" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.settingLabel}>{t('settings.users_permissions')}</Text>
+                <Text style={styles.settingDesc}>{getCommercialPlan(user) === 'starter'
+                  ? t('users.starter_staff_locked')
+                  : t('settings.users_permissions_desc')}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+            </TouchableOpacity>
+          </Link>
+          </SettingsSlot>
         )}
 
         {isOrgAdmin && (() => {
@@ -2590,103 +2570,9 @@ export default function SettingsScreen() {
           );
         })()}
 
-        {isOrgAdmin && (user?.currency || 'XOF') === 'XOF' && ecommerceSite?.mobile_money_available !== false && ecommerceSite?.orange_money_platform_enabled !== false && (
-        <SettingsAccordionSection
-          title="Encaissement Orange Money"
-          description="Code marchand à 6 chiffres pour la caisse physique et la boutique en ligne"
-          icon="qr-code-outline"
-          accentColor="#FF7900"
-          expanded={expandedSections.orangeMoneyPos}
-          onToggle={() => toggleSection('orangeMoneyPos')}
-          sectionKey="orangeMoneyPos"
-          styles={styles}
-          colors={colors}
-          variant="nested"
-        >
-          <Text style={styles.settingDesc}>
-            Renseignez votre code marchand Orange Money Sénégal (6 chiffres) pour générer des QR codes dynamiques directement en caisse physique (POS) et sur votre boutique en ligne.
-          </Text>
-
-          {(() => {
-            const omDigits = omMerchantCode.replace(/\D/g, '').slice(0, 6);
-            const omStatus = omDigits.length === 6 ? 'active' : omDigits.length > 0 ? 'incomplete' : 'empty';
-            return (
-              <>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: Spacing.md }}>
-                  <View
-                    style={{
-                      paddingHorizontal: 10,
-                      paddingVertical: 3,
-                      borderRadius: BorderRadius.full,
-                      borderWidth: 1,
-                      borderColor: omStatus === 'active' ? colors.success + '55' : omStatus === 'incomplete' ? colors.warning + '55' : colors.divider,
-                      backgroundColor: omStatus === 'active' ? colors.success + '18' : omStatus === 'incomplete' ? colors.warning + '18' : colors.glass,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 11,
-                        fontWeight: '700',
-                        color: omStatus === 'active' ? colors.success : omStatus === 'incomplete' ? colors.warning : colors.textMuted,
-                      }}
-                    >
-                      {omStatus === 'active' ? 'Actif' : omStatus === 'incomplete' ? 'Incomplet' : 'Non configuré'}
-                    </Text>
-                  </View>
-                  <Text style={{ color: colors.textMuted, fontSize: FontSize.xs, fontWeight: '600' }}>
-                    {omDigits.length}/6 chiffres
-                  </Text>
-                </View>
-
-                <View style={{ gap: 6, marginTop: Spacing.sm }}>
-                  <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '600' }}>
-                    Code marchand Orange Money (6 chiffres)
-                  </Text>
-                  <TextInput
-                    style={styles.input}
-                    value={omDigits}
-                    onChangeText={(value) => setOmMerchantCode(value.replace(/\D/g, '').slice(0, 6))}
-                    placeholder="Ex. 123456"
-                    placeholderTextColor={colors.textMuted}
-                    keyboardType="number-pad"
-                    maxLength={6}
-                    accessibilityLabel="Code marchand Orange Money (caisse)"
-                  />
-                  {omStatus === 'incomplete' ? (
-                    <Text style={{ color: colors.warning, fontSize: FontSize.xs, fontWeight: '600' }}>
-                      Saisissez exactement 6 chiffres (ou videz le champ pour le retirer).
-                    </Text>
-                  ) : null}
-                </View>
-
-                <TouchableOpacity
-                  style={[
-                    styles.syncButton,
-                    {
-                      backgroundColor: '#FF7900' + '18',
-                      borderColor: '#FF7900' + '40',
-                      alignSelf: 'stretch',
-                      marginTop: Spacing.lg,
-                      opacity: savingOmMerchantCode || omStatus === 'incomplete' ? 0.55 : 1,
-                    },
-                  ]}
-                  onPress={() => void saveOmMerchantCode()}
-                  disabled={savingOmMerchantCode || omStatus === 'incomplete'}
-                >
-                  {savingOmMerchantCode ? <ActivityIndicator size="small" color="#FF7900" /> : <Ionicons name="save-outline" size={18} color="#FF7900" />}
-                  <Text style={{ color: '#FF7900', fontSize: FontSize.sm, fontWeight: '700' }}>
-                    {savingOmMerchantCode ? 'Enregistrement…' : 'Enregistrer le code marchand'}
-                  </Text>
-                </TouchableOpacity>
-              </>
-            );
-          })()}
-        </SettingsAccordionSection>
-        )}
-
         {isOrgAdmin && currentStore && (
         <SettingsAccordionSection
-          title={t('settings.section_store_docs')}
+          title={t('settings.section_store_docs').replace(/^.* · /, '')}
           description={t('settings.section_store_docs_desc')}
           icon="document-text-outline"
           accentColor={colors.info}
@@ -2826,6 +2712,115 @@ export default function SettingsScreen() {
           </TouchableOpacity>
         </SettingsAccordionSection>
         )}
+
+        {isOrgAdmin && (user?.currency || 'XOF') === 'XOF' && ecommerceSite?.mobile_money_available !== false && ecommerceSite?.orange_money_platform_enabled !== false && (
+        <SettingsAccordionSection
+          title="Encaissement Orange Money"
+          description="Code marchand à 6 chiffres pour la caisse physique et la boutique en ligne"
+          icon="qr-code-outline"
+          accentColor="#FF7900"
+          expanded={expandedSections.orangeMoneyPos}
+          onToggle={() => toggleSection('orangeMoneyPos')}
+          sectionKey="orangeMoneyPos"
+          styles={styles}
+          colors={colors}
+          variant="nested"
+        >
+          <Text style={styles.settingDesc}>
+            Renseignez votre code marchand Orange Money Sénégal (6 chiffres) pour générer des QR codes dynamiques directement en caisse physique (POS) et sur votre boutique en ligne.
+          </Text>
+
+          {(() => {
+            const omDigits = omMerchantCode.replace(/\D/g, '').slice(0, 6);
+            const omStatus = omDigits.length === 6 ? 'active' : omDigits.length > 0 ? 'incomplete' : 'empty';
+            return (
+              <>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: Spacing.md }}>
+                  <View
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 3,
+                      borderRadius: BorderRadius.full,
+                      borderWidth: 1,
+                      borderColor: omStatus === 'active' ? colors.success + '55' : omStatus === 'incomplete' ? colors.warning + '55' : colors.divider,
+                      backgroundColor: omStatus === 'active' ? colors.success + '18' : omStatus === 'incomplete' ? colors.warning + '18' : colors.glass,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: '700',
+                        color: omStatus === 'active' ? colors.success : omStatus === 'incomplete' ? colors.warning : colors.textMuted,
+                      }}
+                    >
+                      {omStatus === 'active' ? 'Actif' : omStatus === 'incomplete' ? 'Incomplet' : 'Non configuré'}
+                    </Text>
+                  </View>
+                  <Text style={{ color: colors.textMuted, fontSize: FontSize.xs, fontWeight: '600' }}>
+                    {omDigits.length}/6 chiffres
+                  </Text>
+                </View>
+
+                <View style={{ gap: 6, marginTop: Spacing.sm }}>
+                  <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '600' }}>
+                    Code marchand Orange Money (6 chiffres)
+                  </Text>
+                  <TextInput
+                    style={styles.input}
+                    value={omDigits}
+                    onChangeText={(value) => setOmMerchantCode(value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="Ex. 123456"
+                    placeholderTextColor={colors.textMuted}
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    accessibilityLabel="Code marchand Orange Money (caisse)"
+                  />
+                  {omStatus === 'incomplete' ? (
+                    <Text style={{ color: colors.warning, fontSize: FontSize.xs, fontWeight: '600' }}>
+                      Saisissez exactement 6 chiffres (ou videz le champ pour le retirer).
+                    </Text>
+                  ) : null}
+                </View>
+
+                <TouchableOpacity
+                  style={[
+                    styles.syncButton,
+                    {
+                      backgroundColor: '#FF7900' + '18',
+                      borderColor: '#FF7900' + '40',
+                      alignSelf: 'stretch',
+                      marginTop: Spacing.lg,
+                      opacity: savingOmMerchantCode || omStatus === 'incomplete' ? 0.55 : 1,
+                    },
+                  ]}
+                  onPress={() => void saveOmMerchantCode()}
+                  disabled={savingOmMerchantCode || omStatus === 'incomplete'}
+                >
+                  {savingOmMerchantCode ? <ActivityIndicator size="small" color="#FF7900" /> : <Ionicons name="save-outline" size={18} color="#FF7900" />}
+                  <Text style={{ color: '#FF7900', fontSize: FontSize.sm, fontWeight: '700' }}>
+                    {savingOmMerchantCode ? 'Enregistrement…' : 'Enregistrer le code marchand'}
+                  </Text>
+                </TouchableOpacity>
+              </>
+            );
+          })()}
+        </SettingsAccordionSection>
+        )}
+
+        <SettingsSlot sectionKey="serviceSettings">
+        {isOrgAdmin && (serviceFoodProfile || isRestaurant) && (
+          <TouchableOpacity style={styles.supportRow} onPress={() => setShowServiceSettingsModal(true)}>
+            <View style={[styles.supportIconWrapper, { backgroundColor: colors.primary }]}>
+              <Ionicons name="options" size={20} color="#fff" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Réglages du service</Text>
+              <Text style={styles.settingDesc}>Mode salle/comptoir, encaissement, emballage, délais cuisine et sécurité PIN</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+          </TouchableOpacity>
+        )}
+        </SettingsSlot>
 
         {canManageStoreSettings && !currentStore && (
         <SettingsAccordionSection
@@ -3642,17 +3637,14 @@ const getStyles = (colors: any, glassStyle: any, compact: boolean) => StyleSheet
     marginBottom: Spacing.md,
   },
   nestedCard: {
-    borderWidth: 1,
-    borderColor: colors.divider,
-    borderRadius: BorderRadius.md,
-    paddingHorizontal: Spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
     paddingVertical: Spacing.sm,
-    marginBottom: Spacing.sm,
-    backgroundColor: colors.bgDark + '20',
   },
   accordionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: 56,
     gap: compact ? Spacing.sm : Spacing.md,
   },
   accordionIconWrap: {
@@ -3816,6 +3808,8 @@ const getStyles = (colors: any, glassStyle: any, compact: boolean) => StyleSheet
     alignItems: 'center',
     gap: Spacing.md,
     paddingVertical: Spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
   },
   supportIconWrapper: {
     width: 40,
