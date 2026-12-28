@@ -4,10 +4,17 @@
 // Mêmes règles que la carte mobile (lib/ecommerceDomain.ts) ; le serveur vérifie chaque opération.
 import { useFeedback } from './ui/Feedback';
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Clock, Copy, ExternalLink, Globe, Info, Link2, MessageCircle, RefreshCw, Trash2 } from 'lucide-react';
+import { Check, Clock, Code2, Copy, Eye, ExternalLink, Globe, Info, Link2, MessageCircle, Palette, RefreshCw, ShoppingBag, Sparkles, Trash2, X } from 'lucide-react';
 import { ecommerce as ecommerceApi, type EcommerceSite } from '../services/api';
 import DomainPurchasePanel from './DomainPurchasePanel';
 import DataMigrationModal from './DataMigrationModal';
+import {
+    buildEmbedAiPrompt,
+    buildEmbedCode,
+    buildEmbedDevMessage,
+    resolveEmbedRegionalCopy,
+    type EmbedSnippetMode,
+} from '../lib/ecommerceEmbed';
 import {
     DNS_PROVIDERS,
     describeDomainState,
@@ -34,13 +41,14 @@ const TONES: Record<DomainTone, { box: string; icon: React.ReactNode }> = {
 const smallButton = 'inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 text-xs font-bold text-white transition-colors hover:bg-white/10 disabled:opacity-50';
 const mainButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl px-5 text-sm font-black transition-colors disabled:opacity-50';
 
-export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, readOnlyMessage, onSiteChange, onNotice }: {
+export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, readOnlyMessage, onSiteChange, onNotice, onOpenAppearance }: {
     site: EcommerceSite;
     canEdit: boolean;
     canManageDomain?: boolean;
     readOnlyMessage?: string;
     onSiteChange: (site: EcommerceSite) => void;
     onNotice: (tone: 'success' | 'error', message: string) => void;
+    onOpenAppearance?: () => void;
 }) {
     useTranslation();
     const domainEditable = canManageDomain ?? canEdit;
@@ -67,6 +75,11 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
     const [showAllProviders, setShowAllProviders] = useState(false);
     const [showManualDns, setShowManualDns] = useState(false);
     const [showWebsiteImport, setShowWebsiteImport] = useState(false);
+    const [domainChoiceTarget, setDomainChoiceTarget] = useState<string | null>(null);
+    const [embedModalDomain, setEmbedModalDomain] = useState<string | null>(null);
+    const [embedTab, setEmbedTab] = useState<'code' | 'ai' | 'dev'>('code');
+    const [embedCodeMode, setEmbedCodeMode] = useState<EmbedSnippetMode>('catalog');
+    const [embedBusy, setEmbedBusy] = useState(false);
     const [autoConnectUrl, setAutoConnectUrl] = useState<string | null>(null);
     const autoChecked = useRef<string | null>(null);
     const autoConnectChecked = useRef<string | null>(null);
@@ -151,6 +164,9 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
         }
     }
 
+    const regionalEmbed = resolveEmbedRegionalCopy(site);
+    const embedDomains = Array.isArray(site.embed_domains) ? site.embed_domains : [];
+
     async function connect(event: React.FormEvent) {
         event.preventDefault();
         const problem = domainInputProblem(domain);
@@ -158,8 +174,56 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
             onNotice('error', problem);
             return;
         }
-        const next = await run('connect', () => ecommerceApi.connectDomain(domain.trim()), (value) => (domainState(value) === 'active' ? 'Domaine connecté : votre site est en ligne.' : 'Domaine enregistré. Ajoutez maintenant les enregistrements indiqués.'), 'Impossible de connecter ce domaine pour le moment.');
+        setDomainChoiceTarget(domain.trim());
+    }
+
+    async function confirmConnectStockmanModel(targetDomain?: string) {
+        const value = (targetDomain ?? domain).trim();
+        const problem = domainInputProblem(value);
+        if (problem) {
+            onNotice('error', problem);
+            return;
+        }
+        setDomainChoiceTarget(null);
+        const next = await run('connect', () => ecommerceApi.connectDomain(value), (res) => (domainState(res) === 'active' ? 'Domaine connecté : votre site est en ligne.' : 'Domaine enregistré. Ajoutez maintenant les enregistrements indiqués.'), 'Impossible de connecter ce domaine pour le moment.');
         if (next) setDomain('');
+    }
+
+    async function confirmKeepCurrentSite(targetDomain: string) {
+        if (embedBusy) return;
+        setEmbedBusy(true);
+        try {
+            const next = await ecommerceApi.addEmbedDomain(targetDomain);
+            onSiteChange(next);
+            const saved = (next.embed_domains || []).slice(-1)[0] || targetDomain;
+            setDomainChoiceTarget(null);
+            setDomain('');
+            setEmbedTab('code');
+            setEmbedCodeMode('catalog');
+            setEmbedModalDomain(saved);
+            onNotice('success', `Panier Stockman prêt pour ${saved}. Votre site actuel reste intact.`);
+        } catch (error: any) {
+            onNotice('error', error?.message || 'Impossible d’enregistrer ce site pour le moment.');
+        } finally {
+            setEmbedBusy(false);
+        }
+    }
+
+    async function removeEmbedSite(targetDomain: string) {
+        if (!(await confirmDialog(`Retirer ${targetDomain} de la liste des sites utilisant le panier Stockman ?`))) return;
+        try {
+            const next = await ecommerceApi.removeEmbedDomain(targetDomain);
+            onSiteChange(next);
+            if (embedModalDomain === targetDomain) setEmbedModalDomain(null);
+            onNotice('success', 'Site retiré.');
+        } catch (error: any) {
+            onNotice('error', error?.message || 'Impossible de retirer ce site pour le moment.');
+        }
+    }
+
+    function shareEmbedDevWhatsapp(targetDomain: string) {
+        const message = buildEmbedDevMessage(site, targetDomain);
+        window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
     }
 
     async function savePrefix(event: React.FormEvent) {
@@ -452,6 +516,45 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
                 </form>
             )}
 
+            {embedDomains.length > 0 && (
+                <div className="mt-5 space-y-3 rounded-2xl border border-emerald-400/30 bg-emerald-500/[0.08] p-4">
+                    <div className="flex items-start gap-3">
+                        <ShoppingBag size={18} className="mt-0.5 shrink-0 text-emerald-300" aria-hidden="true" />
+                        <div className="min-w-0 flex-1">
+                            <p className="text-sm font-black text-white">Panier Stockman connecté à votre site</p>
+                            <p className="mt-1 text-xs leading-5 text-slate-300">
+                                Votre site actuel reste intact. Vos produits, stocks, promos, paiements et livraisons se gèrent toujours depuis Stockman.
+                            </p>
+                        </div>
+                    </div>
+                    <div className="space-y-2 border-t border-white/10 pt-3">
+                        {embedDomains.map((embedHost) => (
+                            <div key={embedHost} className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-mono text-sm font-bold text-white">{embedHost}</span>
+                                <div className="flex flex-wrap gap-2">
+                                    <button
+                                        type="button"
+                                        className={smallButton}
+                                        onClick={() => { setEmbedTab('code'); setEmbedModalDomain(embedHost); }}
+                                    >
+                                        <Code2 size={14} aria-hidden="true" />Code & prompt IA
+                                    </button>
+                                    {domainEditable && (
+                                        <button
+                                            type="button"
+                                            className={`${smallButton} text-rose-200 hover:bg-rose-500/15`}
+                                            onClick={() => void removeEmbedSite(embedHost)}
+                                        >
+                                            <Trash2 size={14} aria-hidden="true" />Retirer
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
+
             {state === 'not_connected' && domainEditable && (
                 <div className="mt-5 rounded-2xl border border-sky-400/30 bg-sky-500/[0.07] p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
@@ -557,6 +660,228 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
                 onClose={() => setShowWebsiteImport(false)}
                 onImported={() => onNotice('success', trWeb('web_text.produits_importes_depuis_votre_site_dans_7b297e', 'Produits importés depuis votre site dans votre stock.'))}
             />
+
+            {domainChoiceTarget && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="domain-choice-title"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
+                    onClick={(e) => { if (e.target === e.currentTarget) setDomainChoiceTarget(null); }}
+                >
+                    <div className="w-full max-w-xl overflow-hidden rounded-3xl border border-white/15 bg-slate-900 shadow-2xl">
+                        <div className="flex items-start justify-between gap-3 border-b border-white/10 p-5">
+                            <div>
+                                <h3 id="domain-choice-title" className="text-base font-black text-white">
+                                    Comment utiliser {domainChoiceTarget} ?
+                                </h3>
+                                <p className="mt-1 text-xs text-slate-400">
+                                    Choisissez l’option qui correspond à votre situation.
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setDomainChoiceTarget(null)}
+                                aria-label="Fermer"
+                                className="rounded-xl p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <div className="space-y-4 p-5">
+                            {/* Option 1 (en premier) : Modèles Stockman — Recommandée */}
+                            <div className="space-y-3 rounded-2xl border-2 border-primary bg-primary/10 p-4">
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2">
+                                        <Palette size={18} className="text-primary" aria-hidden="true" />
+                                        <p className="text-sm font-black text-white">Choisir un modèle Stockman</p>
+                                    </div>
+                                    <span className="rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-black text-white">
+                                        Recommandée
+                                    </span>
+                                </div>
+                                <p className="text-xs leading-5 text-slate-200">
+                                    Affichez votre boutique Studio Stockman sur <span className="font-mono font-bold text-white">{domainChoiceTarget}</span> avec vos produits, vos couleurs et votre logo. Vos e-mails restent intacts.
+                                </p>
+                                <div className="flex flex-wrap gap-2 pt-1">
+                                    {onOpenAppearance && (
+                                        <button
+                                            type="button"
+                                            className={`${mainButton} border border-primary/50 bg-white/5 text-white hover:bg-white/10`}
+                                            onClick={() => {
+                                                setDomainChoiceTarget(null);
+                                                onOpenAppearance();
+                                            }}
+                                        >
+                                            <Eye size={16} aria-hidden="true" />Voir les modèles
+                                        </button>
+                                    )}
+                                    <button
+                                        type="button"
+                                        className={`${mainButton} flex-1 bg-primary text-white hover:bg-primary/90`}
+                                        disabled={busy !== null}
+                                        onClick={() => void confirmConnectStockmanModel(domainChoiceTarget)}
+                                    >
+                                        <Link2 size={16} aria-hidden="true" />Connecter à mon modèle Stockman
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Option 2 : Garder mon site actuel */}
+                            <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                                <div className="flex items-center gap-2">
+                                    <ShoppingBag size={18} className="text-emerald-300" aria-hidden="true" />
+                                    <p className="text-sm font-black text-white">Garder mon site actuel</p>
+                                </div>
+                                <p className="text-xs leading-5 text-slate-300">
+                                    Votre site reste 100 % intact sur <span className="font-mono font-bold text-white">{domainChoiceTarget}</span> (aucune modification DNS). Connectez simplement le panier Stockman : {regionalEmbed.combinedSummary}.
+                                </p>
+                                <button
+                                    type="button"
+                                    className={`${mainButton} w-full border border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25`}
+                                    disabled={embedBusy}
+                                    onClick={() => void confirmKeepCurrentSite(domainChoiceTarget)}
+                                >
+                                    <Code2 size={16} aria-hidden="true" />
+                                    {embedBusy ? 'Préparation…' : 'Connecter le panier à mon site'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {embedModalDomain && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="embed-modal-title"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
+                    onClick={(e) => { if (e.target === e.currentTarget) setEmbedModalDomain(null); }}
+                >
+                    <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-slate-900 shadow-2xl">
+                        <div className="flex items-start justify-between gap-3 border-b border-white/10 p-5">
+                            <div>
+                                <h3 id="embed-modal-title" className="text-base font-black text-white">
+                                    Connecter le panier à {embedModalDomain}
+                                </h3>
+                                <p className="mt-1 text-xs text-slate-400">
+                                    Votre site reste intact · Tous vos réglages (produits, stock, prix, promos, paiements, livraisons) restent gérés dans Stockman.
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setEmbedModalDomain(null)}
+                                aria-label="Fermer"
+                                className="rounded-xl p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2 border-b border-white/10 bg-white/[0.02] p-3">
+                            {([
+                                { key: 'code', label: 'Code à coller' },
+                                { key: 'ai', label: 'Prompt IA (vibecodé)' },
+                                { key: 'dev', label: 'Développeur' },
+                            ] as const).map((tab) => (
+                                <button
+                                    key={tab.key}
+                                    type="button"
+                                    onClick={() => setEmbedTab(tab.key)}
+                                    className={`rounded-xl px-3 py-2 text-xs font-bold transition-colors ${embedTab === tab.key ? 'bg-primary text-white' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
+                                >
+                                    {tab.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        <div className="space-y-4 overflow-y-auto p-5">
+                            {embedTab === 'code' && (
+                                <>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        {([
+                                            { key: 'catalog', label: 'Catalogue complet' },
+                                            { key: 'cart_only', label: 'Panier & boutons existants' },
+                                        ] as const).map((item) => (
+                                            <button
+                                                key={item.key}
+                                                type="button"
+                                                onClick={() => setEmbedCodeMode(item.key)}
+                                                className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${embedCodeMode === item.key ? 'border-primary bg-primary/15 text-white' : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'}`}
+                                            >
+                                                {item.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                    <pre className="overflow-x-auto rounded-2xl border border-white/10 bg-slate-950 p-4 font-mono text-xs leading-6 text-slate-100">
+                                        {buildEmbedCode(site, embedCodeMode)}
+                                    </pre>
+                                    <button
+                                        type="button"
+                                        className={`${mainButton} w-full bg-primary text-white hover:bg-primary/90`}
+                                        onClick={() => void copy(buildEmbedCode(site, embedCodeMode), 'Code')}
+                                    >
+                                        <Copy size={16} aria-hidden="true" />Copier le code
+                                    </button>
+                                    <div className="space-y-1 rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 text-xs leading-5 text-slate-300">
+                                        <p className="font-bold text-white">Où coller ce code ?</p>
+                                        <p>• <strong>WordPress / Elementor</strong> : bloc « HTML personnalisé »</p>
+                                        <p>• <strong>Wix</strong> : Ajouter → Intégrer du code → HTML personnalisé</p>
+                                        <p>• <strong>Webflow / Squarespace / HTML</strong> : bloc Embed / Custom HTML</p>
+                                    </div>
+                                </>
+                            )}
+
+                            {embedTab === 'ai' && (
+                                <>
+                                    <p className="text-xs leading-5 text-slate-300">
+                                        Site créé avec une IA (Lovable, Bolt, Cursor, v0, Replit, ChatGPT…) ? Copiez ce prompt et collez-le dans votre IA : elle branchera le panier Stockman sans toucher à votre design.
+                                    </p>
+                                    <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap rounded-2xl border border-white/10 bg-slate-950 p-4 font-mono text-xs leading-6 text-slate-100">
+                                        {buildEmbedAiPrompt(site, embedModalDomain)}
+                                    </pre>
+                                    <button
+                                        type="button"
+                                        className={`${mainButton} w-full bg-primary text-white hover:bg-primary/90`}
+                                        onClick={() => void copy(buildEmbedAiPrompt(site, embedModalDomain), 'Prompt IA')}
+                                    >
+                                        <Sparkles size={16} aria-hidden="true" />Copier le prompt IA
+                                    </button>
+                                </>
+                            )}
+
+                            {embedTab === 'dev' && (
+                                <>
+                                    <p className="text-xs leading-5 text-slate-300">
+                                        Envoyez le code et les instructions techniques directement à votre développeur ou agence. Aucune modification DNS n’est nécessaire.
+                                    </p>
+                                    <pre className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded-2xl border border-white/10 bg-slate-950 p-4 font-mono text-xs leading-6 text-slate-100">
+                                        {buildEmbedDevMessage(site, embedModalDomain)}
+                                    </pre>
+                                    <div className="flex flex-wrap gap-2">
+                                        <button
+                                            type="button"
+                                            className={`${mainButton} flex-1 bg-emerald-600 text-white hover:bg-emerald-500`}
+                                            onClick={() => shareEmbedDevWhatsapp(embedModalDomain)}
+                                        >
+                                            <MessageCircle size={16} aria-hidden="true" />Envoyer par WhatsApp
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className={`${mainButton} flex-1 bg-white/10 text-white hover:bg-white/15`}
+                                            onClick={() => void copy(buildEmbedDevMessage(site, embedModalDomain), 'Message développeur')}
+                                        >
+                                            <Copy size={16} aria-hidden="true" />Copier le message
+                                        </button>
+                                    </div>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

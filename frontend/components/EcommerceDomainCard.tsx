@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Linking, Share, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, AppState, Linking, Modal, ScrollView, Share, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../contexts/ThemeContext';
@@ -22,6 +22,13 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import DomainPurchaseCard from './DomainPurchaseCard';
 import DataMigrationModal from './DataMigrationModal';
+import {
+  buildEmbedAiPrompt,
+  buildEmbedCode,
+  buildEmbedDevMessage,
+  resolveEmbedRegionalCopy,
+  type EmbedSnippetMode,
+} from '../utils/ecommerceEmbed';
 
 type Props = {
   site: EcommerceSite;
@@ -29,6 +36,7 @@ type Props = {
   styles: Record<string, any>;
   onSiteChange: (site: EcommerceSite) => void;
   onFeedback: (message: string, tone?: 'success' | 'error') => void;
+  onOpenAppearance?: () => void;
 };
 
 // Les refus du serveur sont rédigés pour le commerçant ; les autres erreurs restent génériques.
@@ -39,12 +47,17 @@ function errorMessage(error: unknown, fallback: string) {
 }
 
 // Domaine du site : adresse Stockman, connexion d'un domaine en trois étapes et suivi de son état.
-export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChange, onFeedback }: Props) {
+export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChange, onFeedback, onOpenAppearance }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const { user } = useAuth();
   const [domain, setDomain] = useState('');
   const [showWebsiteImport, setShowWebsiteImport] = useState(false);
+  const [domainChoiceTarget, setDomainChoiceTarget] = useState<string | null>(null);
+  const [embedModalDomain, setEmbedModalDomain] = useState<string | null>(null);
+  const [embedTab, setEmbedTab] = useState<'code' | 'ai' | 'dev'>('code');
+  const [embedCodeMode, setEmbedCodeMode] = useState<EmbedSnippetMode>('catalog');
+  const [embedBusy, setEmbedBusy] = useState(false);
   const [prefix, setPrefix] = useState(site.slug_prefix || site.slug);
   const [savingPrefix, setSavingPrefix] = useState(false);
   const [busy, setBusy] = useState<null | 'connect' | 'check' | 'disconnect'>(null);
@@ -143,14 +156,91 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
     return () => subscription.remove();
   }, [site.custom_domain, onSiteChange]);
 
-  async function connect() {
+  const regionalEmbed = resolveEmbedRegionalCopy(site);
+  const embedDomains = Array.isArray(site.embed_domains) ? site.embed_domains : [];
+
+  function openDomainChoice() {
     const problem = domainInputProblem(domain);
     if (problem) {
       onFeedback(problem, 'error');
       return;
     }
-    const next = await run('connect', () => ecommerce.connectDomain(domain.trim()), (value) => (domainState(value) === 'active' ? t('ecommerce_domain.domaine_connecte_votre_site_est_en') : t('ecommerce_domain.domaine_enregistre_ajoutez_maintenant_les_enregi')), t('ecommerce_domain.impossible_de_connecter_ce_domaine_pour'));
+    setDomainChoiceTarget(domain.trim());
+  }
+
+  async function confirmConnectStockmanModel(targetDomain?: string) {
+    const value = (targetDomain ?? domain).trim();
+    const problem = domainInputProblem(value);
+    if (problem) {
+      onFeedback(problem, 'error');
+      return;
+    }
+    setDomainChoiceTarget(null);
+    const next = await run('connect', () => ecommerce.connectDomain(value), (res) => (domainState(res) === 'active' ? t('ecommerce_domain.domaine_connecte_votre_site_est_en') : t('ecommerce_domain.domaine_enregistre_ajoutez_maintenant_les_enregi')), t('ecommerce_domain.impossible_de_connecter_ce_domaine_pour'));
     if (next) setDomain('');
+  }
+
+  async function confirmKeepCurrentSite(targetDomain: string) {
+    if (embedBusy) return;
+    setEmbedBusy(true);
+    try {
+      const next = await ecommerce.addEmbedDomain(targetDomain);
+      onSiteChange(next);
+      const saved = (next.embed_domains || []).slice(-1)[0] || targetDomain;
+      setDomainChoiceTarget(null);
+      setDomain('');
+      setEmbedTab('code');
+      setEmbedCodeMode('catalog');
+      setEmbedModalDomain(saved);
+      onFeedback(`Panier Stockman prêt pour ${saved}. Votre site actuel reste intact.`, 'success');
+    } catch (error) {
+      onFeedback(errorMessage(error, 'Impossible d’enregistrer ce site pour le moment.'), 'error');
+    } finally {
+      setEmbedBusy(false);
+    }
+  }
+
+  function removeEmbedSite(targetDomain: string) {
+    Alert.alert(
+      'Retirer ce site connecté ?',
+      `${targetDomain} sera retiré de la liste des sites utilisant le panier Stockman.`,
+      [
+        { text: t('ecommerce_domain.annuler'), style: 'cancel' },
+        {
+          text: t('ecommerce_domain.retirer'),
+          style: 'destructive',
+          onPress: () => void (async () => {
+            try {
+              const next = await ecommerce.removeEmbedDomain(targetDomain);
+              onSiteChange(next);
+              if (embedModalDomain === targetDomain) setEmbedModalDomain(null);
+              onFeedback('Site retiré.', 'success');
+            } catch (error) {
+              onFeedback(errorMessage(error, 'Impossible de retirer ce site pour le moment.'), 'error');
+            }
+          })(),
+        },
+      ],
+    );
+  }
+
+  async function shareEmbedDevMessage(targetDomain: string, viaWhatsapp: boolean) {
+    const message = buildEmbedDevMessage(site, targetDomain);
+    if (viaWhatsapp) {
+      const url = `https://wa.me/?text=${encodeURIComponent(message)}`;
+      try {
+        await Linking.openURL(url);
+        return;
+      } catch {
+        // fallback share
+      }
+    }
+    try {
+      await Share.share({ message });
+    } catch {
+      await Clipboard.setStringAsync(message);
+      onFeedback('Message développeur copié.', 'success');
+    }
   }
 
   function check() {
@@ -460,7 +550,7 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
             keyboardType="url"
             editable={!busy}
             accessibilityLabel={t('ecommerce_domain.votre_nom_de_domaine')}
-            onSubmitEditing={() => void connect()}
+            onSubmitEditing={openDomainChoice}
           />
           <Text style={[styles.settingDesc, inputProblem ? { color: colors.warning } : null]}>
             {inputProblem || t('ecommerce_domain.sans_https_avec_un_domaine_comme')}
@@ -473,11 +563,47 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
               (!!busy || !domain.trim()) && { opacity: 0.55 },
             ]}
             disabled={!!busy || !domain.trim()}
-            onPress={() => void connect()}
+            onPress={openDomainChoice}
           >
             <Ionicons name="link-outline" size={18} color="#fff" />
             <Text style={{ color: '#fff', fontSize: FontSize.sm, fontWeight: '700' }}>{busy === 'connect' ? t('ecommerce_domain.connecting') : t('ecommerce_domain.connect_domain')}</Text>
           </TouchableOpacity>
+        </View>
+      )}
+
+      {embedDomains.length > 0 && (
+        <View style={[styles.metricCard, { gap: Spacing.sm, borderColor: colors.success + '55', backgroundColor: colors.success + '0D' }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Ionicons name="bag-check-outline" size={18} color={colors.success} />
+            <Text style={[styles.settingLabel, { fontWeight: '700', flex: 1 }]}>Panier Stockman connecté à votre site</Text>
+          </View>
+          <Text style={styles.settingDesc}>
+            Votre site actuel reste intact. Vos produits, stocks, promos, paiements et livraisons se gèrent toujours depuis Stockman.
+          </Text>
+          {embedDomains.map((embedHost) => (
+            <View key={embedHost} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm, paddingTop: Spacing.xs, borderTopWidth: 1, borderTopColor: colors.divider }}>
+              <Text selectable style={[styles.metricValue, { fontSize: FontSize.sm, flex: 1 }]} numberOfLines={1}>{embedHost}</Text>
+              <View style={{ flexDirection: 'row', gap: Spacing.xs }}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  style={smallButton}
+                  onPress={() => { setEmbedTab('code'); setEmbedModalDomain(embedHost); }}
+                >
+                  <Ionicons name="code-slash-outline" size={15} color={colors.primary} />
+                  <Text style={[styles.chipText, { color: colors.primary }]}>Code & IA</Text>
+                </TouchableOpacity>
+                {canEdit && (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    style={smallButton}
+                    onPress={() => removeEmbedSite(embedHost)}
+                  >
+                    <Ionicons name="trash-outline" size={15} color={colors.danger} />
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+          ))}
         </View>
       )}
 
@@ -598,6 +724,258 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
         onClose={() => setShowWebsiteImport(false)}
         onImported={() => onFeedback('Produits importés depuis votre site dans votre stock.', 'success')}
       />
+
+      {/* Popup de choix lors de la connexion d'un domaine */}
+      <Modal
+        visible={!!domainChoiceTarget}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDomainChoiceTarget(null)}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.65)', justifyContent: 'center', padding: Spacing.md }}>
+          <View style={{ backgroundColor: colors.bgMid, borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: colors.glassBorder, maxHeight: '88%', overflow: 'hidden' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: Spacing.md, borderBottomWidth: 1, borderBottomColor: colors.divider, gap: Spacing.sm }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: FontSize.md, fontWeight: '800', color: colors.text }}>
+                  Comment utiliser {domainChoiceTarget} ?
+                </Text>
+                <Text style={{ fontSize: FontSize.xs, color: colors.textMuted, marginTop: 2 }}>
+                  Choisissez l’option qui correspond à votre situation.
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => setDomainChoiceTarget(null)} hitSlop={8}>
+                <Ionicons name="close" size={22} color={colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView contentContainerStyle={{ padding: Spacing.md, gap: Spacing.md }}>
+              {/* Option 1 (en premier) : Modèles Stockman — Recommandée */}
+              <View style={{ padding: Spacing.md, borderRadius: BorderRadius.md, borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.primary + '12', gap: Spacing.sm }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.xs }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                    <Ionicons name="color-palette-outline" size={20} color={colors.primary} />
+                    <Text style={{ fontSize: FontSize.md, fontWeight: '800', color: colors.text, flex: 1 }}>
+                      Choisir un modèle Stockman
+                    </Text>
+                  </View>
+                  <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: colors.primary }}>
+                    <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>Recommandée</Text>
+                  </View>
+                </View>
+                <Text style={{ fontSize: FontSize.xs, color: colors.textSecondary, lineHeight: 18 }}>
+                  Affichez votre boutique Studio Stockman sur {domainChoiceTarget} avec vos produits, vos couleurs et votre logo. Vos e-mails restent intacts.
+                </Text>
+                <View style={{ gap: Spacing.xs, marginTop: 2 }}>
+                  {onOpenAppearance && (
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      style={[actionButton(colors.primary), { backgroundColor: colors.glass, borderColor: colors.primary + '66' }]}
+                      onPress={() => {
+                        setDomainChoiceTarget(null);
+                        onOpenAppearance();
+                      }}
+                    >
+                      <Ionicons name="eye-outline" size={18} color={colors.primary} />
+                      <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>Voir les modèles</Text>
+                    </TouchableOpacity>
+                  )}
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    style={[actionButton(colors.primary), { backgroundColor: colors.primary, borderColor: colors.primary }]}
+                    disabled={!!busy}
+                    onPress={() => void confirmConnectStockmanModel(domainChoiceTarget || '')}
+                  >
+                    <Ionicons name="link-outline" size={18} color="#fff" />
+                    <Text style={{ color: '#fff', fontSize: FontSize.sm, fontWeight: '700' }}>
+                      Connecter à mon modèle Stockman
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Option 2 : Garder mon site actuel */}
+              <View style={{ padding: Spacing.md, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.glass, gap: Spacing.sm }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Ionicons name="bag-handle-outline" size={20} color={colors.text} />
+                  <Text style={{ fontSize: FontSize.md, fontWeight: '800', color: colors.text, flex: 1 }}>
+                    Garder mon site actuel
+                  </Text>
+                </View>
+                <Text style={{ fontSize: FontSize.xs, color: colors.textSecondary, lineHeight: 18 }}>
+                  Votre site reste 100 % intact sur {domainChoiceTarget} (aucune modification DNS). Connectez simplement le panier Stockman : {regionalEmbed.combinedSummary}.
+                </Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  style={[actionButton(colors.success), { marginTop: 2 }]}
+                  disabled={embedBusy}
+                  onPress={() => void confirmKeepCurrentSite(domainChoiceTarget || '')}
+                >
+                  <Ionicons name="code-slash-outline" size={18} color={colors.success} />
+                  <Text style={{ color: colors.success, fontSize: FontSize.sm, fontWeight: '700' }}>
+                    {embedBusy ? 'Préparation…' : 'Connecter le panier à mon site'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal d'intégration du panier Stockman sur un site existant */}
+      <Modal
+        visible={!!embedModalDomain}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setEmbedModalDomain(null)}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.65)', justifyContent: 'flex-end' }}>
+          <View style={{ backgroundColor: colors.bgMid, borderTopLeftRadius: BorderRadius.xl, borderTopRightRadius: BorderRadius.xl, borderWidth: 1, borderColor: colors.glassBorder, maxHeight: '90%' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: Spacing.md, borderBottomWidth: 1, borderBottomColor: colors.divider, gap: Spacing.sm }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: FontSize.md, fontWeight: '800', color: colors.text }}>
+                  Connecter le panier à {embedModalDomain}
+                </Text>
+                <Text style={{ fontSize: FontSize.xs, color: colors.textMuted, marginTop: 2 }}>
+                  Votre site reste intact · Tous vos réglages restent dans Stockman.
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => setEmbedModalDomain(null)} hitSlop={8}>
+                <Ionicons name="close" size={22} color={colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: 6, paddingHorizontal: Spacing.md, paddingTop: Spacing.sm }}>
+              {([
+                { key: 'code', label: 'Code à coller' },
+                { key: 'ai', label: 'Prompt IA' },
+                { key: 'dev', label: 'Développeur' },
+              ] as const).map((tab) => {
+                const active = embedTab === tab.key;
+                return (
+                  <TouchableOpacity
+                    key={tab.key}
+                    onPress={() => setEmbedTab(tab.key)}
+                    style={{
+                      flex: 1,
+                      minHeight: 38,
+                      borderRadius: BorderRadius.md,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: active ? colors.primary : colors.glass,
+                      borderWidth: 1,
+                      borderColor: active ? colors.primary : colors.divider,
+                    }}
+                  >
+                    <Text style={{ fontSize: FontSize.xs, fontWeight: '700', color: active ? '#fff' : colors.text }}>
+                      {tab.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <ScrollView contentContainerStyle={{ padding: Spacing.md, gap: Spacing.md }}>
+              {embedTab === 'code' && (
+                <>
+                  <View style={{ flexDirection: 'row', gap: Spacing.xs }}>
+                    {([
+                      { key: 'catalog', label: 'Catalogue complet' },
+                      { key: 'cart_only', label: 'Boutons existants' },
+                    ] as const).map((item) => {
+                      const active = embedCodeMode === item.key;
+                      return (
+                        <TouchableOpacity
+                          key={item.key}
+                          onPress={() => setEmbedCodeMode(item.key)}
+                          style={{
+                            flex: 1,
+                            paddingVertical: 8,
+                            paddingHorizontal: 10,
+                            borderRadius: BorderRadius.sm,
+                            alignItems: 'center',
+                            borderWidth: 1,
+                            borderColor: active ? colors.primary : colors.divider,
+                            backgroundColor: active ? colors.primary + '18' : colors.glass,
+                          }}
+                        >
+                          <Text style={{ fontSize: FontSize.xs, fontWeight: '700', color: active ? colors.primary : colors.textSecondary }}>
+                            {item.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  <View style={{ padding: Spacing.sm, borderRadius: BorderRadius.md, backgroundColor: '#0f172a', borderWidth: 1, borderColor: colors.divider }}>
+                    <Text selectable style={{ fontFamily: 'monospace', fontSize: 12, color: '#e2e8f0', lineHeight: 18 }}>
+                      {buildEmbedCode(site, embedCodeMode)}
+                    </Text>
+                  </View>
+
+                  <TouchableOpacity
+                    style={[actionButton(colors.primary), { backgroundColor: colors.primary, borderColor: colors.primary }]}
+                    onPress={() => void copy(buildEmbedCode(site, embedCodeMode), 'Code')}
+                  >
+                    <Ionicons name="copy-outline" size={18} color="#fff" />
+                    <Text style={{ color: '#fff', fontSize: FontSize.sm, fontWeight: '700' }}>Copier le code</Text>
+                  </TouchableOpacity>
+
+                  <View style={{ padding: Spacing.sm, borderRadius: BorderRadius.md, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.divider, gap: 4 }}>
+                    <Text style={{ fontSize: FontSize.xs, fontWeight: '700', color: colors.text }}>Où coller ce code ?</Text>
+                    <Text style={{ fontSize: FontSize.xs, color: colors.textSecondary, lineHeight: 17 }}>• WordPress / Elementor : bloc « HTML personnalisé »</Text>
+                    <Text style={{ fontSize: FontSize.xs, color: colors.textSecondary, lineHeight: 17 }}>• Wix : Ajouter → Intégrer du code → HTML personnalisé</Text>
+                    <Text style={{ fontSize: FontSize.xs, color: colors.textSecondary, lineHeight: 17 }}>• Webflow / Squarespace / HTML : bloc Embed / Custom HTML</Text>
+                  </View>
+                </>
+              )}
+
+              {embedTab === 'ai' && (
+                <>
+                  <Text style={{ fontSize: FontSize.xs, color: colors.textSecondary, lineHeight: 18 }}>
+                    Site créé avec une IA (Lovable, Bolt, Cursor, v0, Replit, ChatGPT…) ? Copiez ce prompt et collez-le dans votre IA : elle branchera le panier Stockman sans casser votre design.
+                  </Text>
+                  <View style={{ padding: Spacing.sm, borderRadius: BorderRadius.md, backgroundColor: '#0f172a', borderWidth: 1, borderColor: colors.divider, maxHeight: 230 }}>
+                    <ScrollView nestedScrollEnabled>
+                      <Text selectable style={{ fontSize: 12, color: '#e2e8f0', lineHeight: 18 }}>
+                        {buildEmbedAiPrompt(site, embedModalDomain || '')}
+                      </Text>
+                    </ScrollView>
+                  </View>
+                  <TouchableOpacity
+                    style={[actionButton(colors.primary), { backgroundColor: colors.primary, borderColor: colors.primary }]}
+                    onPress={() => void copy(buildEmbedAiPrompt(site, embedModalDomain || ''), 'Prompt IA')}
+                  >
+                    <Ionicons name="sparkles-outline" size={18} color="#fff" />
+                    <Text style={{ color: '#fff', fontSize: FontSize.sm, fontWeight: '700' }}>Copier le prompt IA</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+
+              {embedTab === 'dev' && (
+                <>
+                  <Text style={{ fontSize: FontSize.xs, color: colors.textSecondary, lineHeight: 18 }}>
+                    Envoyez le code et les instructions techniques directement à votre développeur ou agence. Aucune modification DNS n’est nécessaire.
+                  </Text>
+                  <TouchableOpacity
+                    style={[actionButton(colors.success), { backgroundColor: colors.success, borderColor: colors.success }]}
+                    onPress={() => void shareEmbedDevMessage(embedModalDomain || '', true)}
+                  >
+                    <Ionicons name="logo-whatsapp" size={18} color="#fff" />
+                    <Text style={{ color: '#fff', fontSize: FontSize.sm, fontWeight: '700' }}>Envoyer par WhatsApp</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={actionButton(colors.primary)}
+                    onPress={() => void shareEmbedDevMessage(embedModalDomain || '', false)}
+                  >
+                    <Ionicons name="share-outline" size={18} color={colors.primary} />
+                    <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>Partager ou copier le message</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

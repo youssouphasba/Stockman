@@ -1542,6 +1542,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                             window.dispatchEvent(new Event('ecommerce:changed'));
                                         }}
                                         onNotice={(tone, message) => setBanner({ tone, message })}
+                                        onOpenAppearance={() => setEcommerceStep('appearance')}
                                     />
                                 </EcommerceStep>
 

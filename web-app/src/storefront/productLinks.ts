@@ -109,6 +109,69 @@ export function writeStoredCart(slug: string, cart: StoredCart) {
 
 type Line<T> = { key: string; product: T; quantity: number };
 
+export function readEmbedCartFromLocation(): StoredCart | null {
+    if (typeof window === 'undefined') return null;
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const raw = (params.get('embed_cart') || '').trim();
+        if (!raw) return null;
+        const result: StoredCart = {};
+        for (const chunk of raw.split(',')) {
+            const sepIdx = chunk.lastIndexOf('~');
+            if (sepIdx <= 0) continue;
+            const key = decodeURIComponent(chunk.slice(0, sepIdx));
+            const qty = Math.floor(Number(chunk.slice(sepIdx + 1)));
+            if (key && Number.isFinite(qty) && qty > 0) result[key] = qty;
+        }
+        return Object.keys(result).length > 0 ? result : null;
+    } catch {
+        return null;
+    }
+}
+
+export function readEmbedReturnUrl(slug: string): string | null {
+    if (typeof window === 'undefined') return null;
+    const storageKey = `stockman-embed-return-${slug}`;
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const raw = (params.get('return_url') || '').trim();
+        if (raw) {
+            const parsed = new URL(raw);
+            if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+                window.sessionStorage.setItem(storageKey, parsed.toString());
+                return parsed.toString();
+            }
+        }
+        const saved = window.sessionStorage.getItem(storageKey);
+        return saved || null;
+    } catch {
+        return null;
+    }
+}
+
+export function shouldAutoOpenCartFromLocation(): boolean {
+    if (typeof window === 'undefined') return false;
+    try {
+        return new URLSearchParams(window.location.search).get('open_cart') === '1';
+    } catch {
+        return false;
+    }
+}
+
+export function clearEmbedParamsFromUrl() {
+    if (typeof window === 'undefined') return;
+    try {
+        const url = new URL(window.location.href);
+        if (!url.searchParams.has('embed_cart') && !url.searchParams.has('open_cart') && !url.searchParams.has('return_url')) return;
+        url.searchParams.delete('embed_cart');
+        url.searchParams.delete('open_cart');
+        url.searchParams.delete('return_url');
+        window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+        // ignore
+    }
+}
+
 // Recharge le panier gardé une fois le catalogue reçu, puis l'enregistre à chaque changement.
 export function usePersistentCart<T extends StorefrontProduct>(
     slug: string,
@@ -121,7 +184,9 @@ export function usePersistentCart<T extends StorefrontProduct>(
     useEffect(() => {
         if (!enabled || !slug || !products || restored.current) return;
         restored.current = true;
-        const stored = readStoredCart(slug);
+        const embedCart = readEmbedCartFromLocation();
+        const stored = embedCart ? { ...readStoredCart(slug), ...embedCart } : readStoredCart(slug);
+        if (embedCart) clearEmbedParamsFromUrl();
         const next: Record<string, Line<T>> = {};
         for (const [key, wanted] of Object.entries(stored)) {
             const { productId, variantId } = parseCartKey(key);

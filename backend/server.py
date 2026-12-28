@@ -2100,6 +2100,7 @@ class EcommerceSiteInfo(BaseModel):
     domain_redirect_ready: Optional[bool] = None
     domain_checked_at: Optional[datetime] = None
     domain_automatic: bool = False
+    embed_domains: List[str] = Field(default_factory=list)
     hero_title: Optional[str] = None
     site_name: Optional[str] = None
     welcome_message: Optional[str] = None
@@ -3205,6 +3206,43 @@ async def get_public_ecommerce_product_image(
 async def get_public_ecommerce_site(slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$")):
     account_doc = await get_public_ecommerce_account_by_slug(slug)
     return await build_public_ecommerce_payload(account_doc)
+
+
+EMBED_CORS_HEADERS = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Cache-Control": "public, max-age=30",
+}
+
+
+@app.options("/api/public/ecommerce/{slug}/embed")
+async def options_public_ecommerce_embed(slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$")):
+    return Response(status_code=204, headers=EMBED_CORS_HEADERS)
+
+
+@app.get("/api/public/ecommerce/{slug}/embed")
+async def get_public_ecommerce_embed(slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"), response: Response = None):
+    """Catalogue public léger pour le widget panier embarquable (CORS ouvert, données publiques uniquement)."""
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    payload = await build_public_ecommerce_payload(account_doc)
+    shop_url = public_site_base_url(account_doc)
+    site = payload.get("site") or {}
+    embed_payload = {
+        "site": {
+            "slug": site.get("slug") or slug,
+            "name": site.get("name") or "",
+            "logo_url": site.get("logo_url"),
+            "currency": site.get("currency") or "XOF",
+            "brand_color": site.get("brand_color") or "#047857",
+            "show_out_of_stock_products": bool(site.get("show_out_of_stock_products")),
+            "show_stock_quantity": site.get("show_stock_quantity") is not False,
+            "shop_url": shop_url,
+        },
+        "products": payload.get("products") or [],
+        "collections": payload.get("collections") or [],
+    }
+    return JSONResponse(content=embed_payload, headers=EMBED_CORS_HEADERS)
 
 
 PRIVATE_PREVIEW_HEADERS = {
@@ -7783,6 +7821,7 @@ async def ensure_ecommerce_site_for_owner(owner_id: str, store_id: Optional[str]
         "show_stock_quantity": account_doc.get("ecommerce_show_stock_quantity") is not False,
         "readiness": await ecommerce_readiness_state(owner_id, resolved_store_id, account_doc),
         "last_imported_website_url": account_doc.get("last_imported_website_url"),
+        "embed_domains": [d for d in (account_doc.get("ecommerce_embed_domains") or []) if isinstance(d, str) and d.strip()],
     }
 
 
@@ -27228,6 +27267,49 @@ async def check_ecommerce_site_domain(request: Request, user: User = Depends(req
 async def disconnect_ecommerce_site_domain(request: Request, user: User = Depends(require_auth)):
     owner_id, account_doc = await get_ecommerce_domain_context(user, request)
     await run_ecommerce_domain_operation(ecommerce_domain_service.disconnect(account_doc))
+    return EcommerceSiteInfo(**await ensure_ecommerce_site_for_owner(owner_id, user.active_store_id))
+
+
+def normalize_embed_domain(raw: Optional[str]) -> str:
+    """Valide et normalise un domaine externe pour le panier embarquable (sans toucher au DNS)."""
+    target = ecommerce_addresses.parse_domain_input(raw)
+    return target.apex if target.redirect_from else target.host
+
+
+@api_router.post("/ecommerce/site/embed-domains", response_model=EcommerceSiteInfo)
+async def add_ecommerce_embed_domain(data: EcommerceDomainRequest, request: Request, user: User = Depends(require_auth)):
+    owner_id, account_doc = await get_ecommerce_domain_context(user, request)
+    try:
+        normalized = normalize_embed_domain(data.domain)
+    except ecommerce_addresses.DomainInputError as exc:
+        raise HTTPException(status_code=400, detail=exc.message)
+    existing = [d for d in (account_doc.get("ecommerce_embed_domains") or []) if isinstance(d, str) and d.strip()]
+    if normalized not in existing:
+        existing.append(normalized)
+    await db.business_accounts.update_one(
+        {"account_id": account_doc["account_id"]},
+        {"$set": {"ecommerce_embed_domains": existing[:10], "updated_at": datetime.now(timezone.utc)}},
+    )
+    return EcommerceSiteInfo(**await ensure_ecommerce_site_for_owner(owner_id, user.active_store_id))
+
+
+@api_router.delete("/ecommerce/site/embed-domains", response_model=EcommerceSiteInfo)
+async def remove_ecommerce_embed_domain(
+    request: Request,
+    domain: str = Query(..., min_length=3, max_length=255),
+    user: User = Depends(require_auth),
+):
+    owner_id, account_doc = await get_ecommerce_domain_context(user, request)
+    target = domain.strip().lower()
+    try:
+        target = normalize_embed_domain(target)
+    except ecommerce_addresses.DomainInputError:
+        pass
+    existing = [d for d in (account_doc.get("ecommerce_embed_domains") or []) if isinstance(d, str) and d.strip() and d.strip().lower() != target]
+    await db.business_accounts.update_one(
+        {"account_id": account_doc["account_id"]},
+        {"$set": {"ecommerce_embed_domains": existing, "updated_at": datetime.now(timezone.utc)}},
+    )
     return EcommerceSiteInfo(**await ensure_ecommerce_site_for_owner(owner_id, user.active_store_id))
 
 

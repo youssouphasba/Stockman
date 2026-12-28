@@ -1052,6 +1052,7 @@ export type EcommerceSite = {
     lines: Array<{ label: string; fee: string }>;
   } | null;
   last_imported_website_url?: string | null;
+  embed_domains?: string[];
 };
 
 export type DenkmaConnection = {
@@ -1256,6 +1257,10 @@ export const ecommerce = {
     request<EcommerceSite>('/ecommerce/site/domain/check', { method: 'POST' }),
   disconnectDomain: () =>
     request<EcommerceSite>('/ecommerce/site/domain', { method: 'DELETE' }),
+  addEmbedDomain: (domain: string) =>
+    request<EcommerceSite>('/ecommerce/site/embed-domains', { method: 'POST', body: { domain } }),
+  removeEmbedDomain: (domain: string) =>
+    request<EcommerceSite>(`/ecommerce/site/embed-domains?domain=${encodeURIComponent(domain)}`, { method: 'DELETE' }),
   domainPurchaseStatus: () =>
     request<DomainPurchaseStatus>('/ecommerce/site/domain/purchase'),
   searchDomainPurchase: (name: string) =>

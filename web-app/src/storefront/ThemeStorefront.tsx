@@ -13,7 +13,7 @@ import { buildTokens, FONT_PAIRINGS } from './tokens';
 import { enumSetting, type StorefrontPayload, type StorefrontProduct, type StorefrontRoute, type StorefrontVariant } from './types';
 import { withVariant } from './variantSelection';
 import { useStorefrontCommerce } from './useStorefrontCommerce';
-import { useProductRoute } from './productLinks';
+import { readEmbedReturnUrl, shouldAutoOpenCartFromLocation, useProductRoute } from './productLinks';
 import ShareProduct from './ShareProduct';
 import StorefrontMarketing, { trackCommerce } from './marketing';
 import { relatedProducts } from './catalogSearch';
@@ -107,6 +107,13 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
     const localSelection = useRef<string | null>(null);
     const [catalogFilter, setCatalogFilter] = useState<{ query: string; category: string | null }>({ query: '', category: null });
     const [cartOpen, setCartOpen] = useState(false);
+    const [embedReturnUrl, setEmbedReturnUrl] = useState<string | null>(null);
+    useEffect(() => {
+        if (preview || !slug) return;
+        const ret = readEmbedReturnUrl(slug);
+        if (ret) setEmbedReturnUrl(ret);
+        if (shouldAutoOpenCartFromLocation()) setCartOpen(true);
+    }, [preview, slug]);
     const [added, setAdded] = useState<{ product: StorefrontProduct; at: number } | null>(null);
     const [root, setRoot] = useState<HTMLDivElement | null>(null);
     const commerce = useStorefrontCommerce(payload, preview);
@@ -353,6 +360,13 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
             <StorefrontMarketing payload={payload} preview={preview} />
             <a href="#sf-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-[var(--sf-bg)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold">{sf('catalog.go_to_content')}</a>
             {preview && !embedded && <PreviewBanner expiresAt={payload.preview?.expires_at} siteEnabled={payload.preview?.site_enabled} demoMessage={payload.preview?.demo_products?.message?.includes('démonstration') ? payload.preview.demo_products.message : null} />}
+            {!preview && embedReturnUrl && (
+                <div className="border-b border-black/10 bg-slate-900 px-4 py-2 text-center text-xs font-semibold text-white">
+                    <a href={embedReturnUrl} className="inline-flex items-center gap-1.5 underline-offset-2 hover:underline">
+                        ← Retour sur {(() => { try { return new URL(embedReturnUrl).hostname; } catch { return 'le site'; } })()}
+                    </a>
+                </div>
+            )}
             <AnnouncementBar settings={settings} onNavigate={navigate} />
             <Header settings={settings} site={payload.site} logoUrl={logoUrl} items={navigation.header} collections={collections} currentPageId={currentPage?.id ?? null} cartCount={commerce.count} onNavigate={navigate} onSearch={search} onOpenCart={() => setCartOpen(true)} isHome={currentPage?.kind === 'home'} account={<AccountButton />} />
             <main id="sf-main">

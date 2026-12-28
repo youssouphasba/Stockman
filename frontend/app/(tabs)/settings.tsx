@@ -2011,7 +2011,14 @@ export default function SettingsScreen() {
             styles={styles}
             colors={colors}
           >
-            <EcommerceDomainCard site={ecommerceSite} canEdit={canManageStoreSettings} styles={styles} onSiteChange={handleDomainChange} onFeedback={showFeedback} />
+            <EcommerceDomainCard
+              site={ecommerceSite}
+              canEdit={canManageStoreSettings}
+              styles={styles}
+              onSiteChange={handleDomainChange}
+              onFeedback={showFeedback}
+              onOpenAppearance={() => setEcommerceStep('appearance')}
+            />
           </EcommerceStep>
 
 <EcommerceStep
