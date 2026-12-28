@@ -2308,7 +2308,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                     <Wallet size={24} className="group-hover:scale-110 transition-transform" />
                                     <span className="text-[10px] font-black uppercase tracking-widest">{trWeb('web_text.especes_b7679d', 'Espèces')}</span>
                                 </button>
-                                {(hasMobileMoneyButton(paymentOptions) || useWaveQr) && mmButtons.any && (
+                                {(hasMobileMoneyButton(paymentOptions) || useWaveQr) && mmButtons.any ? (
                                 <button
                                     onClick={() => setShowMobileMoneyOptions(prev => !prev)}
                                     disabled={cart.length === 0 || submitting}
@@ -2316,6 +2316,16 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                 >
                                     <Smartphone size={24} className="group-hover:scale-110 transition-transform" />
                                     <span className="text-[10px] font-black uppercase tracking-widest">{trWeb('web_text.mobile_b1d702', 'Mobile')} {showMobileMoneyOptions ? '▾' : '▴'}</span>
+                                </button>
+                                ) : (
+                                <button
+                                    type="button"
+                                    onClick={() => handleCheckout('card')}
+                                    disabled={cart.length === 0 || submitting}
+                                    className="flex flex-col items-center gap-2 p-4 bg-blue-600 text-white rounded-2xl hover:bg-blue-500 transition-all disabled:opacity-50 group shadow-lg shadow-blue-600/10"
+                                >
+                                    <CreditCard size={24} className="group-hover:scale-110 transition-transform" />
+                                    <span className="text-[10px] font-black uppercase tracking-widest">Carte / CB</span>
                                 </button>
                                 )}
                                 <button

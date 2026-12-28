@@ -2864,7 +2864,7 @@ function POSWorkspace() {
                 </TouchableOpacity>
                 )}
 
-                {(hasMobileMoneyButton(paymentOptions) || waveQrAllowed) && mobileMoneyButtons({ countryCode: (user as any)?.country_code, currency: (user as any)?.currency, serverConfig: mobileMoneyConfig, waveConfigured: omStatus?.wave_configured, waveQrConfigured: waveQrAllowed, orangeMoneyConfigured: omStatus?.orange_money_configured, orangeQrConfigured: omStatus?.merchant_code_configured }).any && (
+                {((hasMobileMoneyButton(paymentOptions) || waveQrAllowed) && mobileMoneyButtons({ countryCode: (user as any)?.country_code, currency: (user as any)?.currency, serverConfig: mobileMoneyConfig, waveConfigured: omStatus?.wave_configured, waveQrConfigured: waveQrAllowed, orangeMoneyConfigured: omStatus?.orange_money_configured, orangeQrConfigured: omStatus?.merchant_code_configured }).any) ? (
                 <TouchableOpacity
                     style={[styles.payButton, { backgroundColor: colors.primary }, paymentDisabled && { opacity: 0.5 }]}
                     onPress={() => setShowMobileMoneyOptions(prev => !prev)}
@@ -2873,6 +2873,15 @@ function POSWorkspace() {
                     <Ionicons name="phone-portrait-outline" size={20} color="#fff" />
                     <Text style={styles.payButtonText}>{t('pos.payment_mobile')}</Text>
                     <Ionicons name={showMobileMoneyOptions ? 'chevron-down-outline' : 'chevron-up-outline'} size={16} color="#fff" />
+                </TouchableOpacity>
+                ) : (
+                <TouchableOpacity
+                    style={[styles.payButton, { backgroundColor: colors.primary }, paymentDisabled && { opacity: 0.5 }]}
+                    onPress={() => handleCheckout('card')}
+                    disabled={paymentDisabled}
+                >
+                    <Ionicons name="card-outline" size={20} color="#fff" />
+                    <Text style={styles.payButtonText} numberOfLines={1}>Carte / CB</Text>
                 </TouchableOpacity>
                 )}
 
