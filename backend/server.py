@@ -37393,15 +37393,21 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
     primary_method = sale_data.payment_method
     if not is_open_order:
         # Wave/Orange Money : Sénégal + configurés par le propriétaire, sinon refus.
+        # Le générique « mobile_money » reste autorisé pour le suivi des encaissements Mobile Money hors plateforme.
         _methods = [str(sale_data.payment_method or "")] + [str(p.get("method") or "") for p in (sale_data.payments or [])]
         if any(m in ("wave", "orange_money", "mobile_money") for m in _methods):
             _pay_options = await _restaurant_payment_options_for_owner(owner_id)
             try:
-                if sale_data.payment_method in ("wave", "orange_money", "mobile_money"):
+                if sale_data.payment_method in ("wave", "orange_money") or (
+                    sale_data.payment_method == "mobile_money" and _pay_options.get("mobile_money_available")
+                ):
                     primary_method = restaurant_payments.normalize_method(sale_data.payment_method, _pay_options)
                 for _payment in sale_data.payments or []:
-                    if _payment.get("method") in ("wave", "orange_money", "mobile_money"):
-                        _payment["method"] = restaurant_payments.normalize_method(_payment.get("method"), _pay_options)
+                    _pm = _payment.get("method")
+                    if _pm in ("wave", "orange_money") or (
+                        _pm == "mobile_money" and _pay_options.get("mobile_money_available")
+                    ):
+                        _payment["method"] = restaurant_payments.normalize_method(_pm, _pay_options)
             except restaurant_payments.RestaurantPaymentError as exc:
                 raise HTTPException(status_code=exc.status, detail=exc.message)
     if not is_open_order and sale_data.payments:

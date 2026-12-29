@@ -56,6 +56,7 @@ import DishCustomizationModal, { DishCustomizationResult } from './DishCustomiza
 import SplitBillModal from './SplitBillModal';
 import {
     hasMobileMoneyButton,
+    isMobileMoneyRegion,
     isRestaurantSector,
     mobileMoneyButtons,
     NO_MOBILE_MONEY_OPTIONS,
@@ -2308,14 +2309,23 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                     <Wallet size={24} className="group-hover:scale-110 transition-transform" />
                                     <span className="text-[10px] font-black uppercase tracking-widest">{trWeb('web_text.especes_b7679d', 'Espèces')}</span>
                                 </button>
-                                {(hasMobileMoneyButton(paymentOptions) || useWaveQr) && mmButtons.any ? (
+                                {((hasMobileMoneyButton(paymentOptions) || useWaveQr) && mmButtons.any) || isMobileMoneyRegion(currentUser?.country_code, currentUser?.currency) ? (
                                 <button
-                                    onClick={() => setShowMobileMoneyOptions(prev => !prev)}
+                                    onClick={() => {
+                                        if ((hasMobileMoneyButton(paymentOptions) || useWaveQr) && mmButtons.any) {
+                                            setShowMobileMoneyOptions(prev => !prev);
+                                        } else {
+                                            void handleCheckout('mobile_money');
+                                        }
+                                    }}
                                     disabled={cart.length === 0 || submitting}
                                     className="flex flex-col items-center gap-2 p-4 bg-amber-500 text-white rounded-2xl hover:bg-amber-600 transition-all disabled:opacity-50 group shadow-lg shadow-amber-500/10"
                                 >
                                     <Smartphone size={24} className="group-hover:scale-110 transition-transform" />
-                                    <span className="text-[10px] font-black uppercase tracking-widest">{trWeb('web_text.mobile_b1d702', 'Mobile')} {showMobileMoneyOptions ? '▾' : '▴'}</span>
+                                    <span className="text-[10px] font-black uppercase tracking-widest">
+                                        {trWeb('web_text.mobile_b1d702', 'Mobile')}
+                                        {(hasMobileMoneyButton(paymentOptions) || useWaveQr) && mmButtons.any ? (showMobileMoneyOptions ? ' ▾' : ' ▴') : ''}
+                                    </span>
                                 </button>
                                 ) : (
                                 <button

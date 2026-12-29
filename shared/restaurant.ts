@@ -832,6 +832,27 @@ export type MobileMoneyConfig = {
  * `serverConfig` vient du serveur (features/status) ; les champs pays/devise
  * servent de garde supplémentaire quand ils sont connus.
  */
+const MOBILE_MONEY_COUNTRIES = new Set([
+  'SN', 'CI', 'ML', 'BF', 'BJ', 'TG', 'GN', 'NE', 'MR', 'GH', 'NG',
+  'CM', 'GA', 'CG', 'CD', 'TD', 'CF', 'GQ', 'MG', 'KE', 'TZ', 'UG',
+  'RW', 'BI', 'MW', 'ZM', 'MZ', 'SL', 'LR', 'GM', 'CV', 'ST', 'DJ',
+  'KM', 'ET',
+]);
+const MOBILE_MONEY_CURRENCIES = new Set([
+  'XOF', 'XAF', 'GNF', 'CDF', 'MGA', 'KES', 'GHS', 'NGN', 'TZS', 'UGX',
+  'RWF', 'BIF', 'MWK', 'ZMW', 'MZN', 'SLL', 'LRD', 'GMD', 'CVE', 'STN',
+  'DJF', 'KMF', 'SOS', 'SDG', 'ETB',
+]);
+
+/** Indique si le compte se trouve dans une zone où le suivi Mobile Money s'applique en caisse. */
+export function isMobileMoneyRegion(countryCode?: string | null, currency?: string | null): boolean {
+  const country = String(countryCode || '').trim().toUpperCase();
+  const curr = String(currency || '').trim().toUpperCase();
+  if (country && MOBILE_MONEY_COUNTRIES.has(country)) return true;
+  if (curr && MOBILE_MONEY_CURRENCIES.has(curr)) return true;
+  return false;
+}
+
 export function mobileMoneyButtons(input: {
   countryCode?: string | null;
   currency?: string | null;

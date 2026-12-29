@@ -106,6 +106,7 @@ import { getGuideRunState, guideSignal } from '../../onboarding/guideStore';
 import KeyboardOverlay from '../../components/KeyboardOverlay';
 import {
     hasMobileMoneyButton,
+    isMobileMoneyRegion,
     mobileMoneyButtons,
     NO_MOBILE_MONEY_OPTIONS,
     type RestaurantPaymentOptions,
@@ -2864,26 +2865,38 @@ function POSWorkspace() {
                 </TouchableOpacity>
                 )}
 
-                {((hasMobileMoneyButton(paymentOptions) || waveQrAllowed) && mobileMoneyButtons({ countryCode: (user as any)?.country_code, currency: (user as any)?.currency, serverConfig: mobileMoneyConfig, waveConfigured: omStatus?.wave_configured, waveQrConfigured: waveQrAllowed, orangeMoneyConfigured: omStatus?.orange_money_configured, orangeQrConfigured: omStatus?.merchant_code_configured }).any) ? (
-                <TouchableOpacity
-                    style={[styles.payButton, { backgroundColor: colors.primary }, paymentDisabled && { opacity: 0.5 }]}
-                    onPress={() => setShowMobileMoneyOptions(prev => !prev)}
-                    disabled={paymentDisabled}
-                >
-                    <Ionicons name="phone-portrait-outline" size={20} color="#fff" />
-                    <Text style={styles.payButtonText}>{t('pos.payment_mobile')}</Text>
-                    <Ionicons name={showMobileMoneyOptions ? 'chevron-down-outline' : 'chevron-up-outline'} size={16} color="#fff" />
-                </TouchableOpacity>
-                ) : (
-                <TouchableOpacity
-                    style={[styles.payButton, { backgroundColor: colors.primary }, paymentDisabled && { opacity: 0.5 }]}
-                    onPress={() => handleCheckout('card')}
-                    disabled={paymentDisabled}
-                >
-                    <Ionicons name="card-outline" size={20} color="#fff" />
-                    <Text style={styles.payButtonText} numberOfLines={1}>Carte / CB</Text>
-                </TouchableOpacity>
-                )}
+                {(() => {
+                    const hasConfiguredMm = (hasMobileMoneyButton(paymentOptions) || waveQrAllowed) && mobileMoneyButtons({ countryCode: (user as any)?.country_code, currency: (user as any)?.currency, serverConfig: mobileMoneyConfig, waveConfigured: omStatus?.wave_configured, waveQrConfigured: waveQrAllowed, orangeMoneyConfigured: omStatus?.orange_money_configured, orangeQrConfigured: omStatus?.merchant_code_configured }).any;
+                    if (hasConfiguredMm || isMobileMoneyRegion((user as any)?.country_code, (user as any)?.currency)) {
+                        return (
+                            <TouchableOpacity
+                                style={[styles.payButton, { backgroundColor: colors.primary }, paymentDisabled && { opacity: 0.5 }]}
+                                onPress={() => {
+                                    if (hasConfiguredMm) {
+                                        setShowMobileMoneyOptions(prev => !prev);
+                                    } else {
+                                        handleCheckout('mobile_money');
+                                    }
+                                }}
+                                disabled={paymentDisabled}
+                            >
+                                <Ionicons name="phone-portrait-outline" size={20} color="#fff" />
+                                <Text style={styles.payButtonText}>{t('pos.payment_mobile')}</Text>
+                                {hasConfiguredMm ? <Ionicons name={showMobileMoneyOptions ? 'chevron-down-outline' : 'chevron-up-outline'} size={16} color="#fff" /> : null}
+                            </TouchableOpacity>
+                        );
+                    }
+                    return (
+                        <TouchableOpacity
+                            style={[styles.payButton, { backgroundColor: colors.primary }, paymentDisabled && { opacity: 0.5 }]}
+                            onPress={() => handleCheckout('card')}
+                            disabled={paymentDisabled}
+                        >
+                            <Ionicons name="card-outline" size={20} color="#fff" />
+                            <Text style={styles.payButtonText} numberOfLines={1}>Carte / CB</Text>
+                        </TouchableOpacity>
+                    );
+                })()}
 
                 <TouchableOpacity
                     style={[styles.payButton, { backgroundColor: colors.warning }, paymentDisabled && { opacity: 0.5 }]}
