@@ -306,6 +306,13 @@ body {
   background-color: #FFFFFF !important;
 }
 
+[data-theme="light"] .bg-\[\#121622\],
+[data-theme="light"] .bg-\[\#0B1120\],
+[data-theme="light"] .bg-\[\#111827\] {
+  background-color: #FFFFFF !important;
+  border: 1px solid #E2E8F0 !important;
+}
+
 /* Éditeur visuel du site et portail fournisseur : fond de l'écran et scène de l'aperçu. */
 [data-theme="light"] .bg-\[\#060B14\] {
   background-color: var(--surface-muted) !important;
@@ -330,6 +337,19 @@ body {
 
 [data-theme="light"] .bg-slate-950\/40 {
   background-color: rgba(255, 255, 255, 0.9) !important;
+}
+
+[data-theme="light"] .bg-slate-950\/50,
+[data-theme="light"] .bg-slate-900\/80,
+[data-theme="light"] .bg-slate-900\/60,
+[data-theme="light"] .bg-slate-900\/50,
+[data-theme="light"] .bg-slate-900\/40,
+[data-theme="light"] .bg-slate-800\/80,
+[data-theme="light"] .bg-slate-800\/60,
+[data-theme="light"] .bg-slate-800\/50,
+[data-theme="light"] .bg-slate-800\/40 {
+  background-color: #F8FAFC !important;
+  border-color: #E2E8F0 !important;
 }
 
 /* --- Backgrounds: overlays --- */

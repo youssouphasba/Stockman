@@ -25,6 +25,7 @@ export default function WaveConnectionCard({ canEdit, styles, onStatusChange }: 
   const [busy, setBusy] = useState<'connect' | 'disconnect' | null>(null);
   const [apiKey, setApiKey] = useState('');
   const [webhookSecret, setWebhookSecret] = useState('');
+  const [expanded, setExpanded] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
   const mountedRef = useRef(true);
 
@@ -58,6 +59,9 @@ export default function WaveConnectionCard({ canEdit, styles, onStatusChange }: 
   useEffect(() => { void load(); }, [load]);
 
   const connected = isWaveConnected(status);
+  useEffect(() => {
+    if (connected) setExpanded(true);
+  }, [connected]);
   const canSubmit = canEdit && !busy && apiKey.trim().length > 0 && webhookSecret.trim().length > 0;
 
   async function connect() {
@@ -154,88 +158,118 @@ export default function WaveConnectionCard({ canEdit, styles, onStatusChange }: 
   return (
     <View style={{ borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: Spacing.md, gap: Spacing.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm }}>
-        <Text style={[styles.settingLabel, { fontWeight: '700' }]}>{i18n.t('wave_connection.qr_dynamique_wave_caisse_et_boutique', { defaultValue: "QR dynamique Wave (caisse et boutique)" }) }</Text>
+        <Text style={[styles.settingLabel, { fontWeight: '700', flex: 1 }]}>
+          {i18n.t('wave_connection.qr_dynamique_wave_caisse_et_boutique', { defaultValue: "QR dynamique Wave Business (optionnel — automatique)" })}
+        </Text>
         {loading ? (
           <ActivityIndicator size="small" color={colors.primary} />
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Ionicons name={connected ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={connected ? colors.success : colors.textMuted} />
             <Text style={{ color: connected ? colors.success : colors.textMuted, fontSize: FontSize.xs, fontWeight: '600' }}>
-              {connected ? i18n.t('ai_connections.connected', { defaultValue: "Connecté" }) : i18n.t('ai_connections.not_connected', { defaultValue: "Non connecté" })}
+              {connected ? i18n.t('ai_connections.connected', { defaultValue: "Connecté" }) : "Option avancée"}
             </Text>
           </View>
         )}
       </View>
-      {hint(i18n.t('wave_connection.connectez_votre_compte_wave_business_le_client_scanne_un', { defaultValue: "Connectez votre compte Wave Business : le client scanne un QR code ou ouvre un lien avec le montant déjà rempli, et la vente se valide toute seule dès le paiement confirmé. L’argent arrive directement sur votre compte Wave." }))}
+      {hint(connected
+        ? "Vos clients paient par QR code ou lien avec montant déjà rempli et validation automatique."
+        : "Votre numéro Wave ci-dessus suffit pour encaisser. Ouvrez cette option uniquement si vous avez un compte Wave Business API.")}
 
-      {loadError && !loading ? (
-        <View style={{ gap: Spacing.sm }}>
-          {hint(i18n.t('wave_connection.letat_de_la_connexion_wave_na_pas_pu_etre_charge_reessay', { defaultValue: "L’état de la connexion Wave n’a pas pu être chargé. Réessayez dans un instant." }))}
-          <TouchableOpacity
-            onPress={() => void load()}
-            accessibilityRole="button"
-            style={{ minHeight: 44, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.divider, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Text style={{ color: colors.primary, fontWeight: '700', fontSize: FontSize.sm }}>{i18n.t('common.retry', { defaultValue: "Réessayer" }) }</Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <>
-          {step('1', i18n.t('wave_connection.recuperez_votre_cle_api_wave_business', { defaultValue: "Récupérez votre clé API Wave Business" }), i18n.t('wave_connection.dans_votre_espace_wave_business_section_api_developpeur', { defaultValue: "Dans votre espace Wave Business, section API / développeur, créez ou copiez la clé API de votre compte marchand." }))}
-          {step('2', i18n.t('wave_connection.creez_le_webhook_de_paiement', { defaultValue: "Créez le webhook de paiement" }), status?.webhook_url
-            ? i18n.t('wave_connection.toujours_dans_wave_business_creez_un_webhook_de_notifica', { defaultValue: "Toujours dans Wave Business, créez un webhook de notification de paiement avec l’adresse ci-dessous, puis copiez son secret de signature." })
-            : i18n.t('wave_connection.toujours_dans_wave_business_creez_un_webhook_de_notifica_2', { defaultValue: "Toujours dans Wave Business, créez un webhook de notification de paiement, puis copiez son secret de signature : il permet à Stockman de confirmer chaque paiement automatiquement." }))}
-          {status?.webhook_url ? (
-            <Text selectable style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '600', lineHeight: 18 }}>
-              {status.webhook_url}
-            </Text>
-          ) : null}
-          {step('3', i18n.t('wave_connection.collez_les_deux_secrets_ici', { defaultValue: "Collez les deux secrets ici" }), i18n.t('wave_connection.ils_sont_enregistres_cote_serveur_et_ne_seront_plus_jama', { defaultValue: "Ils sont enregistrés côté serveur et ne seront plus jamais affichés. Pour les changer, collez simplement les nouveaux." }))}
+      <TouchableOpacity
+        onPress={() => setExpanded((prev) => !prev)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        style={{
+          minHeight: 40,
+          borderRadius: BorderRadius.md,
+          borderWidth: 1,
+          borderColor: colors.divider,
+          paddingHorizontal: Spacing.md,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 6,
+          alignSelf: 'flex-start',
+        }}
+      >
+        <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.text} />
+        <Text style={{ color: colors.text, fontWeight: '700', fontSize: FontSize.xs }}>
+          {expanded ? 'Masquer' : 'Configurer avec Wave Business API'}
+        </Text>
+      </TouchableOpacity>
 
-          {secretField(i18n.t('wave_connection.cle_api_wave_business', { defaultValue: "Clé API Wave Business" }), apiKey, setApiKey, i18n.t('wave_connection.collez_votre_cle_api_wave', { defaultValue: "Collez votre clé API Wave" }), status?.api_key_configured)}
-          {secretField(i18n.t('wave_connection.secret_webhook_wave', { defaultValue: "Secret webhook Wave" }), webhookSecret, setWebhookSecret, i18n.t('wave_connection.collez_le_secret_de_signature_du_webhook', { defaultValue: "Collez le secret de signature du webhook" }), status?.webhook_secret_configured)}
-
-          {feedback ? (
-            <Text style={{ color: feedback.tone === 'success' ? colors.success : colors.danger, fontSize: FontSize.xs, lineHeight: 18, fontWeight: '600' }}>
-              {feedback.message}
-            </Text>
-          ) : null}
-
-          <TouchableOpacity
-            onPress={() => void connect()}
-            disabled={!canSubmit}
-            accessibilityRole="button"
-            style={{
-              minHeight: 48,
-              borderRadius: BorderRadius.md,
-              backgroundColor: '#1DC3FF',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexDirection: 'row',
-              gap: Spacing.sm,
-              opacity: canSubmit ? 1 : 0.5,
-            }}
-          >
-            {busy === 'connect' ? <ActivityIndicator size="small" color="#06202E" /> : <Ionicons name="qr-code-outline" size={18} color="#06202E" />}
-            <Text style={{ color: '#06202E', fontWeight: '800', fontSize: FontSize.sm }}>
-              {connected ? i18n.t('wave_connection.remplacer_la_connexion_wave', { defaultValue: "Remplacer la connexion Wave" }) : i18n.t('wave_connection.connecter_wave', { defaultValue: "Connecter Wave" })}
-            </Text>
-          </TouchableOpacity>
-
-          {connected ? (
+      {expanded ? (
+        loadError && !loading ? (
+          <View style={{ gap: Spacing.sm }}>
+            {hint(i18n.t('wave_connection.letat_de_la_connexion_wave_na_pas_pu_etre_charge_reessay', { defaultValue: "L’état de la connexion Wave n’a pas pu être chargé. Réessayez dans un instant." }))}
             <TouchableOpacity
-              onPress={confirmDisconnect}
-              disabled={!canEdit || Boolean(busy)}
+              onPress={() => void load()}
               accessibilityRole="button"
-              style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: canEdit && !busy ? 1 : 0.5 }}
+              style={{ minHeight: 44, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.divider, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Text style={{ color: colors.danger, fontWeight: '700', fontSize: FontSize.sm }}>
-                {busy === 'disconnect' ? i18n.t('wave_connection.deconnexion', { defaultValue: "Déconnexion…" }) : i18n.t('wave_connection.deconnecter_wave_2', { defaultValue: "Déconnecter Wave" })}
+              <Text style={{ color: colors.primary, fontWeight: '700', fontSize: FontSize.sm }}>{i18n.t('common.retry', { defaultValue: "Réessayer" }) }</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <>
+            {hint(i18n.t('wave_connection.connectez_votre_compte_wave_business_le_client_scanne_un', { defaultValue: "Connectez votre compte Wave Business : le client scanne un QR code ou ouvre un lien avec le montant déjà rempli, et la vente se valide toute seule dès le paiement confirmé. L’argent arrive directement sur votre compte Wave." }))}
+            {step('1', i18n.t('wave_connection.recuperez_votre_cle_api_wave_business', { defaultValue: "Récupérez votre clé API Wave Business" }), i18n.t('wave_connection.dans_votre_espace_wave_business_section_api_developpeur', { defaultValue: "Dans votre espace Wave Business, section API / développeur, créez ou copiez la clé API de votre compte marchand." }))}
+            {step('2', i18n.t('wave_connection.creez_le_webhook_de_paiement', { defaultValue: "Créez le webhook de paiement" }), status?.webhook_url
+              ? i18n.t('wave_connection.toujours_dans_wave_business_creez_un_webhook_de_notifica', { defaultValue: "Toujours dans Wave Business, créez un webhook de notification de paiement avec l’adresse ci-dessous, puis copiez son secret de signature." })
+              : i18n.t('wave_connection.toujours_dans_wave_business_creez_un_webhook_de_notifica_2', { defaultValue: "Toujours dans Wave Business, créez un webhook de notification de paiement, puis copiez son secret de signature : il permet à Stockman de confirmer chaque paiement automatiquement." }))}
+            {status?.webhook_url ? (
+              <Text selectable style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '600', lineHeight: 18 }}>
+                {status.webhook_url}
+              </Text>
+            ) : null}
+            {step('3', i18n.t('wave_connection.collez_les_deux_secrets_ici', { defaultValue: "Collez les deux secrets ici" }), i18n.t('wave_connection.ils_sont_enregistres_cote_serveur_et_ne_seront_plus_jama', { defaultValue: "Ils sont enregistrés côté serveur et ne seront plus jamais affichés. Pour les changer, collez simplement les nouveaux." }))}
+
+            {secretField(i18n.t('wave_connection.cle_api_wave_business', { defaultValue: "Clé API Wave Business" }), apiKey, setApiKey, i18n.t('wave_connection.collez_votre_cle_api_wave', { defaultValue: "Collez votre clé API Wave" }), status?.api_key_configured)}
+            {secretField(i18n.t('wave_connection.secret_webhook_wave', { defaultValue: "Secret webhook Wave" }), webhookSecret, setWebhookSecret, i18n.t('wave_connection.collez_le_secret_de_signature_du_webhook', { defaultValue: "Collez le secret de signature du webhook" }), status?.webhook_secret_configured)}
+
+            {feedback ? (
+              <Text style={{ color: feedback.tone === 'success' ? colors.success : colors.danger, fontSize: FontSize.xs, lineHeight: 18, fontWeight: '600' }}>
+                {feedback.message}
+              </Text>
+            ) : null}
+
+            <TouchableOpacity
+              onPress={() => void connect()}
+              disabled={!canSubmit}
+              accessibilityRole="button"
+              style={{
+                minHeight: 48,
+                borderRadius: BorderRadius.md,
+                backgroundColor: '#1DC3FF',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexDirection: 'row',
+                gap: Spacing.sm,
+                opacity: canSubmit ? 1 : 0.5,
+              }}
+            >
+              {busy === 'connect' ? <ActivityIndicator size="small" color="#06202E" /> : <Ionicons name="qr-code-outline" size={18} color="#06202E" />}
+              <Text style={{ color: '#06202E', fontWeight: '800', fontSize: FontSize.sm }}>
+                {connected ? i18n.t('wave_connection.remplacer_la_connexion_wave', { defaultValue: "Remplacer la connexion Wave" }) : i18n.t('wave_connection.connecter_wave', { defaultValue: "Connecter Wave" })}
               </Text>
             </TouchableOpacity>
-          ) : null}
-        </>
-      )}
+
+            {connected ? (
+              <TouchableOpacity
+                onPress={confirmDisconnect}
+                disabled={!canEdit || Boolean(busy)}
+                accessibilityRole="button"
+                style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: canEdit && !busy ? 1 : 0.5 }}
+              >
+                <Text style={{ color: colors.danger, fontWeight: '700', fontSize: FontSize.sm }}>
+                  {busy === 'disconnect' ? i18n.t('wave_connection.deconnexion', { defaultValue: "Déconnexion…" }) : i18n.t('wave_connection.deconnecter_wave_2', { defaultValue: "Déconnecter Wave" })}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+          </>
+        )
+      ) : null}
     </View>
   );
 }

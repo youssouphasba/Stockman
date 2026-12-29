@@ -40,7 +40,7 @@ function Wallet({ title, active, children }: { title: string; active: boolean; c
     );
 }
 
-function Input({ label, hint, value, onChange, disabled, type = 'text', placeholder }: {
+function Input({ label, hint, value, onChange, disabled, type = 'text', placeholder, name, autoComplete = 'off' }: {
     label: string;
     hint?: string;
     value: string;
@@ -48,11 +48,13 @@ function Input({ label, hint, value, onChange, disabled, type = 'text', placehol
     disabled: boolean;
     type?: string;
     placeholder?: string;
+    name?: string;
+    autoComplete?: string;
 }) {
     return (
         <label className="flex flex-col gap-1.5">
             <span className="text-xs font-semibold text-slate-300">{label}</span>
-            <input type={type} inputMode={type === 'tel' ? 'tel' : undefined} value={value} placeholder={placeholder} disabled={disabled} onChange={(event) => onChange(event.target.value)} className={inputClass} />
+            <input name={name} autoComplete={autoComplete} type={type} inputMode={type === 'tel' ? 'tel' : undefined} value={value} placeholder={placeholder} disabled={disabled} onChange={(event) => onChange(event.target.value)} className={inputClass} />
             {hint && <span className="text-xs leading-5 text-slate-500">{hint}</span>}
         </label>
     );
@@ -94,7 +96,7 @@ export default function EcommercePaymentSettings({ draft, onChange, disabled = f
                 <Input label={trWeb('web_text.votre_numero_wave_08252b', 'Votre numéro Wave')} type="tel" placeholder="77 123 45 67" value={draft.wave_phone || ''} onChange={(value) => onChange({ wave_phone: value })} disabled={disabled} />
                 <Input label={trWeb('web_text.nom_affiche_dans_wave_4f0e3a', 'Nom affiché dans Wave')} hint={trWeb('web_text.le_client_verifie_ce_nom_avant_e30a8f', 'Le client vérifie ce nom avant de payer.')} value={draft.wave_name || ''} onChange={(value) => onChange({ wave_name: value })} disabled={disabled} />
                 <div className="md:col-span-2">
-                    <Input label={trWeb('web_text.lien_de_paiement_wave_facultatif_2f6db8', 'Lien de paiement Wave (facultatif)')} hint={trWeb('web_text.si_wave_business_vous_a_donne_3b409c', 'Si Wave Business vous a donné un lien de paiement, collez-le : le client l\'ouvrira d\'un geste.')} placeholder="https://…wave.com/…" value={draft.wave_link || ''} onChange={(value) => onChange({ wave_link: value })} disabled={disabled} />
+                    <Input label={trWeb('web_text.lien_de_paiement_wave_facultatif_2f6db8', 'Lien de paiement Wave (facultatif)')} hint={trWeb('web_text.si_wave_business_vous_a_donne_3b409c', 'Si Wave Business vous a donné un lien de paiement, collez-le : le client l\'ouvrira d\'un geste.')} type="url" name="wave_business_payment_link" autoComplete="off" placeholder="https://…wave.com/…" value={draft.wave_link || ''} onChange={(value) => onChange({ wave_link: value })} disabled={disabled} />
                 </div>
                 <WaveConnectionSettings disabled={disabled} onStatusChange={setWaveConnected} />
             </Wallet>}

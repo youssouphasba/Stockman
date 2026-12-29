@@ -132,7 +132,7 @@ export default function SplitBillModal({
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-            <div className="w-full max-w-xl rounded-2xl border border-white/10 bg-[#121622] p-6 space-y-5 max-h-[90vh] overflow-y-auto custom-scrollbar">
+            <div className="w-full max-w-xl rounded-2xl border border-white/10 bg-slate-900 shadow-2xl p-6 space-y-5 max-h-[90vh] overflow-y-auto custom-scrollbar">
                 <div className="flex items-center justify-between">
                     <div>
                         <h3 className="text-lg font-black text-white">Partager l’addition</h3>

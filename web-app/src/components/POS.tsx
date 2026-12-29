@@ -2658,7 +2658,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
 
             {variantPickerProduct && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={trWeb('web_text.choisir_une_variante_de_847936', 'Choisir une variante de {{v0}}', { v0: (variantPickerProduct.name) })}>
-                    <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#121622] p-6 space-y-4 max-h-[85vh] overflow-y-auto">
+                    <div className="w-full max-w-md rounded-2xl border border-white/10 bg-slate-900 shadow-2xl p-6 space-y-4 max-h-[85vh] overflow-y-auto">
                         <div className="flex items-start justify-between gap-3">
                             <div>
                                 <h3 className="text-lg font-bold text-white">{variantPickerProduct.name}</h3>
@@ -2741,7 +2741,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
 
             {voidTargetItem && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-                    <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#121622] p-6 space-y-4">
+                    <div className="w-full max-w-md rounded-2xl border border-white/10 bg-slate-900 shadow-2xl p-6 space-y-4">
                         <h3 className="text-lg font-bold text-white">Annuler « {voidTargetItem.name} »</h3>
                         <p className="text-xs text-slate-400">
                             {trWeb('web_text.cette_ligne_a_deja_ete_envoyee_97cf44', 'Cette ligne a déjà été envoyée en cuisine. Indiquez le motif de l’annulation.')} </p>

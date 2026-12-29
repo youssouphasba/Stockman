@@ -19,7 +19,13 @@ def create_wave_router(*,db:Any,require_auth:Callable[...,Any],get_current_user:
     @router.get("/api/wave/status")
     async def status(user:Optional[Any]=Depends(get_current_user)):
         await mobile_money_platform.get_settings(db); acc=await account(get_owner_id(user)) if user else {}; on=bool(user and offered(acc)); conn=bool(on and wave_service.connected(acc))
-        return {"connected":conn,"configured":conn,"api_key_configured":conn,"webhook_secret_configured":bool(on and acc.get("ecommerce_wave_webhook_secret_encrypted")),"mobile_money_available":on,"wave_platform_enabled":mobile_money_platform.enabled("wave"),"webhook_url":"https://stockman-production-149d.up.railway.app/api/webhooks/wave"}
+        webhook_base=(
+            os.environ.get("WAVE_WEBHOOK_BASE_URL")
+            or os.environ.get("API_PUBLIC_BASE_URL")
+            or os.environ.get("PUBLIC_WEB_URL")
+            or "https://app.stockman.pro"
+        ).rstrip("/")
+        return {"connected":conn,"configured":conn,"api_key_configured":conn,"webhook_secret_configured":bool(on and acc.get("ecommerce_wave_webhook_secret_encrypted")),"mobile_money_available":on,"wave_platform_enabled":mobile_money_platform.enabled("wave"),"webhook_url":f"{webhook_base}/api/webhooks/wave"}
     @router.put("/api/wave/connection")
     async def connect(payload:Connection,user:Any=Depends(require_auth)):
         if getattr(user,"role","")=="supplier": raise HTTPException(403,"Accès réservé aux commerçants.")

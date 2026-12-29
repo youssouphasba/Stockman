@@ -1443,7 +1443,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                                                         </div>
                                                         <div className="flex flex-wrap gap-1.5 text-[11px]">
                                                             {!!values.selling_price && (
-                                                                <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-slate-200">
+                                                                <span className="rounded-md border border-white/10 bg-slate-950/60 px-2 py-0.5 text-slate-200">
                                                                     Prix : <strong className="text-white">{values.selling_price}</strong>
                                                                 </span>
                                                             )}
@@ -1453,23 +1453,23 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                                                                 </span>
                                                             )}
                                                             {!!values.category_name && (
-                                                                <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-slate-200">
+                                                                <span className="rounded-md border border-white/10 bg-slate-950/60 px-2 py-0.5 text-slate-200">
                                                                     {values.category_name}
                                                                 </span>
                                                             )}
                                                             {!!variantLabel && (
-                                                                <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-slate-200">
+                                                                <span className="rounded-md border border-white/10 bg-slate-950/60 px-2 py-0.5 text-slate-200">
                                                                     {variantLabel}
                                                                 </span>
                                                             )}
                                                             {!!values.sku && (
-                                                                <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-slate-300">
+                                                                <span className="rounded-md border border-white/10 bg-slate-950/60 px-2 py-0.5 text-slate-300">
                                                                     Réf. : {values.sku}
                                                                 </span>
                                                             )}
                                                         </div>
                                                         {!!values.description && (
-                                                            <p className="line-clamp-2 text-[11px] leading-4 text-slate-400">
+                                                            <p className="line-clamp-2 text-[11px] leading-4 text-slate-300">
                                                                 {values.description}
                                                             </p>
                                                         )}
