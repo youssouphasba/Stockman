@@ -351,9 +351,9 @@ Phase 4 (indépendant) :
 | Écran | Importance | Pourquoi |
 |-------|-----------|----------|
 | Produits | Critique | Le boutiquier consulte/modifie le stock en boutique, souvent sans wifi |
-| Commandes | Haute | Marquer "livré" à la réception même sans internet |
+| Commandes | Haute | Marquer "livré" à la réception sans internet |
 | Fournisseurs | Moyenne | Consulter un numéro de téléphone hors ligne |
-| Dashboard | Moyenne | Voir les stats même hors ligne (données cachées) |
+| Dashboard | Moyenne | Voir les stats sans internet (données cachées) |
 | Alertes | Basse | Les alertes sont générées côté serveur |
 | Paramètres | Basse | Rarement modifié |
 
@@ -381,7 +381,7 @@ Phase 4 (indépendant) :
 - Cacher la liste des commandes et détails
 - Création de commande → file d'attente (données produits/fournisseurs déjà en cache)
 - Changement de statut → file d'attente
-- Le boutiquier reçoit une livraison → marque "livré" même sans internet → stock mis à jour localement → sync après
+- Le boutiquier reçoit une livraison → marque "livré" sans internet → stock mis à jour localement → sync après
 
 ### 5.6 Alertes — Offline
 - Cacher les alertes localement

@@ -1329,7 +1329,7 @@
       },
       "q7": {
         "q": "Is my data backed up?",
-        "a": "Yes! Your data is stored in the cloud and synchronized in real-time. A local cache allows viewing data even offline."
+        "a": "Yes! Your data is stored in the cloud and synchronized in real-time. A local cache allows viewing data without internet."
       },
       "q8": {
         "q": "How to export my data?",
@@ -6192,7 +6192,7 @@
       },
       "s8": {
         "t": "Digital Receipt",
-        "d": "After checkout, the local receipt remains available even offline. Printing uses a dedicated layout to ensure clean formatting on the web."
+        "d": "After checkout, the local receipt remains available without internet. Printing uses a dedicated layout to ensure clean formatting on the web."
       }
     },
     "accounting": {

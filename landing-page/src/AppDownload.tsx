@@ -29,7 +29,7 @@ export default function AppDownload() {
     <div className="da">
       <SEO
         title="Application mobile Stockman - Télécharger sur iOS et Android"
-        description="Téléchargez l'application mobile Stockman sur l'App Store ou Google Play pour gérer stock, ventes, clients et dettes, même hors ligne. Essai gratuit sans carte bancaire."
+        description="Téléchargez l'application mobile Stockman sur l'App Store ou Google Play pour gérer stock, ventes, clients et dettes. Fonctionne sans internet. Essai gratuit sans carte bancaire."
         url="https://stockman.pro/app"
       />
       <SiteHeader />
@@ -37,7 +37,7 @@ export default function AppDownload() {
         <p className="da-eyebrow">iOS · Android · Web</p>
         <h1>{t('new_landing.hero.cta_app', 'Télécharger l’application')}</h1>
         <p className="da-lead">
-          {t('new_landing.hero.subtitle', 'Stock, ventes, clients et dettes, même sans connexion. Le site de votre boutique est inclus, en plus.')}
+          {t('new_landing.hero.subtitle', 'Stock, ventes, clients et dettes. Fonctionne sans internet. Le site de votre boutique est inclus, en plus.')}
         </p>
         <div className="da-actions" style={{ justifyContent: 'center' }}>
           <a className="da-btn" href={PLAY_STORE_URL}>Google Play (Android)</a>

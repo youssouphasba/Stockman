@@ -193,7 +193,7 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
   const seoMap: Record<LandingPageKind, { title: string; description: string; url: string }> = {
     home: {
       title: t('new_landing.seo.home_title', 'Stockman - Maîtrisez votre commerce, stock, ventes et boutique'),
-      description: t('new_landing.seo.home_desc', 'Stockman gère stock, ventes, clients et dettes, même hors ligne, avec site boutique gratuit inclus. Essai gratuit sans carte bancaire.'),
+      description: t('new_landing.seo.home_desc', 'Stockman gère stock, ventes, clients et dettes, fonctionne sans internet, avec site boutique gratuit inclus. Essai gratuit sans carte bancaire.'),
       url: 'https://stockman.pro',
     },
     features: {
@@ -496,7 +496,7 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
             <div>
               <p className="da-eyebrow">{t('new_landing.hero.eyebrow', 'Gestion de commerce & restauration')}</p>
               <h1>{t('new_landing.hero.title', 'Maîtrisez votre commerce.')}</h1>
-              <p>{t('new_landing.hero.subtitle', 'Stock, ventes, clients et dettes, même sans connexion. Le site de votre boutique est inclus, en plus.')}</p>
+              <p>{t('new_landing.hero.subtitle', 'Stock, ventes, clients et dettes. Fonctionne sans internet. Le site de votre boutique est inclus, en plus.')}</p>
               <div className="da-actions">
                 <a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>
                   {t('new_landing.hero.cta_trial', 'Essai gratuit {{trial}}, sans carte', { trial: trialLabel })}
@@ -524,7 +524,7 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
               <p>{t('new_landing.pillars.debts_desc', 'Chaque client, chaque montant suivi au centime près, relances WhatsApp et e-mail.')}</p>
             </article>
             <article>
-              <h3>{t('new_landing.pillars.offline_title', 'Même sans connexion')}</h3>
+              <h3>{t('new_landing.pillars.offline_title', 'Fonctionne sans internet')}</h3>
               <p>{t('new_landing.pillars.offline_desc', 'Vendez hors ligne, tout se synchronise ensuite automatiquement.')}</p>
             </article>
           </section>
@@ -677,7 +677,7 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
             <div className="da-grid">
               {[
                 { title: t('new_landing.features_page.f1_t', 'Stock et produits'), desc: t('new_landing.features_page.f1_d', 'Variantes, codes-barres, seuils d’alerte, inventaires et calcul de marge.'), to: '/products' },
-                { title: t('new_landing.features_page.f2_t', 'Caisse & Ventes (POS)'), desc: t('new_landing.features_page.f2_d', 'Encaissement rapide même hors ligne, tickets, remises et retours produits.'), to: '/pos' },
+                { title: t('new_landing.features_page.f2_t', 'Caisse & Ventes (POS)'), desc: t('new_landing.features_page.f2_d', 'Encaissement rapide, fonctionne sans internet, tickets, remises et retours produits.'), to: '/pos' },
                 { title: t('new_landing.features_page.f4_t', 'Clients, dettes et fidélité'), desc: t('new_landing.features_page.f4_d', 'Historique, crédits suivis et relances WhatsApp ou e-mail.'), to: '/clients' },
                 { title: t('new_landing.features_page.f6_t', 'Comptabilité & Factures conformes'), desc: t('new_landing.features_page.f6_d', 'Clôtures de caisse, dépenses, factures numérotées et avoirs selon votre pays.'), to: '/accounting' },
                 { title: t('new_landing.features_page.f5_t', 'Achats et fournisseurs'), desc: t('new_landing.features_page.f5_d', 'Bons de commande, réceptions et suivi fournisseurs adaptés à votre pays.'), to: '/suppliers' },

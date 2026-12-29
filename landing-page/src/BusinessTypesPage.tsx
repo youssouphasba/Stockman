@@ -71,7 +71,7 @@ export default function BusinessTypesPage() {
 
       <section className="da-section da-dark da-final">
         <h2>{t('new_landing.final.title', 'Prêt à maîtriser votre commerce ?')}</h2>
-        <p>{t('new_landing.hero.subtitle', 'Stock, ventes, clients et dettes, même sans connexion. Le site de votre boutique est inclus, en plus.')}</p>
+        <p>{t('new_landing.hero.subtitle', 'Stock, ventes, clients et dettes. Fonctionne sans internet. Le site de votre boutique est inclus, en plus.')}</p>
         <div className="da-actions">
           <a className="da-btn da-btn-light" href={ENTERPRISE_SIGNUP_URL}>{t('new_landing.nav.try', 'Essayer gratuitement')}</a>
           <Link to={LANDING_DEMO_PATH}>{t('new_landing.hero.cta_demo', 'Tester la démo')}</Link>

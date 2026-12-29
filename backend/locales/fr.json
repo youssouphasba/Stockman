@@ -6271,7 +6271,7 @@
       },
       "s8": {
         "t": "Reçu Digital",
-        "d": "Après validation, le ticket local reste visible même hors ligne. L'impression utilise une mise en page dédiée pour garder un rendu propre sur le web."
+        "d": "Après validation, le ticket local reste visible sans internet. L'impression utilise une mise en page dédiée pour garder un rendu propre sur le web."
       }
     },
     "accounting": {
