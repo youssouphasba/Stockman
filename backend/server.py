@@ -28641,17 +28641,17 @@ async def ads_discover_assets(provider: str, access_token: str,
                                    measurement_id=measurement_id)
         except Exception:
             pass
-        developer_token = (os.environ.get("GOOGLE_ADS_DEVELOPER_TOKEN") or "").strip()
-        if developer_token:
-            try:
-                payload = await ads_http(
-                    "GET", "https://googleads.googleapis.com/v18/customers:listAccessibleCustomers",
-                    headers={**headers, "developer-token": developer_token})
-                for resource in payload.get("resourceNames") or []:
-                    _ads_candidate(candidates, "google_ads_account",
-                                   str(resource).split("/")[-1])
-            except Exception:
-                pass
+        try:
+            g_ver = (os.environ.get("GOOGLE_ADS_API_VERSION") or "v18").strip().lstrip("/")
+            g_headers = _google_ads_headers(access_token)
+            payload = await ads_http(
+                "GET", f"https://googleads.googleapis.com/{g_ver}/customers:listAccessibleCustomers",
+                headers=g_headers)
+            for resource in payload.get("resourceNames") or []:
+                _ads_candidate(candidates, "google_ads_account",
+                               str(resource).split("/")[-1])
+        except Exception:
+            pass
         if str(shop_country or "").upper()[:2] == "FR":
             try:
                 payload = await ads_http(
@@ -29046,12 +29046,26 @@ async def admin_studio_entitlement_update(data: AdminStudioEntitlementUpdate,
 # sont pas accordées et vérifiées (voir ecommerce_ads_campaigns).
 
 
+def _google_ads_headers(access_token: str) -> Dict[str, str]:
+    """En-têtes Google Ads API (accès par projet Google Cloud ; developer-token legacy optionnel)."""
+    headers: Dict[str, str] = {
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+    }
+    dev_token = (os.environ.get("GOOGLE_ADS_DEVELOPER_TOKEN") or "").strip()
+    if dev_token:
+        headers["developer-token"] = dev_token
+    cloud_project = (os.environ.get("GOOGLE_ADS_CLOUD_PROJECT") or "").strip()
+    if cloud_project:
+        headers["x-goog-user-project"] = cloud_project
+    return headers
+
+
 async def ads_campaign_api_states(account_doc: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     # Plateforme affichée (Facebook, Instagram…) -> compte de connexion (Meta…).
     policy = await ads_connections_policy()
     marketing_policy = await marketing_platform_policy()
     connections = account_doc.get("ecommerce_ads_connections") or {}
-    google_dev_token_ok = bool((os.environ.get("GOOGLE_ADS_DEVELOPER_TOKEN") or "").strip())
     states = {}
     for provider in ecommerce_ads_campaigns.PROVIDERS:
         connection = ecommerce_ads_campaigns.CONNECTION_PROVIDER[provider]
@@ -29061,7 +29075,6 @@ async def ads_campaign_api_states(account_doc: Dict[str, Any]) -> Dict[str, Dict
             platform_enabled=bool(policy.get(connection, True)
                                   and marketing_policy.get(connection, True)),
             configured=ecommerce_ads_connections.provider_configured(connection),
-            google_dev_token_configured=google_dev_token_ok,
         )
     return states
 
@@ -29396,11 +29409,8 @@ async def create_ads_campaign_via_api(
         await db.ecommerce_ad_campaign_drafts.update_one({"draft_id": draft_id}, {"$set": updates})
         return ecommerce_ads_campaigns.draft_view({**draft, **updates}, state)
 
-    # --- 3) GOOGLE ADS API v18 (Google Search & YouTube) ---
+    # --- 3) GOOGLE ADS API (accès par projet Google Cloud — Google Search & YouTube) ---
     if conn_key == "google":
-        developer_token = (os.environ.get("GOOGLE_ADS_DEVELOPER_TOKEN") or "").strip()
-        if not developer_token:
-            raise HTTPException(status_code=503, detail="GOOGLE_ADS_DEVELOPER_TOKEN non configuré sur le serveur.")
         try:
             g_payloads = ecommerce_ads_campaigns.build_google_ads_payloads(
                 draft, conn.get("selected") or {}, activate_now=activate_now,
@@ -29409,12 +29419,9 @@ async def create_ads_campaign_via_api(
             raise HTTPException(status_code=exc.status, detail=exc.message)
 
         customer_id = g_payloads["customer_id"]
-        headers = {
-            "Authorization": f"Bearer {access_token}",
-            "developer-token": developer_token,
-            "Content-Type": "application/json",
-        }
-        g_base = f"https://googleads.googleapis.com/v18/customers/{customer_id}"
+        headers = _google_ads_headers(access_token)
+        g_ver = (os.environ.get("GOOGLE_ADS_API_VERSION") or "v18").strip().lstrip("/")
+        g_base = f"https://googleads.googleapis.com/{g_ver}/customers/{customer_id}"
         try:
             b_res = await ads_http("POST", f"{g_base}/campaignBudgets:mutate", json=g_payloads["budget"], headers=headers)
             budget_resource = str((((b_res.get("results") or [{}])[0]).get("resourceName")) or "").strip()
@@ -29515,14 +29522,14 @@ async def update_meta_ads_campaign_status(
                 headers={"Access-Token": access_token, "Content-Type": "application/json"},
             )
         elif ext_platform == "google":
-            developer_token = (os.environ.get("GOOGLE_ADS_DEVELOPER_TOKEN") or "").strip()
             customer_id = re.sub(r"[^\d]", "", str((conn.get("selected") or {}).get("google_ads_account") or ""))
             g_status = "ENABLED" if data.status == "ACTIVE" else "PAUSED"
+            g_ver = (os.environ.get("GOOGLE_ADS_API_VERSION") or "v18").strip().lstrip("/")
             resource_name = f"customers/{customer_id}/campaigns/{draft['google_campaign_id']}"
             await ads_http(
-                "POST", f"https://googleads.googleapis.com/v18/customers/{customer_id}/campaigns:mutate",
+                "POST", f"https://googleads.googleapis.com/{g_ver}/customers/{customer_id}/campaigns:mutate",
                 json={"operations": [{"update": {"resourceName": resource_name, "status": g_status}, "updateMask": "status"}]},
-                headers={"Authorization": f"Bearer {access_token}", "developer-token": developer_token, "Content-Type": "application/json"},
+                headers=_google_ads_headers(access_token),
             )
     except ecommerce_ads_connections.AdsConnectionError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message)
@@ -29631,17 +29638,17 @@ async def sync_meta_ads_campaigns_insights(
                 synced += 1
             elif row.get("google_campaign_id"):
                 g_conn = connections.get("google") if isinstance(connections, dict) else None
-                dev_token = (os.environ.get("GOOGLE_ADS_DEVELOPER_TOKEN") or "").strip()
-                if not isinstance(g_conn, dict) or not g_conn.get("sealed_access_token") or not dev_token:
+                if not isinstance(g_conn, dict) or not g_conn.get("sealed_access_token"):
                     continue
                 token = box.open(g_conn["sealed_access_token"])
                 cid = re.sub(r"[^\d]", "", str((g_conn.get("selected") or {}).get("google_ads_account") or ""))
+                g_ver = (os.environ.get("GOOGLE_ADS_API_VERSION") or "v18").strip().lstrip("/")
                 gaql = f"SELECT metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.average_cpc, metrics.ctr FROM campaign WHERE campaign.id = {row['google_campaign_id']}"
                 res = await ads_http(
                     "POST",
-                    f"https://googleads.googleapis.com/v18/customers/{cid}/googleAds:search",
+                    f"https://googleads.googleapis.com/{g_ver}/customers/{cid}/googleAds:search",
                     json={"query": gaql},
-                    headers={"Authorization": f"Bearer {token}", "developer-token": dev_token, "Content-Type": "application/json"},
+                    headers=_google_ads_headers(token),
                 )
                 metrics = ((((res.get("results") or [{}])[0]).get("metrics")) or {})
                 insights = {
@@ -29713,23 +29720,19 @@ async def delete_ads_campaign_draft(
                     pass
         elif draft.get("google_campaign_id"):
             g_conn = connections.get("google")
-            dev_token = (os.environ.get("GOOGLE_ADS_DEVELOPER_TOKEN") or "").strip()
-            if isinstance(g_conn, dict) and g_conn.get("sealed_access_token") and dev_token:
+            if isinstance(g_conn, dict) and g_conn.get("sealed_access_token"):
                 try:
                     box = ecommerce_ads_connections.SecretBox()
                     access_token = box.open(g_conn["sealed_access_token"])
                     cid = re.sub(r"[^\d]", "", str((g_conn.get("selected") or {}).get("google_ads_account") or ""))
                     if cid:
+                        g_ver = (os.environ.get("GOOGLE_ADS_API_VERSION") or "v18").strip().lstrip("/")
                         resource_name = f"customers/{cid}/campaigns/{draft['google_campaign_id']}"
                         await ads_http(
                             "POST",
-                            f"https://googleads.googleapis.com/v18/customers/{cid}/campaigns:mutate",
+                            f"https://googleads.googleapis.com/{g_ver}/customers/{cid}/campaigns:mutate",
                             json={"operations": [{"update": {"resourceName": resource_name, "status": "PAUSED"}, "updateMask": "status"}]},
-                            headers={
-                                "Authorization": f"Bearer {access_token}",
-                                "developer-token": dev_token,
-                                "Content-Type": "application/json",
-                            },
+                            headers=_google_ads_headers(access_token),
                         )
                 except Exception:
                     pass

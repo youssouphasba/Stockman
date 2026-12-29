@@ -316,8 +316,7 @@ def meta_minor_units(amount: float, currency: str) -> int:
 
 
 def api_creation_state(provider: str, connection: Optional[Mapping[str, Any]],
-                       *, platform_enabled: bool, configured: bool,
-                       google_dev_token_configured: bool = True) -> Dict[str, Any]:
+                       *, platform_enabled: bool, configured: bool) -> Dict[str, Any]:
     """État de la création directe par API sur Meta (Facebook/Instagram), TikTok et Google/YouTube."""
     reasons_fr: List[str] = []
     reasons_en: List[str] = []
@@ -333,9 +332,6 @@ def api_creation_state(provider: str, connection: Optional[Mapping[str, Any]],
     if not configured:
         reasons_fr.append("Les clés OAuth de cette plateforme ne sont pas encore configurées sur le serveur.")
         reasons_en.append("OAuth app credentials for this platform are not configured on the server yet.")
-    if conn_provider == "google" and not google_dev_token_configured:
-        reasons_fr.append("Le jeton développeur Google Ads (GOOGLE_ADS_DEVELOPER_TOKEN) n'est pas encore configuré sur le serveur.")
-        reasons_en.append("Google Ads developer token (GOOGLE_ADS_DEVELOPER_TOKEN) is not configured on the server yet.")
     raw = connection if isinstance(connection, Mapping) else {}
     if raw.get("status") != "connected":
         reasons_fr.append("Connectez d'abord votre compte publicitaire dans l'onglet Comptes & Pixels.")
@@ -373,7 +369,7 @@ def api_creation_state(provider: str, connection: Optional[Mapping[str, Any]],
         return {"can_create_api": False, "status": "needs_setup", "required_permission": permission, "reasons_fr": reasons_fr, "reasons_en": reasons_en}
 
     if conn_provider == "google":
-        if (platform_enabled and configured and google_dev_token_configured
+        if (platform_enabled and configured
                 and raw.get("status") == "connected" and selected.get("google_ads_account") and has_perm):
             return {"can_create_api": True, "status": "ready", "required_permission": permission, "reasons_fr": [], "reasons_en": []}
         return {"can_create_api": False, "status": "needs_setup", "required_permission": permission, "reasons_fr": reasons_fr, "reasons_en": reasons_en}

@@ -134,17 +134,14 @@ def test_api_creation_ready_on_meta_when_connected_with_page_and_permissions():
     assert tt_payloads["campaign"]["operation_status"] == "ENABLE"
     assert tt_payloads["adgroup"]["budget"] == 20.0
 
-    # Google / YouTube : lancement direct ouvert si Google Ads sélectionné + developer token configuré.
+    # Google / YouTube : accès par projet Google Cloud (plus de developer token requis).
     google_conn = {
         "status": "connected",
         "selected": {"google_ads_account": "123-456-7890"},
         "granted_scopes": ["https://www.googleapis.com/auth/adwords"],
     }
-    google_no_dev = campaigns.api_creation_state(
-        "google", google_conn, platform_enabled=True, configured=True, google_dev_token_configured=False)
-    assert google_no_dev["can_create_api"] is False
     google_ready = campaigns.api_creation_state(
-        "google", google_conn, platform_enabled=True, configured=True, google_dev_token_configured=True)
+        "google", google_conn, platform_enabled=True, configured=True)
     assert google_ready["can_create_api"] is True
     assert google_ready["status"] == "ready"
     g_draft = build(draft_data(provider="google", objective="sales", budget_amount=15, target_countries=["FR"]), country="FR")
