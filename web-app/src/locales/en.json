@@ -3144,9 +3144,9 @@
       "demoEnterprise": "Web demo (Enterprise)"
     },
     "brand": {
-      "h2": "Stockman for the field,",
-      "h2_gradient": "mastered and optimised.",
-      "subtitle": "Starter and Pro are managed on mobile. Enterprise adds the web back-office for shops, restaurants, bakeries, wholesalers and production businesses.",
+      "h2": "Run your business,",
+      "h2_gradient": "in-store and online.",
+      "subtitle": "Inventory, POS, accounting, CRM and online store unified in one web workspace for retail shops, restaurants, wholesalers and production businesses.",
       "business_label": "Supported sectors",
       "mobile_note": "The mobile app covers daily field operations. The web serves the Enterprise back-office, advanced analytics and multi-store management.",
       "feature_1": "Deep dashboard",
