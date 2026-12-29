@@ -3189,9 +3189,9 @@
       "demoEnterprise": "Web demo (Enterprise)"
     },
     "brand": {
-      "h2": "Saha için Stockman,",
-      "h2_gradient": "uzmanlaşmış ve optimize edilmiş.",
-      "subtitle": "Starter ve Pro mobilde yönetilir. Enterprise ise mağazalar, restoranlar, fırınlar, toptancılar ve üretim işletmeleri için web yönetim panelini ekler.",
+      "h2": "İşletmenizi yönetin,",
+      "h2_gradient": "mağazada ve online.",
+      "subtitle": "Stok, kasa, muhasebe, CRM ve online mağaza; perakende, restoran, toptancı ve üretim işletmeleri için tek bir web alanında birleşti.",
       "business_label": "Desteklenen sektörler",
       "mobile_note": "Mobil uygulama günlük saha operasyonlarını kapsar. Web ise Enterprise yönetim paneli, gelişmiş analizler ve çoklu mağaza yönetimine hizmet eder.",
       "feature_1": "Kapsamlı kontrol paneli",

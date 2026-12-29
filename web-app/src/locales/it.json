@@ -3194,9 +3194,9 @@
       "demoEnterprise": "Web demo (Enterprise)"
     },
     "brand": {
-      "h2": "Stockman per il campo,",
-      "h2_gradient": "padroneggiato e ottimizzato.",
-      "subtitle": "Starter e Pro si gestiscono su mobile. Enterprise aggiunge il back-office web per negozi, ristoranti, panetterie, grossisti e attività di produzione.",
+      "h2": "Gestisci la tua attività,",
+      "h2_gradient": "in negozio come online.",
+      "subtitle": "Magazzino, cassa, contabilità, CRM e negozio online riuniti in un unico spazio web per negozi, ristoranti, grossisti e attività di produzione.",
       "business_label": "Settori supportati",
       "mobile_note": "L'app mobile copre le operazioni quotidiane sul campo. Il web è dedicato al back-office Enterprise, alle analisi avanzate e alla gestione multi-negozio.",
       "feature_1": "Dashboard approfondita",
