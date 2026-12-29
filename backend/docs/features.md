@@ -580,10 +580,17 @@ Sur mobile, le tableau de bord peut afficher les dernières données enregistré
 ### Que montre le tableau de bord ?
 - **Chiffre d'Affaires** du jour et du mois (cumulé depuis le 1er du mois civil en cours, cohérent avec la Compta)
 - **Nombre de produits** dans l'inventaire
-- **Valeur du stock** (coût total du stock disponible)
+- **Valeur du stock** (coût total du stock disponible, variantes comprises)
 - **Santé du stock** : produits en rupture, en stock bas, en surstock
 - **Alertes de péremption** : produits expirant dans les 30 prochains jours
 - **Suggestions de réapprovisionnement** : produits à commander en priorité basé sur la vélocité des ventes
+- **Santé Business (plan Enterprise, hors restauration)** : note sur 100 accompagnée d'un bouton `(i)` détaillant ses 4 composantes pondérées :
+  1. **Marge brute (`/30 pts`)** : calculée sur les articles vendus ayant un prix d'achat renseigné (maximum à partir de 50 % de marge brute).
+  2. **Rotation du stock (`/20 pts`)** : vitesse d'écoulement face à la valeur d'achat du stock disponible (maximum à 2 rotations sur la période).
+  3. **Recouvrement clients (`/20 pts`)** : poids des dettes clients non encaissées par rapport au CA (`20/20` sans impayé).
+  4. **Tendance du CA (`/30 pts`)** : évolution du chiffre d'affaires par rapport à la période précédente équivalente (`15/30` à activité stable, jusqu'à `30/30` en forte hausse).
+  - *Note* : tant qu'aucune vente n'a été enregistrée sur la période, la carte affiche un état neutre « En attente de vos premières ventes » (`— / 100`).
+- **Projection fin de mois (plan Enterprise, hors restauration)** : estimation du chiffre d'affaires de fin de mois accompagnée d'un bouton `(i)` explicatif. Elle projette le rythme quotidien réel constaté depuis le début du mois (ou depuis la date de création de la boutique si celle-ci a ouvert en cours de mois) sur les jours restants, lissé avec l'historique des 2 mois précédents lorsqu'il existe, et affiche un indice de confiance (*Faible*, *Moyenne*, *Élevée*) basé sur le nombre réel de jours ayant enregistré des ventes.
 
 ### Comment accéder aux statistiques détaillées ?
 - Boutons en bas du tableau de bord : **Graphiques** et **Historique des mouvements**

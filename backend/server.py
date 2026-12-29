@@ -19994,6 +19994,238 @@ async def ai_voice_to_text(request: Request, data: dict = Body(...), user: User 
 
 # ===================== VAGUE 1 — ALGORITHMIC AI ENDPOINTS =====================
 
+def _compute_product_stock_value_and_costs(
+    products: List[dict],
+) -> tuple[float, Dict[str, float], Dict[tuple[str, str], float], bool]:
+    stock_value = 0.0
+    product_cost_map: Dict[str, float] = {}
+    variant_cost_map: Dict[tuple[str, str], float] = {}
+    has_any_purchase_price = False
+
+    for p in products:
+        pid = p.get("product_id")
+        p_cost = max(float(p.get("purchase_price") or 0), 0.0)
+        if p_cost > 0:
+            has_any_purchase_price = True
+        if pid:
+            product_cost_map[pid] = p_cost
+
+        variants = p.get("variants")
+        if p.get("has_variants") and isinstance(variants, list) and variants:
+            for v in variants:
+                if v.get("is_active", True) is False:
+                    continue
+                v_qty = max(float(v.get("quantity") or 0), 0.0)
+                v_cost = max(float(v.get("purchase_price") or p_cost or 0), 0.0)
+                if v_cost > 0:
+                    has_any_purchase_price = True
+                stock_value += v_qty * v_cost
+                vid = v.get("variant_id")
+                if pid and vid:
+                    variant_cost_map[(pid, vid)] = v_cost
+        else:
+            qty = max(float(p.get("quantity") or 0), 0.0)
+            stock_value += qty * p_cost
+
+    return stock_value, product_cost_map, variant_cost_map, has_any_purchase_price
+
+
+def _extract_sales_health_metrics(
+    sales_docs: List[dict],
+    *,
+    filter_on_product_set: bool = False,
+    allowed_product_ids: Optional[set[str]] = None,
+    product_cost_map: Optional[Dict[str, float]] = None,
+    variant_cost_map: Optional[Dict[tuple[str, str], float]] = None,
+) -> Dict[str, Any]:
+    revenue = 0.0
+    total_cost = 0.0
+    costed_revenue = 0.0
+    costed_cost = 0.0
+    sales_count = 0
+    p_costs = product_cost_map or {}
+    v_costs = variant_cost_map or {}
+    allowed_ids = allowed_product_ids or set()
+
+    for sale in sales_docs:
+        items = sale.get("items") or []
+        if not items:
+            if filter_on_product_set:
+                continue
+            sale_total = max(float(sale.get("total_amount") or 0), 0.0)
+            if sale_total > 0:
+                revenue += sale_total
+                sales_count += 1
+            continue
+
+        filtered_items = [
+            item
+            for item in items
+            if not filter_on_product_set or item.get("product_id") in allowed_ids
+        ]
+        if not filtered_items:
+            continue
+
+        sales_count += 1
+        raw_items_rev = sum(
+            float(item.get("total") or 0)
+            or (float(item.get("selling_price") or 0) * max(float(item.get("quantity") or 0), 0.0))
+            for item in filtered_items
+        )
+        billed_rev = (
+            max(float(sale.get("total_amount") or 0), 0.0)
+            if (not filter_on_product_set and sale.get("total_amount") is not None)
+            else raw_items_rev
+        )
+        discount_factor = (
+            (billed_rev / raw_items_rev)
+            if (not filter_on_product_set and raw_items_rev > 0 and billed_rev > 0)
+            else 1.0
+        )
+
+        if raw_items_rev <= 0 and billed_rev > 0 and not filter_on_product_set:
+            revenue += billed_rev
+            continue
+
+        for item in filtered_items:
+            qty = max(float(item.get("quantity") or 0), 0.0)
+            raw_line_rev = float(item.get("total") or 0) or (float(item.get("selling_price") or 0) * qty)
+            line_rev = max(raw_line_rev * discount_factor, 0.0)
+            pid = item.get("product_id")
+            vid = item.get("variant_id")
+            unit_cost = max(float(item.get("purchase_price") or 0), 0.0)
+            if unit_cost <= 0:
+                if pid and vid and (pid, vid) in v_costs:
+                    unit_cost = v_costs[(pid, vid)]
+                elif pid and pid in p_costs:
+                    unit_cost = p_costs[pid]
+            line_cost = unit_cost * qty
+            revenue += line_rev
+            total_cost += line_cost
+            if unit_cost > 0:
+                costed_revenue += line_rev
+                costed_cost += line_cost
+
+    return {
+        "revenue": revenue,
+        "total_cost": total_cost,
+        "costed_revenue": costed_revenue,
+        "costed_cost": costed_cost,
+        "sales_count": sales_count,
+    }
+
+
+def _evaluate_business_health_components(
+    *,
+    current_metrics: Dict[str, Any],
+    prev_metrics: Dict[str, Any],
+    stock_value: float,
+    total_debt: float,
+) -> Dict[str, Any]:
+    revenue_cur = float(current_metrics.get("revenue") or 0.0)
+    revenue_prev = float(prev_metrics.get("revenue") or 0.0)
+    sales_count = int(current_metrics.get("sales_count") or 0)
+    prev_sales_count = int(prev_metrics.get("sales_count") or 0)
+
+    has_sufficient_data = (sales_count > 0 and revenue_cur > 0) or (prev_sales_count > 0 and revenue_prev > 0)
+    if not has_sufficient_data:
+        return {
+            "has_sufficient_data": False,
+            "sales_count": sales_count,
+            "score": 0,
+            "color": "neutral",
+            "grade": "en_attente",
+            "margin_pct": 0.0,
+            "margin_score": 0.0,
+            "margin_points": 0,
+            "margin_has_cost_data": False,
+            "turnover_ratio": 0.0,
+            "rotation_score": 0.0,
+            "rotation_points": 0,
+            "debt_ratio": 0.0,
+            "debt_score": 0.0,
+            "debt_points": 0,
+            "trend_pct": 0.0,
+            "trend_score": 0.0,
+            "trend_points": 0,
+            "has_previous_period": False,
+            "revenue_cur": revenue_cur,
+            "revenue_prev": revenue_prev,
+        }
+
+    # 1. Marge brute (/30) — calculee uniquement sur les lignes ayant un cout d'achat renseigne
+    costed_rev = float(current_metrics.get("costed_revenue") or 0.0)
+    costed_cost = float(current_metrics.get("costed_cost") or 0.0)
+    margin_has_cost_data = costed_rev > 0
+    margin_pct = ((costed_rev - costed_cost) / costed_rev * 100.0) if margin_has_cost_data else 0.0
+    margin_score = min(max(margin_pct / 50.0 * 100.0, 0.0), 100.0) if margin_has_cost_data else 0.0
+    margin_points = round(margin_score * 0.30)
+
+    # 2. Rotation du stock (/20)
+    turnover_ratio = (costed_cost / stock_value) if stock_value > 0 else 0.0
+    rotation_score = min(max(turnover_ratio / 2.0 * 100.0, 0.0), 100.0)
+    rotation_points = round(rotation_score * 0.20)
+
+    # 3. Recouvrement clients (/20)
+    if revenue_cur > 0:
+        debt_ratio = total_debt / revenue_cur
+        debt_score = min(max(100.0 - debt_ratio * 200.0, 0.0), 100.0)
+    else:
+        debt_ratio = 1.0 if total_debt > 0 else 0.0
+        debt_score = 0.0 if total_debt > 0 else 100.0
+    debt_points = round(debt_score * 0.20)
+
+    # 4. Tendance du CA (/30)
+    has_previous_period = revenue_prev > 0
+    if has_previous_period:
+        trend_pct = ((revenue_cur - revenue_prev) / revenue_prev) * 100.0
+        trend_score = min(max(50.0 + trend_pct, 0.0), 100.0)
+    else:
+        trend_pct = 0.0
+        trend_score = 70.0 if revenue_cur > 0 else 0.0
+    trend_points = round(trend_score * 0.30)
+
+    score = min(max(margin_points + rotation_points + debt_points + trend_points, 0), 100)
+    color = "green" if score >= 70 else "orange" if score >= 40 else "red"
+    grade = "excellent" if score >= 80 else "bon" if score >= 60 else "moyen" if score >= 40 else "critique"
+
+    return {
+        "has_sufficient_data": True,
+        "sales_count": sales_count,
+        "score": score,
+        "color": color,
+        "grade": grade,
+        "margin_pct": margin_pct,
+        "margin_score": margin_score,
+        "margin_points": margin_points,
+        "margin_has_cost_data": margin_has_cost_data,
+        "turnover_ratio": turnover_ratio,
+        "rotation_score": rotation_score,
+        "rotation_points": rotation_points,
+        "debt_ratio": debt_ratio,
+        "debt_score": debt_score,
+        "debt_points": debt_points,
+        "trend_pct": trend_pct,
+        "trend_score": trend_score,
+        "trend_points": trend_points,
+        "has_previous_period": has_previous_period,
+        "revenue_cur": revenue_cur,
+        "revenue_prev": revenue_prev,
+    }
+
+
+def _coerce_utc_datetime(value: Any) -> Optional[datetime]:
+    if isinstance(value, datetime):
+        return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+    if isinstance(value, str) and value.strip():
+        try:
+            parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+            return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
+        except ValueError:
+            return None
+    return None
+
+
 @api_router.get("/ai/business-health-score")
 @limiter.limit("20/minute")
 async def ai_business_health_score(
@@ -20016,7 +20248,7 @@ async def ai_business_health_score(
     await check_ai_limit(user, "business_health_score")
 
     effective_store_id = store_id or user.active_store_id
-    cache_key = _build_ai_scope_cache_key(
+    cache_key = "v2:" + _build_ai_scope_cache_key(
         store_id=effective_store_id,
         days=days,
         start_date=start_date,
@@ -20043,28 +20275,7 @@ async def ai_business_health_score(
     )
     allowed_product_ids = {product["product_id"] for product in products if product.get("product_id")}
     filter_on_product_set = bool(category_id or supplier_id)
-
-    def extract_filtered_sale_metrics(sales_docs: List[dict]) -> tuple[float, float]:
-        revenue = 0.0
-        cost = 0.0
-        for sale in sales_docs:
-            items = sale.get("items") or []
-            filtered_items = [
-                item
-                for item in items
-                if not filter_on_product_set or item.get("product_id") in allowed_product_ids
-            ]
-            if not filtered_items:
-                continue
-            revenue += sum(
-                float(item.get("total") or 0) or (float(item.get("selling_price") or 0) * float(item.get("quantity") or 0))
-                for item in filtered_items
-            )
-            cost += sum(
-                float(item.get("purchase_price") or 0) * float(item.get("quantity") or 0)
-                for item in filtered_items
-            )
-        return revenue, cost
+    stock_value, product_cost_map, variant_cost_map, has_any_purchase_price = _compute_product_stock_value_and_costs(products)
 
     sales_query_current: Dict[str, Any] = {
         "user_id": owner_id,
@@ -20077,62 +20288,97 @@ async def ai_business_health_score(
     sales_query_current = apply_accessible_store_scope(sales_query_current, user, effective_store_id)
     sales_query_previous = apply_accessible_store_scope(sales_query_previous, user, effective_store_id)
 
-    # --- 1. Marge brute (30%) ---
     sales_current = await db.sales.find(
         apply_completed_sales_scope(sales_query_current),
-        {"_id": 0, "total_amount": 1, "items": 1}
+        {"_id": 0, "total_amount": 1, "items": 1},
     ).to_list(5000)
-    revenue_30d, cost_30d = extract_filtered_sale_metrics(sales_current)
-    margin_pct = ((revenue_30d - cost_30d) / revenue_30d * 100) if revenue_30d > 0 else 0
-    margin_score = min(max(margin_pct / 50 * 100, 0), 100)  # 50%+ margin = 100
+    sales_prev = await db.sales.find(
+        apply_completed_sales_scope(sales_query_previous),
+        {"_id": 0, "total_amount": 1, "items": 1},
+    ).to_list(5000)
 
-    # --- 2. Rotation stock (20%) ---
-    stock_value = sum(p.get("quantity", 0) * p.get("purchase_price", 0) for p in products)
-    turnover_ratio = (cost_30d / stock_value) if stock_value > 0 else 0
-    rotation_score = min(turnover_ratio / 2 * 100, 100)  # 2x rotation/month = 100
+    current_metrics = _extract_sales_health_metrics(
+        sales_current,
+        filter_on_product_set=filter_on_product_set,
+        allowed_product_ids=allowed_product_ids,
+        product_cost_map=product_cost_map,
+        variant_cost_map=variant_cost_map,
+    )
+    prev_metrics = _extract_sales_health_metrics(
+        sales_prev,
+        filter_on_product_set=filter_on_product_set,
+        allowed_product_ids=allowed_product_ids,
+        product_cost_map=product_cost_map,
+        variant_cost_map=variant_cost_map,
+    )
 
-    # --- 3. Recouvrement dettes (20%) ---
     customers_query: Dict[str, Any] = {"user_id": owner_id}
     customers_query = apply_accessible_store_scope(customers_query, user, effective_store_id)
     customers = await db.customers.find(customers_query, {"_id": 0, "current_debt": 1}).to_list(5000)
     total_debt = sum(max(float(c.get("current_debt", 0) or 0), 0) for c in customers)
-    debt_ratio = (total_debt / revenue_30d) if revenue_30d > 0 else 0
-    debt_score = max(100 - debt_ratio * 200, 0)  # debt = 50% revenue â†’ score 0
 
-    # --- 4. Tendance CA (30%) ---
-    sales_prev = await db.sales.find(
-        apply_completed_sales_scope(sales_query_previous),
-        {"_id": 0, "total_amount": 1}
-    ).to_list(5000)
-    revenue_prev, _ = extract_filtered_sale_metrics(sales_prev)
-    if revenue_prev > 0:
-        trend_pct = ((revenue_30d - revenue_prev) / revenue_prev) * 100
-    else:
-        trend_pct = 100 if revenue_30d > 0 else 0
-    trend_score = min(max(50 + trend_pct, 0), 100)  # 0% growth = 50, +50% = 100
-
-    # --- Composite ---
-    score = round(margin_score * 0.30 + rotation_score * 0.20 + debt_score * 0.20 + trend_score * 0.30)
-    score = min(max(score, 0), 100)
-    color = "green" if score >= 70 else "orange" if score >= 40 else "red"
+    eval_res = _evaluate_business_health_components(
+        current_metrics=current_metrics,
+        prev_metrics=prev_metrics,
+        stock_value=stock_value,
+        total_debt=total_debt,
+    )
 
     result = {
-        "score": score,
-        "color": color,
-        "grade": "excellent" if score >= 80 else "bon" if score >= 60 else "moyen" if score >= 40 else "critique",
+        "score": eval_res["score"],
+        "color": eval_res["color"],
+        "grade": eval_res["grade"],
+        "has_sufficient_data": eval_res["has_sufficient_data"],
+        "sales_count": eval_res["sales_count"],
+        "margin_has_cost_data": eval_res["margin_has_cost_data"],
+        "has_any_purchase_price": has_any_purchase_price,
+        "has_previous_period": eval_res["has_previous_period"],
         "components": {
-            "margin": round(margin_score),
-            "rotation": round(rotation_score),
-            "debt_recovery": round(debt_score),
-            "trend": round(trend_score),
+            "margin": eval_res["margin_points"],
+            "rotation": eval_res["rotation_points"],
+            "debt_recovery": eval_res["debt_points"],
+            "trend": eval_res["trend_points"],
         },
         "breakdown": {
-            "margin": {"score": round(margin_score), "value": round(margin_pct, 1), "label": "Marge brute", "weight": 30},
-            "rotation": {"score": round(rotation_score), "value": round(turnover_ratio, 2), "label": "Rotation stock", "weight": 20},
-            "debt": {"score": round(debt_score), "value": round(total_debt), "label": "Dettes clients", "weight": 20},
-            "trend": {"score": round(trend_score), "value": round(trend_pct, 1), "label": "Tendance CA 30j", "weight": 30},
+            "margin": {
+                "points": eval_res["margin_points"],
+                "max_points": 30,
+                "score": round(eval_res["margin_score"]),
+                "value": round(eval_res["margin_pct"], 1),
+                "has_cost_data": eval_res["margin_has_cost_data"],
+                "label": "Marge brute",
+                "weight": 30,
+            },
+            "rotation": {
+                "points": eval_res["rotation_points"],
+                "max_points": 20,
+                "score": round(eval_res["rotation_score"]),
+                "value": round(eval_res["turnover_ratio"], 2),
+                "stock_has_cost": stock_value > 0,
+                "label": "Rotation stock",
+                "weight": 20,
+            },
+            "debt": {
+                "points": eval_res["debt_points"],
+                "max_points": 20,
+                "score": round(eval_res["debt_score"]),
+                "value": round(total_debt),
+                "ratio_pct": round(eval_res["debt_ratio"] * 100, 1),
+                "label": "Dettes clients",
+                "weight": 20,
+            },
+            "trend": {
+                "points": eval_res["trend_points"],
+                "max_points": 30,
+                "score": round(eval_res["trend_score"]),
+                "value": round(eval_res["trend_pct"], 1),
+                "has_previous_period": eval_res["has_previous_period"],
+                "label": "Tendance CA",
+                "weight": 30,
+            },
         },
-        "revenue_30d": round(revenue_30d),
+        "revenue_30d": round(eval_res["revenue_cur"]),
+        "previous_revenue": round(eval_res["revenue_prev"]),
         "stock_value": round(stock_value),
         "scope": {
             "store_id": effective_store_id,
@@ -20168,7 +20414,7 @@ async def ai_dashboard_prediction(
     await check_ai_limit(user, "dashboard_prediction")
 
     effective_store_id = store_id or user.active_store_id
-    cache_key = _build_ai_scope_cache_key(
+    cache_key = "v2:" + _build_ai_scope_cache_key(
         store_id=effective_store_id,
         category_id=category_id,
         supplier_id=supplier_id,
@@ -20177,44 +20423,75 @@ async def ai_dashboard_prediction(
     if cached:
         return cached
 
-    products = await load_analytics_products(
-        user,
-        store_id=effective_store_id,
-        category_id=category_id,
-        supplier_id=supplier_id,
-    )
-    allowed_product_ids = {product["product_id"] for product in products if product.get("product_id")}
     filter_on_product_set = bool(category_id or supplier_id)
+    allowed_product_ids: set[str] = set()
+    if filter_on_product_set:
+        products = await load_analytics_products(
+            user,
+            store_id=effective_store_id,
+            category_id=category_id,
+            supplier_id=supplier_id,
+        )
+        allowed_product_ids = {product["product_id"] for product in products if product.get("product_id")}
 
     now = datetime.now(timezone.utc)
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    days_elapsed = max((now - month_start).days, 1)
+    calendar_day = now.day
     next_month = (month_start + timedelta(days=32)).replace(day=1)
     days_in_month = (next_month - month_start).days
+    days_remaining = max(days_in_month - calendar_day, 0)
 
-    # Current month revenue
+    def _summarize_period_sales(sales_docs: List[dict]) -> tuple[float, int, set[date], Optional[datetime]]:
+        total_rev = 0.0
+        count = 0
+        sale_dates: set[date] = set()
+        earliest_dt: Optional[datetime] = None
+
+        for sale in sales_docs:
+            items = sale.get("items") or []
+            if filter_on_product_set:
+                filtered_items = [it for it in items if it.get("product_id") in allowed_product_ids]
+                if not filtered_items:
+                    continue
+                sale_rev = sum(
+                    float(it.get("total") or 0)
+                    or (float(it.get("selling_price") or 0) * max(float(it.get("quantity") or 0), 0.0))
+                    for it in filtered_items
+                )
+            else:
+                if sale.get("total_amount") is not None:
+                    sale_rev = max(float(sale.get("total_amount") or 0), 0.0)
+                else:
+                    sale_rev = sum(
+                        float(it.get("total") or 0)
+                        or (float(it.get("selling_price") or 0) * max(float(it.get("quantity") or 0), 0.0))
+                        for it in items
+                    )
+                if sale_rev <= 0 and not items:
+                    continue
+
+            total_rev += sale_rev
+            count += 1
+            created_dt = _coerce_utc_datetime(sale.get("created_at"))
+            if created_dt is not None:
+                sale_dates.add(created_dt.date())
+                if earliest_dt is None or created_dt < earliest_dt:
+                    earliest_dt = created_dt
+
+        return total_rev, count, sale_dates, earliest_dt
+
+    sales_projection = {"_id": 0, "total_amount": 1, "items": 1, "created_at": 1}
+
     current_query: Dict[str, Any] = {"user_id": owner_id, "created_at": {"$gte": month_start}}
     current_query = apply_accessible_store_scope(current_query, user, effective_store_id)
     current_month_sales = await db.sales.find(
         apply_completed_sales_scope(current_query),
-        {"_id": 0, "total_amount": 1}
+        sales_projection,
     ).to_list(10000)
-    current_revenue = 0.0
-    for sale in current_month_sales:
-        items = sale.get("items") or []
-        filtered_items = [
-            item
-            for item in items
-            if not filter_on_product_set or item.get("product_id") in allowed_product_ids
-        ]
-        if not filtered_items:
-            continue
-        current_revenue += sum(
-            float(item.get("total") or 0) or (float(item.get("selling_price") or 0) * float(item.get("quantity") or 0))
-            for item in filtered_items
-        )
+    current_revenue, current_sales_count, current_sale_dates, earliest_month_sale_dt = _summarize_period_sales(
+        current_month_sales
+    )
 
-    # Previous 2 months for weighted average
     m1_start = (month_start - timedelta(days=1)).replace(day=1)
     m2_start = (m1_start - timedelta(days=1)).replace(day=1)
 
@@ -20222,70 +20499,103 @@ async def ai_dashboard_prediction(
     prev1_query = apply_accessible_store_scope(prev1_query, user, effective_store_id)
     prev1_sales = await db.sales.find(
         apply_completed_sales_scope(prev1_query),
-        {"_id": 0, "total_amount": 1}
+        sales_projection,
     ).to_list(10000)
-    prev1_revenue = 0.0
-    for sale in prev1_sales:
-        items = sale.get("items") or []
-        filtered_items = [
-            item
-            for item in items
-            if not filter_on_product_set or item.get("product_id") in allowed_product_ids
-        ]
-        if not filtered_items:
-            continue
-        prev1_revenue += sum(
-            float(item.get("total") or 0) or (float(item.get("selling_price") or 0) * float(item.get("quantity") or 0))
-            for item in filtered_items
-        )
+    prev1_revenue, _, _, _ = _summarize_period_sales(prev1_sales)
 
     prev2_query: Dict[str, Any] = {"user_id": owner_id, "created_at": {"$gte": m2_start, "$lt": m1_start}}
     prev2_query = apply_accessible_store_scope(prev2_query, user, effective_store_id)
     prev2_sales = await db.sales.find(
         apply_completed_sales_scope(prev2_query),
-        {"_id": 0, "total_amount": 1}
+        sales_projection,
     ).to_list(10000)
-    prev2_revenue = 0.0
-    for sale in prev2_sales:
-        items = sale.get("items") or []
-        filtered_items = [
-            item
-            for item in items
-            if not filter_on_product_set or item.get("product_id") in allowed_product_ids
-        ]
-        if not filtered_items:
-            continue
-        prev2_revenue += sum(
-            float(item.get("total") or 0) or (float(item.get("selling_price") or 0) * float(item.get("quantity") or 0))
-            for item in filtered_items
+    prev2_revenue, _, _, _ = _summarize_period_sales(prev2_sales)
+
+    store_created_at: Optional[datetime] = None
+    if effective_store_id:
+        store_doc = await db.stores.find_one(
+            {"store_id": effective_store_id},
+            {"_id": 0, "created_at": 1},
         )
+        if store_doc:
+            store_created_at = _coerce_utc_datetime(store_doc.get("created_at"))
+    if store_created_at is None:
+        store_created_at = _coerce_utc_datetime(getattr(user, "created_at", None))
 
-    # Linear projection from current pace
-    daily_pace = current_revenue / days_elapsed
-    linear_projection = daily_pace * days_in_month
+    effective_activity_start = month_start
+    if store_created_at is not None and store_created_at > month_start and not (prev1_revenue > 0 or prev2_revenue > 0):
+        effective_activity_start = min(store_created_at, now)
+    if earliest_month_sale_dt is not None and earliest_month_sale_dt < effective_activity_start:
+        effective_activity_start = max(month_start, earliest_month_sale_dt)
 
-    # Weighted average of prev months (more weight on recent)
-    if prev1_revenue > 0 or prev2_revenue > 0:
-        weighted_avg = prev1_revenue * 0.6 + prev2_revenue * 0.4
-        # Blend: 60% current pace, 40% historical
-        projected = linear_projection * 0.6 + weighted_avg * 0.4
+    active_days_elapsed = min(
+        max((now.date() - effective_activity_start.date()).days + 1, 1),
+        calendar_day,
+    )
+    active_sale_days = len(current_sale_dates)
+
+    has_prev_history = (prev1_revenue > 0) or (prev2_revenue > 0)
+    has_prev_month = prev1_revenue > 0
+    has_sufficient_data = (current_sales_count > 0 and current_revenue > 0) or has_prev_history
+
+    daily_pace = (current_revenue / active_days_elapsed) if active_days_elapsed > 0 else 0.0
+
+    if prev1_revenue > 0 and prev2_revenue > 0:
+        weighted_hist_month = prev1_revenue * 0.6 + prev2_revenue * 0.4
+    elif prev1_revenue > 0:
+        weighted_hist_month = prev1_revenue
+    elif prev2_revenue > 0:
+        weighted_hist_month = prev2_revenue
     else:
-        projected = linear_projection
+        weighted_hist_month = 0.0
 
-    # Delta vs last month
-    delta_pct = ((projected - prev1_revenue) / prev1_revenue * 100) if prev1_revenue > 0 else 0
+    if not has_sufficient_data:
+        projected = 0.0
+        method = "insufficient_data"
+    elif has_prev_history:
+        hist_daily_pace = weighted_hist_month / max(days_in_month, 1)
+        if current_sales_count == 0 and calendar_day <= 3:
+            remaining_pace = hist_daily_pace
+        else:
+            w_current = min(max(active_days_elapsed / 15.0, 0.2), 0.85)
+            remaining_pace = daily_pace * w_current + hist_daily_pace * (1.0 - w_current)
+        projected = current_revenue + (remaining_pace * days_remaining)
+        method = "blended_pace_and_history"
+    else:
+        projected = current_revenue + (daily_pace * days_remaining)
+        method = "current_pace"
+
+    delta_pct = ((projected - prev1_revenue) / prev1_revenue * 100.0) if has_prev_month else 0.0
+
+    if not has_sufficient_data:
+        confidence = "insufficient"
+    elif (active_days_elapsed >= 15 and active_sale_days >= 5) or (
+        active_days_elapsed >= 10 and active_sale_days >= 3 and has_prev_month
+    ):
+        confidence = "high"
+    elif active_sale_days >= 3 or (active_sale_days >= 1 and has_prev_history):
+        confidence = "medium"
+    else:
+        confidence = "low"
 
     result = {
         "projected_revenue": round(projected),
         "current_revenue": round(current_revenue),
         "daily_pace": round(daily_pace),
-        "days_elapsed": days_elapsed,
-        "days_remaining": days_in_month - days_elapsed,
+        "days_elapsed": calendar_day,
+        "active_days_elapsed": active_days_elapsed,
+        "active_sale_days": active_sale_days,
+        "sales_count": current_sales_count,
+        "days_remaining": days_remaining,
         "days_in_month": days_in_month,
         "prev_month_revenue": round(prev1_revenue),
+        "has_prev_month": has_prev_month,
+        "has_prev_history": has_prev_history,
+        "has_sufficient_data": has_sufficient_data,
         "delta_pct": round(delta_pct, 1),
         "delta_vs_last_month": round(delta_pct, 1),
-        "confidence": "high" if days_elapsed >= 15 else "medium" if days_elapsed >= 7 else "low",
+        "confidence": confidence,
+        "method": method,
         "scope": {
             "store_id": effective_store_id,
             "category_id": category_id,
@@ -20296,7 +20606,6 @@ async def ai_dashboard_prediction(
     ai_governance.cache_set(owner_id, "dashboard_prediction", result, cache_key)
     await track_ai_usage(user.user_id, "dashboard_prediction", plan=plan, ai_enhanced=False)
     return result
-
 
 @api_router.get("/ai/sales-forecast")
 @limiter.limit("10/minute")
@@ -47306,54 +47615,68 @@ class AiTools:
         previous_start = current_start - timedelta(days=days)
         previous_end = current_start
 
-        def _sale_metrics(sales_docs):
-            revenue, cost = 0.0, 0.0
-            for sale in sales_docs:
-                for item in (sale.get("items") or []):
-                    qty = float(item.get("quantity") or 0)
-                    revenue += float(item.get("total") or 0) or (float(item.get("selling_price") or 0) * qty)
-                    cost += float(item.get("purchase_price") or 0) * qty
-            return revenue, cost
-
         base_q: Dict[str, Any] = {"user_id": owner_id}
         if store_id:
             base_q["store_id"] = store_id
 
-        products = await db.products.find(base_q, {"_id": 0, "quantity": 1, "purchase_price": 1}).to_list(5000)
+        products = await db.products.find(
+            base_q,
+            {"_id": 0, "product_id": 1, "quantity": 1, "purchase_price": 1, "has_variants": 1, "variants": 1, "is_active": 1},
+        ).to_list(5000)
+        products = [p for p in products if p.get("is_active", True)]
+        stock_value, product_cost_map, variant_cost_map, _ = _compute_product_stock_value_and_costs(products)
+
         sales_q_cur = {**base_q, "created_at": {"$gte": current_start, "$lte": current_end}, "status": {"$in": ["completed", "paid"]}}
         sales_q_prev = {**base_q, "created_at": {"$gte": previous_start, "$lt": previous_end}, "status": {"$in": ["completed", "paid"]}}
         sales_cur = await db.sales.find(sales_q_cur, {"_id": 0, "total_amount": 1, "items": 1}).to_list(5000)
         sales_prev = await db.sales.find(sales_q_prev, {"_id": 0, "total_amount": 1, "items": 1}).to_list(5000)
         customers = await db.customers.find(base_q, {"_id": 0, "current_debt": 1}).to_list(5000)
-
-        revenue_cur, cost_cur = _sale_metrics(sales_cur)
-        revenue_prev, _ = _sale_metrics(sales_prev)
-
-        # 1. Marge brute (30%)
-        margin_pct = (revenue_cur - cost_cur) / revenue_cur * 100 if revenue_cur > 0 else 0
-        margin_score = min(max(margin_pct / 50 * 100, 0), 100)
-
-        # 2. Rotation stock (20%)
-        stock_value = sum(p.get("quantity", 0) * p.get("purchase_price", 0) for p in products)
-        turnover = (cost_cur / stock_value) if stock_value > 0 else 0
-        rotation_score = min(turnover / 2 * 100, 100)
-
-        # 3. Poids dettes clients (20%)
         total_debt = sum(max(float(c.get("current_debt", 0) or 0), 0) for c in customers)
-        debt_ratio = (total_debt / revenue_cur) if revenue_cur > 0 else 0
-        debt_score = max(100 - debt_ratio * 200, 0)
 
-        # 4. Tendance CA (30%)
-        if revenue_prev > 0:
-            trend_pct = (revenue_cur - revenue_prev) / revenue_prev * 100
-        else:
-            trend_pct = 100.0 if revenue_cur > 0 else 0.0
-        trend_score = min(max(50 + trend_pct, 0), 100)
+        cur_metrics = _extract_sales_health_metrics(
+            sales_cur,
+            product_cost_map=product_cost_map,
+            variant_cost_map=variant_cost_map,
+        )
+        prev_metrics = _extract_sales_health_metrics(
+            sales_prev,
+            product_cost_map=product_cost_map,
+            variant_cost_map=variant_cost_map,
+        )
+        eval_res = _evaluate_business_health_components(
+            current_metrics=cur_metrics,
+            prev_metrics=prev_metrics,
+            stock_value=stock_value,
+            total_debt=total_debt,
+        )
 
-        score = round(margin_score * 0.30 + rotation_score * 0.20 + debt_score * 0.20 + trend_score * 0.30)
-        score = min(max(score, 0), 100)
-        grade = "excellent" if score >= 80 else "bon" if score >= 60 else "moyen" if score >= 40 else "critique"
-        color = "green" if score >= 70 else "orange" if score >= 40 else "red"
+        if not eval_res["has_sufficient_data"]:
+            return {
+                "score": None,
+                "grade": "en_attente",
+                "color": "neutral",
+                "has_sufficient_data": False,
+                "period_days": days,
+                "currency": currency,
+                "summary": (
+                    f"Aucune vente enregistrée sur les {days} derniers jours. "
+                    "Le score Santé Business s'activera automatiquement dès vos premières ventes."
+                ),
+            }
+
+        revenue_cur = eval_res["revenue_cur"]
+        revenue_prev = eval_res["revenue_prev"]
+        margin_pct = eval_res["margin_pct"]
+        margin_score = eval_res["margin_score"]
+        turnover = eval_res["turnover_ratio"]
+        rotation_score = eval_res["rotation_score"]
+        debt_ratio = eval_res["debt_ratio"]
+        debt_score = eval_res["debt_score"]
+        trend_pct = eval_res["trend_pct"]
+        trend_score = eval_res["trend_score"]
+        score = eval_res["score"]
+        grade = eval_res["grade"]
+        color = eval_res["color"]
 
         def _actions(component: str, val: float) -> list:
             if component == "margin":

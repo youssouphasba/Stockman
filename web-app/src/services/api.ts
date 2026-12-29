@@ -3888,8 +3888,18 @@ export const ai = {
         request<{
             score: number;
             color: string;
+            grade?: string;
+            has_sufficient_data?: boolean;
+            sales_count?: number;
+            margin_has_cost_data?: boolean;
+            has_any_purchase_price?: boolean;
+            has_previous_period?: boolean;
             components: { margin: number; rotation: number; debt_recovery: number; trend: number };
-            details: any;
+            breakdown?: Record<string, any>;
+            revenue_30d?: number;
+            previous_revenue?: number;
+            stock_value?: number;
+            details?: any;
         }>('/ai/business-health-score', { params }),
     dashboardPrediction: (params?: {
         store_id?: string;
@@ -3899,8 +3909,17 @@ export const ai = {
         request<{
             projected_revenue: number;
             current_revenue: number;
+            daily_pace?: number;
             days_elapsed: number;
+            active_days_elapsed?: number;
+            active_sale_days?: number;
+            sales_count?: number;
+            days_remaining?: number;
             days_in_month: number;
+            prev_month_revenue?: number;
+            has_prev_month?: boolean;
+            has_prev_history?: boolean;
+            has_sufficient_data?: boolean;
             delta_vs_last_month: number;
             confidence: string;
             method: string;

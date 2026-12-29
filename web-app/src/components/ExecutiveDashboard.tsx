@@ -21,6 +21,12 @@ import { analytics, AnalyticsExecutiveOverview, AnalyticsKpiDetail, ai as aiApi 
 import { useAnalyticsFilters } from '../contexts/AnalyticsFiltersContext';
 import { useTranslation } from 'react-i18next';
 import KpiCard from './analytics/KpiCard';
+import BusinessInsightInfoModal, {
+    InsightInfoButton,
+    hasSufficientHealthData,
+    hasSufficientPredictionData,
+    resolveHealthComponentPoints,
+} from './analytics/BusinessInsightInfoModal';
 import AnalyticsKpiDetailsModal from './analytics/AnalyticsKpiDetailsModal';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
 import { trWeb, getWebLocale } from '../lib/webText';
@@ -58,6 +64,7 @@ export default function ExecutiveDashboard({ onNavigate, canUseAdvancedAnalytics
     const [detailOpen, setDetailOpen] = useState(false);
     const [healthScore, setHealthScore] = useState<any>(null);
     const [prediction, setPrediction] = useState<any>(null);
+    const [insightInfoModal, setInsightInfoModal] = useState<'health' | 'prediction' | null>(null);
     const [contextualTips, setContextualTips] = useState<any[]>([]);
     const [nlQuery, setNlQuery] = useState('');
     const [nlResult, setNlResult] = useState<any>(null);
@@ -303,103 +310,166 @@ export default function ExecutiveDashboard({ onNavigate, canUseAdvancedAnalytics
             {canUseAdvancedAnalytics && <>
             <section className="mt-6 grid grid-cols-1 gap-4 xl:grid-cols-2">
                 <div className="rounded-3xl border border-emerald-500/15 bg-gradient-to-br from-emerald-500/8 to-transparent p-6">
-                    <div className="flex items-center gap-2">
-                        <Activity size={18} className="text-emerald-400" />
-                        <p className="text-xs font-black uppercase tracking-[0.2em] text-emerald-300">{trWeb('web_text.sante_business_5e14ad', 'Santé business')}</p>
+                    <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                            <Activity size={18} className="text-emerald-500" />
+                            <p className="text-xs font-black uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-300">{trWeb('web_text.sante_business_5e14ad', 'Santé business')}</p>
+                        </div>
+                        <InsightInfoButton
+                            accent="emerald"
+                            label="Comprendre le calcul du score Santé Business"
+                            onClick={() => setInsightInfoModal('health')}
+                        />
                     </div>
-                    {healthScore ? (
-                        <>
-                            <div className="mt-5 flex items-center gap-6">
-                                <div className="relative h-28 w-28 shrink-0">
-                                    <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
-                                        <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="10" />
-                                        <circle
-                                            cx="60"
-                                            cy="60"
-                                            r="52"
-                                            fill="none"
-                                            stroke={healthScore.color === 'green' ? '#10B981' : healthScore.color === 'orange' ? '#F59E0B' : '#EF4444'}
-                                            strokeWidth="10"
-                                            strokeLinecap="round"
-                                            strokeDasharray={`${(healthScore.score / 100) * 327} 327`}
-                                        />
-                                    </svg>
-                                    <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                        <span className={`text-2xl font-black ${healthScore.color === 'green' ? 'text-emerald-400' : healthScore.color === 'orange' ? 'text-amber-400' : 'text-rose-400'}`}>
-                                            {healthScore.score}
-                                        </span>
-                                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">/100</span>
+                    {healthScore ? (() => {
+                        const healthReady = hasSufficientHealthData(healthScore);
+                        const scoreColorClass = !healthReady
+                            ? 'theme-text-muted'
+                            : healthScore.color === 'green'
+                                ? 'text-emerald-500'
+                                : healthScore.color === 'orange'
+                                    ? 'text-amber-500'
+                                    : 'text-rose-500';
+                        return (
+                            <>
+                                <div className="mt-5 flex items-center gap-6">
+                                    <div className="relative h-28 w-28 shrink-0">
+                                        <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
+                                            <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(148,163,184,0.18)" strokeWidth="10" />
+                                            {healthReady && (
+                                                <circle
+                                                    cx="60"
+                                                    cy="60"
+                                                    r="52"
+                                                    fill="none"
+                                                    stroke={healthScore.color === 'green' ? '#10B981' : healthScore.color === 'orange' ? '#F59E0B' : '#EF4444'}
+                                                    strokeWidth="10"
+                                                    strokeLinecap="round"
+                                                    strokeDasharray={`${(Math.min(Math.max(healthScore.score || 0, 0), 100) / 100) * 327} 327`}
+                                                />
+                                            )}
+                                        </svg>
+                                        <div className="absolute inset-0 flex flex-col items-center justify-center">
+                                            <span className={`text-2xl font-black ${scoreColorClass}`}>
+                                                {healthReady ? healthScore.score : '—'}
+                                            </span>
+                                            <span className="text-[10px] font-black uppercase tracking-widest theme-text-muted">/100</span>
+                                        </div>
+                                    </div>
+                                    <div className="flex-1 space-y-3">
+                                        {([
+                                            { key: 'margin', label: trWeb('web_text.marge_d9ef1a', 'Marge'), max: 30 },
+                                            { key: 'rotation', label: trWeb('web_text.rotation_906fe5', 'Rotation'), max: 20 },
+                                            { key: 'debt_recovery', label: trWeb('web_text.recouvrement_0411a0', 'Recouvrement'), max: 20 },
+                                            { key: 'trend', label: trWeb('web_text.tendance_ca_f3a677', 'Tendance CA'), max: 30 },
+                                        ] as const).map(({ key, label, max }) => {
+                                            const value = resolveHealthComponentPoints(healthScore, key, max);
+                                            const percent = healthReady && max > 0 ? (value / max) * 100 : 0;
+                                            return (
+                                                <div key={key} className="flex items-center gap-3">
+                                                    <span className="w-24 truncate text-[10px] font-black uppercase tracking-wider theme-text-muted">{label}</span>
+                                                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-500/15">
+                                                        {healthReady && (
+                                                            <div
+                                                                className={`h-full rounded-full ${percent >= 70 ? 'bg-emerald-500' : percent >= 40 ? 'bg-amber-500' : 'bg-rose-500'}`}
+                                                                style={{ width: `${Math.min(percent, 100)}%` }}
+                                                            />
+                                                        )}
+                                                    </div>
+                                                    <span className="w-12 text-right text-xs font-bold theme-text">
+                                                        {healthReady ? `${value.toFixed(0)}/${max}` : `—/${max}`}
+                                                    </span>
+                                                </div>
+                                            );
+                                        })}
                                     </div>
                                 </div>
-                                <div className="flex-1 space-y-3">
-                                    {[
-                                        { key: 'margin', label: trWeb('web_text.marge_d9ef1a', 'Marge'), max: 30 },
-                                        { key: 'rotation', label: trWeb('web_text.rotation_906fe5', 'Rotation'), max: 20 },
-                                        { key: 'debt_recovery', label: trWeb('web_text.recouvrement_0411a0', 'Recouvrement'), max: 20 },
-                                        { key: 'trend', label: trWeb('web_text.tendance_ca_f3a677', 'Tendance CA'), max: 30 },
-                                    ].map(({ key, label, max }) => {
-                                        const value = healthScore.components?.[key] ?? 0;
-                                        const percent = max > 0 ? (value / max) * 100 : 0;
-                                        return (
-                                            <div key={key} className="flex items-center gap-3">
-                                                <span className="w-24 truncate text-[10px] font-black uppercase tracking-wider text-slate-500">{label}</span>
-                                                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/5">
-                                                    <div
-                                                        className={`h-full rounded-full ${percent >= 70 ? 'bg-emerald-500' : percent >= 40 ? 'bg-amber-500' : 'bg-rose-500'}`}
-                                                        style={{ width: `${Math.min(percent, 100)}%` }}
-                                                    />
-                                                </div>
-                                                <span className="w-12 text-right text-xs font-bold text-slate-300">{value.toFixed(0)}/{max}</span>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        </>
-                    ) : (
-                        <p className="mt-5 text-sm text-slate-500">{trWeb('web_text.le_score_apparaitra_des_que_l_002456', 'Le score apparaîtra dès que l’analyse pourra être calculée à partir de vos données.')}</p>
+                                {!healthReady && (
+                                    <p className="mt-3 text-xs font-semibold theme-text-muted">
+                                        En attente de vos premières ventes sur la période sélectionnée.
+                                    </p>
+                                )}
+                            </>
+                        );
+                    })() : (
+                        <p className="mt-5 text-sm theme-text-muted">{trWeb('web_text.le_score_apparaitra_des_que_l_002456', 'Le score apparaîtra dès que l’analyse pourra être calculée à partir de vos données.')}</p>
                     )}
                 </div>
 
                 <div className="rounded-3xl border border-violet-500/15 bg-gradient-to-br from-violet-500/8 to-transparent p-6">
-                    <div className="flex items-center gap-2">
-                        <Target size={18} className="text-violet-400" />
-                        <p className="text-xs font-black uppercase tracking-[0.2em] text-violet-300">{trWeb('web_text.projection_fin_de_mois_b6fa6d', 'Projection fin de mois')}</p>
-                    </div>
-                    {prediction ? (
-                        <div className="mt-5">
-                            <p className="text-3xl font-black text-white">{formatCurrency(prediction.projected_revenue, currency)}</p>
-                            <p className="mt-1 text-xs font-bold uppercase tracking-widest text-slate-500">{trWeb('web_text.estime_fin_de_mois_ca458d', 'Estimé fin de mois')}</p>
-                            <div className="mt-5">
-                                <div className="mb-1 flex items-center justify-between text-[11px] text-slate-400">
-                                    <span>Actuel : {formatCurrency(prediction.current_revenue, currency)}</span>
-                                    <span>J{prediction.days_elapsed}/{prediction.days_in_month}</span>
-                                </div>
-                                <div className="h-2 overflow-hidden rounded-full bg-white/5">
-                                    <div
-                                        className="h-full rounded-full bg-gradient-to-r from-violet-500 to-primary"
-                                        style={{ width: `${Math.min((prediction.current_revenue / Math.max(prediction.projected_revenue, 1)) * 100, 100)}%` }}
-                                    />
-                                </div>
-                            </div>
-                            <div className={`mt-4 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-black ${
-                                predictionDelta >= 0
-                                    ? 'border border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
-                                    : 'border border-rose-500/20 bg-rose-500/10 text-rose-400'
-                            }`}>
-                                <TrendingUp size={14} className={predictionDelta < 0 ? 'rotate-180' : ''} />
-                                {predictionDelta >= 0 ? '+' : ''}{predictionDelta.toFixed(1)}% vs mois dernier
-                            </div>
-                            <p className="mt-3 text-[10px] font-black uppercase tracking-widest text-slate-600">
-                                {prediction.confidence === 'high'
-                                    ? trWeb('web_text.confiance_elevee_bc1e4c', 'Confiance élevée')
-                                    : prediction.confidence === 'medium'
-                                        ? trWeb('web_text.confiance_moyenne_c1e715', 'Confiance moyenne')
-                                        : trWeb('web_text.confiance_faible_6291dd', 'Confiance faible')}
-                            </p>
+                    <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                            <Target size={18} className="text-violet-500" />
+                            <p className="text-xs font-black uppercase tracking-[0.2em] text-violet-600 dark:text-violet-300">{trWeb('web_text.projection_fin_de_mois_b6fa6d', 'Projection fin de mois')}</p>
                         </div>
-                    ) : (
-                        <p className="mt-5 text-sm text-slate-500">{trWeb('web_text.la_projection_mensuelle_s_affichera_des_fc675d', 'La projection mensuelle s’affichera dès qu’il y aura assez d’historique pour l’estimation.')}</p>
+                        <InsightInfoButton
+                            accent="violet"
+                            label="Comprendre le calcul de la Projection fin de mois"
+                            onClick={() => setInsightInfoModal('prediction')}
+                        />
+                    </div>
+                    {prediction ? (() => {
+                        const predictionReady = hasSufficientPredictionData(prediction);
+                        const hasPrevMonth =
+                            prediction.has_prev_month === true ||
+                            (prediction.has_prev_month === undefined && Number(prediction.prev_month_revenue ?? 0) > 0);
+                        return (
+                            <div className="mt-5">
+                                <p className={`text-3xl font-black ${predictionReady ? 'theme-text' : 'theme-text-muted'}`}>
+                                    {predictionReady ? formatCurrency(prediction.projected_revenue, currency) : '—'}
+                                </p>
+                                <p className="mt-1 text-xs font-bold uppercase tracking-widest theme-text-muted">
+                                    {predictionReady
+                                        ? trWeb('web_text.estime_fin_de_mois_ca458d', 'Estimé fin de mois')
+                                        : 'En attente de vos premières ventes'}
+                                </p>
+                                <div className="mt-5">
+                                    <div className="mb-1 flex items-center justify-between text-[11px] theme-text-muted">
+                                        <span>Actuel : {formatCurrency(prediction.current_revenue || 0, currency)}</span>
+                                        <span>J{prediction.days_elapsed}/{prediction.days_in_month}</span>
+                                    </div>
+                                    <div className="h-2 overflow-hidden rounded-full bg-slate-500/15">
+                                        {predictionReady && (
+                                            <div
+                                                className="h-full rounded-full bg-gradient-to-r from-violet-500 to-primary"
+                                                style={{ width: `${Math.min((prediction.current_revenue / Math.max(prediction.projected_revenue, 1)) * 100, 100)}%` }}
+                                            />
+                                        )}
+                                    </div>
+                                </div>
+                                {predictionReady ? (
+                                    <>
+                                        {hasPrevMonth ? (
+                                            <div className={`mt-4 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-black ${
+                                                predictionDelta >= 0
+                                                    ? 'border border-emerald-500/20 bg-emerald-500/10 text-emerald-500'
+                                                    : 'border border-rose-500/20 bg-rose-500/10 text-rose-500'
+                                            }`}>
+                                                <TrendingUp size={14} className={predictionDelta < 0 ? 'rotate-180' : ''} />
+                                                {predictionDelta >= 0 ? '+' : ''}{predictionDelta.toFixed(1)}% vs mois dernier
+                                            </div>
+                                        ) : (
+                                            <div className="mt-4 inline-flex items-center gap-2 rounded-full border theme-border bg-slate-500/10 px-3 py-1.5 text-xs font-semibold theme-text-muted">
+                                                Premier mois d’activité suivi
+                                            </div>
+                                        )}
+                                        <p className="mt-3 text-[10px] font-black uppercase tracking-widest theme-text-muted">
+                                            {prediction.confidence === 'high'
+                                                ? trWeb('web_text.confiance_elevee_bc1e4c', 'Confiance élevée')
+                                                : prediction.confidence === 'medium'
+                                                    ? trWeb('web_text.confiance_moyenne_c1e715', 'Confiance moyenne')
+                                                    : trWeb('web_text.confiance_faible_6291dd', 'Confiance faible')}
+                                        </p>
+                                    </>
+                                ) : (
+                                    <p className="mt-4 text-xs theme-text-muted">
+                                        Enregistrez vos premières ventes ce mois-ci pour activer l’estimation automatique de fin de mois.
+                                    </p>
+                                )}
+                            </div>
+                        );
+                    })() : (
+                        <p className="mt-5 text-sm theme-text-muted">{trWeb('web_text.la_projection_mensuelle_s_affichera_des_fc675d', 'La projection mensuelle s’affichera dès qu’il y aura assez d’historique pour l’estimation.')}</p>
                     )}
                 </div>
             </section>
@@ -578,6 +648,13 @@ export default function ExecutiveDashboard({ onNavigate, canUseAdvancedAnalytics
                 setDetailOpen(false);
                 setDetail(null);
             }}
+        />
+        <BusinessInsightInfoModal
+            type={insightInfoModal}
+            onClose={() => setInsightInfoModal(null)}
+            healthScore={healthScore}
+            prediction={prediction}
+            formatCurrency={(amount) => formatCurrency(amount, currency)}
         />
         </>
     );

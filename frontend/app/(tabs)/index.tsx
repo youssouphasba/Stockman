@@ -200,6 +200,7 @@ function DashboardWorkspace({ dashboardScope }: { dashboardScope: string }) {
   // Vague 1: Health Score + Prediction
   const [healthScore, setHealthScore] = useState<any>(null);
   const [prediction, setPrediction] = useState<any>(null);
+  const [insightInfoModal, setInsightInfoModal] = useState<'health' | 'prediction' | null>(null);
   // Vague 6: Contextual tips
   const [contextualTips, setContextualTips] = useState<any[]>([]);
   // Vague 4: Multi-store
@@ -1258,79 +1259,139 @@ function DashboardWorkspace({ dashboardScope }: { dashboardScope: string }) {
         {/* Vague 1: Health Score + Monthly Prediction */}
         {showDashboardAiSections && (healthScore || prediction) && (
           <View style={{ flexDirection: 'row', gap: 12, marginBottom: 16 }}>
-            {healthScore && (
-              <View style={{
-                flex: 1,
-                backgroundColor: colors.glass,
-                borderRadius: 16,
-                borderWidth: 1,
-                borderColor: (healthScore.color === 'green' ? colors.success : healthScore.color === 'orange' ? colors.warning : colors.danger) + '30',
-                padding: 16,
-                alignItems: 'center',
-              }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12, alignSelf: 'flex-start' }}>
-                  <Ionicons name="pulse-outline" size={16} color={healthScore.color === 'green' ? colors.success : healthScore.color === 'orange' ? colors.warning : colors.danger} />
-                  <Text style={{ fontSize: 10, fontWeight: '800', color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 1.5 }}>
-                    {t('dashboard.health_score', 'Santé business')}
-                  </Text>
-                </View>
-                <Text style={{
-                  fontSize: 32,
-                  fontWeight: '900',
-                  color: healthScore.color === 'green' ? colors.success : healthScore.color === 'orange' ? colors.warning : colors.danger,
-                }}>
-                  {healthScore.score}
-                </Text>
-                <Text style={{ fontSize: 10, color: colors.textMuted, fontWeight: '700' }}>/100</Text>
-              </View>
-            )}
-            {prediction && (
-              <View style={{
-                flex: 1,
-                backgroundColor: colors.glass,
-                borderRadius: 16,
-                borderWidth: 1,
-                borderColor: colors.primary + '30',
-                padding: 16,
-                alignItems: 'center',
-              }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12, alignSelf: 'flex-start' }}>
-                  <Ionicons name="analytics-outline" size={16} color={colors.primary} />
-                  <Text style={{ fontSize: 10, fontWeight: '800', color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 1.5 }}>
-                    {t('dashboard.monthly_prediction', 'Projection')}
-                  </Text>
-                </View>
-                <Text style={{ fontSize: 18, fontWeight: '900', color: colors.text }} numberOfLines={1}>
-                  {globalFormatCurrency(prediction.projected_revenue, user?.currency)}
-                </Text>
-                <Text style={{ fontSize: 9, color: colors.textMuted, fontWeight: '700', marginTop: 2 }}>
-                  {t('dashboard.estimated_end_month', 'Estimé fin de mois')}
-                </Text>
+            {healthScore && (() => {
+              const healthReady =
+                typeof healthScore.has_sufficient_data === 'boolean'
+                  ? healthScore.has_sufficient_data
+                  : Number(healthScore.revenue_30d ?? 0) > 0 || Number(healthScore.previous_revenue ?? 0) > 0;
+              const accentColor = !healthReady
+                ? colors.textMuted
+                : healthScore.color === 'green'
+                  ? colors.success
+                  : healthScore.color === 'orange'
+                    ? colors.warning
+                    : colors.danger;
+              return (
                 <View style={{
-                  flexDirection: 'row',
+                  flex: 1,
+                  backgroundColor: colors.glass,
+                  borderRadius: 16,
+                  borderWidth: 1,
+                  borderColor: healthReady ? accentColor + '30' : colors.border,
+                  padding: 16,
                   alignItems: 'center',
-                  gap: 4,
-                  marginTop: 8,
-                  backgroundColor: (prediction.delta_vs_last_month >= 0 ? colors.success : colors.danger) + '15',
-                  paddingHorizontal: 8,
-                  paddingVertical: 3,
-                  borderRadius: 12,
                 }}>
-                  <Ionicons
-                    name={prediction.delta_vs_last_month >= 0 ? 'trending-up' : 'trending-down'}
-                    size={12}
-                    color={prediction.delta_vs_last_month >= 0 ? colors.success : colors.danger}
-                  />
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%', marginBottom: 12 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                      <Ionicons name="pulse-outline" size={16} color={accentColor} />
+                      <Text style={{ fontSize: 10, fontWeight: '800', color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 1.2 }} numberOfLines={1}>
+                        {t('dashboard.health_score', 'Santé business')}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => setInsightInfoModal('health')}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Comprendre le score Santé Business"
+                    >
+                      <Ionicons name="information-circle-outline" size={18} color={colors.textMuted} />
+                    </TouchableOpacity>
+                  </View>
                   <Text style={{
-                    fontSize: 11,
-                    fontWeight: '700',
-                    color: prediction.delta_vs_last_month >= 0 ? colors.success : colors.danger,
+                    fontSize: 32,
+                    fontWeight: '900',
+                    color: accentColor,
                   }}>
-                    {prediction.delta_vs_last_month >= 0 ? '+' : ''}{prediction.delta_vs_last_month?.toFixed(1)}%
+                    {healthReady ? healthScore.score : '—'}
+                  </Text>
+                  <Text style={{ fontSize: 10, color: colors.textMuted, fontWeight: '700', textAlign: 'center', marginTop: 2 }}>
+                    {healthReady ? '/100' : 'En attente de ventes'}
                   </Text>
                 </View>
-              </View>
-            )}
+              );
+            })()}
+            {prediction && (() => {
+              const predictionReady =
+                typeof prediction.has_sufficient_data === 'boolean'
+                  ? prediction.has_sufficient_data
+                  : Number(prediction.current_revenue ?? 0) > 0 || Number(prediction.prev_month_revenue ?? 0) > 0;
+              const hasPrevMonth =
+                prediction.has_prev_month === true ||
+                (prediction.has_prev_month === undefined && Number(prediction.prev_month_revenue ?? 0) > 0);
+              return (
+                <View style={{
+                  flex: 1,
+                  backgroundColor: colors.glass,
+                  borderRadius: 16,
+                  borderWidth: 1,
+                  borderColor: predictionReady ? colors.primary + '30' : colors.border,
+                  padding: 16,
+                  alignItems: 'center',
+                }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%', marginBottom: 12 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                      <Ionicons name="analytics-outline" size={16} color={colors.primary} />
+                      <Text style={{ fontSize: 10, fontWeight: '800', color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 1.2 }} numberOfLines={1}>
+                        {t('dashboard.monthly_prediction', 'Projection')}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => setInsightInfoModal('prediction')}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Comprendre la Projection fin de mois"
+                    >
+                      <Ionicons name="information-circle-outline" size={18} color={colors.textMuted} />
+                    </TouchableOpacity>
+                  </View>
+                  <Text style={{ fontSize: 18, fontWeight: '900', color: predictionReady ? colors.text : colors.textMuted }} numberOfLines={1}>
+                    {predictionReady ? globalFormatCurrency(prediction.projected_revenue, user?.currency) : '—'}
+                  </Text>
+                  <Text style={{ fontSize: 9, color: colors.textMuted, fontWeight: '700', marginTop: 2, textAlign: 'center' }}>
+                    {predictionReady ? t('dashboard.estimated_end_month', 'Estimé fin de mois') : 'En attente de ventes'}
+                  </Text>
+                  {predictionReady && (
+                    hasPrevMonth ? (
+                      <View style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                        marginTop: 8,
+                        backgroundColor: (prediction.delta_vs_last_month >= 0 ? colors.success : colors.danger) + '15',
+                        paddingHorizontal: 8,
+                        paddingVertical: 3,
+                        borderRadius: 12,
+                      }}>
+                        <Ionicons
+                          name={prediction.delta_vs_last_month >= 0 ? 'trending-up' : 'trending-down'}
+                          size={12}
+                          color={prediction.delta_vs_last_month >= 0 ? colors.success : colors.danger}
+                        />
+                        <Text style={{
+                          fontSize: 11,
+                          fontWeight: '700',
+                          color: prediction.delta_vs_last_month >= 0 ? colors.success : colors.danger,
+                        }}>
+                          {prediction.delta_vs_last_month >= 0 ? '+' : ''}{prediction.delta_vs_last_month?.toFixed(1)}%
+                        </Text>
+                      </View>
+                    ) : (
+                      <View style={{
+                        marginTop: 8,
+                        backgroundColor: colors.border,
+                        paddingHorizontal: 8,
+                        paddingVertical: 3,
+                        borderRadius: 12,
+                      }}>
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textMuted }}>
+                          1er mois suivi
+                        </Text>
+                      </View>
+                    )
+                  )}
+                </View>
+              );
+            })()}
           </View>
         )}
 
@@ -2331,6 +2392,127 @@ function DashboardWorkspace({ dashboardScope }: { dashboardScope: string }) {
         hiddenWidgetKeys={hiddenDashboardWidgetKeys}
       />
       <AccountSwitcherModal visible={showAccountSwitcher} onClose={() => setShowAccountSwitcher(false)} />
+      {insightInfoModal !== null && (
+        <Modal
+          visible
+          transparent
+          animationType="fade"
+          onRequestClose={() => setInsightInfoModal(null)}
+        >
+          <TouchableOpacity
+            activeOpacity={1}
+            onPress={() => setInsightInfoModal(null)}
+            style={{
+              flex: 1,
+              backgroundColor: 'rgba(0,0,0,0.6)',
+              justifyContent: 'center',
+              alignItems: 'center',
+              padding: 20,
+            }}
+          >
+            <TouchableOpacity
+              activeOpacity={1}
+              onPress={() => {}}
+              style={{
+                width: '100%',
+                maxWidth: 420,
+                backgroundColor: colors.bgMid,
+                borderRadius: 20,
+                borderWidth: 1,
+                borderColor: colors.border,
+                padding: 20,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                  <Ionicons
+                    name={insightInfoModal === 'health' ? 'pulse-outline' : 'analytics-outline'}
+                    size={20}
+                    color={insightInfoModal === 'health' ? colors.success : colors.primary}
+                  />
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: colors.text, flex: 1 }}>
+                    {insightInfoModal === 'health'
+                      ? 'Comprendre le score Santé Business'
+                      : 'Comprendre la Projection fin de mois'}
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={() => setInsightInfoModal(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                  <Ionicons name="close" size={20} color={colors.textMuted} />
+                </TouchableOpacity>
+              </View>
+
+              {insightInfoModal === 'health' ? (
+                <View style={{ gap: 10 }}>
+                  <Text style={{ fontSize: 12, color: colors.textSecondary, lineHeight: 18 }}>
+                    Note globale sur 100 calculée sur les 30 derniers jours dès vos premières ventes enregistrées :
+                  </Text>
+                  <View style={{ padding: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>1. Marge brute (sur 30 pts)</Text>
+                    <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 2, lineHeight: 17 }}>
+                      Rentabilité sur les produits vendus dont le prix d’achat est renseigné (maximum à 50 % de marge).
+                    </Text>
+                  </View>
+                  <View style={{ padding: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>2. Rotation du stock (sur 20 pts)</Text>
+                    <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 2, lineHeight: 17 }}>
+                      Vitesse d’écoulement des marchandises par rapport à la valeur d’achat du stock disponible (maximum à 2 rotations).
+                    </Text>
+                  </View>
+                  <View style={{ padding: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>3. Recouvrement clients (sur 20 pts)</Text>
+                    <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 2, lineHeight: 17 }}>
+                      Poids des crédits clients impayés face au chiffre d’affaires (20/20 sans impayé).
+                    </Text>
+                  </View>
+                  <View style={{ padding: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>4. Tendance du CA (sur 30 pts)</Text>
+                    <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 2, lineHeight: 17 }}>
+                      Évolution du chiffre d’affaires face aux 30 jours précédents (15/30 à activité stable, jusqu’à 30/30 en forte hausse).
+                    </Text>
+                  </View>
+                </View>
+              ) : (
+                <View style={{ gap: 10 }}>
+                  <Text style={{ fontSize: 12, color: colors.textSecondary, lineHeight: 18 }}>
+                    Estimation du chiffre d’affaires total que votre boutique peut atteindre d’ici la fin du mois en cours :
+                  </Text>
+                  <View style={{ padding: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>1. Rythme quotidien réel</Text>
+                    <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 2, lineHeight: 17 }}>
+                      Moyenne de ventes par jour actif depuis le début du mois (ou depuis l’ouverture de votre boutique), projetée sur les jours restants.
+                    </Text>
+                  </View>
+                  <View style={{ padding: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>2. Historique mensuel</Text>
+                    <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 2, lineHeight: 17 }}>
+                      Lorsqu’un historique existe sur les 1 ou 2 mois précédents, il lisse la projection en début de mois.
+                    </Text>
+                  </View>
+                  <View style={{ padding: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>3. Indice de confiance</Text>
+                    <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 2, lineHeight: 17 }}>
+                      Basé sur le nombre réel de jours ayant enregistré des ventes ce mois-ci et sur votre recul historique.
+                    </Text>
+                  </View>
+                </View>
+              )}
+
+              <TouchableOpacity
+                onPress={() => setInsightInfoModal(null)}
+                style={{
+                  marginTop: 16,
+                  backgroundColor: colors.primary,
+                  borderRadius: 12,
+                  paddingVertical: 10,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>Compris</Text>
+              </TouchableOpacity>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </Modal>
+      )}
       <SaleDetailModal
         sale={selectedSale}
         onClose={() => setSelectedSale(null)}

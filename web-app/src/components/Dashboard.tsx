@@ -40,6 +40,12 @@ import {
 } from 'recharts';
 import SafeResponsiveContainer from './charts/SafeResponsiveContainer';
 import KpiCard from './analytics/KpiCard';
+import BusinessInsightInfoModal, {
+    InsightInfoButton,
+    hasSufficientHealthData,
+    hasSufficientPredictionData,
+    resolveHealthComponentPoints,
+} from './analytics/BusinessInsightInfoModal';
 import { dashboard as dashboardApi, ai as aiApi, statistics as statsApi, sales as salesApi, restaurant as restaurantApi, UserFeatures } from '../services/api';
 import { useDateFormatter } from '../hooks/useDateFormatter';
 import AiSummaryModal from './AiSummaryModal';
@@ -91,6 +97,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
     const [anomalies, setAnomalies] = useState<any[]>([]);
     const [healthScore, setHealthScore] = useState<any>(null);
     const [prediction, setPrediction] = useState<any>(null);
+    const [insightInfoModal, setInsightInfoModal] = useState<'health' | 'prediction' | null>(null);
     const [contextualTips, setContextualTips] = useState<any[]>([]);
     const [nlQuery, setNlQuery] = useState('');
     const [nlResult, setNlResult] = useState<any>(null);
@@ -629,106 +636,177 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
             {!isStarterOrProPlan && !isRestaurant && (healthScore || prediction) && (
                 <div className={`grid gap-6 mb-10 ${healthScore && prediction ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1 md:grid-cols-1'}`}>
                     {/* Health Score Gauge */}
-                    {healthScore && (
-                        <div className="glass-card p-6 flex flex-col items-center bg-gradient-to-br from-emerald-500/5 to-transparent border-emerald-500/10">
-                            <div className="flex items-center gap-2 mb-4 self-start">
-                                <Activity size={18} className="text-emerald-400" />
-                                <h3 className="text-sm font-black text-white uppercase tracking-widest">
-                                    {t('dashboard.health_score', 'Santé business')}
-                                </h3>
-                            </div>
-                            {/* Circular gauge */}
-                            <div className="relative w-36 h-36 mb-4">
-                                <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
-                                    <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth="10" />
-                                    <circle
-                                        cx="60" cy="60" r="52" fill="none"
-                                        stroke={healthScore.color === 'green' ? '#10B981' : healthScore.color === 'orange' ? '#F59E0B' : '#EF4444'}
-                                        strokeWidth="10"
-                                        strokeLinecap="round"
-                                        strokeDasharray={`${(healthScore.score / 100) * 327} 327`}
+                    {healthScore && (() => {
+                        const healthReady = hasSufficientHealthData(healthScore);
+                        const gaugeStroke = !healthReady
+                            ? 'rgba(148,163,184,0.35)'
+                            : healthScore.color === 'green'
+                                ? '#10B981'
+                                : healthScore.color === 'orange'
+                                    ? '#F59E0B'
+                                    : '#EF4444';
+                        const scoreColorClass = !healthReady
+                            ? 'theme-text-muted'
+                            : healthScore.color === 'green'
+                                ? 'text-emerald-500'
+                                : healthScore.color === 'orange'
+                                    ? 'text-amber-500'
+                                    : 'text-rose-500';
+                        return (
+                            <div className="glass-card p-6 flex flex-col items-center bg-gradient-to-br from-emerald-500/5 to-transparent border-emerald-500/10">
+                                <div className="w-full flex items-center justify-between gap-2 mb-4">
+                                    <div className="flex items-center gap-2">
+                                        <Activity size={18} className="text-emerald-500" />
+                                        <h3 className="text-sm font-black theme-text uppercase tracking-widest">
+                                            {t('dashboard.health_score', 'Santé business')}
+                                        </h3>
+                                    </div>
+                                    <InsightInfoButton
+                                        accent="emerald"
+                                        label="Comprendre le calcul du score Santé Business"
+                                        onClick={() => setInsightInfoModal('health')}
                                     />
-                                </svg>
-                                <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                    <span className={`text-3xl font-black ${healthScore.color === 'green' ? 'text-emerald-400' : healthScore.color === 'orange' ? 'text-amber-400' : 'text-rose-400'}`}>
-                                        {healthScore.score}
-                                    </span>
-                                    <span className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">/100</span>
+                                </div>
+                                {/* Circular gauge */}
+                                <div className="relative w-36 h-36 mb-3">
+                                    <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
+                                        <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(148,163,184,0.18)" strokeWidth="10" />
+                                        {healthReady && (
+                                            <circle
+                                                cx="60" cy="60" r="52" fill="none"
+                                                stroke={gaugeStroke}
+                                                strokeWidth="10"
+                                                strokeLinecap="round"
+                                                strokeDasharray={`${(Math.min(Math.max(healthScore.score || 0, 0), 100) / 100) * 327} 327`}
+                                            />
+                                        )}
+                                    </svg>
+                                    <div className="absolute inset-0 flex flex-col items-center justify-center">
+                                        <span className={`text-3xl font-black ${scoreColorClass}`}>
+                                            {healthReady ? healthScore.score : '—'}
+                                        </span>
+                                        <span className="text-[10px] theme-text-muted font-bold uppercase tracking-widest">/100</span>
+                                    </div>
+                                </div>
+                                {!healthReady && (
+                                    <p className="mb-3 text-center text-xs font-semibold theme-text-muted">
+                                        En attente de vos premières ventes
+                                    </p>
+                                )}
+                                {/* Component breakdown */}
+                                <div className="w-full space-y-2">
+                                    {([
+                                        { key: 'margin', label: t('dashboard.health_margin', 'Marge'), max: 30 },
+                                        { key: 'rotation', label: t('dashboard.health_rotation', 'Rotation'), max: 20 },
+                                        { key: 'debt_recovery', label: t('dashboard.health_debt', 'Recouvrement'), max: 20 },
+                                        { key: 'trend', label: t('dashboard.health_trend', 'Tendance CA'), max: 30 },
+                                    ] as const).map(({ key, label, max }) => {
+                                        const val = resolveHealthComponentPoints(healthScore, key, max);
+                                        const pct = healthReady && max > 0 ? (val / max) * 100 : 0;
+                                        return (
+                                            <div key={key} className="flex items-center gap-3">
+                                                <span className="text-[10px] theme-text-muted font-bold uppercase tracking-wider w-24 truncate">{label}</span>
+                                                <div className="flex-1 h-1.5 bg-slate-500/15 rounded-full overflow-hidden">
+                                                    {healthReady && (
+                                                        <div
+                                                            className={`h-full rounded-full ${pct >= 70 ? 'bg-emerald-500' : pct >= 40 ? 'bg-amber-500' : 'bg-rose-500'}`}
+                                                            style={{ width: `${Math.min(pct, 100)}%` }}
+                                                        />
+                                                    )}
+                                                </div>
+                                                <span className="text-xs theme-text font-bold w-11 text-right">
+                                                    {healthReady ? `${val.toFixed(0)}/${max}` : `—/${max}`}
+                                                </span>
+                                            </div>
+                                        );
+                                    })}
                                 </div>
                             </div>
-                            {/* Component breakdown */}
-                            <div className="w-full space-y-2">
-                                {[
-                                    { key: 'margin', label: t('dashboard.health_margin', 'Marge'), max: 30 },
-                                    { key: 'rotation', label: t('dashboard.health_rotation', 'Rotation'), max: 20 },
-                                    { key: 'debt_recovery', label: t('dashboard.health_debt', 'Recouvrement'), max: 20 },
-                                    { key: 'trend', label: t('dashboard.health_trend', 'Tendance CA'), max: 30 },
-                                ].map(({ key, label, max }) => {
-                                    const val = healthScore.components?.[key] ?? 0;
-                                    const pct = max > 0 ? (val / max) * 100 : 0;
-                                    return (
-                                        <div key={key} className="flex items-center gap-3">
-                                            <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider w-24 truncate">{label}</span>
-                                            <div className="flex-1 h-1.5 bg-white/5 rounded-full overflow-hidden">
-                                                <div
-                                                    className={`h-full rounded-full ${pct >= 70 ? 'bg-emerald-500' : pct >= 40 ? 'bg-amber-500' : 'bg-rose-500'}`}
-                                                    style={{ width: `${Math.min(pct, 100)}%` }}
-                                                />
-                                            </div>
-                                            <span className="text-xs text-slate-300 font-bold w-10 text-right">{val.toFixed(0)}/{max}</span>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    )}
+                        );
+                    })()}
 
                     {/* Monthly Revenue Prediction */}
-                    {prediction && (
-                        <div className="glass-card p-6 flex flex-col bg-gradient-to-br from-violet-500/5 to-transparent border-violet-500/10">
-                            <div className="flex items-center gap-2 mb-4">
-                                <Target size={18} className="text-violet-400" />
-                                <h3 className="text-sm font-black text-white uppercase tracking-widest">
-                                    {t('dashboard.monthly_prediction', 'Projection mensuelle')}
-                                </h3>
-                            </div>
-                            <div className="flex-1 flex flex-col justify-center items-center">
-                                <span className="text-3xl font-black text-white mb-1">
-                                    {formatCurrency(prediction.projected_revenue)}
-                                </span>
-                                <span className="text-[10px] text-slate-500 font-bold uppercase tracking-widest mb-4">
-                                    {t('dashboard.estimated_end_month', 'Estimé fin de mois')}
-                                </span>
-                                {/* Progress bar current vs projected */}
-                                <div className="w-full mb-3">
-                                    <div className="flex justify-between text-[10px] text-slate-400 mb-1">
-                                        <span>{t('dashboard.current', 'Actuel')}: {formatCurrency(prediction.current_revenue)}</span>
-                                        <span>J{prediction.days_elapsed}/{prediction.days_in_month}</span>
+                    {prediction && (() => {
+                        const predictionReady = hasSufficientPredictionData(prediction);
+                        const hasPrevMonth =
+                            prediction.has_prev_month === true ||
+                            (prediction.has_prev_month === undefined && Number(prediction.prev_month_revenue ?? 0) > 0);
+                        const progressPct =
+                            predictionReady && prediction.projected_revenue > 0
+                                ? Math.min((prediction.current_revenue / prediction.projected_revenue) * 100, 100)
+                                : 0;
+                        return (
+                            <div className="glass-card p-6 flex flex-col bg-gradient-to-br from-violet-500/5 to-transparent border-violet-500/10">
+                                <div className="w-full flex items-center justify-between gap-2 mb-4">
+                                    <div className="flex items-center gap-2">
+                                        <Target size={18} className="text-violet-500" />
+                                        <h3 className="text-sm font-black theme-text uppercase tracking-widest">
+                                            {t('dashboard.monthly_prediction', 'Projection fin de mois')}
+                                        </h3>
                                     </div>
-                                    <div className="h-2 bg-white/5 rounded-full overflow-hidden">
-                                        <div
-                                            className="h-full bg-gradient-to-r from-violet-500 to-primary rounded-full"
-                                            style={{ width: `${Math.min((prediction.current_revenue / prediction.projected_revenue) * 100, 100)}%` }}
-                                        />
+                                    <InsightInfoButton
+                                        accent="violet"
+                                        label="Comprendre le calcul de la Projection fin de mois"
+                                        onClick={() => setInsightInfoModal('prediction')}
+                                    />
+                                </div>
+                                <div className="flex-1 flex flex-col justify-center items-center">
+                                    <span className={`text-3xl font-black mb-1 ${predictionReady ? 'theme-text' : 'theme-text-muted'}`}>
+                                        {predictionReady ? formatCurrency(prediction.projected_revenue) : '—'}
+                                    </span>
+                                    <span className="text-[10px] theme-text-muted font-bold uppercase tracking-widest mb-4">
+                                        {predictionReady
+                                            ? t('dashboard.estimated_end_month', 'Estimé fin de mois')
+                                            : 'En attente de vos premières ventes'}
+                                    </span>
+                                    {/* Progress bar current vs projected */}
+                                    <div className="w-full mb-3">
+                                        <div className="flex justify-between text-[10px] theme-text-muted mb-1">
+                                            <span>{t('dashboard.current', 'Actuel')} : {formatCurrency(prediction.current_revenue || 0)}</span>
+                                            <span>J{prediction.days_elapsed}/{prediction.days_in_month}</span>
+                                        </div>
+                                        <div className="h-2 bg-slate-500/15 rounded-full overflow-hidden">
+                                            {predictionReady && (
+                                                <div
+                                                    className="h-full bg-gradient-to-r from-violet-500 to-primary rounded-full"
+                                                    style={{ width: `${progressPct}%` }}
+                                                />
+                                            )}
+                                        </div>
                                     </div>
+                                    {predictionReady ? (
+                                        <>
+                                            {hasPrevMonth ? (
+                                                <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold ${
+                                                    prediction.delta_vs_last_month >= 0
+                                                        ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
+                                                        : 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
+                                                }`}>
+                                                    <TrendingUp size={14} className={prediction.delta_vs_last_month < 0 ? 'rotate-180' : ''} />
+                                                    {prediction.delta_vs_last_month >= 0 ? '+' : ''}{prediction.delta_vs_last_month.toFixed(1)}% {t('dashboard.vs_last_month', 'vs mois dernier')}
+                                                </div>
+                                            ) : (
+                                                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-500/10 theme-text-muted border theme-border">
+                                                    Premier mois d’activité suivi
+                                                </div>
+                                            )}
+                                            <span className="text-[10px] theme-text-muted mt-2 font-bold uppercase tracking-widest">
+                                                {prediction.confidence === 'high'
+                                                    ? t('dashboard.confidence_high', 'Confiance élevée')
+                                                    : prediction.confidence === 'medium'
+                                                        ? t('dashboard.confidence_medium', 'Confiance moyenne')
+                                                        : t('dashboard.confidence_low', 'Confiance faible')}
+                                            </span>
+                                        </>
+                                    ) : (
+                                        <p className="mt-1 text-center text-xs theme-text-muted max-w-xs">
+                                            Enregistrez vos premières ventes ce mois-ci pour activer l’estimation automatique de fin de mois.
+                                        </p>
+                                    )}
                                 </div>
-                                {/* Delta vs last month */}
-                                <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold ${
-                                    prediction.delta_vs_last_month >= 0
-                                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                                        : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                                }`}>
-                                    <TrendingUp size={14} className={prediction.delta_vs_last_month < 0 ? 'rotate-180' : ''} />
-                                    {prediction.delta_vs_last_month >= 0 ? '+' : ''}{prediction.delta_vs_last_month.toFixed(1)}% {t('dashboard.vs_last_month', 'vs mois dernier')}
-                                </div>
-                                <span className="text-[10px] text-slate-600 mt-2 uppercase tracking-widest">
-                                    {prediction.confidence === 'high' ? t('dashboard.confidence_high', 'Confiance élevée')
-                                        : prediction.confidence === 'medium' ? t('dashboard.confidence_medium', 'Confiance moyenne')
-                                        : t('dashboard.confidence_low', 'Confiance faible')}
-                                </span>
                             </div>
-                        </div>
-                    )}
+                        );
+                    })()}
                 </div>
             )}
 
@@ -1406,6 +1484,14 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                 isOpen={isReceiptModalOpen}
                 onClose={() => { setIsReceiptModalOpen(false); setSelectedSale(null); }}
                 sale={selectedSale}
+            />
+
+            <BusinessInsightInfoModal
+                type={insightInfoModal}
+                onClose={() => setInsightInfoModal(null)}
+                healthScore={healthScore}
+                prediction={prediction}
+                formatCurrency={formatCurrency}
             />
         </div>
     );
