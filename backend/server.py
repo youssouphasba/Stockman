@@ -8909,6 +8909,8 @@ async def send_welcome_whatsapp_once(user_doc: dict) -> None:
     try:
         if user_doc.get("is_demo") or user_doc.get("parent_user_id"):
             return
+        if not is_user_verification_complete(user_doc):
+            return
         if not is_billable_owner_doc(user_doc) and user_doc.get("role") != "supplier":
             return
         profile = activation_emails.business_profile(user_doc)
@@ -25628,8 +25630,6 @@ async def register(request: Request, user_data: UserCreate, response: Response):
                 phone=user_data.phone,
             )
             user_doc["whatsapp_consent"] = consent
-            if signup_assessment["decision"] == "allow":
-                schedule_welcome_whatsapp(user_doc)
 
         # Log registration activity
         log_user = await build_user_from_doc(user_doc)
