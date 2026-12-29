@@ -5183,6 +5183,7 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=8)
     name: str
+    store_name: Optional[str] = Field(default=None, max_length=100)
     phone: Optional[str] = None
     role: str = "shopkeeper"  # "shopkeeper", "staff", "supplier"
     permissions: Dict[str, str] = {}
