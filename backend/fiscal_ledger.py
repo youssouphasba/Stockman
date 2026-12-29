@@ -690,6 +690,79 @@ async def record_event(
         return event_doc
 
 
+async def _insert_many_safe(collection, docs: List[Dict[str, Any]]) -> None:
+    """Insère un lot de documents en une requête MongoDB (repli sur insert_one si collection simulée)."""
+    if not docs:
+        return
+    if len(docs) == 1 or not hasattr(collection, "insert_many"):
+        for doc in docs:
+            await collection.insert_one(dict(doc))
+        return
+    await collection.insert_many([dict(doc) for doc in docs])
+
+
+async def record_events_batch(
+    db,
+    owner_id: str,
+    store_id: Optional[str],
+    events: List[Dict[str, Any]],
+    *,
+    timezone_name: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """Inscrit un lot d'événements chaînés et signés dans le JET en un seul verrou et un seul lot MongoDB."""
+    if not events:
+        return []
+    sid = normalize_store_id(store_id)
+    async with _acquire_distributed_lock(db.fiscal_event_counters, owner_id, sid, "events", timezone_name):
+        counter = await db.fiscal_event_counters.find_one({"owner_id": owner_id, "store_id": sid}) or {}
+        zone_name = counter.get("timezone") or timezone_name or "UTC"
+        zone = _zone(zone_name)
+        seq = int(counter.get("seq") or 0)
+        prev_hash: Optional[str] = None
+        if seq > 0:
+            previous = await db.fiscal_events.find_one(
+                {"owner_id": owner_id, "store_id": sid, "seq": seq},
+                {"_id": 0, "hash": 1},
+            )
+            if not previous:
+                raise FiscalLedgerError(f"Chaînage du journal des événements rompu avant le n° {seq + 1}.")
+            prev_hash = previous.get("hash")
+
+        recorded_now = _iso(datetime.now(timezone.utc))
+        created_docs: List[Dict[str, Any]] = []
+        for item in events:
+            seq += 1
+            moment = _as_utc(item.get("occurred_at") or datetime.now(timezone.utc))
+            event_doc: Dict[str, Any] = {
+                "version": LEDGER_VERSION,
+                "owner_id": owner_id,
+                "store_id": sid,
+                "seq": seq,
+                "event_code": str(item.get("event_code") or "").strip().upper(),
+                "category": str(item.get("category") or "fiscal").strip().lower(),
+                "description": str(item.get("description") or "").strip()[:500],
+                "occurred_at": _iso(moment),
+                "recorded_at": recorded_now,
+                "day": moment.astimezone(zone).strftime("%Y-%m-%d"),
+                "timezone": zone_name,
+                "actor_id": item.get("actor_id"),
+                "actor_name": item.get("actor_name"),
+                "details": item.get("details") or {},
+                "prev_hash": prev_hash,
+            }
+            _seal(event_doc)
+            prev_hash = event_doc["hash"]
+            created_docs.append(event_doc)
+
+        await _insert_many_safe(db.fiscal_events, created_docs)
+        await db.fiscal_event_counters.update_one(
+            {"owner_id": owner_id, "store_id": sid},
+            {"$set": {"seq": seq, "timezone": zone_name, "version": LEDGER_VERSION}},
+            upsert=True,
+        )
+        return created_docs
+
+
 async def list_events(db, owner_id: str, store_id: Optional[str], limit: int = 100) -> List[Dict[str, Any]]:
     sid = normalize_store_id(store_id)
     capped = max(1, min(int(limit or 100), 500))
@@ -1394,6 +1467,9 @@ async def ensure_closures(
         first_day = min(candidate_dates)
 
         created = 0
+        new_closures: List[Dict[str, Any]] = []
+        pending_events: List[Dict[str, Any]] = []
+        closed_at_iso = _iso(datetime.now(timezone.utc))
         for period_type in PERIOD_TYPES:
             current_key = _period_key(period_type, today_str)
             grouped: Dict[str, List[Dict[str, Any]]] = {}
@@ -1451,7 +1527,7 @@ async def ensure_closures(
                     "period_type": period_type,
                     "period_key": key,
                     "timezone": zone_name,
-                    "closed_at": _iso(datetime.now(timezone.utc)),
+                    "closed_at": closed_at_iso,
                     "zero_activity": zero_activity,
                     "entries_count": len(period_entries),
                     "first_seq": period_entries[0]["seq"] if period_entries else last_known_seq,
@@ -1467,15 +1543,18 @@ async def ensure_closures(
                     "prev_hash": previous_hash,
                 }
                 _seal(closure)
-                await db.fiscal_closures.insert_one(dict(closure))
+                new_closures.append(closure)
                 previous_hash = closure["hash"]
                 created += 1
-                await record_event(
-                    db, owner_id, sid, EVENT_PERIOD_CLOSURE,
-                    f"Clôture {period_type} {key}" + (" (aucun mouvement — zéro)" if zero_activity else f" ({len(period_entries)} écriture(s))"),
-                    details={"period_type": period_type, "period_key": key, "zero_activity": zero_activity, "hash": closure["hash"]},
-                    timezone_name=zone_name,
-                )
+                pending_events.append({
+                    "event_code": EVENT_PERIOD_CLOSURE,
+                    "description": f"Clôture {period_type} {key}" + (" (aucun mouvement — zéro)" if zero_activity else f" ({len(period_entries)} écriture(s))"),
+                    "details": {"period_type": period_type, "period_key": key, "zero_activity": zero_activity, "hash": closure["hash"]},
+                })
+
+        if new_closures:
+            await _insert_many_safe(db.fiscal_closures, new_closures)
+            await record_events_batch(db, owner_id, sid, pending_events, timezone_name=zone_name)
 
         await db.fiscal_counters.update_one(
             {"owner_id": owner_id, "store_id": sid},
