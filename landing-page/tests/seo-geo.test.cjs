@@ -59,7 +59,7 @@ const prerender = fs.readFileSync(path.join(root, 'scripts', 'prerender-seo.mjs'
 const vercel = fs.readFileSync(path.join(root, 'vercel.json'), 'utf8');
 const sitemapPaths = [...sitemap.matchAll(/<loc>https:\/\/stockman\.pro([^<]*)<\/loc>/g)]
   .map((match) => match[1] || '/');
-assert.strictEqual(sitemapPaths.length, 24);
+assert.strictEqual(sitemapPaths.length, 25);
 for (const routePath of sitemapPaths) {
   if (routePath === '/') continue;
   assert.ok(
@@ -76,5 +76,13 @@ for (const privatePath of ['/admin-leads', '/invite/supplier', '/delete-account'
   assert.ok(!sitemap.includes(privatePath), `${privatePath} dans le sitemap`);
 }
 assert.ok(prerender.includes("robots: 'noindex, nofollow'"), 'noindex privé absent du prérendu');
+
+// Page Sénégal : indexable, dans le sitemap, lien réservé au Sénégal.
+assert.ok(sitemap.includes('/logiciel-de-caisse-senegal'), 'page Sénégal absente du sitemap');
+assert.ok(llms.includes('/logiciel-de-caisse-senegal'), 'page Sénégal absente du llms.txt');
+assert.ok(prerender.includes("path: '/logiciel-de-caisse-senegal'"), 'page Sénégal absente du prérendu');
+const chrome = fs.readFileSync(path.join(root, 'src', 'components', 'SiteChrome.tsx'), 'utf8');
+assert.ok(chrome.includes("=== 'SN'"), 'lien Sénégal non réservé au Sénégal');
+assert.ok(chrome.includes('detectBrowserCountryCode'), 'détection pays existante non réutilisée');
 
 console.log('seo-geo: OK');

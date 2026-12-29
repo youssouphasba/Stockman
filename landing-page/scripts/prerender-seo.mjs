@@ -214,6 +214,48 @@ const routes = [
     };
   }),
   {
+    // Page Sénégal indexable à son URL ; son lien dans le site n'apparaît
+    // que pour un visiteur détecté au Sénégal (SiteChrome, détection pays).
+    path: '/logiciel-de-caisse-senegal',
+    title: `${fr.senegal_pos.seo_title} | Stockman`,
+    description: fr.senegal_pos.seo_desc,
+    h1: fr.senegal_pos.h1,
+    image: `${SITE}/assets/screenshots/senegal-caisse.jpg`,
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@graph': [
+        { '@type': 'SoftwareApplication', name: 'Stockman',
+          applicationCategory: 'BusinessApplication', operatingSystem: 'iOS, Android, Web',
+          url: `${SITE}/logiciel-de-caisse-senegal`, description: fr.senegal_pos.seo_desc,
+          inLanguage: 'fr',
+          offers: [
+            { '@type': 'Offer', name: 'Starter Sénégal', price: '2500', priceCurrency: 'XOF' },
+            { '@type': 'Offer', name: 'Pro Sénégal', price: '4900', priceCurrency: 'XOF' },
+            { '@type': 'Offer', name: 'Enterprise Sénégal', price: '9900', priceCurrency: 'XOF' },
+          ] },
+        { '@type': 'FAQPage', url: `${SITE}/logiciel-de-caisse-senegal`, inLanguage: 'fr',
+          mainEntity: [1, 2, 3, 4, 5].map((i) => ({
+            '@type': 'Question', name: fr.senegal_pos[`q${i}`],
+            acceptedAnswer: { '@type': 'Answer', text: fr.senegal_pos[`a${i}`] },
+          })) },
+        breadcrumb(fr.senegal_pos.nav_label, '/logiciel-de-caisse-senegal'),
+      ],
+    },
+    body:
+      para(fr.senegal_pos.subtitle) + para(fr.senegal_pos.trial_note) +
+      section(fr.senegal_pos.utility_title, para(fr.senegal_pos.utility_intro) +
+        [1, 2, 3, 4].map((i) =>
+          `<h3>${esc(fr.senegal_pos[`u${i}_title`])}</h3>${para(fr.senegal_pos[`u${i}_desc`])}`).join('')) +
+      section(fr.senegal_pos.criteria_title, para(fr.senegal_pos.criteria_intro) +
+        [1, 2, 3, 4, 5, 6].map((i) =>
+          `<h3>${esc(fr.senegal_pos[`c${i}_title`])}</h3>${para(fr.senegal_pos[`c${i}_desc`])}`).join('')) +
+      section(fr.senegal_pos.best_title, para(fr.senegal_pos.best_text)) +
+      section(fr.senegal_pos.pricing_title, para(fr.senegal_pos.pricing_text)) +
+      section(fr.senegal_pos.faq_title, [1, 2, 3, 4, 5].map((i) =>
+        `<h3>${esc(fr.senegal_pos[`q${i}`])}</h3>${para(fr.senegal_pos[`a${i}`])}`).join('')) +
+      `<p><a href="/pos">${esc(fr.senegal_pos.related_pos)}</a> · <a href="/products">${esc(fr.senegal_pos.related_products)}</a> · <a href="/clients">${esc(fr.senegal_pos.related_clients)}</a> · <a href="/blog">${esc(fr.senegal_pos.related_blog)}</a></p>`,
+  },
+  {
     path: '/about',
     title: `${fr.about.seo_title} | Stockman`,
     description: fr.about.seo_desc,

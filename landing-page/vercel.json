@@ -228,6 +228,14 @@
       "destination": "/delete-account/index.html"
     },
     {
+      "source": "/logiciel-de-caisse-senegal",
+      "destination": "/logiciel-de-caisse-senegal/index.html"
+    },
+    {
+      "source": "/logiciel-de-caisse-senegal/",
+      "destination": "/logiciel-de-caisse-senegal/index.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

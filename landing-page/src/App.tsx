@@ -17,6 +17,7 @@ import BusinessTypesPage from './BusinessTypesPage';
 import DemoSelectorPage from './DemoSelectorPage';
 import SupplierInvite from './SupplierInvite';
 import NewLanding from './NewLanding';
+import SenegalPosPage from './SenegalPosPage';
 
 import CookieBanner from './components/CookieBanner';
 import WhatsAppButton from './components/WhatsAppButton';
@@ -56,6 +57,7 @@ function App() {
             <Route path="/delete-account" element={<DeleteAccount />} />
             <Route path="/invite/supplier" element={<SupplierInvite />} />
             <Route path="/app" element={<AppDownload />} />
+            <Route path="/logiciel-de-caisse-senegal" element={<SenegalPosPage />} />
             <Route
               path="/dashboard"
               element={<FeaturePage featureKey="dashboard" icon="Dashboard" galleryKeys={["kpi", "stats", "charts", "analysis", "history"]} />}
