@@ -68,6 +68,32 @@ const faqPage = (pairs, path) => ({
   ],
 });
 
+// Description meta : phrase complète d'au plus 155 caractères. On garde les
+// phrases entières qui tiennent ; à défaut, on coupe au dernier mot entier.
+const metaDescription = (text, max = 155) => {
+  const clean = String(text).replace(/\s+/g, ' ').trim();
+  if (clean.length <= max) return clean;
+  const sentences = clean.match(/[^.!?]+[.!?]+/g) || [];
+  let kept = '';
+  for (const sentence of sentences) {
+    const next = kept ? `${kept} ${sentence.trim()}` : sentence.trim();
+    if (next.length > max) break;
+    kept = next;
+  }
+  if (kept.length >= 120) return kept;
+  if (kept) {
+    const rest = clean.slice(kept.length).trim();
+    const room = max - kept.length - 2;
+    if (room > 20) {
+      const cut = rest.slice(0, room);
+      return `${kept} ${cut.slice(0, cut.lastIndexOf(' ')).trimEnd().replace(/[,;:]+$/, '')}…`;
+    }
+    return kept;
+  }
+  const cut = clean.slice(0, max - 1);
+  return `${cut.slice(0, cut.lastIndexOf(' ')).trimEnd().replace(/[,;:]+$/, '')}…`;
+};
+
 const section = (title, body) => `<section><h2>${esc(title)}</h2>${body}</section>`;
 const para = (text) => `<p>${esc(text)}</p>`;
 const list = (items) => `<ul>${items.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>`;
@@ -177,7 +203,7 @@ const routes = [
     return {
       path: `/${key}`,
       title: `${feature.title} | Stockman`,
-      description: `${feature.subtitle}. ${feature.description}`.slice(0, 160).trim(),
+      description: metaDescription(`${feature.subtitle}. ${feature.description}`),
       h1: feature.title,
       image: featureScreenshots[key] ? `${SITE}${featureScreenshots[key]}` : undefined,
       jsonLd: webPage(`${feature.title} - Stockman`, `/${key}`, feature.description),

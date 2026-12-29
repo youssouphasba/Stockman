@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { notFound, redirect } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import StorefrontClient from './StorefrontClient';
 import { fetchShopBySlug, requestLanguage, requestOrigin, shopJsonLd, shopMetadata } from '../../../storefront/server';
 
@@ -17,8 +17,8 @@ export default async function ShopPage({ params }: PageProps) {
   const [payload, origin] = await Promise.all([fetchShopBySlug(slug), requestOrigin()]);
   // Boutique inconnue ou hors ligne : vraie page introuvable, pas une page vide référencée.
   if (!payload?.site?.slug) notFound();
-  // Ancien préfixe : redirection temporaire vers la nouvelle adresse pendant 90 jours.
-  if (payload.site.slug !== slug) redirect(payload.site.base_url);
+  // Ancien préfixe : redirection permanente (308) vers la nouvelle adresse.
+  if (payload.site.slug !== slug) permanentRedirect(payload.site.base_url);
   const jsonLd = shopJsonLd(payload, origin, await requestLanguage());
   return (
     <>

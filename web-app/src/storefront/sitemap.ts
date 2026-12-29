@@ -18,7 +18,7 @@ function escapeXml(value: string) {
 
 async function getJson<T>(path: string): Promise<T | null> {
     try {
-        const response = await fetch(`${API_BASE_URL}${path}`, { next: { revalidate: 3600 } });
+        const response = await fetch(`${API_BASE_URL}${path}`, { cache: 'no-store' });
         return response.ok ? ((await response.json()) as T) : null;
     } catch {
         return null;
@@ -117,6 +117,15 @@ async function publicSiteCollectionsPolicies(query: string) {
 export async function shopSitemapResponse(query: string, base: string) {
     const payload = await getJson<SitemapPayload>(`/api/public/ecommerce/_sitemap?${query}`);
     if (!payload?.site) return notFoundXml();
+    // Ancien préfixe d'une boutique renommée : redirection permanente vers le
+    // plan de la nouvelle adresse, pour que Google remplace l'ancien sitemap.
+    const requestedSlug = new URLSearchParams(query).get('slug');
+    if (requestedSlug && payload.site.slug && payload.site.slug !== requestedSlug && payload.site.base_url) {
+        return new Response(null, {
+            status: 308,
+            headers: { Location: `${payload.site.base_url.replace(/\/$/, '')}/sitemap.xml`, 'Cache-Control': 'public, max-age=0, s-maxage=60, must-revalidate' },
+        });
+    }
     if ((payload.collections === undefined && payload.site.collections === undefined)
         || (payload.policies === undefined && payload.site.policies === undefined)) {
         const site = await publicSiteCollectionsPolicies(query);

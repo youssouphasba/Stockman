@@ -158,6 +158,37 @@ test('robots app autorise sitemap et robots malgré Disallow final', () => {
   assert.match(robots, /'Allow: \/sitemap\.xml'/);
 });
 
+test('boutique désactivée ou renommée : lecture fraîche, 308, robots fermé', () => {
+  // Aucun cache sur la lecture publique : désactivation et renommage immédiats.
+  assert.match(read('web-app/src/storefront/server.ts'), /cache: 'no-store'/);
+  assert.doesNotMatch(read('web-app/src/storefront/server.ts'), /revalidate: REVALIDATE_SECONDS/);
+  assert.match(read('web-app/src/storefront/sitemap.ts'), /cache: 'no-store'/);
+  // Ancien préfixe : redirection permanente 308 partout, sitemap compris.
+  for (const file of [
+    'web-app/src/app/page.tsx',
+    'web-app/src/app/produit/[productId]/page.tsx',
+    'web-app/src/app/shop/[slug]/page.tsx',
+    'web-app/src/app/shop/[slug]/produit/[productId]/page.tsx',
+    'web-app/src/storefront/collectionPolicyRoutes.tsx',
+  ]) {
+    assert.match(read(file), /permanentRedirect/, file);
+  }
+  assert.match(read('web-app/src/storefront/sitemap.ts'), /status: 308/);
+  // Robots d'une boutique désactivée/introuvable : tout fermé, aucun sitemap.
+  const robots = read('web-app/src/app/seo/robots/route.ts');
+  assert.match(robots, /shopIsOffline/);
+  assert.match(robots, /'Disallow: \/panier'/);
+  assert.match(robots, /'Disallow: \/commande'/);
+  assert.match(robots, /'Disallow: \/compte'/);
+});
+
+test('descriptions landing jamais coupées en plein mot', () => {
+  assert.doesNotMatch(read('landing-page/scripts/prerender-seo.mjs'), /slice\(0, 160\)/);
+  assert.doesNotMatch(read('landing-page/src/FeaturePage.tsx'), /slice\(0, 160\)/);
+  assert.match(read('landing-page/scripts/prerender-seo.mjs'), /metaDescription/);
+  assert.match(read('landing-page/src/FeaturePage.tsx'), /metaDescription/);
+});
+
 test('lastmod boutique normalisé avec fuseau horaire', () => {
   const sitemap = read('web-app/src/storefront/sitemap.ts');
   assert.match(sitemap, /withZone/);

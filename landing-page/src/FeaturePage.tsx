@@ -6,6 +6,32 @@ import { SiteFooter, SiteHeader } from './components/SiteChrome';
 import { ENTERPRISE_SIGNUP_URL, LANDING_KEYWORDS } from './data/marketing';
 import './App.css';
 
+// Description meta : phrase complète d'au plus 155 caractères, jamais coupée
+// en plein mot (même règle que le prérendu SEO de scripts/prerender-seo.mjs).
+const metaDescription = (text: string, max = 155): string => {
+    const clean = text.replace(/\s+/g, ' ').trim();
+    if (clean.length <= max) return clean;
+    const sentences = clean.match(/[^.!?]+[.!?]+/g) || [];
+    let kept = '';
+    for (const sentence of sentences) {
+        const next = kept ? `${kept} ${sentence.trim()}` : sentence.trim();
+        if (next.length > max) break;
+        kept = next;
+    }
+    if (kept.length >= 120) return kept;
+    if (kept) {
+        const rest = clean.slice(kept.length).trim();
+        const room = max - kept.length - 2;
+        if (room > 20) {
+            const cut = rest.slice(0, room);
+            return `${kept} ${cut.slice(0, cut.lastIndexOf(' ')).trimEnd().replace(/[,;:]+$/, '')}…`;
+        }
+        return kept;
+    }
+    const cut = clean.slice(0, max - 1);
+    return `${cut.slice(0, cut.lastIndexOf(' ')).trimEnd().replace(/[,;:]+$/, '')}…`;
+};
+
 interface FeaturePageProps {
     featureKey: string;
     icon: string;
@@ -37,7 +63,7 @@ const FeaturePage: React.FC<FeaturePageProps> = ({ featureKey, icon, screenshot,
         <div className="landing-page feature-page">
             <SEO
                 title={title}
-                description={`${subtitle}. ${description}`.slice(0, 160).trim()}
+                description={metaDescription(`${subtitle}. ${description}`)}
                 url={canonicalUrl}
                 image={screenshot ? `https://stockman.pro${screenshot}` : undefined}
                 keywords={[...LANDING_KEYWORDS, title, subtitle]}
@@ -48,7 +74,7 @@ const FeaturePage: React.FC<FeaturePageProps> = ({ featureKey, icon, screenshot,
                     applicationCategory: 'BusinessApplication',
                     operatingSystem: 'iOS, Android, Web',
                     url: canonicalUrl,
-                    description: `${subtitle}. ${description}`.slice(0, 160).trim(),
+                    description: metaDescription(`${subtitle}. ${description}`),
                 }}
             />
 
