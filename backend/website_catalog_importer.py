@@ -1411,7 +1411,7 @@ async def _extract_via_sitemap_and_html(
 async def extract_website_catalog(
     raw_url: str,
     *,
-    default_in_stock_qty: float = 1.0,
+    default_in_stock_qty: float = 0.0,
     default_out_of_stock_qty: float = 0.0,
     max_products: int = 2000,
     progress_cb: Optional[ProgressCallback] = None,

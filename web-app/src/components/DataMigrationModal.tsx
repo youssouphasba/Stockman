@@ -172,7 +172,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
     // Import automatique depuis un site web externe
     const [showWebsitePanel, setShowWebsitePanel] = useState(false);
     const [websiteUrl, setWebsiteUrl] = useState('');
-    const [websiteDefaultQty, setWebsiteDefaultQty] = useState('1');
+    const [websiteDefaultQty, setWebsiteDefaultQty] = useState('0');
     const [websiteCreateCollections, setWebsiteCreateCollections] = useState(true);
     const [websitePreserveStock, setWebsitePreserveStock] = useState(true);
     const [websiteOwnerConfirmed, setWebsiteOwnerConfirmed] = useState(false);
@@ -253,7 +253,7 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
         setFreeText('');
         setShowWebsitePanel(initialMode === 'website' && !adminTarget);
         setWebsiteUrl(initialWebsiteUrl || '');
-        setWebsiteDefaultQty('1');
+        setWebsiteDefaultQty('0');
         setWebsiteCreateCollections(true);
         setWebsitePreserveStock(true);
         setWebsiteOwnerConfirmed(false);
@@ -535,8 +535,8 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
             return;
         }
         const trimmedQty = websiteDefaultQty.trim().replace(',', '.');
-        const parsedQty = trimmedQty === '' ? 1 : Number(trimmedQty);
-        const defaultQty = Number.isFinite(parsedQty) && parsedQty >= 0 ? parsedQty : 1;
+        const parsedQty = trimmedQty === '' ? 0 : Number(trimmedQty);
+        const defaultQty = Number.isFinite(parsedQty) && parsedQty >= 0 ? parsedQty : 0;
         setWebsiteStarting(true);
         setWebsiteError(null);
         setWebsiteBlocked(false);
@@ -824,8 +824,8 @@ export default function DataMigrationModal({ isOpen, onClose, onImported, initia
                 {trWeb('web_text.la_plupart_des_sites_ne_publient_6cf665', 'La plupart des sites ne publient pas les quantités exactes. Les articles indiqués « en stock » recevront cette quantité initiale (ajustable avant l’import ou en inventaire).')}
             </p>
             {websiteDefaultQty.trim() === '0' && (
-                <p className="text-[11px] font-semibold leading-4 text-amber-300">
-                    Avec 0, tous les produits seront importés en rupture de stock (et masqués par défaut sur votre boutique en ligne).
+                <p className="text-[11px] leading-4 text-slate-300">
+                    Les produits seront importés avec un stock à 0 : vous pourrez saisir votre stock réel par produit ou par variante.
                 </p>
             )}
             <div className="space-y-2 text-xs text-slate-200">

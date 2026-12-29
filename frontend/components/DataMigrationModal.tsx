@@ -184,7 +184,7 @@ export default function DataMigrationModal({ visible, onClose, onImported, initi
   // Import automatique depuis un site web externe
   const [showWebsitePanel, setShowWebsitePanel] = useState(false);
   const [websiteUrl, setWebsiteUrl] = useState('');
-  const [websiteDefaultQty, setWebsiteDefaultQty] = useState('1');
+  const [websiteDefaultQty, setWebsiteDefaultQty] = useState('0');
   const [websiteCreateCollections, setWebsiteCreateCollections] = useState(true);
   const [websitePreserveStock, setWebsitePreserveStock] = useState(true);
   const [websiteOwnerConfirmed, setWebsiteOwnerConfirmed] = useState(false);
@@ -270,7 +270,7 @@ export default function DataMigrationModal({ visible, onClose, onImported, initi
     setFreeText('');
     setShowWebsitePanel(initialMode === 'website');
     setWebsiteUrl(initialWebsiteUrl || '');
-    setWebsiteDefaultQty('1');
+    setWebsiteDefaultQty('0');
     setWebsiteCreateCollections(true);
     setWebsitePreserveStock(true);
     setWebsiteOwnerConfirmed(false);
@@ -602,8 +602,8 @@ export default function DataMigrationModal({ visible, onClose, onImported, initi
       return;
     }
     const trimmedQty = websiteDefaultQty.trim().replace(',', '.');
-    const parsedQty = trimmedQty === '' ? 1 : Number(trimmedQty);
-    const defaultQty = Number.isFinite(parsedQty) && parsedQty >= 0 ? parsedQty : 1;
+    const parsedQty = trimmedQty === '' ? 0 : Number(trimmedQty);
+    const defaultQty = Number.isFinite(parsedQty) && parsedQty >= 0 ? parsedQty : 0;
     setWebsiteStarting(true);
     setWebsiteError(null);
     setWebsiteBlocked(false);
@@ -912,7 +912,7 @@ export default function DataMigrationModal({ visible, onClose, onImported, initi
           style={styles.editorInput}
           value={websiteDefaultQty}
           onChangeText={setWebsiteDefaultQty}
-          placeholder="1"
+          placeholder="0"
           placeholderTextColor={colors.textMuted}
           keyboardType="numeric"
         />
@@ -920,8 +920,8 @@ export default function DataMigrationModal({ visible, onClose, onImported, initi
           La plupart des sites ne publient pas les quantités exactes. Vous pourrez ajuster chaque quantité avant l’import.
         </Text>
         {websiteDefaultQty.trim() === '0' && (
-          <Text style={[styles.meta, { color: colors.warning, fontWeight: '600' }]}>
-            Avec 0, tous les produits seront importés en rupture de stock (et masqués par défaut sur votre boutique en ligne).
+          <Text style={styles.meta}>
+            Les produits seront importés avec un stock à 0 : vous pourrez saisir votre stock réel par produit ou par variante.
           </Text>
         )}
       </View>

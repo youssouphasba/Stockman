@@ -11724,7 +11724,7 @@ class MigrationTextAnalyzeRequest(BaseModel):
 
 class MigrationWebsiteAnalyzeRequest(BaseModel):
     url: str = Field(..., min_length=3, max_length=500)
-    default_in_stock_qty: float = Field(default=1.0, ge=0.0, le=1000000.0)
+    default_in_stock_qty: float = Field(default=0.0, ge=0.0, le=1000000.0)
     default_out_of_stock_qty: float = Field(default=0.0, ge=0.0, le=1000000.0)
     create_collections: bool = True
     preserve_stock_on_update: bool = True
@@ -11980,7 +11980,7 @@ async def _maybe_schedule_signup_website_import(
 
     req = MigrationWebsiteAnalyzeRequest(
         url=normalized_url,
-        default_in_stock_qty=1.0,
+        default_in_stock_qty=0.0,
         default_out_of_stock_qty=0.0,
         create_collections=True,
         preserve_stock_on_update=True,
@@ -31813,7 +31813,7 @@ async def update_product(product_id: str, prod_data: ProductUpdate, user: User =
                 if incoming_purchase_price > 0:
                     stock_in_purchase_price = incoming_purchase_price
                 update_dict["purchase_price"] = current_purchase_price
-            elif current_quantity > 1e-9:
+            elif current_quantity > 1e-9 and current_purchase_price > 1e-9:
                 raise HTTPException(status_code=400, detail="purchase_price_locked_use_stock_in")
 
     normalized_update = normalize_product_measurement_fields({**current_product, **update_dict})

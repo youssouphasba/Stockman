@@ -280,7 +280,8 @@ export default function Inventory() {
     // Le sens change (ou la quantité revient à l'identique) : la raison choisie ne vaut plus.
     useEffect(() => { setFormStockChangeKind(null); }, [formStockDirection, editingProduct?.product_id]);
     const isFormZeroStock = Boolean(editingProduct && (Number(editingProduct.quantity) || 0) <= 1e-9);
-    const canEditFormPurchasePrice = !editingProduct || formStockDirection === 'in' || isFormZeroStock;
+    const isFormZeroPurchasePrice = Boolean(editingProduct && (Number(editingProduct.purchase_price) || 0) <= 1e-9);
+    const canEditFormPurchasePrice = !editingProduct || formStockDirection === 'in' || isFormZeroStock || isFormZeroPurchasePrice;
     const editFormWacPreview = useMemo(() => {
         if (!editingProduct || formStockDirection !== 'in' || formStockDelta <= 1e-9) return null;
         const currentQty = Number(editingProduct.quantity || 0);
@@ -3544,18 +3545,29 @@ export default function Inventory() {
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-300">{editingProduct ? trWeb('web_text.stock_bcecf4', 'Stock') : 'Stock initial'}</label>
+                                    <label className="block text-sm font-medium text-slate-300">
+                                        {form.has_variants
+                                            ? 'Stock total (somme des variantes)'
+                                            : (editingProduct ? trWeb('web_text.stock_bcecf4', 'Stock') : 'Stock initial')}
+                                    </label>
                                     <input
                                         type="number"
                                         step={String(isDiscreteUnitProduct(form) ? 1 : getInputStep(form))}
                                         value={form.quantity}
+                                        readOnly={Boolean(form.has_variants)}
+                                        disabled={Boolean(form.has_variants)}
                                         onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })}
                                         onBlur={() => {
                                             // Saisie terminée : si le stock a changé, on demande aussitôt pourquoi.
                                             if (formStockDirection && !formStockChangeKind) setShowStockReasonDialog(true);
                                         }}
-                                        className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-white outline-none focus:border-primary/50"
+                                        className={`w-full border border-white/10 rounded-lg px-4 py-2 outline-none ${form.has_variants ? 'bg-white/10 text-slate-300 cursor-not-allowed' : 'bg-white/5 text-white focus:border-primary/50'}`}
                                     />
+                                    {form.has_variants && (
+                                        <p className="mt-1 text-[11px] text-slate-400">
+                                            Modifiez le stock de chaque variante dans la section Variantes ci-dessous.
+                                        </p>
+                                    )}
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-slate-300">{trWeb('web_text.unite_de_prix_stock_194247', 'Unité de prix / stock')}</label>

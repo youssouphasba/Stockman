@@ -939,7 +939,8 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
   // Le sens change (ou la quantité revient à l'identique) : la raison choisie ne vaut plus.
   useEffect(() => { setFormStockChangeKind(null); }, [formStockDirection, editingProduct?.product_id]);
   const isFormZeroStock = Boolean(editingProduct && (Number(editingProduct.quantity) || 0) <= 1e-9);
-  const canEditFormPurchasePrice = !editingProduct || formStockDirection === 'in' || isFormZeroStock;
+  const isFormZeroPurchasePrice = Boolean(editingProduct && (Number(editingProduct.purchase_price) || 0) <= 1e-9);
+  const canEditFormPurchasePrice = !editingProduct || formStockDirection === 'in' || isFormZeroStock || isFormZeroPurchasePrice;
   const editFormWacPreview = useMemo(() => {
     if (!editingProduct || formStockDirection !== 'in' || formStockDelta <= 1e-9) return null;
     const currentQty = Number(editingProduct.quantity || 0);
@@ -5638,9 +5639,11 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                   <View style={styles.formHalf}>
                     <GuideTarget id="product.quantity" value={formQuantity} scrollRef={productFormScrollRef}>
                       <FormField
-                        label={t('products.field_quantity')}
+                        label={formHasVariants ? 'Stock total (variantes)' : t('products.field_quantity')}
                         value={formQuantity}
                         onChangeText={setFormQuantity}
+                        editable={!formHasVariants}
+                        helperText={formHasVariants ? 'Géré par variante ci-dessous.' : undefined}
                         onEndEditing={() => {
                           // Saisie terminée : si le stock a changé, on demande aussitôt pourquoi.
                           if (formStockDirection && !formStockChangeKind) setShowStockReasonModal(true);
