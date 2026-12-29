@@ -2118,7 +2118,7 @@
         },
         "f3": {
           "t": "Transfert, fusion & hors-ligne",
-          "d": "Transférez ou fusionnez plusieurs tables (commandes et couverts regroupés), même sans connexion grâce à la synchronisation automatique."
+          "d": "Transférez ou fusionnez plusieurs tables (commandes et couverts regroupés), sans internet."
         }
       },
       "restaurantReservations": {
@@ -6588,7 +6588,7 @@
       },
       "s8": {
         "t": "Reçu Digital",
-        "d": "Après validation, le ticket local reste visible même hors ligne. L'impression utilise une mise en page dédiée pour garder un rendu propre sur le web."
+        "d": "Après validation, le ticket local reste visible sans internet. L'impression utilise une mise en page dédiée pour garder un rendu propre sur le web."
       }
     },
     "accounting": {

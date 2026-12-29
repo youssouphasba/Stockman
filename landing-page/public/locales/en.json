@@ -1010,7 +1010,7 @@
     },
     "seo": {
       "home_title": "Stockman - Master your store, inventory, sales and online shop",
-      "home_desc": "Stockman manages inventory, sales, customers and credit—even offline—with a free online store included. Free trial, no credit card required.",
+      "home_desc": "Stockman manages inventory, sales, customers and credit, works without internet, with a free online store included. Free trial, no credit card required.",
       "features_title": "Stockman Features - Inventory, POS, Invoicing, Restaurant & AI",
       "features_desc": "Discover all Stockman features: inventory management, offline POS, customer credit, accounting, restaurant mode and online store.",
       "site_title": "Your free e-commerce store included - Stockman templates by industry",
@@ -1023,7 +1023,7 @@
     "hero": {
       "eyebrow": "Retail & Restaurant Management",
       "title": "Master your business.",
-      "subtitle": "Inventory, sales, customers and credit—even offline. Your online store is included too.",
+      "subtitle": "Inventory, sales, customers and credit. Works without internet. Your online store is included too.",
       "cta_trial": "Free {{trial}} trial, no card needed",
       "cta_app": "Download the app",
       "cta_demo": "Try the demo",
@@ -1043,7 +1043,7 @@
       "stock_desc": "Low-stock alerts before you run out, simple stocktakes and margin tracking.",
       "debts_title": "Your credit, tracked",
       "debts_desc": "Every customer and every amount tracked accurately, with WhatsApp and email reminders.",
-      "offline_title": "Even offline",
+      "offline_title": "Works without internet",
       "offline_desc": "Keep selling without internet; everything syncs automatically once back online."
     },
     "webapp": {
@@ -1147,7 +1147,7 @@
       "f7_t": "Compliant invoicing",
       "f7_d": "Configured for your country, sequential numbering and credit notes.",
       "f8_t": "Full offline mode",
-      "f8_d": "Your store keeps running even without internet.",
+      "f8_d": "Your store keeps running without internet.",
       "f9_t": "Artificial intelligence",
       "f9_d": "Built-in assistant and Claude or ChatGPT connections depending on your plan.",
       "f10_t": "Guided campaigns",
@@ -1186,10 +1186,10 @@
   "senegal_pos": {
     "nav_label": "POS software Senegal",
     "seo_title": "POS software in Senegal: the best checkout app",
-    "seo_desc": "POS software for Senegal: sell from your phone, track stock and customer debts, even offline. Wave and Orange Money if you set them up.",
+    "seo_desc": "POS software for Senegal: sell from your phone, track stock and customer debts. Works without internet. Wave and Orange Money if you set them up.",
     "eyebrow": "Senegal · Checkout on your phone",
     "h1": "The best POS software in Senegal, on your phone",
-    "subtitle": "Stockman is a shop management app built for Senegalese stores: you sell, stock updates itself, customer debts stay tracked. Even offline.",
+    "subtitle": "Stockman is a shop management app built for Senegalese stores: you sell, stock updates itself, customer debts stay tracked. Works without internet.",
     "cta_trial": "Start the free trial",
     "cta_app": "Download the app",
     "trial_note": "Free trial, no bank card. Company based in France.",
@@ -1201,7 +1201,7 @@
     "utility_title": "À quoi ça vous sert, concrètement, dans votre journée",
     "utility_intro": "Le matin, vous savez ce qu’il vous reste en rayon. À chaque vente, espèces, Wave ou Orange Money configurés par vous, le stock baisse tout seul et le reçu part au client. Le client qui prend à crédit est noté sur sa fiche, pas dans un cahier. Le soir, vous voyez ce que vous avez vendu, ce qu’on vous doit et ce qu’il faut recommander. Et si un client commande sur votre boutique en ligne, la commande arrive dans la même application, sur le même stock.",
     "u1_title": "Vendre sans cahier",
-    "u1_desc": "Chaque vente est enregistrée au comptoir, même hors ligne. Le soir, le total est là, sans recompter les pages.",
+    "u1_desc": "Chaque vente est enregistrée au comptoir. Fonctionne sans internet. Le soir, le total est là, sans recompter les pages.",
     "u2_title": "Savoir ce qui reste",
     "u2_desc": "Le stock se met à jour à chaque vente. Vous recommandez avant la rupture, pas après.",
     "u3_title": "Suivre les dettes",

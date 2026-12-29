@@ -139,9 +139,9 @@ const routes = [
       )) +
       section(fr.faq.title, [1, 2].map((i) =>
         `<h3>${esc(fr.faq[`q${i}`])}</h3>${para(fr.faq[`a${i}`])}`).join('')) +
-      para("Essai gratuit sans carte bancaire. Stock, ventes, clients, dettes, fournisseurs, comptabilité simplifiée et boutique en ligne, sur mobile même hors ligne et sur le web."),
+      para("Essai gratuit sans carte bancaire. Stock, ventes, clients, dettes, fournisseurs, comptabilité simplifiée et boutique en ligne, sur mobile, fonctionne sans internet, et sur le web."),
   },
-  { path: '/fonctionnalites', title: 'Fonctionnalités - Stockman', description: 'Stock, ventes, clients, dettes, factures, paiements intégrés et livraison automatisée, selon votre pays et votre offre.', h1: 'Tout ce que Stockman fait pour votre commerce', jsonLd: webPage('Fonctionnalités Stockman', '/fonctionnalites', 'Stock, ventes, clients, dettes et hors ligne.'), body: para('Stock, ventes, clients et dettes, même sans connexion. Paiements intégrés et livraison automatisée selon votre pays et votre offre.') },
+  { path: '/fonctionnalites', title: 'Fonctionnalités - Stockman', description: 'Stock, ventes, clients, dettes, factures, paiements intégrés et livraison automatisée, selon votre pays et votre offre.', h1: 'Tout ce que Stockman fait pour votre commerce', jsonLd: webPage('Fonctionnalités Stockman', '/fonctionnalites', 'Stock, ventes, clients, dettes et hors ligne.'), body: para('Stock, ventes, clients et dettes. Fonctionne sans internet. Paiements intégrés et livraison automatisée selon votre pays et votre offre.') },
   { path: '/site-gratuit', title: 'Votre site gratuit - Stockman', description: 'Site internet inclus, modèles basiques et 70 modèles premium par type de commerce pour les offres Enterprise.', h1: 'Votre site gratuit', jsonLd: webPage('Votre site gratuit Stockman', '/site-gratuit', 'Modèles par type de commerce.'), body: para('Choisissez votre type de commerce, puis vos modèles. Couleurs libres, vos produits, votre boutique.') },
   { path: '/domaines', title: 'Nom de domaine - Stockman', description: 'Adresse stockman.pro incluse, achat de domaine bientôt disponible ici, à votre nom, prix affiché avant paiement, et connexion de votre domaine existant.', h1: 'Votre nom de domaine, à votre nom', jsonLd: webPage('Domaines Stockman', '/domaines', 'Votre boutique mérite son adresse.'), body: para('Votre nom de domaine ici : adresse incluse, achat bientôt disponible ici, à votre nom, prix affiché avant paiement, branchement automatique.') },
   {
@@ -190,12 +190,12 @@ const routes = [
   {
     path: '/app',
     title: 'Application mobile Stockman - Télécharger sur iOS et Android',
-    description: "Téléchargez l'application mobile Stockman sur l'App Store ou Google Play pour gérer stock, ventes, clients et dettes, même hors ligne. Essai gratuit sans carte bancaire.",
+    description: "Téléchargez l'application mobile Stockman sur l'App Store ou Google Play pour gérer stock, ventes, clients et dettes. Fonctionne sans internet. Essai gratuit sans carte bancaire.",
     h1: 'Application mobile Stockman',
     jsonLd: webPage('Application mobile Stockman', '/app',
-      "Téléchargez l'application mobile Stockman sur l'App Store ou Google Play pour gérer stock, ventes, clients et dettes, même hors ligne."),
+      "Téléchargez l'application mobile Stockman sur l'App Store ou Google Play pour gérer stock, ventes, clients et dettes. Fonctionne sans internet."),
     body:
-      para("Gérez votre stock, vos ventes, vos clients et vos dettes depuis votre téléphone, même hors ligne. Vos données sont synchronisées dès que la connexion revient.") +
+      para("Gérez votre stock, vos ventes, vos clients et vos dettes depuis votre téléphone. Fonctionne sans internet.") +
       `<p><a href="https://apps.apple.com/app/stockman/id6760587628">Télécharger sur l'App Store</a> · <a href="https://play.google.com/store/apps/details?id=com.youssouphasba.stockman">Télécharger sur Google Play</a> · <a href="https://app.stockman.pro">Ouvrir l'application web</a></p>`,
   },
   ...featureKeys.map((key) => {

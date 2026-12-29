@@ -79,7 +79,7 @@ mobile-02-pos.mp4
   3. Modifier la quantité d'un produit (+1)
   4. Cliquer le bouton **"Payer"** / **"Encaisser"**
   5. Choisir mode Espèces → Valider
-- **Voice-over** : « Encaissement en 10 secondes. Produits, quantités, paiement — tout est fluide, même hors ligne. »
+- **Voice-over** : « Encaissement en 10 secondes. Produits, quantités, paiement — tout est fluide. Fonctionne sans internet. »
 
 ### Clip 4 — Finance IA (10 s)
 - Action :
@@ -175,7 +175,7 @@ mobile-02-pos.mp4
   2. Taper le bouton **"Scanner"** (icône code-barres)
   3. Pointer caméra vers un code-barres réel → produit ajouté au panier
   4. Taper **"Payer"**
-- **Voice-over** : « Scannez, encaissez, imprimez. Même sans connexion. »
+- **Voice-over** : « Scannez, encaissez, imprimez. Fonctionne sans internet. »
 
 ### Clip M3 — Ajout produit par photo (6 s)
 - Action :

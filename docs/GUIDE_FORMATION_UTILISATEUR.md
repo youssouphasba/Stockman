@@ -851,7 +851,7 @@ Simplifiez votre interface en désactivant les modules que vous n'utilisez pas :
 
 ### 12.5 Synchronisation & Mode Hors-ligne
 
-Stockman fonctionne **même sans internet** :
+Stockman fonctionne **sans internet** :
 - Vos données sont sauvegardées localement.
 - Dès que la connexion revient, elles se synchronisent automatiquement.
 - Le badge de connexion (🟢 En ligne / 🔴 Hors ligne) s'affiche dans les paramètres.
