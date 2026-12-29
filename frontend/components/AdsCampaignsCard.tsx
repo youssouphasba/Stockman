@@ -19,6 +19,7 @@ export default function AdsCampaignsCard({ canEdit, onFeedback, onOpenConnection
   const [syncBusy, setSyncBusy] = useState(false);
   const [actionId, setActionId] = useState<string | null>(null);
   const [showComposer, setShowComposer] = useState(true);
+  const [showMoreCountries, setShowMoreCountries] = useState(false);
   const [form, setForm] = useState({
     provider: 'facebook',
     objective: 'whatsapp_messages',
@@ -246,9 +247,32 @@ export default function AdsCampaignsCard({ canEdit, onFeedback, onOpenConnection
     }
   };
 
-  const countryOptions = data.options?.country_code === 'SN'
-    ? [{ code: 'SN', label: 'Sénégal' }, { code: 'CI', label: 'Côte d’Ivoire' }, { code: 'FR', label: 'France' }]
-    : [{ code: 'FR', label: 'France' }, { code: 'BE', label: 'Belgique' }, { code: 'SN', label: 'Sénégal' }];
+  const shopCurrency = data.options?.currency || data.drafts?.[0]?.currency || '';
+  const suggestedCountries: Array<{ code: string; label_fr: string }> =
+    (data.options?.suggested_countries && data.options.suggested_countries.length > 0)
+      ? data.options.suggested_countries
+      : [{ code: data.options?.country_code || 'FR', label_fr: data.options?.country_code || 'France' }];
+  const availableCountries: Array<{ code: string; label_fr: string }> =
+    data.options?.available_countries || suggestedCountries;
+  const selectedCountryCodes = form.target_countries.split(/[,\s]+/).filter(Boolean);
+  const displayedCountries = [
+    ...suggestedCountries,
+    ...selectedCountryCodes
+      .filter((code) => !suggestedCountries.some((c) => c.code === code))
+      .map((code) => availableCountries.find((c) => c.code === code) || { code, label_fr: code }),
+  ];
+  const addableCountries = availableCountries.filter((c) => !selectedCountryCodes.includes(c.code));
+  const exampleCity = data.options?.example_city || 'Paris';
+  const budgetPlaceholder = data.options?.budget_placeholder || 'Ex. 15';
+
+  const toggleCountry = (code: string) => {
+    const exists = selectedCountryCodes.includes(code);
+    patch({
+      target_countries: exists
+        ? selectedCountryCodes.filter((c) => c !== code).join(',')
+        : [...selectedCountryCodes, code].join(','),
+    });
+  };
 
   return (
     <View style={{ gap: Spacing.md }}>
@@ -420,12 +444,12 @@ export default function AdsCampaignsCard({ canEdit, onFeedback, onOpenConnection
 
             {!isWhatsApp ? (
               <>
-                <Text style={muted}>5. Budget ({provider?.label_fr}) *</Text>
+                <Text style={muted}>5. Budget ({shopCurrency || provider?.label_fr}) *</Text>
                 <TextInput
                   value={form.budget_amount}
                   editable={canEdit}
                   keyboardType="decimal-pad"
-                  placeholder="Ex. 5000 ou 15"
+                  placeholder={budgetPlaceholder}
                   placeholderTextColor={colors.textMuted}
                   onChangeText={(value) => patch({ budget_amount: value })}
                   style={input}
@@ -463,7 +487,7 @@ export default function AdsCampaignsCard({ canEdit, onFeedback, onOpenConnection
 
                 {totalBudget > 0 && durationValue > 0 ? (
                   <Text style={muted}>
-                    Total sur {durationValue} j : {totalBudget.toLocaleString()} (payé directement à {provider?.label_fr}).
+                    Total sur {durationValue} j : {totalBudget.toLocaleString()} {shopCurrency} (payé directement à {provider?.label_fr}).
                   </Text>
                 ) : null}
               </>
@@ -471,16 +495,13 @@ export default function AdsCampaignsCard({ canEdit, onFeedback, onOpenConnection
 
             <Text style={muted}>Pays ciblés</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {countryOptions.map((country) => {
-                const selected = form.target_countries.split(/[,\s]+/).includes(country.code);
+              {displayedCountries.map((country) => {
+                const selected = selectedCountryCodes.includes(country.code);
                 return (
                   <TouchableOpacity
                     key={country.code}
-                    onPress={() => patch({
-                      target_countries: selected
-                        ? form.target_countries.split(/[,\s]+/).filter((c) => c && c !== country.code).join(',')
-                        : [form.target_countries, country.code].filter(Boolean).join(','),
-                    })}
+                    disabled={!canEdit}
+                    onPress={() => toggleCountry(country.code)}
                     style={{
                       paddingHorizontal: 12,
                       paddingVertical: 8,
@@ -491,17 +512,60 @@ export default function AdsCampaignsCard({ canEdit, onFeedback, onOpenConnection
                     }}
                   >
                     <Text style={{ color: selected ? '#fff' : colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>
-                      {country.label}
+                      {country.label_fr}
                     </Text>
                   </TouchableOpacity>
                 );
               })}
+              {canEdit && addableCountries.length > 0 ? (
+                <TouchableOpacity
+                  onPress={() => setShowMoreCountries((v) => !v)}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
+                    borderRadius: BorderRadius.md,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    backgroundColor: colors.card,
+                  }}
+                >
+                  <Text style={{ color: colors.primary, fontSize: FontSize.xs, fontWeight: '700' }}>
+                    {showMoreCountries ? 'Fermer la liste' : '+ Autre pays'}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
+
+            {showMoreCountries && addableCountries.length > 0 ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, padding: 8, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.border }}>
+                {addableCountries.map((country) => (
+                  <TouchableOpacity
+                    key={country.code}
+                    onPress={() => {
+                      toggleCountry(country.code);
+                      setShowMoreCountries(false);
+                    }}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: BorderRadius.md,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      backgroundColor: colors.card,
+                    }}
+                  >
+                    <Text style={{ color: colors.text, fontSize: 11, fontWeight: '600' }}>
+                      + {country.label_fr}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            ) : null}
 
             <TextInput
               value={form.target_city}
               editable={canEdit}
-              placeholder="Ville (facultatif, ex. Dakar, Paris…)"
+              placeholder={`Ville (facultatif, ex. ${exampleCity}…)`}
               placeholderTextColor={colors.textMuted}
               onChangeText={(value) => patch({ target_city: value })}
               style={input}

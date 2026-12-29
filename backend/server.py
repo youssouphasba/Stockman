@@ -29088,9 +29088,10 @@ async def get_ads_campaign_drafts(
         public_shop_slug(account_doc) or "", query_text=q, limit=60,
         show_stock_quantity=account_doc.get("ecommerce_show_stock_quantity") is not False)
     states = await ads_campaign_api_states(account_doc)
+    shop_currency = (_store_doc.get("currency") if isinstance(_store_doc, dict) else None) or account_doc.get("currency") or "XOF"
     return {
         "options": ecommerce_ads_campaigns.options_view(
-            account_doc.get("country_code"), states),
+            account_doc.get("country_code"), states, currency=shop_currency),
         "products": [{"product_id": item["product_id"], "name": item["name"],
                       "selling_price": item["selling_price"],
                       "available": item["available"], "image": item.get("image")}
@@ -29266,19 +29267,41 @@ async def create_ads_campaign_via_api(
 
     # --- 1) META (Facebook & Instagram) ---
     if conn_key == "meta":
+        version = (os.environ.get("META_GRAPH_VERSION") or "v22.0").strip().lstrip("/")
+        base = f"https://graph.facebook.com/{version}"
+        headers = {"Authorization": f"Bearer {access_token}"}
+
+        resolved_city = None
+        raw_city = str(draft.get("target_city") or "").strip()
+        if raw_city:
+            try:
+                first_country = (draft.get("target_countries") or [""])[0]
+                geo_params: Dict[str, Any] = {
+                    "type": "adgeolocation",
+                    "location_types": '["city"]',
+                    "q": raw_city,
+                    "limit": 1,
+                }
+                if first_country:
+                    geo_params["country_code"] = first_country
+                geo_res = await ads_http("GET", f"{base}/search", params=geo_params, headers=headers)
+                first_match = (geo_res.get("data") or [None])[0]
+                if isinstance(first_match, dict) and first_match.get("key"):
+                    resolved_city = {"key": first_match["key"], "radius": 25}
+            except Exception:
+                resolved_city = None
+
         try:
             payloads = ecommerce_ads_campaigns.build_meta_graph_payloads(
                 draft,
                 conn.get("selected") or {},
                 activate_now=activate_now,
                 whatsapp_phone=account_doc.get("ecommerce_whatsapp_phone") or account_doc.get("ecommerce_contact_phone"),
+                meta_city=resolved_city,
             )
         except ecommerce_ads_campaigns.CampaignDraftError as exc:
             raise HTTPException(status_code=exc.status, detail=exc.message)
 
-        version = (os.environ.get("META_GRAPH_VERSION") or "v22.0").strip().lstrip("/")
-        base = f"https://graph.facebook.com/{version}"
-        headers = {"Authorization": f"Bearer {access_token}"}
         act_id = payloads["act_id"]
 
         try:
@@ -29403,6 +29426,22 @@ async def create_ads_campaign_via_api(
             if not camp_resource:
                 raise HTTPException(status_code=502, detail="Google Ads n'a pas renvoyé d'identifiant de campagne.")
             g_campaign_id = camp_resource.split("/")[-1]
+            geo_constants = g_payloads.get("geo_target_constants") or []
+            if geo_constants:
+                try:
+                    await ads_http(
+                        "POST",
+                        f"{g_base}/campaignCriteria:mutate",
+                        json={
+                            "operations": [
+                                {"create": {"campaign": camp_resource, "location": {"geoTargetConstant": geo}}}
+                                for geo in geo_constants
+                            ]
+                        },
+                        headers=headers,
+                    )
+                except Exception:
+                    pass
         except ecommerce_ads_connections.AdsConnectionError as exc:
             await db.ecommerce_ad_campaign_drafts.update_one(
                 {"draft_id": draft_id},

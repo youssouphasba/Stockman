@@ -242,9 +242,32 @@ export default function AdsCampaignsPanel({ canEdit, onNotice, onOpenConnections
         }
     };
 
-    const countryOptions = data.options?.country_code === 'SN'
-        ? [{ code: 'SN', label: 'Sénégal' }, { code: 'CI', label: 'Côte d’Ivoire' }, { code: 'FR', label: 'France' }]
-        : [{ code: 'FR', label: 'France' }, { code: 'BE', label: 'Belgique' }, { code: 'SN', label: 'Sénégal' }];
+    const shopCurrency = data.options?.currency || data.drafts?.[0]?.currency || '';
+    const suggestedCountries: Array<{ code: string; label_fr: string }> =
+        (data.options?.suggested_countries && data.options.suggested_countries.length > 0)
+            ? data.options.suggested_countries
+            : [{ code: data.options?.country_code || 'FR', label_fr: data.options?.country_code || 'France' }];
+    const availableCountries: Array<{ code: string; label_fr: string }> =
+        data.options?.available_countries || suggestedCountries;
+    const selectedCountryCodes = form.target_countries.split(/[,\s]+/).filter(Boolean);
+    const displayedCountries = [
+        ...suggestedCountries,
+        ...selectedCountryCodes
+            .filter((code) => !suggestedCountries.some((c) => c.code === code))
+            .map((code) => availableCountries.find((c) => c.code === code) || { code, label_fr: code }),
+    ];
+    const addableCountries = availableCountries.filter((c) => !selectedCountryCodes.includes(c.code));
+    const exampleCity = data.options?.example_city || 'Paris';
+    const budgetPlaceholder = data.options?.budget_placeholder || 'Ex. 15';
+
+    const toggleCountry = (code: string) => {
+        const exists = selectedCountryCodes.includes(code);
+        patch({
+            target_countries: exists
+                ? selectedCountryCodes.filter((c) => c !== code).join(',')
+                : [...selectedCountryCodes, code].join(','),
+        });
+    };
 
     return (
         <section aria-label="Création et suivi de publicités" className="space-y-5">
@@ -349,7 +372,7 @@ export default function AdsCampaignsPanel({ canEdit, onNotice, onOpenConnections
                                     {(data.products || []).length === 0 && <option value="">Aucun produit publié</option>}
                                     {(data.products || []).map((item: any) => (
                                         <option key={item.product_id} value={item.product_id}>
-                                            {item.name} — {item.selling_price} {data.drafts?.[0]?.currency || ''}{item.available ? '' : ' (rupture)'}
+                                            {item.name} — {item.selling_price} {shopCurrency}{item.available ? '' : ' (rupture)'}
                                         </option>
                                     ))}
                                 </select>
@@ -447,12 +470,12 @@ export default function AdsCampaignsPanel({ canEdit, onNotice, onOpenConnections
                         {!isWhatsApp && (
                             <div className="grid gap-3 sm:grid-cols-3">
                                 <label className="text-xs font-bold text-slate-300">
-                                    5. Budget ({provider?.label_fr}) *
+                                    5. Budget ({shopCurrency || provider?.label_fr}) *
                                     <input
                                         value={form.budget_amount}
                                         disabled={!canEdit}
                                         inputMode="decimal"
-                                        placeholder="Ex. 5000 ou 15"
+                                        placeholder={budgetPlaceholder}
                                         onChange={(e) => patch({ budget_amount: e.target.value })}
                                         className={`${inputClass} mt-1.5`}
                                     />
@@ -494,7 +517,7 @@ export default function AdsCampaignsPanel({ canEdit, onNotice, onOpenConnections
 
                         {!isWhatsApp && totalBudget > 0 && durationValue > 0 && (
                             <p className="text-xs text-slate-300">
-                                Budget estimé sur {durationValue} jour(s) : <strong className="text-white">{totalBudget.toLocaleString()}</strong> (facturé directement par {provider?.label_fr}, 0 % de frais Stockman).
+                                Budget estimé sur {durationValue} jour(s) : <strong className="text-white">{totalBudget.toLocaleString()} {shopCurrency}</strong> (facturé directement par {provider?.label_fr}, 0 % de frais Stockman).
                             </p>
                         )}
 
@@ -502,28 +525,39 @@ export default function AdsCampaignsPanel({ canEdit, onNotice, onOpenConnections
                             <div className="text-xs font-bold text-slate-300">
                                 Pays ciblés *
                                 <div className="mt-1.5 flex flex-wrap gap-2">
-                                    {countryOptions.map((country) => {
-                                        const selected = form.target_countries.split(/[,\s]+/).includes(country.code);
+                                    {displayedCountries.map((country) => {
+                                        const selected = selectedCountryCodes.includes(country.code);
                                         return (
                                             <button
                                                 key={country.code}
                                                 type="button"
                                                 disabled={!canEdit}
-                                                onClick={() => patch({
-                                                    target_countries: selected
-                                                        ? form.target_countries.split(/[,\s]+/).filter((c) => c && c !== country.code).join(',')
-                                                        : [form.target_countries, country.code].filter(Boolean).join(','),
-                                                })}
+                                                onClick={() => toggleCountry(country.code)}
                                                 className={`rounded-xl border px-3 py-2 text-xs font-bold ${
                                                     selected
                                                         ? 'border-primary bg-primary/20 text-white'
                                                         : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
                                                 }`}
                                             >
-                                                {country.label}
+                                                {country.label_fr}
                                             </button>
                                         );
                                     })}
+                                    {canEdit && addableCountries.length > 0 && (
+                                        <select
+                                            value=""
+                                            aria-label="Ajouter un autre pays"
+                                            onChange={(e) => {
+                                                if (e.target.value) toggleCountry(e.target.value);
+                                            }}
+                                            className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-200 outline-none focus:border-primary"
+                                        >
+                                            <option value="">+ Autre pays…</option>
+                                            {addableCountries.map((c) => (
+                                                <option key={c.code} value={c.code}>{c.label_fr} ({c.code})</option>
+                                            ))}
+                                        </select>
+                                    )}
                                 </div>
                             </div>
                             <label className="text-xs font-bold text-slate-300">
@@ -531,7 +565,7 @@ export default function AdsCampaignsPanel({ canEdit, onNotice, onOpenConnections
                                 <input
                                     value={form.target_city}
                                     disabled={!canEdit}
-                                    placeholder="Ex. Dakar, Paris, Lyon…"
+                                    placeholder={`Ex. ${exampleCity}…`}
                                     onChange={(e) => patch({ target_city: e.target.value })}
                                     className={`${inputClass} mt-1.5`}
                                 />

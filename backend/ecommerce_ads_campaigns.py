@@ -383,6 +383,108 @@ def api_creation_state(provider: str, connection: Optional[Mapping[str, Any]],
             "reasons_fr": reasons_fr, "reasons_en": reasons_en}
 
 
+# Catalogue des pays ciblables : libellés FR/EN, région, ville d'exemple,
+# identifiants officiels Google Ads (geoTargetConstants) et TikTok (location_ids GeoNames).
+TARGET_COUNTRIES: Tuple[Dict[str, str], ...] = (
+    # Afrique de l'Ouest
+    {"code": "SN", "fr": "Sénégal", "en": "Senegal", "region": "west_africa", "city": "Dakar", "google_geo_id": "2686", "tiktok_id": "2245662"},
+    {"code": "CI", "fr": "Côte d’Ivoire", "en": "Ivory Coast", "region": "west_africa", "city": "Abidjan", "google_geo_id": "2384", "tiktok_id": "2287781"},
+    {"code": "ML", "fr": "Mali", "en": "Mali", "region": "west_africa", "city": "Bamako", "google_geo_id": "2466", "tiktok_id": "2453866"},
+    {"code": "BF", "fr": "Burkina Faso", "en": "Burkina Faso", "region": "west_africa", "city": "Ouagadougou", "google_geo_id": "2854", "tiktok_id": "2361809"},
+    {"code": "BJ", "fr": "Bénin", "en": "Benin", "region": "west_africa", "city": "Cotonou", "google_geo_id": "2204", "tiktok_id": "2395170"},
+    {"code": "TG", "fr": "Togo", "en": "Togo", "region": "west_africa", "city": "Lomé", "google_geo_id": "2768", "tiktok_id": "2363686"},
+    {"code": "GN", "fr": "Guinée", "en": "Guinea", "region": "west_africa", "city": "Conakry", "google_geo_id": "2324", "tiktok_id": "2420477"},
+    {"code": "NE", "fr": "Niger", "en": "Niger", "region": "west_africa", "city": "Niamey", "google_geo_id": "2562", "tiktok_id": "2440476"},
+    {"code": "MR", "fr": "Mauritanie", "en": "Mauritania", "region": "west_africa", "city": "Nouakchott", "google_geo_id": "2478", "tiktok_id": "2378080"},
+    {"code": "GH", "fr": "Ghana", "en": "Ghana", "region": "west_africa", "city": "Accra", "google_geo_id": "2288", "tiktok_id": "2300660"},
+    {"code": "NG", "fr": "Nigeria", "en": "Nigeria", "region": "west_africa", "city": "Lagos", "google_geo_id": "2566", "tiktok_id": "2328926"},
+    # Afrique centrale & Océan Indien
+    {"code": "CM", "fr": "Cameroun", "en": "Cameroon", "region": "central_africa", "city": "Douala", "google_geo_id": "2120", "tiktok_id": "2233387"},
+    {"code": "GA", "fr": "Gabon", "en": "Gabon", "region": "central_africa", "city": "Libreville", "google_geo_id": "2266", "tiktok_id": "2400553"},
+    {"code": "CG", "fr": "Congo-Brazzaville", "en": "Republic of the Congo", "region": "central_africa", "city": "Brazzaville", "google_geo_id": "2178", "tiktok_id": "2260494"},
+    {"code": "CD", "fr": "RD Congo", "en": "DR Congo", "region": "central_africa", "city": "Kinshasa", "google_geo_id": "2180", "tiktok_id": "203312"},
+    {"code": "TD", "fr": "Tchad", "en": "Chad", "region": "central_africa", "city": "N’Djamena", "google_geo_id": "2148", "tiktok_id": "2434508"},
+    {"code": "MG", "fr": "Madagascar", "en": "Madagascar", "region": "central_africa", "city": "Antananarivo", "google_geo_id": "2450", "tiktok_id": "1062947"},
+    {"code": "MU", "fr": "Maurice", "en": "Mauritius", "region": "central_africa", "city": "Port-Louis", "google_geo_id": "2480", "tiktok_id": "934292"},
+    # Maghreb
+    {"code": "MA", "fr": "Maroc", "en": "Morocco", "region": "maghreb", "city": "Casablanca", "google_geo_id": "2504", "tiktok_id": "2542007"},
+    {"code": "TN", "fr": "Tunisie", "en": "Tunisia", "region": "maghreb", "city": "Tunis", "google_geo_id": "2788", "tiktok_id": "2464461"},
+    {"code": "DZ", "fr": "Algérie", "en": "Algeria", "region": "maghreb", "city": "Alger", "google_geo_id": "2012", "tiktok_id": "2589581"},
+    # Europe
+    {"code": "FR", "fr": "France", "en": "France", "region": "europe", "city": "Paris", "google_geo_id": "2250", "tiktok_id": "3017382"},
+    {"code": "BE", "fr": "Belgique", "en": "Belgium", "region": "europe", "city": "Bruxelles", "google_geo_id": "2056", "tiktok_id": "2802361"},
+    {"code": "CH", "fr": "Suisse", "en": "Switzerland", "region": "europe", "city": "Genève", "google_geo_id": "2756", "tiktok_id": "2658434"},
+    {"code": "LU", "fr": "Luxembourg", "en": "Luxembourg", "region": "europe", "city": "Luxembourg", "google_geo_id": "2442", "tiktok_id": "2960313"},
+    {"code": "DE", "fr": "Allemagne", "en": "Germany", "region": "europe", "city": "Berlin", "google_geo_id": "2276", "tiktok_id": "2921044"},
+    {"code": "ES", "fr": "Espagne", "en": "Spain", "region": "europe", "city": "Madrid", "google_geo_id": "2724", "tiktok_id": "2510769"},
+    {"code": "IT", "fr": "Italie", "en": "Italy", "region": "europe", "city": "Milan", "google_geo_id": "2380", "tiktok_id": "3175395"},
+    {"code": "PT", "fr": "Portugal", "en": "Portugal", "region": "europe", "city": "Lisbonne", "google_geo_id": "2620", "tiktok_id": "2264397"},
+    {"code": "NL", "fr": "Pays-Bas", "en": "Netherlands", "region": "europe", "city": "Amsterdam", "google_geo_id": "2528", "tiktok_id": "2750405"},
+    {"code": "GB", "fr": "Royaume-Uni", "en": "United Kingdom", "region": "europe", "city": "Londres", "google_geo_id": "2826", "tiktok_id": "2635167"},
+    # Amérique du Nord & Moyen-Orient
+    {"code": "CA", "fr": "Canada", "en": "Canada", "region": "north_america", "city": "Montréal", "google_geo_id": "2124", "tiktok_id": "6251999"},
+    {"code": "US", "fr": "États-Unis", "en": "United States", "region": "north_america", "city": "New York", "google_geo_id": "2840", "tiktok_id": "6252001"},
+    {"code": "AE", "fr": "Émirats arabes unis", "en": "UAE", "region": "other", "city": "Dubaï", "google_geo_id": "2784", "tiktok_id": "290557"},
+)
+TARGET_COUNTRIES_BY_CODE: Dict[str, Dict[str, str]] = {item["code"]: item for item in TARGET_COUNTRIES}
+
+
+def suggested_countries_for_shop(shop_country: Any) -> List[Dict[str, str]]:
+    """Retourne les raccourcis pays adaptés à la boutique (son pays en premier + voisins régionaux)."""
+    code = _country(shop_country) or "FR"
+    shop_entry = TARGET_COUNTRIES_BY_CODE.get(code)
+    region = shop_entry["region"] if shop_entry else "europe"
+
+    region_order = {
+        "west_africa": ("SN", "CI", "ML", "BF", "BJ", "FR"),
+        "central_africa": ("CM", "GA", "CG", "CD", "CI", "FR"),
+        "maghreb": ("MA", "TN", "DZ", "FR", "BE"),
+        "europe": ("FR", "BE", "CH", "LU", "DE", "ES"),
+        "north_america": ("CA", "US", "FR", "GB"),
+    }.get(region, ("FR", "BE", "CH", "SN", "CI"))
+
+    ordered_codes: List[str] = [code]
+    for candidate in region_order:
+        if candidate not in ordered_codes:
+            ordered_codes.append(candidate)
+        if len(ordered_codes) >= 5:
+            break
+
+    result: List[Dict[str, str]] = []
+    for c in ordered_codes:
+        entry = TARGET_COUNTRIES_BY_CODE.get(c)
+        if entry:
+            result.append({"code": c, "label_fr": entry["fr"], "label_en": entry["en"]})
+        else:
+            result.append({"code": c, "label_fr": c, "label_en": c})
+    return result
+
+
+def available_countries_list() -> List[Dict[str, str]]:
+    """Liste complète des pays proposés dans le sélecteur d'audience."""
+    return sorted(
+        [{"code": item["code"], "label_fr": item["fr"], "label_en": item["en"]} for item in TARGET_COUNTRIES],
+        key=lambda x: x["label_fr"],
+    )
+
+
+def example_city_for_country(shop_country: Any) -> str:
+    code = _country(shop_country)
+    entry = TARGET_COUNTRIES_BY_CODE.get(code)
+    return entry["city"] if entry else "Paris"
+
+
+def budget_placeholder_for_currency(currency: Any) -> str:
+    cur = str(currency or "").strip().upper()
+    if cur in {"XOF", "XAF", "GNF", "MGA", "CDF", "RWF", "BIF", "KMF", "DJF"}:
+        return f"Ex. 5000 ({cur})"
+    if cur in {"MAD", "TND", "DZD"}:
+        return f"Ex. 150 ({cur})"
+    if cur:
+        return f"Ex. 15 ({cur})"
+    return "Ex. 15"
+
+
 def build_tiktok_campaign_payloads(
     draft: Mapping[str, Any],
     selected: Mapping[str, Any],
@@ -424,6 +526,12 @@ def build_tiktok_campaign_payloads(
         "operation_status": op_status,
     }
 
+    location_ids = [
+        TARGET_COUNTRIES_BY_CODE[c]["tiktok_id"]
+        for c in (draft.get("target_countries") or [])
+        if c in TARGET_COUNTRIES_BY_CODE and TARGET_COUNTRIES_BY_CODE[c].get("tiktok_id")
+    ]
+
     adgroup_payload: Dict[str, Any] = {
         "advertiser_id": advertiser_id,
         "adgroup_name": f"{draft.get('name') or 'Campagne'} — Groupe"[:150],
@@ -437,6 +545,8 @@ def build_tiktok_campaign_payloads(
         "billing_event": billing_event,
         "operation_status": op_status,
     }
+    if location_ids:
+        adgroup_payload["location_ids"] = location_ids
     if pixel_id and objective_type == "WEB_CONVERSIONS":
         adgroup_payload["pixel_id"] = pixel_id
         adgroup_payload["optimization_event"] = "COMPLETE_PAYMENT"
@@ -495,11 +605,18 @@ def build_google_ads_payloads(
     if end_date_compact:
         campaign_create["endDate"] = end_date_compact
 
+    geo_target_constants = [
+        f"geoTargetConstants/{TARGET_COUNTRIES_BY_CODE[c]['google_geo_id']}"
+        for c in (draft.get("target_countries") or [])
+        if c in TARGET_COUNTRIES_BY_CODE and TARGET_COUNTRIES_BY_CODE[c].get("google_geo_id")
+    ]
+
     return {
         "customer_id": customer_id,
         "status": status_value,
         "budget": budget_payload,
         "campaign_create": campaign_create,
+        "geo_target_constants": geo_target_constants,
     }
 
 
@@ -509,6 +626,7 @@ def build_meta_graph_payloads(
     *,
     activate_now: bool = False,
     whatsapp_phone: Optional[str] = None,
+    meta_city: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Construit les payloads officiels Meta Marketing API (Campaign, AdSet, AdCreative, Ad)."""
     raw_account = str(selected.get("ad_account") or "").strip()
@@ -544,8 +662,19 @@ def build_meta_graph_payloads(
     start_iso = f"{draft.get('start_date')}T00:00:00+0000"
     end_iso = f"{draft.get('end_date')}T23:59:59+0000"
 
+    if meta_city and meta_city.get("key"):
+        geo_locations: Dict[str, Any] = {
+            "cities": [{
+                "key": str(meta_city["key"]),
+                "radius": int(meta_city.get("radius") or 25),
+                "distance_unit": "kilometer",
+            }]
+        }
+    else:
+        geo_locations = {"countries": list(draft.get("target_countries") or ["FR"])}
+
     targeting: Dict[str, Any] = {
-        "geo_locations": {"countries": list(draft.get("target_countries") or ["FR"])},
+        "geo_locations": geo_locations,
     }
     if provider == "instagram":
         targeting["publisher_platforms"] = ["instagram"]
@@ -708,8 +837,13 @@ def export_csv(draft: Mapping[str, Any]) -> str:
     return buffer.getvalue()
 
 
-def options_view(shop_country: Any, api_states: Mapping[str, Any]) -> Dict[str, Any]:
-    """Plateformes, objectifs et disponibilités proposés au commerçant."""
+def options_view(
+    shop_country: Any,
+    api_states: Mapping[str, Any],
+    *,
+    currency: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Plateformes, objectifs, ciblage pays et disponibilités proposés au commerçant."""
     country = _country(shop_country)
     providers = []
     for provider in PROVIDERS:
@@ -725,9 +859,18 @@ def options_view(shop_country: Any, api_states: Mapping[str, Any]) -> Dict[str, 
             "availability": availability,
             "api_creation": dict(api_states.get(provider) or {}),
         })
-    return {"country_code": country or None, "verified_at": VERIFIED_AT,
-            "providers": providers,
-            "note_fr": ("Créez et pilotez vos publicités directement depuis Stockman sur Facebook, Instagram, TikTok et Google/YouTube "
-                        "(dès que votre compte publicitaire est connecté), ou partagez en 1 clic sur WhatsApp. Votre budget est payé directement à la plateforme, sans aucun montant imposé."),
-            "note_en": ("Create and manage your ads directly from Stockman on Facebook, Instagram, TikTok, and Google/YouTube "
-                        "(once your ad account is connected), or share in 1 click on WhatsApp. Your budget is paid directly to the platform, with no suggested amount.")}
+    cur = str(currency or "").strip().upper() or None
+    return {
+        "country_code": country or None,
+        "currency": cur,
+        "suggested_countries": suggested_countries_for_shop(country),
+        "available_countries": available_countries_list(),
+        "example_city": example_city_for_country(country),
+        "budget_placeholder": budget_placeholder_for_currency(cur),
+        "verified_at": VERIFIED_AT,
+        "providers": providers,
+        "note_fr": ("Créez et pilotez vos publicités directement depuis Stockman sur Facebook, Instagram, TikTok et Google/YouTube "
+                    "(dès que votre compte publicitaire est connecté), ou partagez en 1 clic sur WhatsApp. Votre budget est payé directement à la plateforme, sans aucun montant imposé."),
+        "note_en": ("Create and manage your ads directly from Stockman on Facebook, Instagram, TikTok, and Google/YouTube "
+                    "(once your ad account is connected), or share in 1 click on WhatsApp. Your budget is paid directly to the platform, with no suggested amount."),
+    }

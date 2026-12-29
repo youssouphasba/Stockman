@@ -221,3 +221,35 @@ def test_whatsapp_share_needs_no_budget():
     draft = build(draft_data(provider="whatsapp", budget_amount="",
                              budget_type="", duration_days=""))
     assert draft["budget_total"] == 0
+
+
+def test_geo_targeting_and_country_adaptation():
+    # Adaptation par pays de la boutique (Gabon, Sénégal, France, Canada)
+    ga_opts = campaigns.options_view("GA", {}, currency="XAF")
+    assert ga_opts["suggested_countries"][0]["code"] == "GA"
+    assert ga_opts["example_city"] == "Libreville"
+    assert "XAF" in ga_opts["budget_placeholder"]
+    assert any(c["code"] == "CM" for c in ga_opts["suggested_countries"])
+    assert len(ga_opts["available_countries"]) >= 30
+
+    ca_opts = campaigns.options_view("CA", {}, currency="CAD")
+    assert ca_opts["suggested_countries"][0]["code"] == "CA"
+    assert ca_opts["example_city"] == "Montréal"
+
+    # Ciblage ville résolu pour Meta
+    ready_conn = {"ad_account": "123", "page": "page_99"}
+    sn_draft = build(draft_data(budget_amount=5000, target_city="Dakar"))
+    meta_city_payload = campaigns.build_meta_graph_payloads(
+        sn_draft, ready_conn, activate_now=True, meta_city={"key": "2045692", "radius": 25},
+    )
+    assert meta_city_payload["adset"]["targeting"]["geo_locations"]["cities"][0]["key"] == "2045692"
+
+    # Ciblage pays TikTok (location_ids)
+    tt_draft = build(draft_data(provider="tiktok", objective="website_traffic", budget_amount=20, target_countries=["FR", "BE"]), country="FR")
+    tt_payload = campaigns.build_tiktok_campaign_payloads(tt_draft, {"ad_account": "adv_1"}, activate_now=True)
+    assert tt_payload["adgroup"]["location_ids"] == ["3017382", "2802361"]
+
+    # Ciblage pays Google Ads (geoTargetConstants)
+    g_draft = build(draft_data(provider="google", objective="sales", budget_amount=15, target_countries=["GA", "CM"]), country="GA")
+    g_payload = campaigns.build_google_ads_payloads(g_draft, {"google_ads_account": "123-456-7890"}, activate_now=False)
+    assert g_payload["geo_target_constants"] == ["geoTargetConstants/2266", "geoTargetConstants/2120"]
