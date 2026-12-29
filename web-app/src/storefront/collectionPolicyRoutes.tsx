@@ -2,7 +2,7 @@
 // Stockman et à la racine sur un domaine connecté ou un sous-domaine boutique. Collection ou
 // politique inconnue (ou ancienne boutique sans ces pages) : vraie page introuvable.
 import type { Metadata } from 'next';
-import { notFound, redirect } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { CollectionContent, CollectionPageView, PolicyPageView } from './CollectionPolicyViews';
 import ThemeStorefront from './ThemeStorefront';
 import { templatePage } from './templates';
@@ -78,7 +78,7 @@ export async function CollectionRoutePage({ target, collectionSlug, page }: {
     const requestedSlug = 'slug' in target ? target.slug : null;
     if ((requestedSlug && current.site.slug !== requestedSlug) || current.collection.slug !== collectionSlug) {
         const base = (current.site.base_url || `${origin}/shop/${encodeURIComponent(current.site.slug)}`).replace(/\/$/, '');
-        redirect(`${base}/collections/${encodeURIComponent(current.collection.slug)}${page > 1 ? `?page=${page}` : ''}`);
+        permanentRedirect(`${base}/collections/${encodeURIComponent(current.collection.slug)}${page > 1 ? `?page=${page}` : ''}`);
     }
     // Page au-delà du catalogue : introuvable, pas une page vide référencée.
     if (page > 1 && current.offset >= current.total) notFound();
@@ -136,7 +136,7 @@ export async function PolicyRoutePage({ target, policyKey }: { target: ShopTarge
     const requestedSlug = 'slug' in target ? target.slug : null;
     if (requestedSlug && shopPayload.site.slug !== requestedSlug) {
         const base = (shopPayload.site.base_url || `${origin}/shop/${encodeURIComponent(shopPayload.site.slug)}`).replace(/\/$/, '');
-        redirect(`${base}/politiques/${encodeURIComponent(policy.slug || policy.key)}`);
+        permanentRedirect(`${base}/politiques/${encodeURIComponent(policy.slug || policy.key)}`);
     }
     const linkBase = requestedSlug && !('root' in target && target.root) ? `/shop/${encodeURIComponent(shopPayload.site.slug)}` : '';
     const language = await requestLanguage();

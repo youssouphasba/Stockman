@@ -14,8 +14,10 @@ export { RESERVED_SHOP_SUBDOMAINS, shopSlugFromSubdomain } from './subdomain';
 
 export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'https://stockman-production-149d.up.railway.app').replace(/\/$/, '');
 const PRIMARY_WEB_HOSTS = new Set(['app.stockman.pro', 'stockman.pro', 'www.stockman.pro', 'localhost', '127.0.0.1']);
-// Une minute de cache : un changement publié apparaît rapidement, sans surcharger l'API.
-const REVALIDATE_SECONDS = 60;
+// Aucun cache sur la lecture publique : une boutique désactivée ou renommée
+// (préfixe changé) doit cesser d'être servie à l'ancienne adresse aussitôt.
+// Avec un cache de revalidation, l'ancien titre et la canonical restaient
+// servis alors que l'API répondait déjà 404 (constaté le 29 décembre 2026).
 
 export type PublicProductPayload = {
     site: { slug: string; name: string; currency: string; logo_url?: string | null; address?: string | null; phone?: string | null; email?: string | null; seo_title?: string | null; seo_description?: string | null; model_id?: string; base_url: string };
@@ -92,7 +94,7 @@ export async function requestOrigin() {
 
 async function getJson<T>(path: string): Promise<T | null> {
     try {
-        const response = await fetch(`${API_BASE_URL}${path}`, { next: { revalidate: REVALIDATE_SECONDS } });
+        const response = await fetch(`${API_BASE_URL}${path}`, { cache: 'no-store' });
         if (!response.ok) return null;
         return (await response.json()) as T;
     } catch {
