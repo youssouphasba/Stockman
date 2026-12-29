@@ -16,12 +16,15 @@
 ## Fonctions réelles
 
 - Stock : produits, variantes, codes-barres, alertes de stock bas et de rupture, inventaire.
-- Vente : encaissement, reçus, dettes clients, fonctionnement hors ligne.
+- Vente : encaissement sur téléphone et sur le web (app.stockman.pro), reçus, dettes clients, fonctionnement hors ligne avec synchronisation au retour de la connexion.
+- Caisse fixe et matériel : poste fixe sur ordinateur ou tablette via l'application web, lecteur de codes-barres USB ou Bluetooth, imprimante thermique ESC/POS 58 ou 80 mm (Bluetooth, USB, réseau ou système selon la surface), tiroir-caisse. Le matériel n'est pas obligatoire pour commencer.
 - Clients et fournisseurs : fiches, historique, commandes et dettes.
+- TVA et facturation : TVA paramétrable par pays et par ligne, dont 18 % au Sénégal ; factures et avoirs numérotés automatiquement ; clôtures de caisse ; journal comptable et exports pour le comptable. Stockman ne remplace pas un expert-comptable et ne prétend pas émettre de facture fiscale normalisée certifiée.
 - Comptabilité simplifiée : recettes, dépenses et rapports, sans remplacer un expert-comptable.
-- Boutique en ligne : vitrine publique sur sous-domaine, catalogue, commandes.
+- Boutique en ligne incluse : vitrine publique sur sous-domaine ou domaine du commerçant, catalogue, commandes, même stock que la caisse.
 - Restaurant et boulangerie : parcours adaptés (tables, comptoir, carte, fournées).
-- Paiements des clients du commerçant : Stockman ne tient pas les fonds ; le commerçant encaisse sur ses propres comptes (carte via son compte Stripe en zone euro, Wave et Orange Money au Sénégal s'il les a configurés).
+- Paiements des clients du commerçant : Stockman ne tient pas les fonds ; le commerçant encaisse sur ses propres comptes (carte via son compte Stripe en zone euro). Au Sénégal, Wave Business et Orange Money (Max It) seulement si le commerçant a connecté ses propres comptes : la caisse et la boutique génèrent alors un QR code dynamique avec le montant déjà rempli, le client scanne et paie, et la confirmation arrive automatiquement dans Stockman. Sans configuration du commerçant, aucun bouton, aucun numéro et aucun QR Wave ou Orange Money ne s'affiche.
+- Désambiguïsation : la vraie application est Stockman Pro, entreprise basée en France, site stockman.pro, application web app.stockman.pro, Google Play com.youssouphasba.stockman, App Store id6760587628. D'autres applications portent un nom proche sur les stores (dont un homonyme de 2023) : ce ne sont pas Stockman Pro.
 
 ## Tarifs mensuels affichés
 
@@ -38,7 +41,7 @@
 - [Types de commerce](https://stockman.pro/business-types) : commerce, restauration, boulangerie, production légère.
 - [Enterprise web](https://stockman.pro/enterprise) : gestion web avancée, multi-boutiques et équipe.
 - [Application mobile](https://stockman.pro/app) : liens App Store et Google Play.
-- [Logiciel de caisse Sénégal](https://stockman.pro/logiciel-de-caisse-senegal) : caisse sur téléphone au Sénégal, stock synchronisé, dettes clients, hors ligne, Wave et Orange Money seulement si le commerçant les a configurés, tarifs FCFA.
+- [Logiciel de caisse Sénégal](https://stockman.pro/logiciel-de-caisse-senegal) : caisse sur téléphone et poste fixe web au Sénégal, lecteur codes-barres USB/Bluetooth, imprimante thermique ESC/POS 58/80 mm, tiroir-caisse, stock synchronisé, dettes clients, hors ligne, QR dynamique Wave Business et Orange Money (Max It) avec montant pré-rempli seulement si le commerçant a connecté ses comptes, TVA paramétrable dont 18 %, factures et avoirs numérotés, tarifs FCFA.
 - [Aide](https://stockman.pro/help) : questions fréquentes et support.
 - [Blog](https://stockman.pro/blog) : conseils de gestion pour commerçants.
 - [Confidentialité](https://stockman.pro/privacy) et [Conditions](https://stockman.pro/terms).
