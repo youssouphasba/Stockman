@@ -220,7 +220,7 @@ const routes = [
     title: `${fr.senegal_pos.seo_title} | Stockman`,
     description: fr.senegal_pos.seo_desc,
     h1: fr.senegal_pos.h1,
-    image: `${SITE}/assets/screenshots/pos-overview.jpg`,
+    image: `${SITE}/assets/screenshots/senegal-caisse.jpg`,
     jsonLd: {
       '@context': 'https://schema.org',
       '@graph': [

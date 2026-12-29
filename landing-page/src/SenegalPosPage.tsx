@@ -28,7 +28,7 @@ const SenegalPosPage: React.FC = () => {
         title={t('senegal_pos.seo_title')}
         description={t('senegal_pos.seo_desc')}
         url={url}
-        image="https://stockman.pro/assets/screenshots/pos-overview.jpg"
+        image="https://stockman.pro/assets/screenshots/senegal-caisse.jpg"
         keywords={[
           'logiciel de caisse Sénégal',
           'meilleur logiciel de caisse au Sénégal',
@@ -82,7 +82,7 @@ const SenegalPosPage: React.FC = () => {
             <p>{t('senegal_pos.trial_note')}</p>
           </div>
           <img
-            src="/assets/screenshots/pos-overview.jpg"
+            src="/assets/screenshots/senegal-caisse.jpg"
             alt={t('senegal_pos.shot_pos')}
             loading="eager"
           />
@@ -114,12 +114,20 @@ const SenegalPosPage: React.FC = () => {
           </div>
           <div className="da-shots">
             <figure>
-              <img src="/assets/screenshots/products-list.jpg" alt={t('senegal_pos.shot_products')} loading="lazy" />
+              <img src="/assets/screenshots/senegal-produits.jpg" alt={t('senegal_pos.shot_products')} loading="lazy" />
               <figcaption>{t('senegal_pos.shot_products')}</figcaption>
             </figure>
             <figure>
-              <img src="/assets/screenshots/clients-details.jpg" alt={t('senegal_pos.shot_clients')} loading="lazy" />
+              <img src="/assets/screenshots/senegal-clients.jpg" alt={t('senegal_pos.shot_clients')} loading="lazy" />
               <figcaption>{t('senegal_pos.shot_clients')}</figcaption>
+            </figure>
+            <figure>
+              <img src="/assets/screenshots/senegal-accueil.jpg" alt={t('senegal_pos.shot_home')} loading="lazy" />
+              <figcaption>{t('senegal_pos.shot_home')}</figcaption>
+            </figure>
+            <figure>
+              <img src="/assets/screenshots/senegal-compta.jpg" alt={t('senegal_pos.shot_accounting')} loading="lazy" />
+              <figcaption>{t('senegal_pos.shot_accounting')}</figcaption>
             </figure>
           </div>
         </section>
