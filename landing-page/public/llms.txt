@@ -38,6 +38,7 @@
 - [Types de commerce](https://stockman.pro/business-types) : commerce, restauration, boulangerie, production légère.
 - [Enterprise web](https://stockman.pro/enterprise) : gestion web avancée, multi-boutiques et équipe.
 - [Application mobile](https://stockman.pro/app) : liens App Store et Google Play.
+- [Logiciel de caisse Sénégal](https://stockman.pro/logiciel-de-caisse-senegal) : caisse sur téléphone au Sénégal, stock synchronisé, dettes clients, hors ligne, Wave et Orange Money seulement si le commerçant les a configurés, tarifs FCFA.
 - [Aide](https://stockman.pro/help) : questions fréquentes et support.
 - [Blog](https://stockman.pro/blog) : conseils de gestion pour commerçants.
 - [Confidentialité](https://stockman.pro/privacy) et [Conditions](https://stockman.pro/terms).

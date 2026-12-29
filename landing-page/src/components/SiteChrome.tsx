@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { APP_LOGIN_URL, ENTERPRISE_SIGNUP_URL, LANDING_DEMO_PATH } from '../data/marketing';
+import { detectBrowserCountryCode } from '../utils/pricing';
 
 export const LANDING_LANGUAGES = [
   { code: 'fr', label: 'Français' },
@@ -147,6 +148,12 @@ export function SiteFooter({
         )}
       </div>
       <nav>
+        {/* Page Sénégal : lien affiché seulement pour un visiteur détecté au
+            Sénégal (même détection pays que les prix, locale et fuseau).
+            La page reste indexable à son URL pour Google. */}
+        {(countryCode || detectBrowserCountryCode()).toUpperCase() === 'SN' && (
+          <Link to="/logiciel-de-caisse-senegal">{t('senegal_pos.nav_label', 'Logiciel de caisse Sénégal')}</Link>
+        )}
         <Link to="/enterprise">Enterprise</Link>
         <Link to="/about">{t('new_landing.footer.about', 'À propos')}</Link>
         <Link to="/blog">{t('new_landing.footer.blog', 'Blog')}</Link>

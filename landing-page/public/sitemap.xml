@@ -129,4 +129,10 @@
   <url><loc>https://stockman.pro/fonctionnalites</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://stockman.pro/site-gratuit</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://stockman.pro/domaines</loc><lastmod>2026-12-23</lastmod></url>
+  <url>
+    <loc>https://stockman.pro/logiciel-de-caisse-senegal</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
 </urlset>
