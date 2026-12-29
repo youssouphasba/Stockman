@@ -8123,7 +8123,7 @@ def get_api_public_base_url() -> str:
     return (
         os.environ.get("API_PUBLIC_BASE_URL")
         or os.environ.get("API_URL")
-        or "https://stockman-production-149d.up.railway.app"
+        or "https://app.stockman.pro"
     ).rstrip("/")
 
 

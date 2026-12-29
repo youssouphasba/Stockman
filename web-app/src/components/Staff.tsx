@@ -23,7 +23,7 @@ import {
     ChevronDown,
     ChevronUp
 } from 'lucide-react';
-import { auth, subUsers as subUsersApi, staffPin, stores as storesApi, userFeatures as userFeaturesApi } from '../services/api';
+import { auth, subUsers as subUsersApi, stores as storesApi, userFeatures as userFeaturesApi } from '../services/api';
 import type { PermissionLevel, UserPermissions, StorePermissions } from '../services/api';
 import Modal from './Modal';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
@@ -109,7 +109,6 @@ export default function Staff() {
     const [currentUser, setCurrentUser] = useState<any>(null);
     const [isRestaurantAccount, setIsRestaurantAccount] = useState(false);
     const [consultationOnly, setConsultationOnly] = useState(false);
-    const [createAccessMode, setCreateAccessMode] = useState<'account' | 'pin_only'>('account');
     const rolePresets = staffRolePresetsForBusiness(isRestaurantAccount);
 
     // Modal & Form State
@@ -177,7 +176,6 @@ export default function Staff() {
 
     const handleOpenAdd = () => {
         setEditingUser(null);
-        setCreateAccessMode('account');
         const defaultPreset = rolePresets[0];
         const baseline: StaffFormState = {
             ...createEmptyStaffForm(),
@@ -212,26 +210,6 @@ export default function Staff() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (consultationOnly) { notify(trWeb('web_text.web_en_consultation_starter_pro_modifications_817a07', 'Web en consultation (Starter/Pro) : modifications équipe depuis l’application mobile.'), 'error'); return; }
-        if (!editingUser && createAccessMode === 'pin_only') {
-            if (!form.name.trim()) { notify('Indiquez le prénom ou nom de l’employé.', 'error'); return; }
-            if (!/^\d{4,6}$/.test(form.posPin.trim())) { notify('Le code PIN doit contenir entre 4 et 6 chiffres, unique par personne.', 'error'); return; }
-            setSaving(true);
-            try {
-                await staffPin.createOperator({
-                    name: form.name.trim(),
-                    staff_role_preset: form.staffRolePreset || rolePresets[0]?.key || 'cashier',
-                    pos_pin: form.posPin.trim(),
-                });
-                notify(`Employé ${form.name.trim()} créé avec son code PIN caisse.`, 'success');
-                setIsModalOpen(false);
-                loadUsers();
-            } catch (err: any) {
-                notify(err?.message || 'Impossible de créer cet employé.', 'error');
-            } finally {
-                setSaving(false);
-            }
-            return;
-        }
         setSaving(true);
         try {
             if (editingUser) {
@@ -537,33 +515,6 @@ export default function Staff() {
                 title={editingUser ? t('users.edit_access_title') : t('users.new_employee_title')}
             >
                 <form onSubmit={handleSubmit} autoComplete="off" className="space-y-6">
-                    {!editingUser && (
-                        <div className="space-y-2">
-                            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Mode d’accès</p>
-                            <div className="grid grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-1">
-                                <button
-                                    type="button"
-                                    onClick={() => setCreateAccessMode('account')}
-                                    className={`rounded-xl px-3 py-2 text-xs font-bold transition-colors ${createAccessMode === 'account' ? 'bg-primary text-white' : 'text-slate-300 hover:bg-white/5'}`}
-                                >
-                                    Son propre appareil (e-mail)
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setCreateAccessMode('pin_only')}
-                                    className={`rounded-xl px-3 py-2 text-xs font-bold transition-colors ${createAccessMode === 'pin_only' ? 'bg-primary text-white' : 'text-slate-300 hover:bg-white/5'}`}
-                                >
-                                    Caisse partagée (PIN seul)
-                                </button>
-                            </div>
-                            <p className="text-xs text-slate-400">
-                                {createAccessMode === 'pin_only'
-                                    ? 'L’employé bascule uniquement par code PIN sur l’appareil du magasin (sans e-mail ni mot de passe).'
-                                    : 'L’employé se connecte sur son appareil avec son e-mail, et peut aussi avoir un PIN pour la caisse partagée.'}
-                            </p>
-                        </div>
-                    )}
-
                     <div className="space-y-4">
                         <div className="flex flex-col gap-2">
                             <label className="text-sm text-slate-400 font-medium">{t('users.full_name_label')}</label>
@@ -579,7 +530,7 @@ export default function Staff() {
                             />
                         </div>
 
-                        {!editingUser && createAccessMode === 'account' && (
+                        {!editingUser && (
                             <>
                                 <div className="flex flex-col gap-2">
                                     <label className="text-sm text-slate-400 font-medium">{t('users.email_label')}</label>
@@ -611,9 +562,7 @@ export default function Staff() {
 
                     <div className="flex flex-col gap-2">
                         <label className="text-sm text-slate-400 font-medium">
-                            {!editingUser && createAccessMode === 'pin_only'
-                                ? 'Code PIN unique pour changer d’opérateur en caisse (4 à 6 chiffres) *'
-                                : 'Code PIN caisse (4 à 6 chiffres, optionnel — changement rapide d’employé sur un appareil partagé)'}
+                            Code PIN caisse (4 à 6 chiffres, optionnel — permet de basculer sur cet employé depuis l’appareil du magasin)
                         </label>
                         <input
                             type="password"
@@ -621,7 +570,7 @@ export default function Staff() {
                             autoComplete="new-password"
                             name="staff_pos_pin"
                             maxLength={6}
-                            required={!editingUser && createAccessMode === 'pin_only'}
+                            required={false}
                             value={form.posPin}
                             onChange={e => setForm({ ...form, posPin: e.target.value.replace(/\D/g, '').slice(0, 6) })}
                             placeholder={editingUser?.has_pos_pin ? trWeb('web_text.pin_deja_actif_laisser_vide_pour_7b670a', 'PIN déjà actif (laisser vide pour conserver)') : 'Ex. : 1234'}

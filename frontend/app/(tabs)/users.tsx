@@ -22,7 +22,7 @@ import Constants from 'expo-constants';
 import { useAuth } from '../../contexts/AuthContext';
 import { hasPlatformModule } from '../../utils/access';
 import { useTheme } from '../../contexts/ThemeContext';
-import { subUsers as subUsersApi, staffPin, User, UserPermissions, stores as storesApi, Store, StorePermissions } from '../../services/api';
+import { subUsers as subUsersApi, User, UserPermissions, stores as storesApi, Store, StorePermissions } from '../../services/api';
 import { Spacing, BorderRadius, FontSize } from '../../constants/theme';
 import { useTranslation } from 'react-i18next';
 import KeyboardOverlay from '../../components/KeyboardOverlay';
@@ -83,7 +83,6 @@ export default function UsersScreen() {
     const canManageStaff = isOrgAdmin || hasPermission('staff', 'write');
     // Équipe incluse dès Starter : opérateurs PIN prénom/rôle sans e-mail (limite serveur par plan).
     const canCreateStaff = canManageStaff;
-    const [createAccessMode, setCreateAccessMode] = useState<'account' | 'pin_only'>('account');
     const [loadError, setLoadError] = useState<string | null>(null);
     const rolePresets = staffRolePresetsForBusiness(isRestaurant);
 
@@ -110,7 +109,6 @@ export default function UsersScreen() {
     );
 
     const resetForm = useCallback(() => {
-        setCreateAccessMode('account');
         setEmail('');
         setPassword('');
         setName('');
@@ -157,30 +155,6 @@ export default function UsersScreen() {
     const handleCreateOrUpdate = async () => {
         if (!editingUser && !canCreateStaff) {
             Alert.alert(t('common.error'), t('users.starter_staff_locked'));
-            return;
-        }
-        if (!editingUser && createAccessMode === 'pin_only') {
-            if (!name.trim()) {
-                Alert.alert(t('common.error'), 'Indiquez le prénom ou nom de l’employé.');
-                return;
-            }
-            if (!/^\d{4,6}$/.test(posPin.trim())) {
-                Alert.alert(t('common.error'), 'Le code PIN doit contenir entre 4 et 6 chiffres, unique par personne.');
-                return;
-            }
-            try {
-                await staffPin.createOperator({
-                    name: name.trim(),
-                    staff_role_preset: rolePreset || rolePresets[0]?.key || 'cashier',
-                    pos_pin: posPin.trim(),
-                });
-                Alert.alert('Employé créé', `${name.trim()} peut désormais basculer avec son PIN sur la caisse partagée.`);
-                setModalVisible(false);
-                resetForm();
-                loadUsers();
-            } catch (e: any) {
-                Alert.alert(t('common.error'), e?.message || 'Impossible de créer cet employé.');
-            }
             return;
         }
         if (!name || !email || (!editingUser && !password)) {
@@ -486,37 +460,6 @@ export default function UsersScreen() {
                             </View>
 
                             <ScrollView style={{ padding: Spacing.md }}>
-                                {!editingUser && (
-                                    <View style={{ marginBottom: 12, gap: 6 }}>
-                                        <Text style={styles.inputLabel}>Mode d’accès</Text>
-                                        <View style={{ flexDirection: 'row', gap: 8 }}>
-                                            {([
-                                                { id: 'account', label: 'Son appareil (e-mail)' },
-                                                { id: 'pin_only', label: 'Caisse partagée (PIN seul)' },
-                                            ] as const).map((mode) => (
-                                                <TouchableOpacity
-                                                    key={mode.id}
-                                                    onPress={() => setCreateAccessMode(mode.id)}
-                                                    style={{
-                                                        flex: 1,
-                                                        paddingVertical: 10,
-                                                        paddingHorizontal: 8,
-                                                        borderRadius: BorderRadius.md,
-                                                        borderWidth: 1,
-                                                        borderColor: createAccessMode === mode.id ? colors.primary : colors.divider,
-                                                        backgroundColor: createAccessMode === mode.id ? colors.primary + '22' : 'transparent',
-                                                        alignItems: 'center',
-                                                    }}
-                                                >
-                                                    <Text style={{ color: createAccessMode === mode.id ? colors.primary : colors.textSecondary, fontSize: 12, fontWeight: '700' }}>
-                                                        {mode.label}
-                                                    </Text>
-                                                </TouchableOpacity>
-                                            ))}
-                                        </View>
-                                    </View>
-                                )}
-
                                 <Text style={styles.inputLabel}>{t('users.full_name_label')}</Text>
                                 <TextInput
                                     style={styles.input}
@@ -526,7 +469,7 @@ export default function UsersScreen() {
                                     placeholderTextColor={colors.textMuted}
                                 />
 
-                                {!editingUser && createAccessMode === 'account' && (
+                                {!editingUser && (
                                     <>
                                         <Text style={styles.inputLabel}>{t('users.email_label')}</Text>
                                         <TextInput
@@ -551,9 +494,7 @@ export default function UsersScreen() {
                                 )}
 
                                 <Text style={styles.inputLabel}>
-                                    {!editingUser && createAccessMode === 'pin_only'
-                                        ? 'Code PIN unique caisse (4 à 6 chiffres) *'
-                                        : 'Code PIN caisse (4 à 6 chiffres, optionnel)'}
+                                    Code PIN caisse (4 à 6 chiffres, optionnel — changement d’employé sur l’appareil du magasin)
                                 </Text>
                                 <TextInput
                                     style={styles.input}
