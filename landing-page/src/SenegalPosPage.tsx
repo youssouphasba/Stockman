@@ -13,11 +13,11 @@ import './NewLanding.css';
 const SenegalPosPage: React.FC = () => {
   const { t } = useTranslation();
   const url = 'https://stockman.pro/logiciel-de-caisse-senegal';
-  const criteria = [1, 2, 3, 4, 5, 6].map((i) => ({
+  const criteria = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({
     title: t(`senegal_pos.c${i}_title`),
     desc: t(`senegal_pos.c${i}_desc`),
   }));
-  const faq = [1, 2, 3, 4, 5].map((i) => ({
+  const faq = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({
     q: t(`senegal_pos.q${i}`),
     a: t(`senegal_pos.a${i}`),
   }));
@@ -44,6 +44,16 @@ const SenegalPosPage: React.FC = () => {
             '@context': 'https://schema.org',
             '@type': 'SoftwareApplication',
             name: 'Stockman',
+            alternateName: 'Stockman Pro',
+            downloadUrl: [
+              'https://play.google.com/store/apps/details?id=com.youssouphasba.stockman',
+              'https://apps.apple.com/app/stockman/id6760587628',
+            ],
+            sameAs: [
+              'https://play.google.com/store/apps/details?id=com.youssouphasba.stockman',
+              'https://apps.apple.com/app/stockman/id6760587628',
+              'https://www.instagram.com/stockmanpro',
+            ],
             applicationCategory: 'BusinessApplication',
             operatingSystem: 'iOS, Android, Web',
             url,

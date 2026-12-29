@@ -224,7 +224,16 @@ const routes = [
     jsonLd: {
       '@context': 'https://schema.org',
       '@graph': [
-        { '@type': 'SoftwareApplication', name: 'Stockman',
+        { '@type': 'SoftwareApplication', name: 'Stockman', alternateName: 'Stockman Pro',
+          downloadUrl: [
+            'https://play.google.com/store/apps/details?id=com.youssouphasba.stockman',
+            'https://apps.apple.com/app/stockman/id6760587628',
+          ],
+          sameAs: [
+            'https://play.google.com/store/apps/details?id=com.youssouphasba.stockman',
+            'https://apps.apple.com/app/stockman/id6760587628',
+            'https://www.instagram.com/stockmanpro',
+          ],
           applicationCategory: 'BusinessApplication', operatingSystem: 'iOS, Android, Web',
           url: `${SITE}/logiciel-de-caisse-senegal`, description: fr.senegal_pos.seo_desc,
           inLanguage: 'fr',
@@ -234,7 +243,7 @@ const routes = [
             { '@type': 'Offer', name: 'Enterprise Sénégal', price: '9900', priceCurrency: 'XOF' },
           ] },
         { '@type': 'FAQPage', url: `${SITE}/logiciel-de-caisse-senegal`, inLanguage: 'fr',
-          mainEntity: [1, 2, 3, 4, 5].map((i) => ({
+          mainEntity: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({
             '@type': 'Question', name: fr.senegal_pos[`q${i}`],
             acceptedAnswer: { '@type': 'Answer', text: fr.senegal_pos[`a${i}`] },
           })) },
@@ -247,11 +256,11 @@ const routes = [
         [1, 2, 3, 4].map((i) =>
           `<h3>${esc(fr.senegal_pos[`u${i}_title`])}</h3>${para(fr.senegal_pos[`u${i}_desc`])}`).join('')) +
       section(fr.senegal_pos.criteria_title, para(fr.senegal_pos.criteria_intro) +
-        [1, 2, 3, 4, 5, 6].map((i) =>
+        [1, 2, 3, 4, 5, 6, 7, 8].map((i) =>
           `<h3>${esc(fr.senegal_pos[`c${i}_title`])}</h3>${para(fr.senegal_pos[`c${i}_desc`])}`).join('')) +
       section(fr.senegal_pos.best_title, para(fr.senegal_pos.best_text)) +
       section(fr.senegal_pos.pricing_title, para(fr.senegal_pos.pricing_text)) +
-      section(fr.senegal_pos.faq_title, [1, 2, 3, 4, 5].map((i) =>
+      section(fr.senegal_pos.faq_title, [1, 2, 3, 4, 5, 6, 7, 8].map((i) =>
         `<h3>${esc(fr.senegal_pos[`q${i}`])}</h3>${para(fr.senegal_pos[`a${i}`])}`).join('')) +
       `<p><a href="/pos">${esc(fr.senegal_pos.related_pos)}</a> · <a href="/products">${esc(fr.senegal_pos.related_products)}</a> · <a href="/clients">${esc(fr.senegal_pos.related_clients)}</a> · <a href="/blog">${esc(fr.senegal_pos.related_blog)}</a></p>`,
   },
