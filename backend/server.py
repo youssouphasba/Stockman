@@ -2138,6 +2138,7 @@ class EcommerceSiteInfo(BaseModel):
     readiness: Optional[Dict[str, Any]] = None
     stripe_fees: Optional[Dict[str, Any]] = None
     last_imported_website_url: Optional[str] = None
+    website_products_imported: bool = False
 
 
 class EcommerceSiteUpdate(BaseModel):
@@ -7838,6 +7839,13 @@ async def ensure_ecommerce_site_for_owner(owner_id: str, store_id: Optional[str]
         "show_stock_quantity": account_doc.get("ecommerce_show_stock_quantity") is not False,
         "readiness": await ecommerce_readiness_state(owner_id, resolved_store_id, account_doc),
         "last_imported_website_url": account_doc.get("last_imported_website_url"),
+        "website_products_imported": bool(
+            account_doc.get("last_imported_website_url")
+            and await db.products.find_one(
+                {"user_id": owner_id, "store_id": resolved_store_id, "is_active": {"$ne": False}},
+                {"_id": 1},
+            )
+        ),
         "embed_domains": [d for d in (account_doc.get("ecommerce_embed_domains") or []) if isinstance(d, str) and d.strip()],
     }
 

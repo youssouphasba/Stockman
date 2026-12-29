@@ -2519,6 +2519,7 @@ export type EcommerceSite = {
         lines: Array<{ label: string; fee: string }>;
     } | null;
     last_imported_website_url?: string | null;
+    website_products_imported?: boolean;
     embed_domains?: string[];
 };
 

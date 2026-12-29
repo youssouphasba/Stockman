@@ -51,8 +51,20 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
   const { t } = useTranslation();
   const { colors } = useTheme();
   const { user } = useAuth();
-  const [domain, setDomain] = useState('');
+  const [domain, setDomain] = useState(() => {
+    if (site.custom_domain) return '';
+    const raw = String(site.last_imported_website_url || '').trim();
+    if (!raw) return '';
+    try {
+      const withProto = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+      return new URL(withProto).hostname.replace(/^www\./i, '').toLowerCase();
+    } catch {
+      return raw.replace(/^https?:\/\//i, '').replace(/^www\./i, '').split(/[/?#]/)[0].toLowerCase();
+    }
+  });
   const [showWebsiteImport, setShowWebsiteImport] = useState(false);
+  const [websiteImportedLocally, setWebsiteImportedLocally] = useState(false);
+  const productsAlreadyImportedFromSite = Boolean(site.website_products_imported || websiteImportedLocally);
   const [domainChoiceTarget, setDomainChoiceTarget] = useState<string | null>(null);
   const [embedModalDomain, setEmbedModalDomain] = useState<string | null>(null);
   const [embedTab, setEmbedTab] = useState<'code' | 'ai' | 'dev'>('code');
@@ -607,7 +619,7 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
         </View>
       )}
 
-      {state === 'not_connected' && canEdit && !user?.parent_user_id && (
+      {state === 'not_connected' && canEdit && !user?.parent_user_id && !productsAlreadyImportedFromSite && (
         <View style={[styles.metricCard, { gap: Spacing.xs, borderColor: colors.info + '45', backgroundColor: colors.info + '10' }]}>
           <Text style={[styles.settingLabel, { fontWeight: '700' }]}>Vous avez déjà des produits sur ce site ?</Text>
           <Text style={styles.settingDesc}>
@@ -722,7 +734,10 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
             : (site.last_imported_website_url || '')
         }
         onClose={() => setShowWebsiteImport(false)}
-        onImported={() => onFeedback('Produits importés depuis votre site dans votre stock.', 'success')}
+        onImported={() => {
+          setWebsiteImportedLocally(true);
+          onFeedback('Produits importés depuis votre site dans votre stock.', 'success');
+        }}
       />
 
       {/* Popup de choix lors de la connexion d'un domaine */}

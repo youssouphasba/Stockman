@@ -54,7 +54,18 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
     const domainEditable = canManageDomain ?? canEdit;
     const { confirm: confirmDialog } = useFeedback();
     const [domain, setDomain] = useState(() => {
-        if (typeof window === 'undefined') return '';
+        const defaultFromSite = () => {
+            if (site.custom_domain) return '';
+            const raw = String(site.last_imported_website_url || '').trim();
+            if (!raw) return '';
+            try {
+                const withProto = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+                return new URL(withProto).hostname.replace(/^www\./i, '').toLowerCase();
+            } catch {
+                return raw.replace(/^https?:\/\//i, '').replace(/^www\./i, '').split(/[/?#]/)[0].toLowerCase();
+            }
+        };
+        if (typeof window === 'undefined') return defaultFromSite();
         try {
             const pendingConnect = (sessionStorage.getItem('stockman_connect_domain') || '').trim();
             if (pendingConnect) {
@@ -64,7 +75,7 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
         } catch {
             // Ignore storage errors
         }
-        return '';
+        return defaultFromSite();
     });
     const [prefix, setPrefix] = useState(site.slug_prefix || site.slug);
     const [savingPrefix, setSavingPrefix] = useState(false);
@@ -75,6 +86,8 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
     const [showAllProviders, setShowAllProviders] = useState(false);
     const [showManualDns, setShowManualDns] = useState(false);
     const [showWebsiteImport, setShowWebsiteImport] = useState(false);
+    const [websiteImportedLocally, setWebsiteImportedLocally] = useState(false);
+    const productsAlreadyImportedFromSite = Boolean(site.website_products_imported || websiteImportedLocally);
     const [domainChoiceTarget, setDomainChoiceTarget] = useState<string | null>(null);
     const [embedModalDomain, setEmbedModalDomain] = useState<string | null>(null);
     const [embedTab, setEmbedTab] = useState<'code' | 'ai' | 'dev'>('code');
@@ -555,7 +568,7 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
                 </div>
             )}
 
-            {state === 'not_connected' && domainEditable && (
+            {state === 'not_connected' && domainEditable && !productsAlreadyImportedFromSite && (
                 <div className="mt-5 rounded-2xl border border-sky-400/30 bg-sky-500/[0.07] p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                         <p className="text-sm font-black text-white">{trWeb('web_text.vous_avez_deja_des_produits_sur_574a3c', 'Vous avez déjà des produits sur ce site ?')}</p>
@@ -658,7 +671,10 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
                         : (site.last_imported_website_url || '')
                 }
                 onClose={() => setShowWebsiteImport(false)}
-                onImported={() => onNotice('success', trWeb('web_text.produits_importes_depuis_votre_site_dans_7b297e', 'Produits importés depuis votre site dans votre stock.'))}
+                onImported={() => {
+                    setWebsiteImportedLocally(true);
+                    onNotice('success', trWeb('web_text.produits_importes_depuis_votre_site_dans_7b297e', 'Produits importés depuis votre site dans votre stock.'));
+                }}
             />
 
             {domainChoiceTarget && (
