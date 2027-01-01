@@ -1,5 +1,31 @@
 'use client';
 
+function buildInternationalPhone(rawPhone: string, dialCode: string): string {
+  const trimmed = rawPhone.trim();
+  if (!trimmed) return '';
+  const cleaned = trimmed.replace(/[\s().-]+/g, '');
+  const dialDigits = dialCode.replace(/\D/g, '');
+  if (cleaned.startsWith('+')) {
+    const digits = cleaned.slice(1).replace(/\D/g, '');
+    if (dialDigits && digits.startsWith(dialDigits + dialDigits) && digits.length - dialDigits.length >= dialDigits.length + 7) {
+      return `+${digits.slice(dialDigits.length)}`;
+    }
+    return `+${digits}`;
+  }
+  if (cleaned.startsWith('00')) {
+    const digits = cleaned.slice(2).replace(/\D/g, '');
+    if (dialDigits && digits.startsWith(dialDigits + dialDigits) && digits.length - dialDigits.length >= dialDigits.length + 7) {
+      return `+${digits.slice(dialDigits.length)}`;
+    }
+    return `+${digits}`;
+  }
+  const digits = cleaned.replace(/\D/g, '');
+  if (dialDigits && digits.startsWith(dialDigits) && digits.length >= dialDigits.length + 7) {
+    return `+${digits}`;
+  }
+  return `${dialCode}${digits}`;
+}
+
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { CheckCircle2, Eye, EyeOff, X, ChevronDown, Search, Globe, Sparkles, Store } from 'lucide-react';
 import { auth, publicSettings, type AuthResponse } from '../services/api';
@@ -245,7 +271,7 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
     }
 
     const fullPhone = phone.trim()
-      ? (phone.trim().startsWith('+') ? phone.trim() : `${selectedCountry.dialCode}${phone.trim()}`)
+      ? buildInternationalPhone(phone, selectedCountry.dialCode)
       : undefined;
 
     setLoading(true);

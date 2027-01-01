@@ -8350,6 +8350,8 @@ def choose_system_activation_target(
         return None
     if user_doc.get("parent_user_id"):
         return None
+    if not is_required_verification_complete(user_doc):
+        return None
     if not (user_doc.get("email") or user_doc.get("push_tokens")):
         return None
 
@@ -8901,6 +8903,38 @@ async def send_welcome_email_once(user_doc: dict) -> None:
 _whatsapp_stockman_service = None
 
 
+async def issue_email_otp_for_whatsapp_help(user_doc: dict) -> Optional[str]:
+    user_id = user_doc.get("user_id")
+    if not user_id or user_doc.get("is_email_verified"):
+        return None
+    now = datetime.now(timezone.utc)
+    otp = generate_otp_code()
+    otp_expiry = now + timedelta(minutes=10)
+    await db.users.update_one(
+        {"user_id": user_id},
+        {
+            "$set": {
+                "email_otp": None,
+                "email_otp_digest": hash_otp_code(otp),
+                "email_otp_expiry": otp_expiry,
+                "email_otp_attempts": 0,
+            }
+        },
+    )
+    try:
+        await log_verification_event(
+            "otp_sent",
+            user_doc,
+            provider="whatsapp_auto_reply",
+            channel="email",
+            success=True,
+            detail="whatsapp_otp_auto_reply",
+        )
+    except Exception:
+        pass
+    return otp
+
+
 def get_whatsapp_stockman_service():
     global _whatsapp_stockman_service
     if _whatsapp_stockman_service is None:
@@ -8909,6 +8943,7 @@ def get_whatsapp_stockman_service():
             deeplink_builder=build_app_deeplink,
             signed_link_builder=build_signed_app_open_link,
             admin_alert=admin_alert_service.notify,
+            otp_code_issuer=issue_email_otp_for_whatsapp_help,
         )
     return _whatsapp_stockman_service
 
@@ -9408,6 +9443,8 @@ async def check_activation_campaigns_loop():
             await send_system_activation_email(user_doc, account_doc, verification_target, milestone_filter, now)
             await send_system_activation_push(user_doc, account_doc, verification_target, milestone_filter, now)
             await send_activation_whatsapp(user_doc, verification_target)
+            continue
+        if not is_required_verification_complete(user_doc):
             continue
         profile = activation_emails.business_profile(user_doc, account_doc)
         catalog_query: Dict[str, Any] = {

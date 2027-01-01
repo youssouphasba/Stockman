@@ -1,5 +1,31 @@
 'use client';
 
+function buildInternationalPhone(rawPhone: string, dialCode: string): string {
+  const trimmed = rawPhone.trim();
+  if (!trimmed) return '';
+  const cleaned = trimmed.replace(/[\s().-]+/g, '');
+  const dialDigits = dialCode.replace(/\D/g, '');
+  if (cleaned.startsWith('+')) {
+    const digits = cleaned.slice(1).replace(/\D/g, '');
+    if (dialDigits && digits.startsWith(dialDigits + dialDigits) && digits.length - dialDigits.length >= dialDigits.length + 7) {
+      return `+${digits.slice(dialDigits.length)}`;
+    }
+    return `+${digits}`;
+  }
+  if (cleaned.startsWith('00')) {
+    const digits = cleaned.slice(2).replace(/\D/g, '');
+    if (dialDigits && digits.startsWith(dialDigits + dialDigits) && digits.length - dialDigits.length >= dialDigits.length + 7) {
+      return `+${digits.slice(dialDigits.length)}`;
+    }
+    return `+${digits}`;
+  }
+  const digits = cleaned.replace(/\D/g, '');
+  if (dialDigits && digits.startsWith(dialDigits) && digits.length >= dialDigits.length + 7) {
+    return `+${digits}`;
+  }
+  return `${dialCode}${digits}`;
+}
+
 import { useMemo, useState } from 'react';
 import { CheckCircle2, ChevronDown, Globe2, Phone, UserRound, BriefcaseBusiness, LockKeyhole, Sparkles, Store } from 'lucide-react';
 import { auth, type User } from '../services/api';
@@ -58,11 +84,7 @@ export default function CompleteSocialProfilePanel({ user, onCompleted, onLogout
     [countryCode],
   );
 
-  const normalizePhone = () => {
-    const value = phone.trim();
-    if (!value) return '';
-    return value.startsWith('+') ? value : `${selectedCountry.dialCode}${value}`;
-  };
+  const normalizePhone = () => buildInternationalPhone(phone, selectedCountry.dialCode);
 
   const handleSubmit = async () => {
     if (!name.trim()) {

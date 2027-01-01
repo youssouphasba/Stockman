@@ -1,3 +1,29 @@
+function buildInternationalPhone(rawPhone: string, dialCode: string): string {
+  const trimmed = rawPhone.trim();
+  if (!trimmed) return '';
+  const cleaned = trimmed.replace(/[\s().-]+/g, '');
+  const dialDigits = dialCode.replace(/\D/g, '');
+  if (cleaned.startsWith('+')) {
+    const digits = cleaned.slice(1).replace(/\D/g, '');
+    if (dialDigits && digits.startsWith(dialDigits + dialDigits) && digits.length - dialDigits.length >= dialDigits.length + 7) {
+      return `+${digits.slice(dialDigits.length)}`;
+    }
+    return `+${digits}`;
+  }
+  if (cleaned.startsWith('00')) {
+    const digits = cleaned.slice(2).replace(/\D/g, '');
+    if (dialDigits && digits.startsWith(dialDigits + dialDigits) && digits.length - dialDigits.length >= dialDigits.length + 7) {
+      return `+${digits.slice(dialDigits.length)}`;
+    }
+    return `+${digits}`;
+  }
+  const digits = cleaned.replace(/\D/g, '');
+  if (dialDigits && digits.startsWith(dialDigits) && digits.length >= dialDigits.length + 7) {
+    return `+${digits}`;
+  }
+  return `${dialCode}${digits}`;
+}
+
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -145,9 +171,7 @@ export default function CompleteSocialProfileScreen() {
       return;
     }
 
-    const fullPhone = phone.trim().startsWith('+')
-      ? phone.trim()
-      : `${selectedCountry.dialCode}${phone.trim()}`;
+    const fullPhone = buildInternationalPhone(phone, selectedCountry.dialCode);
 
     setError('');
     setLoading(true);

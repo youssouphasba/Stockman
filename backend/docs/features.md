@@ -54,6 +54,9 @@ Les guides contextuels des écrans sont distincts du guide de démarrage. Utilis
 
 - Sur l'écran de vérification du téléphone, l'envoi du code par SMS démarre automatiquement. La réouverture de l'écran pendant l'envoi reprend la même demande, sans envoyer de deuxième SMS.
 - L'écran affiche que le code est envoyé uniquement lorsque l'envoi est confirmé. En cas d'échec réel, l'utilisateur peut choisir « Recevoir le code par e-mail ».
+- Les numéros saisis avec l'indicatif pays déjà préfixé (ex. 220... alors que +220 est sélectionné) sont automatiquement nettoyés pour éviter un indicatif doublé.
+- Les relances WhatsApp produit/vente ne partent jamais tant que la vérification du compte n'est pas terminée, et le message de bienvenue n'est envoyé qu'une seule fois par numéro.
+- Si un commerçant demande son code sur WhatsApp (« Envoie mon code », « code OTP »), Stockman Pro répond automatiquement dans la fenêtre de 24 h (en renvoyant un code e-mail valable 10 minutes si le compte attend une validation par e-mail, ou en guidant la vérification SMS dans l'application).
 
 ## 1. Importation de Produits (CSV / Excel)
 

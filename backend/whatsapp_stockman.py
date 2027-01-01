@@ -596,6 +596,15 @@ def normalize_phone(
     if len(digits) == 12 and digits.startswith("330") and digits[3] in "123456789":
         digits = "33" + digits[3:]
     calling = COUNTRY_CALLING_CODES.get((country_code or "").strip().upper())
+    # Indicatif pays saisi en double (ex. +2202209424600, +221221771234567) :
+    # retire le préfixe dupliqué dès que la partie restante fait au moins 7 chiffres.
+    if calling and digits.startswith(calling + calling) and len(digits) - len(calling) >= len(calling) + 7:
+        digits = digits[len(calling):]
+    elif not calling:
+        for known_code in set(COUNTRY_CALLING_CODES.values()):
+            if len(known_code) >= 2 and digits.startswith(known_code + known_code) and len(digits) - len(known_code) >= len(known_code) + 7:
+                digits = digits[len(known_code):]
+                break
     if calling and digits and not digits.startswith(calling):
         country = (country_code or "").strip().upper()
         # Anciens consentements parfois stockés « +77... » ou « +06... » :
@@ -633,6 +642,62 @@ def is_stop_message(value: str) -> bool:
 def is_help_message(value: str) -> bool:
     folded = _fold(value)
     return folded in {"aide", "help", "assistance", "accompagnement"} or folded.startswith("aide ")
+
+
+def is_otp_code_request(value: str) -> bool:
+    if is_stop_message(value):
+        return False
+    folded = _fold(value)
+    if not folded:
+        return False
+    exact_matches = {
+        "code",
+        "otp",
+        "mon code",
+        "le code",
+        "code otp",
+        "my code",
+        "verification code",
+        "code de verification",
+        "code verification",
+        "envoie mon code",
+        "envoyer mon code",
+        "envoie le code",
+        "envoyer le code",
+        "renvoie mon code",
+        "renvoyer mon code",
+        "renvoie le code",
+        "renvoyer le code",
+        "send my code",
+        "send code",
+        "resend code",
+    }
+    if folded in exact_matches:
+        return True
+    phrases = (
+        "envoie mon code",
+        "envoyer mon code",
+        "envoie le code",
+        "envoyer le code",
+        "renvoie mon code",
+        "renvoyer mon code",
+        "renvoie le code",
+        "renvoyer le code",
+        "code de verification",
+        "code verification",
+        "code otp",
+        "code sms",
+        "pas recu le code",
+        "pas recu mon code",
+        "recu aucun code",
+        "send my code",
+        "verification code",
+        "resend my code",
+        "resend the code",
+        "didn t receive code",
+        "did not receive code",
+    )
+    return any(phrase in folded for phrase in phrases)
 
 
 def template_name(scenario: str) -> str:
@@ -789,6 +854,7 @@ class WhatsAppStockmanService:
         http_client_factory: Optional[Callable[..., Any]] = None,
         media_bucket_factory: Optional[Callable[[], Any]] = None,
         admin_alert: Optional[Callable[..., Any]] = None,
+        otp_code_issuer: Optional[Callable[[Dict[str, Any]], Any]] = None,
     ):
         self.db = db
         self.deeplink_builder = deeplink_builder
@@ -796,6 +862,7 @@ class WhatsAppStockmanService:
         self.http_client_factory = http_client_factory
         self.media_bucket_factory = media_bucket_factory
         self.admin_alert = admin_alert
+        self.otp_code_issuer = otp_code_issuer
 
     # --- configuration -------------------------------------------------
     def config(self) -> Dict[str, Any]:
@@ -1439,6 +1506,21 @@ class WhatsAppStockmanService:
         cap_reason = await self._caps_allow(settings, user_doc["user_id"], scenario, now)
         if cap_reason:
             return skipped(cap_reason)
+
+        if scenario.startswith("welcome"):
+            existing_phone_welcome = await self.db.whatsapp_deliveries.find_one(
+                {
+                    "phone": f"+{digits}",
+                    "scenario": {"$regex": "^welcome"},
+                    "$or": [
+                        {"status": "sent"},
+                        {"status": "pending", "created_at": {"$gte": now - timedelta(hours=24)}},
+                    ],
+                },
+                {"_id": 1},
+            )
+            if existing_phone_welcome:
+                return skipped("already_sent_to_phone")
 
         delivery_id = hashlib.sha256(
             f"whatsapp:{scenario}:{milestone}:{user_doc['user_id']}".encode("utf-8")
@@ -2100,7 +2182,8 @@ class WhatsAppStockmanService:
                         "updated_at": received_at,
                     }
                     await self.db.whatsapp_messages.insert_one(message)
-                    needs_help = is_help_message(body)
+                    otp_requested = is_otp_code_request(body)
+                    needs_help = is_help_message(body) or otp_requested
                     await self.db.whatsapp_conversations.update_one(
                         {"conversation_id": conversation["conversation_id"]},
                         {
@@ -2119,6 +2202,11 @@ class WhatsAppStockmanService:
                     )
                     if is_stop_message(body):
                         await self.opt_out_phone(digits)
+                    elif otp_requested:
+                        try:
+                            await self._auto_reply_otp_request(conversation, user_doc, digits, received_at)
+                        except Exception as exc:
+                            logger.warning("WhatsApp OTP auto-reply failed for +%s: %s", digits, exc)
                     if self.admin_alert:
                         try:
                             sender = (user_doc or {}).get("name") or contacts.get(digits) or f"+{digits}"
@@ -2137,6 +2225,108 @@ class WhatsAppStockmanService:
                             pass
                     counts["messages"] += 1
         return counts
+
+    async def _auto_reply_otp_request(
+        self,
+        conversation: Dict[str, Any],
+        user_doc: Optional[Dict[str, Any]],
+        digits: str,
+        now: datetime,
+    ) -> None:
+        settings = await self.get_settings()
+        if not settings.get("enabled") or not self.is_configured():
+            return
+        if await self.db.whatsapp_customer_optouts.find_one({"_id": digits}, {"_id": 1}):
+            return
+        recent_auto = await self.db.whatsapp_messages.find_one(
+            {
+                "conversation_id": conversation["conversation_id"],
+                "direction": "outbound",
+                "sender_id": "system_otp_helper",
+                "created_at": {"$gte": now - timedelta(minutes=3)},
+            },
+            {"_id": 1},
+        )
+        if recent_auto:
+            return
+
+        lang = (
+            ((user_doc or {}).get("language") or "fr").strip().lower()[:2]
+            if user_doc
+            else "fr"
+        )
+        is_en = lang == "en"
+        name = ((user_doc or {}).get("name") or "").strip()
+        greeting = (f"Hello {name}" if name else "Hello") if is_en else (f"Bonjour {name}" if name else "Bonjour")
+
+        if not user_doc:
+            reply_text = (
+                f"{greeting}, we could not find a Stockman Pro account matching +{digits}. "
+                "Please check the phone number entered at signup (without repeating the country code) "
+                "or reply HELP with your email address so our team can assist you."
+                if is_en
+                else f"{greeting}, nous n'avons pas trouvé de compte Stockman Pro associé exactement au +{digits}. "
+                "Vérifiez le numéro saisi lors de votre inscription (sans répéter l'indicatif pays) "
+                "ou répondez AIDE avec votre adresse e-mail et notre équipe vous aidera rapidement."
+            )
+        else:
+            req_channel = (user_doc.get("required_verification") or "email").strip().lower()
+            email_verified = bool(user_doc.get("is_email_verified"))
+            phone_verified = bool(user_doc.get("is_phone_verified"))
+            already_verified = (
+                (req_channel == "phone" and phone_verified)
+                or (req_channel == "email" and email_verified)
+                or (req_channel == "none")
+                or (email_verified and phone_verified)
+            )
+            email = (user_doc.get("email") or "").strip()
+            if already_verified:
+                reply_text = (
+                    f"{greeting}, your Stockman Pro account is already verified. "
+                    f"You can sign in directly in the Stockman app or on https://app.stockman.pro with {email or 'your email'}."
+                    if is_en
+                    else f"{greeting}, votre compte Stockman Pro est déjà vérifié. "
+                    f"Vous pouvez vous connecter directement dans l'application Stockman ou sur https://app.stockman.pro avec {email or 'votre e-mail'}."
+                )
+            elif req_channel == "phone":
+                reply_text = (
+                    f"{greeting}, your SMS verification code is sent directly from the Stockman app (not via WhatsApp). "
+                    f"Open Stockman, check that your number is +{digits}, and tap Resend code. "
+                    "If the SMS still does not arrive, reply HELP here and our team will assist you."
+                    if is_en
+                    else f"{greeting}, votre code de vérification par SMS est envoyé directement depuis l'application Stockman (et non par WhatsApp). "
+                    f"Ouvrez l'application, vérifiez que votre numéro est bien +{digits}, puis touchez « Renvoyer le code ». "
+                    "Si le SMS n'arrive toujours pas, répondez AIDE ici et notre équipe vous aidera rapidement."
+                )
+            else:
+                issued_otp = None
+                if self.otp_code_issuer:
+                    try:
+                        issued_otp = await self.otp_code_issuer(user_doc)
+                    except Exception as exc:
+                        logger.warning("OTP issuer failed for WhatsApp auto-reply %s: %s", user_doc.get("user_id"), exc)
+                if issued_otp:
+                    reply_text = (
+                        f"{greeting}, here is your Stockman Pro verification code: {issued_otp} (valid for 10 minutes). "
+                        "Enter it in the Stockman app or on https://app.stockman.pro to activate your account."
+                        if is_en
+                        else f"{greeting}, voici votre code de vérification Stockman Pro : {issued_otp} (valable 10 minutes). "
+                        "Saisissez-le dans l'application Stockman ou sur https://app.stockman.pro pour activer votre compte."
+                    )
+                else:
+                    reply_text = (
+                        f"{greeting}, your verification code is sent by email to {email or 'your signup email'} (please also check Spam/Junk). "
+                        "You can tap Resend code in the app or reply HELP here for assistance."
+                        if is_en
+                        else f"{greeting}, votre code de vérification est envoyé par e-mail à {email or 'votre adresse d inscription'} (pensez à vérifier vos spams). "
+                        "Vous pouvez toucher « Renvoyer le code » dans l'application ou répondre AIDE ici."
+                    )
+
+        await self.send_text(
+            conversation["conversation_id"],
+            reply_text,
+            {"user_id": "system_otp_helper", "name": "Stockman Pro"},
+        )
 
     async def retry_inbound_media(self, message_id: str) -> Dict[str, Any]:
         message = await self.db.whatsapp_messages.find_one({"message_id": message_id}, {"_id": 0})

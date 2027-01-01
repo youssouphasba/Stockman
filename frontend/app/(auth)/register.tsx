@@ -1,3 +1,29 @@
+function buildInternationalPhone(rawPhone: string, dialCode: string): string {
+  const trimmed = rawPhone.trim();
+  if (!trimmed) return '';
+  const cleaned = trimmed.replace(/[\s().-]+/g, '');
+  const dialDigits = dialCode.replace(/\D/g, '');
+  if (cleaned.startsWith('+')) {
+    const digits = cleaned.slice(1).replace(/\D/g, '');
+    if (dialDigits && digits.startsWith(dialDigits + dialDigits) && digits.length - dialDigits.length >= dialDigits.length + 7) {
+      return `+${digits.slice(dialDigits.length)}`;
+    }
+    return `+${digits}`;
+  }
+  if (cleaned.startsWith('00')) {
+    const digits = cleaned.slice(2).replace(/\D/g, '');
+    if (dialDigits && digits.startsWith(dialDigits + dialDigits) && digits.length - dialDigits.length >= dialDigits.length + 7) {
+      return `+${digits.slice(dialDigits.length)}`;
+    }
+    return `+${digits}`;
+  }
+  const digits = cleaned.replace(/\D/g, '');
+  if (dialDigits && digits.startsWith(dialDigits) && digits.length >= dialDigits.length + 7) {
+    return `+${digits}`;
+  }
+  return `${dialCode}${digits}`;
+}
+
 ﻿import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -238,9 +264,7 @@ export default function RegisterScreen() {
       return;
     }
 
-    const fullPhone = phone.trim()
-      ? (phone.trim().startsWith('+') ? phone.trim() : `${selectedCountry.dialCode}${phone.trim()}`)
-      : '';
+    const fullPhone = buildInternationalPhone(phone, selectedCountry.dialCode);
 
     if (password.length < 8) {
       setError(authText.errorPasswordLength);
@@ -454,8 +478,18 @@ export default function RegisterScreen() {
                         placeholderTextColor={colors.textMuted}
                         value={phone}
                         onChangeText={(value) => {
-                          if (value.startsWith('+') && value.startsWith(selectedCountry.dialCode)) {
-                            setPhone(value.replace(selectedCountry.dialCode, '').trim());
+                          const dialDigits = selectedCountry.dialCode.replace(/\D/g, '');
+                          const compact = value.replace(/[\s().-]+/g, '');
+                          if (compact.startsWith(selectedCountry.dialCode)) {
+                            setPhone(compact.slice(selectedCountry.dialCode.length));
+                            return;
+                          }
+                          if (dialDigits && compact.startsWith(`00${dialDigits}`)) {
+                            setPhone(compact.slice(dialDigits.length + 2));
+                            return;
+                          }
+                          if (dialDigits && compact.startsWith(dialDigits) && compact.length >= dialDigits.length + 7) {
+                            setPhone(compact.slice(dialDigits.length));
                             return;
                           }
                           setPhone(value);
