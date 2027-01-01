@@ -163,6 +163,33 @@ class AdminAlertService:
         )
         return settings
 
+    async def _merge_superadmin_installation_tokens(
+        self, superadmin_push_ids: List[str], existing_tokens: List[str]
+    ) -> List[str]:
+        tokens: List[str] = []
+        push_inst_coll = getattr(self.db, "push_installations", None)
+        if push_inst_coll is not None and superadmin_push_ids:
+            try:
+                inst_docs = await push_inst_coll.find(
+                    {
+                        "is_active": True,
+                        "ever_user_ids": {"$in": superadmin_push_ids},
+                        "expo_push_token": {"$exists": True, "$nin": [None, ""]},
+                    },
+                    {"_id": 0, "expo_push_token": 1, "updated_at": 1},
+                ).sort("updated_at", -1).limit(20).to_list(20)
+                for doc in inst_docs or []:
+                    tok = str(doc.get("expo_push_token") or "").strip()
+                    if tok and tok not in tokens:
+                        tokens.append(tok)
+            except Exception as exc:
+                logger.warning("Failed to load superadmin push installations: %s", exc)
+        for tok in existing_tokens:
+            val = str(tok or "").strip()
+            if val and val not in tokens:
+                tokens.append(val)
+        return tokens[:50]
+
     async def _recipients(self, event: str, settings: Dict[str, Any]) -> Dict[str, Any]:
         scope = EVENTS.get(event, {}).get("scope") or ""
         admins = await self.db.users.find(
@@ -173,7 +200,8 @@ class AdminAlertService:
         by_id = {a.get("user_id"): a for a in admins}
         by_email = {str(a.get("email") or "").strip().lower(): a for a in admins}
         emails: List[str] = []
-        tokens: List[str] = []
+        admin_tokens: List[str] = []
+        superadmin_push_ids: List[str] = []
         chosen_ids: List[Any] = []
 
         configured = settings.get("recipients") or []
@@ -187,9 +215,16 @@ class AdminAlertService:
                     emails.append(entry["email"])
                 if entry.get("push_enabled") and admin:
                     chosen_ids.append(admin.get("user_id"))
+                    if (
+                        admin.get("role") == "superadmin"
+                        and admin.get("user_id")
+                        and admin["user_id"] not in superadmin_push_ids
+                    ):
+                        superadmin_push_ids.append(admin["user_id"])
                     for token in admin.get("push_tokens") or []:
-                        if token and token not in tokens:
-                            tokens.append(token)
+                        if token and token not in admin_tokens:
+                            admin_tokens.append(token)
+            tokens = await self._merge_superadmin_installation_tokens(superadmin_push_ids, admin_tokens)
             fallback = event == "signup" and not emails
             if fallback:
                 emails.append(FALLBACK_SIGNUP_EMAIL)
@@ -206,9 +241,16 @@ class AdminAlertService:
             email = str(admin.get("email") or "").strip().lower()
             if _EMAIL_RE.match(email) and email not in emails:
                 emails.append(email)
+            if (
+                admin.get("role") == "superadmin"
+                and admin.get("user_id")
+                and admin["user_id"] not in superadmin_push_ids
+            ):
+                superadmin_push_ids.append(admin["user_id"])
             for token in admin.get("push_tokens") or []:
-                if token and token not in tokens:
-                    tokens.append(token)
+                if token and token not in admin_tokens:
+                    admin_tokens.append(token)
+        tokens = await self._merge_superadmin_installation_tokens(superadmin_push_ids, admin_tokens)
         for email in settings.get("extra_recipient_emails") or []:
             if email not in emails:
                 emails.append(email)
@@ -309,6 +351,7 @@ class AdminAlertService:
                 channels["push"] = {"ok": False, "reason": "no_admin_push_token", "tokens": 0}
         if settings["email_enabled"] or force:
             if recipients["emails"]:
+                alerts_from = getattr(self.notifications, "alerts_email_from", None)
                 html_body = (
                     f"<p><strong>{html.escape(title)}</strong></p>"
                     f"<p>{html.escape(body)}</p>"
@@ -318,7 +361,8 @@ class AdminAlertService:
                 for attempts in range(1, 4):
                     try:
                         result = await self.notifications.send_email_notification(
-                            recipients["emails"], f"Stockman · {title}", html_body, text_body=body,
+                            recipients["emails"], f"Stockman · {title}", html_body,
+                            text_body=body, from_email=alerts_from,
                         )
                         ok = bool(result)
                         reason = None if ok else "send_failed"
@@ -329,6 +373,7 @@ class AdminAlertService:
                     await asyncio.sleep(0.5 * attempts)
                 channels["email"] = {"ok": ok, "reason": reason, "attempts": attempts,
                                      "recipients": len(recipients["emails"]),
+                                     "from_email": alerts_from,
                                      "fallback_email_used": bool(recipients.get("fallback_email_used"))}
             else:
                 channels["email"] = {"ok": False, "reason": "no_admin_email", "recipients": 0}

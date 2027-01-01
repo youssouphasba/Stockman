@@ -62,6 +62,7 @@ interface SidebarProps {
     onOpenNotifications: () => void;
     unreadMessages?: number;
     unreadNotifications?: number;
+    unreadAdminAlerts?: number;
     features?: {
         has_production: boolean;
         is_restaurant?: boolean;
@@ -125,6 +126,7 @@ export default function Sidebar({
     onOpenNotifications,
     unreadMessages = 0,
     unreadNotifications = 0,
+    unreadAdminAlerts = 0,
     features,
     modules = {},
 }: SidebarProps) {
@@ -573,6 +575,14 @@ export default function Sidebar({
                         className="ml-auto min-w-[20px] rounded-full bg-amber-500 px-1.5 py-0.5 text-center text-[11px] font-black leading-4 text-white"
                     >
                         {ordersActionCount > 9 ? '9+' : ordersActionCount}
+                    </span>
+                )}
+                {item.id === 'admin' && unreadAdminAlerts > 0 && (
+                    <span
+                        aria-label={`${unreadAdminAlerts} alerte(s) ou message(s) admin non lu(s)`}
+                        className="ml-auto min-w-[20px] rounded-full bg-rose-500 px-1.5 py-0.5 text-center text-[11px] font-black leading-4 text-white"
+                    >
+                        {unreadAdminAlerts > 99 ? '99+' : unreadAdminAlerts}
                     </span>
                 )}
             </a>

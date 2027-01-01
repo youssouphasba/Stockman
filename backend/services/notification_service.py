@@ -25,9 +25,14 @@ class NotificationService:
         if access_token:
             self.headers["Authorization"] = f"Bearer {access_token}"
         self.resend_api_key = os.environ.get("RESEND_API_KEY", "")
-        # Expéditeurs harmonisés : accompagnement depuis contact@, facturation depuis billing@.
+        # Expéditeurs harmonisés : accompagnement depuis contact@, facturation depuis billing@, alertes admin depuis RESEND_ALERTS_FROM_EMAIL.
         self.communication_email_from = os.environ.get("RESEND_COMMUNICATION_FROM_EMAIL", os.environ.get("RESEND_FROM_EMAIL", "Stockman <contact@stockman.pro>"))
         self.email_from = self.communication_email_from
+        self.alerts_email_from = (
+            (os.environ.get("RESEND_ALERTS_FROM_EMAIL") or "").strip()
+            or (os.environ.get("RESEND_FROM_EMAIL") or "").strip()
+            or self.communication_email_from
+        )
         self.billing_email_from = os.environ.get("RESEND_BILLING_FROM_EMAIL", os.environ.get("RESEND_FROM_EMAIL", "Stockman <billing@stockman.pro>"))
         self.support_email_from = os.environ.get("RESEND_SUPPORT_FROM_EMAIL", os.environ.get("RESEND_FROM_EMAIL", "Stockman Support <support@stockman.pro>"))
 

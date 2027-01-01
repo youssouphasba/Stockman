@@ -15741,6 +15741,7 @@ async def admin_alert_settings(user: User = Depends(require_admin_access)):
         "events": admin_alerts.EVENTS,
         "deliveries": deliveries,
         "admin_users": admin_users,
+        "alerts_from_email": notification_service.alerts_email_from,
     }
 
 
@@ -15931,10 +15932,16 @@ async def admin_notifications(limit: int = 80, user: User = Depends(require_admi
         else:
             item["read"] = True
 
+    whatsapp_unread = 0
+    if user.role == "superadmin" or "support" in (user.admin_scopes or []):
+        whatsapp_unread = await db.whatsapp_conversations.count_documents({"unread_count": {"$gt": 0}})
+    unread_total = sum(unread_by_section.values()) + max(0, whatsapp_unread - unread_by_section.get("support", 0))
+
     return {
         "items": items,
         "total": len(items),
-        "unread": sum(unread_by_section.values()),
+        "unread": unread_total,
+        "whatsapp_unread": whatsapp_unread,
         "badges": dict(unread_by_section),
         "totals": dict(total_by_section),
         "last_read_at": last_read_at,

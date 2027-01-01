@@ -55,7 +55,7 @@ const EnterpriseSignupModal = lazyTab(() => import("../components/EnterpriseSign
 const GlobalFiltersBar = lazyTab(() => import("../components/analytics/GlobalFiltersBar"));
 
 import { syncService } from '../services/syncService';
-import { auth, userFeatures, chat as chatApi, demo as demoApi, subscription, ApiError, UserFeatures, removeToken, setWebAccessMode, clearWebAccessMode, type AuthResponse, type DemoSessionInfo } from "../services/api";
+import { auth, userFeatures, chat as chatApi, admin as adminApi, demo as demoApi, subscription, ApiError, UserFeatures, removeToken, setWebAccessMode, clearWebAccessMode, type AuthResponse, type DemoSessionInfo } from "../services/api";
 import { completeRedirectSignIn, signInWithProvider } from "../services/firebaseAuth";
 import { getAccessContext, hasPlatformModule } from "../utils/access";
 import { AnalyticsFiltersProvider } from "../contexts/AnalyticsFiltersContext";
@@ -269,6 +269,7 @@ export default function Home() {
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [unreadAdminAlerts, setUnreadAdminAlerts] = useState(0);
   const activeGuideKey = useMemo(
     () => (activeTab === 'dashboard' && isRestaurantBusiness ? 'dashboard_tour' : TAB_GUIDE_KEYS[activeTab]),
     [activeTab, isRestaurantBusiness],
@@ -570,6 +571,26 @@ export default function Home() {
     const interval = setInterval(fetchUnread, 30000);
     return () => clearInterval(interval);
   }, [isLogged, user?.user_id, fetchUnread]);
+
+  const isAdminUser = isLogged && (user?.role === 'admin' || user?.role === 'superadmin');
+  const fetchAdminUnread = useCallback(async () => {
+    if (!isAdminUser) return;
+    try {
+      const res = await adminApi.listNotifications(40);
+      setUnreadAdminAlerts(res.unread || 0);
+    } catch {
+    }
+  }, [isAdminUser]);
+
+  useEffect(() => {
+    if (!isAdminUser) {
+      setUnreadAdminAlerts(0);
+      return;
+    }
+    fetchAdminUnread();
+    const interval = setInterval(fetchAdminUnread, 30000);
+    return () => clearInterval(interval);
+  }, [isAdminUser, activeTab, fetchAdminUnread]);
 
   const handleLogin = async () => {
     setError(null);
@@ -1171,6 +1192,7 @@ export default function Home() {
               onOpenNotifications={() => setIsNotificationsOpen(true)}
               unreadMessages={unreadMessages}
               unreadNotifications={unreadNotifications}
+              unreadAdminAlerts={unreadAdminAlerts}
             />
 
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">

@@ -34,12 +34,18 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
   );
 }
 
+function extractEmailAddress(value: string): string {
+  const match = String(value || '').match(/<([^>]+)>/);
+  return (match ? match[1] : String(value || '')).trim().toLowerCase();
+}
+
 export default function AdminAlertsPanel({ showToast }: Props) {
   const [settings, setSettings] = useState<any>(null);
   const [events, setEvents] = useState<Record<string, { label: string }>>(EVENT_FALLBACK);
   const [deliveries, setDeliveries] = useState<any[]>([]);
   const [adminUsers, setAdminUsers] = useState<any[]>([]);
   const [recipients, setRecipients] = useState<Recipient[]>([]);
+  const [alertsFromEmail, setAlertsFromEmail] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -52,6 +58,7 @@ export default function AdminAlertsPanel({ showToast }: Props) {
       setEvents(data.events || EVENT_FALLBACK);
       setDeliveries(data.deliveries || []);
       setAdminUsers(data.admin_users || []);
+      setAlertsFromEmail(String(data.alerts_from_email || ''));
       const configured: Recipient[] = data.settings?.recipients || [];
       if (configured.length) {
         setRecipients(configured);
@@ -97,7 +104,16 @@ export default function AdminAlertsPanel({ showToast }: Props) {
     setTesting(true);
     try {
       const result: any = await (api as any).testAdminAlert();
-      showToast(result?.status === 'sent' ? 'Alerte de test envoyée' : 'Alerte de test non livrée, voir le journal', result?.status === 'sent' ? 'success' : 'error');
+      const targetEmails = Array.isArray(result?.recipients) && result.recipients.length
+        ? result.recipients.join(', ')
+        : 'aucune adresse';
+      const pushCount = Number(result?.channels?.push?.tokens || 0);
+      showToast(
+        result?.status === 'sent'
+          ? `Alerte de test envoyée → e-mail : ${targetEmails} · push : ${pushCount} appareil(s)`
+          : `Alerte de test non livrée (e-mail : ${targetEmails} · push : ${pushCount} appareil(s)), voir le journal`,
+        result?.status === 'sent' ? 'success' : 'error',
+      );
       load();
     } catch (error: any) {
       showToast(error?.message || 'Test impossible', 'error');
@@ -129,6 +145,28 @@ export default function AdminAlertsPanel({ showToast }: Props) {
         </p>
       </div>
       <div className="p-5 space-y-5">
+        {(() => {
+          const senderAddress = extractEmailAddress(alertsFromEmail);
+          const sameAsSender = senderAddress
+            ? recipients.filter((r) => r.email_enabled && extractEmailAddress(r.email) === senderAddress)
+            : [];
+          return alertsFromEmail ? (
+            <div className="space-y-2">
+              <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-slate-300">
+                <span className="font-bold text-slate-400">Expéditeur e-mail :</span>{' '}
+                <span className="font-mono text-white">{alertsFromEmail}</span>
+              </div>
+              {sameAsSender.length > 0 && (
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200 leading-relaxed">
+                  Attention : l’adresse destinataire{' '}
+                  <span className="font-mono font-bold">{sameAsSender.map((r) => r.email).join(', ')}</span>{' '}
+                  est identique à l’expéditeur. Gmail et Cloudflare Email Routing peuvent bloquer ou masquer les
+                  e-mails auto-envoyés. Ajoutez votre adresse e-mail personnelle (ex. Gmail) dans les destinataires ci-dessous.
+                </div>
+              )}
+            </div>
+          ) : null;
+        })()}
         <div className="flex flex-wrap gap-5">
           <Toggle label="Alertes activées" checked={!!settings.enabled} onChange={(v) => patch({ enabled: v })} />
           <Toggle label="E-mail (Resend)" checked={!!settings.email_enabled} onChange={(v) => patch({ email_enabled: v })} />
@@ -201,16 +239,35 @@ export default function AdminAlertsPanel({ showToast }: Props) {
         <div>
           <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-2">Journal des alertes</p>
           <div className="divide-y divide-white/5 rounded-2xl border border-white/10">
-            {deliveries.slice(0, 20).map((row: any) => (
-              <div key={row.alert_id} className="p-3 flex flex-wrap items-center gap-3 text-xs">
-                <span className={row.status === 'sent' ? 'text-emerald-300 font-black' : row.status === 'failed' ? 'text-rose-300 font-black' : 'text-slate-400 font-black'}>
-                  {row.status === 'sent' ? 'Envoyée' : row.status === 'failed' ? 'Échouée' : 'Ignorée'}
-                </span>
-                <span className="text-white font-bold">{row.title}</span>
-                <span className="text-slate-500">{row.reason || ''}{row.fallback_email_used ? ' · secours contact@stockman.pro' : ''}{row.channels?.email?.attempts > 1 ? ` · email ${row.channels.email.attempts} tentatives` : ''}{row.channels?.push?.attempts > 1 ? ` · push ${row.channels.push.attempts} tentatives` : ''}</span>
-                <span className="ml-auto text-slate-500">{row.created_at ? new Date(row.created_at).toLocaleString('fr-FR') : ''}</span>
-              </div>
-            ))}
+            {deliveries.slice(0, 20).map((row: any) => {
+              const emailList = Array.isArray(row.recipient_emails) ? row.recipient_emails.join(', ') : '';
+              const emailChannel = row.channels?.email;
+              const pushChannel = row.channels?.push;
+              const details: string[] = [];
+              if (emailList) details.push(`→ ${emailList}`);
+              if (emailChannel) {
+                details.push(
+                  `email ${emailChannel.ok ? 'OK' : `échec${emailChannel.reason ? ` (${emailChannel.reason})` : ''}`}${emailChannel.attempts > 1 ? ` · ${emailChannel.attempts} tentatives` : ''}`,
+                );
+              }
+              if (pushChannel) {
+                details.push(
+                  `push : ${pushChannel.tokens ?? 0} appareil(s) (${pushChannel.ok ? 'OK' : pushChannel.reason || 'échec'})${pushChannel.attempts > 1 ? ` · ${pushChannel.attempts} tentatives` : ''}`,
+                );
+              }
+              if (row.reason) details.push(row.reason);
+              if (row.fallback_email_used) details.push('secours contact@stockman.pro');
+              return (
+                <div key={row.alert_id} className="p-3 flex flex-wrap items-center gap-3 text-xs">
+                  <span className={row.status === 'sent' ? 'text-emerald-300 font-black' : row.status === 'failed' ? 'text-rose-300 font-black' : 'text-slate-400 font-black'}>
+                    {row.status === 'sent' ? 'Envoyée' : row.status === 'failed' ? 'Échouée' : 'Ignorée'}
+                  </span>
+                  <span className="text-white font-bold">{row.title}</span>
+                  <span className="text-slate-400">{details.join(' · ')}</span>
+                  <span className="ml-auto text-slate-500">{row.created_at ? new Date(row.created_at).toLocaleString('fr-FR') : ''}</span>
+                </div>
+              );
+            })}
             {deliveries.length === 0 ? <p className="p-3 text-xs text-slate-500">Aucune alerte journalisée pour le moment.</p> : null}
           </div>
         </div>
